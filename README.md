@@ -2,6 +2,8 @@
 
 Development environment for the KitchenSync F&B ordering and stock planning project.
 
+For installation, environment configuration, run commands, and troubleshooting on a teammate's device, see the [teammate setup guide](SETUP.md).
+
 This initial setup contains a Next.js placeholder page and a FastAPI health endpoint. Business features, database tables, authentication flows, AI processing, scheduled jobs, and email sending have not been implemented or connected. No cloud services are provisioned or deployed by this setup.
 
 ## Stack
