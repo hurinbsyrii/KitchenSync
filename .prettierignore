@@ -1,0 +1,8 @@
+node_modules
+.next
+.tools
+services/forecasting/.venv
+services/forecasting/uv.lock
+package-lock.json
+next-env.d.ts
+*.tsbuildinfo

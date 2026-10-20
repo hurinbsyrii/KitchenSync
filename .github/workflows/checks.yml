@@ -1,0 +1,35 @@
+name: Environment checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run format:check
+
+  forecasting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.4"
+          enable-cache: true
+      - run: uv sync --project services/forecasting --locked
+      - run: uv run --directory services/forecasting ruff check .
+      - run: uv run --directory services/forecasting ruff format --check .
+      - name: Verify FastAPI scaffold
+        run: uv run --directory services/forecasting python -c "from kitchensync_forecasting.main import app; from fastapi.testclient import TestClient; response = TestClient(app).get('/health'); assert response.status_code == 200; assert response.json() == {'status':'ok'}"

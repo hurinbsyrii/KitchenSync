@@ -1,0 +1,1 @@
+"""KitchenSync forecasting service scaffold."""

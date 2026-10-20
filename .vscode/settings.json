@@ -1,0 +1,17 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/services/forecasting/.venv/Scripts/python.exe",
+  "files.exclude": {
+    "**/__pycache__": true
+  },
+  "search.exclude": {
+    ".tools": true,
+    "**/.venv": true,
+    "node_modules": true,
+    ".next": true
+  }
+}
