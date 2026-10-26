@@ -2,7 +2,7 @@
 
 Follow this guide to install and run KitchenSync on a new development device. Run commands from the repository root (the folder containing `package.json`) unless stated otherwise.
 
-The project currently contains a Next.js placeholder page and a Python FastAPI health endpoint. Database tables, authentication, forecasting, receipt processing, background jobs, and email are not implemented or connected yet. You can run the current scaffold without cloud credentials.
+The project contains a Next.js product homepage, a company registration preview, and a Python FastAPI health endpoint. The homepage has an interactive workflow using fictional sample data. The registration form validates entries locally without creating accounts or saving data. Database tables, authentication, company data isolation, forecasting, receipt processing, background jobs, and email are not implemented or connected yet. You can run the preview without cloud credentials.
 
 ## 1. Install prerequisites
 
@@ -67,7 +67,7 @@ uv creates the service virtual environment and can download Python 3.12 when nee
 
 ## 4. Configure the environment
 
-The copied defaults are sufficient for the current placeholder page and health endpoint. Leave unused service credentials blank. When integrations are implemented, obtain the team's development credentials through a private channel and fill in the following files:
+The copied defaults are sufficient for the current registration preview and health endpoint. Leave unused service credentials blank. When integrations are implemented, obtain the team's development credentials through a private channel and fill in the following files:
 
 | File                        | Variables                                                          | Purpose                                                                     |
 | --------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
@@ -95,7 +95,7 @@ Keep two terminals open in the repository root.
 npm run dev
 ```
 
-Open <http://localhost:3000>. You should see the KitchenSync placeholder page.
+Open <http://localhost:3000> for the KitchenSync homepage. Use its registration links or open <http://localhost:3000/register> for the company registration page.
 
 **Terminal 2 — Python service (Windows):**
 

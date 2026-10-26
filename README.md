@@ -4,7 +4,7 @@ Development environment for the KitchenSync F&B ordering and stock planning proj
 
 For installation, environment configuration, run commands, and troubleshooting on a teammate's device, see the [teammate setup guide](SETUP.md).
 
-This initial setup contains a Next.js placeholder page and a FastAPI health endpoint. Business features, database tables, authentication flows, AI processing, scheduled jobs, and email sending have not been implemented or connected. No cloud services are provisioned or deployed by this setup.
+The web app includes a café-styled product homepage at `/` and a company registration preview at `/register`. The homepage introduces the system, provides an interactive sample workflow, includes FAQs, and opens a shared sign-in form. The registration page includes responsive layouts, form validation, password controls, and sign-in and policy dialogs. Sign-in remains a preview and does not authenticate or send credentials. The FastAPI service provides a health endpoint. Registration submissions validate locally; they do not create accounts, create workspaces, or save data. Database tables, authentication, company data isolation, AI processing, scheduled jobs, and email sending have not been implemented or connected. No cloud services are provisioned or deployed by this setup.
 
 ## Stack
 
@@ -63,7 +63,7 @@ uv run --directory services/forecasting uvicorn kitchensync_forecasting.main:app
 
 ## Service credentials
 
-The placeholder page and health endpoint run without cloud credentials. SDK dependencies are installed for later integration. Populate `.env.local` when connecting services:
+The registration preview and health endpoint run without cloud credentials. SDK dependencies are installed for later integration. Populate `.env.local` when connecting services:
 
 | Service     | Configuration                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------ |
@@ -101,4 +101,4 @@ npm run format:check
 | `supabase/migrations/`  | Future database migrations               |
 | `scripts/setup.ps1`     | Repeatable Windows environment setup     |
 
-To add a shadcn/ui component later, run `npx shadcn@latest add <component>`. No product UI components are included in this setup.
+The homepage is in `src/components/homepage.tsx`, with styling in `src/app/homepage.css`. Its order, stock, and expiry examples use fictional data held only in component state. The registration component is in `src/components/registration-page.tsx`; its styling is in `src/app/globals.css`. See `docs/registration-design.md` for registration behavior and the reused café image's provenance. To add a shadcn/ui component later, run `npx shadcn@latest add <component>`.

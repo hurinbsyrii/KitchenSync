@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KitchenSync",
-  description: "KitchenSync development environment",
+  title: "KitchenSync | A little more in sync",
+  description:
+    "A fresh start for your food business. Bring your kitchen, orders, and inventory together with KitchenSync.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      {/* Browser extensions can add attributes such as cz-shortcut-listen before hydration. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
