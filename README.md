@@ -6,6 +6,10 @@ For installation, environment configuration, run commands, and troubleshooting o
 
 The web app includes a café-styled product homepage at `/` and a company registration preview at `/register`. The homepage introduces the system, provides an interactive sample workflow, includes FAQs, and opens a shared sign-in form. The registration page includes responsive layouts, form validation, password controls, and sign-in and policy dialogs. Sign-in remains a preview and does not authenticate or send credentials. The FastAPI service provides a health endpoint. Registration submissions validate locally; they do not create accounts, create workspaces, or save data. Database tables, authentication, company data isolation, AI processing, scheduled jobs, and email sending have not been implemented or connected. No cloud services are provisioned or deployed by this setup.
 
+## Employee account preview
+
+Open `/employees/new` for the company owner's employee account form. It includes full name, email, phone number, a temporary password with confirmation, an automatically assigned Employee role, and a live account preview. The responsive page validates locally and clears password fields after successful validation. It does not create accounts, save employee details, assign real permissions, or send emails. Authentication, owner authorization, and linking the employee to the owner's company still require backend implementation.
+
 ## Stack
 
 | Area                                        | Technology                                                   |
