@@ -11,7 +11,6 @@ import {
   Building2,
   Check,
   ChefHat,
-  ChevronDown,
   Coffee,
   Eye,
   EyeOff,
@@ -28,7 +27,6 @@ type Modal = "signin" | "privacy" | "terms" | null;
 type FieldName =
   | "companyName"
   | "registrationNumber"
-  | "businessType"
   | "ownerName"
   | "email"
   | "password"
@@ -69,8 +67,6 @@ export default function RegistrationPage() {
       nextErrors.companyName = "Enter your business name.";
     if (!value("registrationNumber"))
       nextErrors.registrationNumber = "Enter your registration number.";
-    if (!value("businessType"))
-      nextErrors.businessType = "Choose your business type.";
     if (!value("ownerName")) nextErrors.ownerName = "Enter your full name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("email")))
       nextErrors.email = "Enter a valid email address.";
@@ -177,68 +173,33 @@ export default function RegistrationPage() {
                 {errorText("companyName")}
               </div>
 
-              <div className="field-row">
-                <div className="form-field">
-                  <label htmlFor="registrationNumber">
-                    Business registration no.
-                  </label>
-                  <div
-                    className={`input-wrap ${errors.registrationNumber ? "input-invalid" : ""}`}
-                  >
-                    <span className="hash-icon" aria-hidden="true">
-                      #
-                    </span>
-                    <input
-                      id="registrationNumber"
-                      name="registrationNumber"
-                      placeholder="e.g. 202601012345"
-                      maxLength={40}
-                      autoCapitalize="characters"
-                      required
-                      aria-invalid={!!errors.registrationNumber}
-                      aria-describedby={
-                        errors.registrationNumber
-                          ? "registrationNumber-error"
-                          : undefined
-                      }
-                      onChange={() => clearError("registrationNumber")}
-                    />
-                  </div>
-                  {errorText("registrationNumber")}
+              <div className="form-field">
+                <label htmlFor="registrationNumber">
+                  Business registration no.
+                </label>
+                <div
+                  className={`input-wrap ${errors.registrationNumber ? "input-invalid" : ""}`}
+                >
+                  <span className="hash-icon" aria-hidden="true">
+                    #
+                  </span>
+                  <input
+                    id="registrationNumber"
+                    name="registrationNumber"
+                    placeholder="e.g. 202601012345"
+                    maxLength={40}
+                    autoCapitalize="characters"
+                    required
+                    aria-invalid={!!errors.registrationNumber}
+                    aria-describedby={
+                      errors.registrationNumber
+                        ? "registrationNumber-error"
+                        : undefined
+                    }
+                    onChange={() => clearError("registrationNumber")}
+                  />
                 </div>
-                <div className="form-field">
-                  <label htmlFor="businessType">Business type</label>
-                  <div
-                    className={`input-wrap select-wrap ${errors.businessType ? "input-invalid" : ""}`}
-                  >
-                    <Coffee size={17} />
-                    <select
-                      id="businessType"
-                      name="businessType"
-                      defaultValue=""
-                      required
-                      aria-invalid={!!errors.businessType}
-                      aria-describedby={
-                        errors.businessType ? "businessType-error" : undefined
-                      }
-                      onChange={() => clearError("businessType")}
-                    >
-                      <option value="" disabled>
-                        Select type
-                      </option>
-                      <option value="cafe">Café / Coffee shop</option>
-                      <option value="restaurant">Restaurant</option>
-                      <option value="bakery">Bakery / Patisserie</option>
-                      <option value="food-stall">
-                        Food stall / Food truck
-                      </option>
-                      <option value="catering">Catering / Cloud kitchen</option>
-                      <option value="other">Other food business</option>
-                    </select>
-                    <ChevronDown className="select-chevron" size={14} />
-                  </div>
-                  {errorText("businessType")}
-                </div>
+                {errorText("registrationNumber")}
               </div>
 
               <div className="form-divider">
