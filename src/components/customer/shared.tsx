@@ -1,0 +1,145 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Check, X, type LucideIcon } from "lucide-react";
+import { formatMoney, getRestaurant } from "./catalog";
+import type { CustomerOrder } from "./store";
+
+export function FoodImage({
+  src,
+  alt,
+  className = "",
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  return (
+    <span className={`ks-food-image ${className}`}>
+      <Image src={src} alt={alt} fill sizes="(max-width: 640px) 100vw, 500px" />
+    </span>
+  );
+}
+
+export function dateTime(value: string) {
+  return new Intl.DateTimeFormat("en-MY", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kuala_Lumpur",
+  }).format(new Date(value));
+}
+
+export function toast(message: string, dismiss: () => void) {
+  return (
+    <div className="ks-toast" role="status">
+      <span>
+        <Check size={16} />
+      </span>
+      {message}
+      <button type="button" onClick={dismiss} aria-label="Dismiss notification">
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  href,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  href: string;
+  action: string;
+}) {
+  return (
+    <div className="ks-empty">
+      <span className="ks-empty-icon">
+        <Icon size={36} strokeWidth={1.5} />
+      </span>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <Link href={href} className="ks-button ks-button-primary">
+        {action}
+        <ArrowRight size={17} />
+      </Link>
+    </div>
+  );
+}
+
+export function SummaryRows({
+  subtotal,
+  service,
+  delivery,
+  total,
+}: {
+  subtotal: number;
+  service: number;
+  delivery?: number;
+  total: number;
+}) {
+  return (
+    <div className="ks-summary-rows">
+      <div>
+        <span>Subtotal</span>
+        <strong>{formatMoney(subtotal)}</strong>
+      </div>
+      <div>
+        <span>Service Charge (5%)</span>
+        <strong>{formatMoney(service)}</strong>
+      </div>
+      {delivery !== undefined && (
+        <div>
+          <span>Delivery Fee</span>
+          <strong>{formatMoney(delivery)}</strong>
+        </div>
+      )}
+      <div className="ks-summary-total">
+        <span>Total</span>
+        <strong>{formatMoney(total)}</strong>
+      </div>
+    </div>
+  );
+}
+
+export function OrderDetails({
+  order,
+  confirmed = false,
+}: {
+  order: CustomerOrder;
+  confirmed?: boolean;
+}) {
+  return (
+    <div className="ks-order-details">
+      <div>
+        <span>Order ID</span>
+        <strong>#{order.id}</strong>
+      </div>
+      <div>
+        <span>Restaurant</span>
+        <strong>{order.restaurantName}</strong>
+      </div>
+      <div>
+        <span>Table Number</span>
+        <strong>{order.tableNumber ?? "Not applicable"}</strong>
+      </div>
+      <div>
+        <span>{confirmed ? "Estimated Preparation" : "Order Time"}</span>
+        <strong>
+          {confirmed
+            ? (getRestaurant(order.restaurantId)?.preparationMinutes ?? "—")
+            : dateTime(order.createdAt)}
+        </strong>
+      </div>
+      <div className="ks-order-details-total">
+        <span>Total Amount</span>
+        <strong>{formatMoney(order.totalCents)}</strong>
+      </div>
+    </div>
+  );
+}

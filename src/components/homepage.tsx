@@ -91,7 +91,7 @@ const faqs = [
   {
     question: "Can I use the full system today?",
     answer:
-      "This is a preview of the KitchenSync concept. You can explore this homepage and the company registration form. Account creation, live ordering, inventory, and AI services are still being developed and are not connected yet.",
+      "This is a preview of the KitchenSync concept. You can explore the homepage, company registration form, and a same-browser ordering flow. Account creation, shared live ordering, inventory, and AI services are still being developed and are not connected yet.",
   },
 ];
 
@@ -139,8 +139,13 @@ export default function Homepage() {
           <a href="#faq" onClick={() => setMobileNav(false)}>
             FAQs
           </a>
+<<<<<<< HEAD
           <Link href="/inventory" onClick={() => setMobileNav(false)}>
             Inventory
+=======
+          <Link href="/customer" onClick={() => setMobileNav(false)}>
+            Order food
+>>>>>>> c9a4b397f89906d7e6d9e65c472f8b27b952cfa3
           </Link>
         </nav>
         <div className="ks-header-actions">

@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
+<<<<<<< HEAD
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+=======
+import WorkspaceSidebar from "./workspace-sidebar";
+>>>>>>> c9a4b397f89906d7e6d9e65c472f8b27b952cfa3
 import {
   ArrowLeft,
   ArrowRight,
