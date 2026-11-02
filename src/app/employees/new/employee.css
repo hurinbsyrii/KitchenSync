@@ -59,12 +59,20 @@
   gap: 10px;
   padding: 0 9px;
   color: #fff6e8;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.employee-brand > svg {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
 }
 .employee-brand > span {
   font:
     26px Georgia,
     serif;
   letter-spacing: -1px;
+  flex-shrink: 0;
 }
 .employee-brand-dot {
   color: #d5a875;
@@ -678,14 +686,6 @@
   }
 }
 @media (max-width: 1150px) {
-  .employee-sidebar {
-    width: 195px;
-    padding-left: 13px;
-    padding-right: 13px;
-  }
-  .employee-brand > span {
-    font-size: 23px;
-  }
   .employee-layout {
     grid-template-columns: minmax(0, 1fr) 230px;
     gap: 18px;
@@ -720,9 +720,6 @@
   .employee-brand {
     padding: 0;
   }
-  .employee-brand > span {
-    font-size: 25px;
-  }
   .employee-workspace-label,
   .employee-sidebar-note,
   .employee-owner {
@@ -756,16 +753,16 @@
 @media (max-width: 650px) {
   .employee-sidebar {
     padding: 18px 5%;
+    flex-wrap: wrap;
+    gap: 14px;
   }
-  .employee-brand > span {
-    font-size: 23px;
+  .employee-sidebar nav {
+    width: 100%;
   }
-  .employee-brand small {
-    font-size: 6px;
-    letter-spacing: 1.5px;
-  }
-  .employee-brand > svg {
-    width: 24px;
+  .employee-sidebar nav > a:not(:first-child) {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
   }
   .employee-sidebar nav > a:first-child {
     display: none;

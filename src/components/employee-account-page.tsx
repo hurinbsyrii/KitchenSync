@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import WorkspaceSidebar from "./workspace-sidebar";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,7 +11,6 @@ import {
   Coffee,
   Eye,
   EyeOff,
-  House,
   Info,
   LockKeyhole,
   Mail,
@@ -19,7 +19,6 @@ import {
   Sparkles,
   UserPlus,
   UserRound,
-  Users,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
@@ -183,41 +182,7 @@ export default function EmployeeAccountPage() {
       <a className="employee-skip" href="#employee-main">
         Skip to main content
       </a>
-      <aside className="employee-sidebar" aria-label="Workspace navigation">
-        <Link href="/" className="employee-brand">
-          <Coffee size={30} strokeWidth={1.5} />
-          <span>
-            KitchenSync<span className="employee-brand-dot">.</span>
-            <small>A LITTLE MORE IN SYNC.</small>
-          </span>
-        </Link>
-        <div className="employee-workspace-label">YOUR WORKSPACE</div>
-        <nav>
-          <Link href="/" className="employee-nav-link">
-            <House size={18} /> Homepage
-          </Link>
-          <Link
-            href="/employees/new"
-            className="employee-nav-link employee-nav-active"
-            aria-current="page"
-          >
-            <Users size={18} /> Team <span className="employee-nav-dot" />
-          </Link>
-        </nav>
-        <div className="employee-sidebar-note">
-          <Coffee size={29} strokeWidth={1.2} />
-          <p>A good kitchen starts with a great team.</p>
-          <span>Make room for your people.</span>
-        </div>
-        <div className="employee-owner">
-          <span className="employee-owner-icon">
-            <ShieldCheck size={19} />
-          </span>
-          <div>
-            Company owner<small>Owner workspace · UI preview</small>
-          </div>
-        </div>
-      </aside>
+      <WorkspaceSidebar active="team" />
 
       <div className="employee-body">
         <header className="employee-topbar">

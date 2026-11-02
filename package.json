@@ -16,7 +16,7 @@
     "check": "npm run lint && npm run typecheck",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
-    "dev:forecasting": ".tools/uv.exe run --directory services/forecasting uvicorn kitchensync_forecasting.main:app --reload --port 8000"
+    "dev:forecasting": ".tools\\uv.exe run --directory services/forecasting uvicorn kitchensync_forecasting.main:app --reload --port 8000"
   },
   "dependencies": {
     "@google/genai": "2.30.0",
