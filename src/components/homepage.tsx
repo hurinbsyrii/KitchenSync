@@ -139,13 +139,11 @@ export default function Homepage() {
           <a href="#faq" onClick={() => setMobileNav(false)}>
             FAQs
           </a>
-<<<<<<< HEAD
           <Link href="/inventory" onClick={() => setMobileNav(false)}>
             Inventory
-=======
+          </Link>
           <Link href="/customer" onClick={() => setMobileNav(false)}>
             Order food
->>>>>>> c9a4b397f89906d7e6d9e65c472f8b27b952cfa3
           </Link>
         </nav>
         <div className="ks-header-actions">
