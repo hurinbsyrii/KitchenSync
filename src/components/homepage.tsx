@@ -139,6 +139,9 @@ export default function Homepage() {
           <a href="#faq" onClick={() => setMobileNav(false)}>
             FAQs
           </a>
+          <Link href="/inventory" onClick={() => setMobileNav(false)}>
+            Inventory
+          </Link>
         </nav>
         <div className="ks-header-actions">
           <button

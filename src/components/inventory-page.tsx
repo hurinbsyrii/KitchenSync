@@ -1,0 +1,1191 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  FileText,
+  History,
+  Info,
+  Leaf,
+  LoaderCircle,
+  PackageCheck,
+  Plus,
+  ReceiptText,
+  RotateCcw,
+  ScanLine,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import WorkspaceSidebar from "@/components/workspace-sidebar";
+import {
+  MAX_RECEIPT_ITEMS,
+  RECEIPT_ACCEPT,
+  matchesReceiptSignature,
+  normalizeUnit,
+  receiptFileError,
+} from "@/lib/receipt";
+import { parseReceiptText } from "@/lib/receipt-text";
+import type { ReceiptScanProgress } from "@/lib/receipt-ocr";
+import {
+  blankItem,
+  emptyDetails,
+  inventoryTotal,
+  localDate,
+  receiptToDraft,
+  summarizeStock,
+  validateInventory,
+  validNumber,
+  type InventoryErrors,
+  type InventoryItem,
+  type InventoryTransaction,
+  type ReceiptDetails,
+} from "@/lib/inventory";
+
+type Stage =
+  | "empty"
+  | "selected"
+  | "preparing"
+  | "analyzing"
+  | "extracted"
+  | "error"
+  | "reviewing"
+  | "ready"
+  | "confirmed";
+type SelectedReceipt = { file: File; url: string };
+type FieldProps = {
+  label: string;
+  error?: string;
+} & InputHTMLAttributes<HTMLInputElement>;
+
+function Field({ label, error, id, ...props }: FieldProps) {
+  return (
+    <div className="inventory-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        {...props}
+        id={id}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error && (
+        <small id={`${id}-error`} className="inventory-field-error">
+          {error}
+        </small>
+      )}
+    </div>
+  );
+}
+
+function money(value: number, currency: string) {
+  return `${currency || "—"} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export default function InventoryPage() {
+  const [selected, setSelected] = useState<SelectedReceipt | null>(null);
+  const [stage, setStage] = useState<Stage>("empty");
+  const [validating, setValidating] = useState(false);
+  const [message, setMessage] = useState("");
+  const [uploadError, setUploadError] = useState("");
+  const [scanProgress, setScanProgress] = useState<ReceiptScanProgress | null>(
+    null,
+  );
+  const [recognizedText, setRecognizedText] = useState("");
+  const [scanWarnings, setScanWarnings] = useState<string[]>([]);
+  const [details, setDetails] = useState<ReceiptDetails>(emptyDetails);
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [notes, setNotes] = useState("");
+  const [errors, setErrors] = useState<InventoryErrors>({});
+  const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const editor = useRef<HTMLFieldSetElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
+  const scanController = useRef<AbortController | null>(null);
+  const scanLock = useRef(false);
+  const confirmLock = useRef(false);
+  const selectionVersion = useRef(0);
+  const busy = stage === "preparing" || stage === "analyzing" || validating;
+  const locked = busy || stage === "confirmed";
+  const total = inventoryTotal(items);
+  const stock = summarizeStock(transactions);
+  const missing =
+    items.some(
+      (item) =>
+        !item.ingredient_name ||
+        !item.quantity ||
+        !item.unit ||
+        !item.unit_price ||
+        !item.supplier,
+    ) ||
+    (items.length > 0 && !details.currency);
+  const stageLabels: Record<Stage, string> = {
+    empty: "Waiting for a receipt",
+    selected: "Receipt ready to scan",
+    preparing: "Preparing the local scanner…",
+    analyzing: "Reading receipt on this device…",
+    extracted: "Extraction complete · check every item",
+    error: "Scan needs attention",
+    reviewing: "Reviewing ingredients",
+    ready: "Ready for your confirmation",
+    confirmed: "Locally confirmed",
+  };
+
+  useEffect(
+    () => () => {
+      if (selected) URL.revokeObjectURL(selected.url);
+    },
+    [selected],
+  );
+  useEffect(
+    () => () => {
+      scanController.current?.abort();
+      selectionVersion.current += 1;
+    },
+    [],
+  );
+
+  function edit() {
+    setStage("reviewing");
+    setErrors({});
+    setMessage("");
+  }
+  function changeDetails(key: keyof ReceiptDetails, value: string) {
+    edit();
+    setDetails((current) => ({
+      ...current,
+      [key]: key === "currency" ? value.toUpperCase() : value,
+    }));
+  }
+  function changeItem(id: string, key: keyof InventoryItem, value: string) {
+    edit();
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, [key]: value } : item,
+      ),
+    );
+  }
+
+  async function selectReceipt(file: File | undefined) {
+    if (!file || scanLock.current) return;
+    const version = ++selectionVersion.current;
+    setValidating(true);
+    setUploadError("");
+    try {
+      const error = receiptFileError(file);
+      if (error) throw new Error(error);
+      if (
+        !matchesReceiptSignature(
+          new Uint8Array(await file.slice(0, 8).arrayBuffer()),
+          file.type,
+        )
+      )
+        throw new Error(
+          "This file does not match its format. Choose a valid image or PDF.",
+        );
+      if (version !== selectionVersion.current) return;
+      setSelected({ file, url: URL.createObjectURL(file) });
+      setDetails(emptyDetails);
+      setItems([]);
+      setNotes("");
+      setErrors({});
+      setMessage("");
+      setRecognizedText("");
+      setScanWarnings([]);
+      setScanProgress(null);
+      setStage("selected");
+      confirmLock.current = false;
+    } catch (error) {
+      if (version === selectionVersion.current)
+        setUploadError(
+          error instanceof Error
+            ? error.message
+            : "This file could not be opened. Please try again.",
+        );
+    } finally {
+      if (version === selectionVersion.current) setValidating(false);
+    }
+  }
+
+  async function scan() {
+    if (!selected || busy || scanLock.current || stage === "confirmed") return;
+    scanLock.current = true;
+    const controller = new AbortController();
+    scanController.current = controller;
+    setStage("preparing");
+    setMessage("");
+    setUploadError("");
+    setErrors({});
+    setScanProgress({ label: "Preparing receipt on this device…", percent: 0 });
+    const timeout = window.setTimeout(
+      () => controller.abort("timeout"),
+      180_000,
+    );
+    try {
+      const { scanReceiptLocally } = await import("@/lib/receipt-ocr");
+      const result = await scanReceiptLocally(
+        selected.file,
+        (progress) => {
+          setScanProgress(progress);
+          setStage(progress.percent < 10 ? "preparing" : "analyzing");
+        },
+        controller.signal,
+      );
+      const draft = receiptToDraft(result.receipt);
+      setDetails(draft.details);
+      setItems(draft.items);
+      setRecognizedText(result.text);
+      setScanWarnings(result.warnings);
+      setNotes("");
+      setStage("extracted");
+      setMessage(
+        draft.items.length
+          ? "Receipt read locally. Check every suggestion, fill the blank fields, and add expiry dates before confirming."
+          : "Receipt text is ready. No ingredient rows were identified; use the recognized text to add ingredients manually.",
+      );
+    } catch (error) {
+      setStage("error");
+      setMessage(
+        controller.signal.aborted
+          ? controller.signal.reason === "timeout"
+            ? "The local scan took too long. Try a smaller image, a shorter PDF, or enter items manually."
+            : "Scan cancelled. You can retry or choose another receipt."
+          : error instanceof Error
+            ? error.message
+            : "The scan failed. Please try again.",
+      );
+    } finally {
+      window.clearTimeout(timeout);
+      scanLock.current = false;
+      scanController.current = null;
+    }
+  }
+
+  function rebuildFromText() {
+    try {
+      const result = parseReceiptText(recognizedText);
+      const draft = receiptToDraft(result.receipt);
+      setDetails(draft.details);
+      setItems(draft.items);
+      setScanWarnings(result.warnings);
+      setErrors({});
+      setStage("extracted");
+      setMessage(
+        "Suggestions rebuilt from your edited receipt text. Check the fields before confirming.",
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "The text could not be read.",
+      );
+      setStage("error");
+    }
+  }
+
+  function review() {
+    const next = validateInventory(details, items);
+    setErrors(next);
+    if (Object.keys(next).length) {
+      setMessage("Complete the highlighted fields before reviewing.");
+      setStage("reviewing");
+      window.setTimeout(
+        () =>
+          editor.current
+            ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus(),
+        0,
+      );
+      return;
+    }
+    setStage("ready");
+    setMessage("");
+    confirmLock.current = false;
+    window.setTimeout(() => summary.current?.focus(), 0);
+  }
+
+  function confirm() {
+    if (stage !== "ready" || confirmLock.current) return;
+    const next = validateInventory(details, items);
+    if (Object.keys(next).length) {
+      setErrors(next);
+      setStage("reviewing");
+      return;
+    }
+    confirmLock.current = true;
+    const transaction: InventoryTransaction = {
+      id: crypto.randomUUID(),
+      confirmed_at: new Date().toISOString(),
+      receipt: { ...details },
+      items: items.map((item) => ({
+        ...item,
+        ingredient_name: item.ingredient_name.trim(),
+        supplier: item.supplier.trim(),
+        unit: normalizeUnit(item.unit) ?? item.unit,
+      })),
+      notes: notes.trim(),
+    };
+    setTransactions((current) => [transaction, ...current]);
+    setStage("confirmed");
+    setMessage(
+      "Stock updated in this page's memory. This is a local confirmation, not a permanently saved record.",
+    );
+  }
+
+  function resetDraft() {
+    selectionVersion.current += 1;
+    setSelected(null);
+    setDetails(emptyDetails);
+    setItems([]);
+    setNotes("");
+    setErrors({});
+    setMessage("");
+    setUploadError("");
+    setRecognizedText("");
+    setScanWarnings([]);
+    setScanProgress(null);
+    setStage("empty");
+    confirmLock.current = false;
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
+  return (
+    <div className="inventory-workspace">
+      <a href="#inventory-main" className="inventory-skip">
+        Skip to inventory
+      </a>
+      <WorkspaceSidebar active="inventory" />
+      <div className="inventory-body">
+        <header className="inventory-topbar">
+          <nav aria-label="Breadcrumb">
+            <Link href="/">Workspace</Link>
+            <ChevronRight size={13} />
+            <span>Ingredient &amp; Supplier</span>
+            <ChevronRight size={13} />
+            <strong>Inventory update</strong>
+          </nav>
+          <span className="inventory-badge">
+            <ShieldCheck size={14} />
+            Local workspace
+          </span>
+        </header>
+        <main id="inventory-main" className="inventory-main">
+          <div className="inventory-heading">
+            <div>
+              <p className="inventory-eyebrow">LESS PAPERWORK. MORE COOKING.</p>
+              <h1>
+                Inventory <em>update.</em>
+              </h1>
+              <p>From purchase receipt to a well-stocked kitchen.</p>
+            </div>
+            <span className="inventory-heading-mark">
+              <Leaf size={31} strokeWidth={1.2} />
+            </span>
+          </div>
+          <div className="inventory-notice">
+            <Info size={17} />
+            <p>
+              <strong>Your kitchen, in preview.</strong> Confirmed updates stay
+              in this page only and disappear on refresh or navigation. No
+              database is connected.
+            </p>
+          </div>
+          <ol className="inventory-steps" aria-label="Receipt workflow">
+            <li className={selected ? "is-done" : "is-current"}>
+              <span>{selected ? <Check size={13} /> : "1"}</span>Upload receipt
+            </li>
+            <li
+              className={
+                items.length ? "is-done" : selected ? "is-current" : ""
+              }
+            >
+              <span>{items.length ? <Check size={13} /> : "2"}</span>Scan &amp;
+              review
+            </li>
+            <li
+              className={
+                stage === "confirmed"
+                  ? "is-done"
+                  : stage === "ready"
+                    ? "is-current"
+                    : ""
+              }
+            >
+              <span>{stage === "confirmed" ? <Check size={13} /> : "3"}</span>
+              Confirm locally
+            </li>
+          </ol>
+          <div className="inventory-modules">
+            <section
+              className="inventory-card inventory-receipt"
+              aria-labelledby="receipt-heading"
+            >
+              <div className="inventory-card-heading">
+                <span className="inventory-icon">
+                  <ReceiptText size={21} />
+                </span>
+                <div>
+                  <h2 id="receipt-heading">Purchase receipt</h2>
+                  <p>A little paper. A lot of useful detail.</p>
+                </div>
+                <span className="inventory-card-number">01</span>
+              </div>
+              <div className="inventory-card-content">
+                <input
+                  ref={fileInput}
+                  className="inventory-sr-only"
+                  type="file"
+                  id="receipt-file"
+                  aria-label="Upload purchase receipt"
+                  accept={RECEIPT_ACCEPT}
+                  disabled={busy}
+                  onChange={(event) => {
+                    void selectReceipt(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+                {!selected ? (
+                  <div
+                    className="inventory-dropzone"
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (!busy) {
+                        if (event.dataTransfer.files.length > 1)
+                          setUploadError("Choose one receipt at a time.");
+                        else void selectReceipt(event.dataTransfer.files[0]);
+                      }
+                    }}
+                  >
+                    <span className="inventory-upload-icon">
+                      <Upload size={27} strokeWidth={1.4} />
+                    </span>
+                    <h3>Let your receipt do the typing.</h3>
+                    <p>
+                      Drop your purchase receipt here,
+                      <br />
+                      or choose a file to get started.
+                    </p>
+                    <button
+                      type="button"
+                      className="inventory-button inventory-button-light"
+                      disabled={busy}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      <Plus size={15} />
+                      Choose receipt
+                    </button>
+                    <small>
+                      JPG, JPEG, PNG or PDF · up to 8 MB · PDFs up to 5 pages
+                    </small>
+                  </div>
+                ) : (
+                  <>
+                    <div className="inventory-file-bar">
+                      <FileText size={16} />
+                      <span>
+                        {selected.file.name}
+                        <small>
+                          {(selected.file.size / 1024 / 1024).toFixed(2)} MB ·{" "}
+                          {selected.file.type === "application/pdf"
+                            ? "PDF document"
+                            : "Receipt image"}
+                        </small>
+                      </span>
+                      <button
+                        type="button"
+                        className="inventory-icon-button"
+                        aria-label="Replace receipt"
+                        title="Replace receipt"
+                        disabled={busy}
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        <RotateCcw size={16} />
+                      </button>
+                    </div>
+                    <div className="inventory-preview">
+                      {selected.file.type === "application/pdf" ? (
+                        <object
+                          type="application/pdf"
+                          data={selected.url}
+                          aria-label="Purchase receipt PDF preview"
+                        >
+                          <p>
+                            PDF preview is unavailable.{" "}
+                            <a
+                              href={selected.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Open receipt PDF
+                            </a>
+                          </p>
+                        </object>
+                      ) : (
+                        <Image
+                          src={selected.url}
+                          alt="Uploaded purchase receipt"
+                          width={900}
+                          height={1200}
+                          unoptimized
+                        />
+                      )}
+                    </div>
+                    <div className="inventory-preview-actions">
+                      <a href={selected.url} target="_blank" rel="noreferrer">
+                        Open full receipt <ArrowRight size={12} />
+                      </a>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        Replace receipt
+                      </button>
+                    </div>
+                    {items.length > 0 && stage !== "confirmed" && (
+                      <p className="inventory-help">
+                        Replacing or rescanning replaces the current draft.
+                        Confirmed history stays below.
+                      </p>
+                    )}
+                  </>
+                )}
+                {uploadError && (
+                  <p
+                    className="inventory-feedback inventory-feedback-error"
+                    role="alert"
+                  >
+                    {uploadError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="inventory-button inventory-button-primary inventory-scan"
+                  disabled={!selected || busy || stage === "confirmed"}
+                  onClick={() => void scan()}
+                >
+                  {busy ? (
+                    <LoaderCircle size={17} className="inventory-spin" />
+                  ) : (
+                    <Sparkles size={17} />
+                  )}
+                  {busy
+                    ? validating
+                      ? "Checking receipt…"
+                      : stage === "preparing"
+                        ? "Preparing local scanner…"
+                        : "Reading receipt…"
+                    : stage === "error"
+                      ? "Retry free scan"
+                      : items.length
+                        ? "Scan again for free"
+                        : "Scan receipt for free"}
+                  {!busy && <ArrowRight size={16} />}
+                </button>
+                {busy && !validating && scanProgress && (
+                  <div className="inventory-ocr-progress">
+                    <progress
+                      value={scanProgress.percent}
+                      max={100}
+                      aria-label="Local receipt scan progress"
+                    />
+                    <div>
+                      <span>{scanProgress.label}</span>
+                      <span>{scanProgress.percent}%</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => scanController.current?.abort("cancelled")}
+                    >
+                      Cancel scan
+                    </button>
+                  </div>
+                )}
+                <div
+                  className="inventory-scan-status"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {stage === "confirmed" || stage === "extracted" ? (
+                    <CircleCheck size={14} />
+                  ) : (
+                    <ScanLine size={14} />
+                  )}
+                  {validating ? "Checking file format…" : stageLabels[stage]}
+                </div>
+                <p className="inventory-privacy">
+                  <ShieldCheck size={13} />
+                  Free on this device. Your receipt stays in your browser. No
+                  API key required.
+                </p>
+              </div>
+              <div className="inventory-receipt-tip">
+                <Sparkles size={17} />
+                <p>
+                  <strong>A clearer receipt, a better start.</strong>
+                  <br />
+                  Include the whole receipt with readable text and good
+                  lighting. Local OCR works best with printed Latin text. Check
+                  every suggestion.
+                </p>
+              </div>
+            </section>
+
+            <section
+              className="inventory-card inventory-editor"
+              aria-labelledby="items-heading"
+            >
+              <div className="inventory-card-heading">
+                <span className="inventory-icon">
+                  <PackageCheck size={21} />
+                </span>
+                <div>
+                  <h2 id="items-heading">
+                    Extracted items{" "}
+                    <span className="inventory-ai-tag">OCR</span>
+                  </h2>
+                  <p>Check the details. Make them yours.</p>
+                </div>
+                <span className="inventory-card-number">02</span>
+              </div>
+              <div className="inventory-editor-content" aria-busy={busy}>
+                {message && (
+                  <p
+                    className={`inventory-feedback ${stage === "error" || Object.keys(errors).length ? "inventory-feedback-error" : "inventory-feedback-success"}`}
+                    role={
+                      stage === "error" || Object.keys(errors).length
+                        ? "alert"
+                        : "status"
+                    }
+                  >
+                    {message}
+                  </p>
+                )}
+                {scanWarnings.length > 0 && (
+                  <div className="inventory-ocr-warnings">
+                    <Info size={15} />
+                    <ul>
+                      {scanWarnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {recognizedText && (
+                  <details className="inventory-recognized-text">
+                    <summary>
+                      <FileText size={15} />
+                      Recognized receipt text
+                    </summary>
+                    <p className="inventory-help">
+                      Correct any text the scanner misread, then rebuild the
+                      suggestions. This replaces your current ingredient edits.
+                    </p>
+                    <label
+                      htmlFor="recognized-receipt-text"
+                      className="inventory-sr-only"
+                    >
+                      Recognized receipt text
+                    </label>
+                    <textarea
+                      id="recognized-receipt-text"
+                      value={recognizedText}
+                      maxLength={200000}
+                      rows={10}
+                      disabled={locked}
+                      spellCheck={false}
+                      onChange={(event) => {
+                        edit();
+                        setRecognizedText(event.target.value);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="inventory-button inventory-button-light"
+                      disabled={locked}
+                      onClick={rebuildFromText}
+                    >
+                      Rebuild suggestions from text
+                    </button>
+                  </details>
+                )}
+                {!items.length && (
+                  <div className="inventory-empty">
+                    <span>
+                      <Leaf size={29} strokeWidth={1.2} />
+                    </span>
+                    <h3>A fresh start for your stock.</h3>
+                    <p>
+                      Scan a receipt to fill the ingredients below.
+                      <br />
+                      You can also enter them yourself.
+                    </p>
+                  </div>
+                )}
+                {missing && (
+                  <p className="inventory-missing">
+                    <Info size={14} />
+                    Some receipt details are missing. Fill the blank fields
+                    before reviewing.
+                  </p>
+                )}
+                <fieldset
+                  ref={editor}
+                  className="inventory-edit-fields"
+                  disabled={locked}
+                >
+                  <legend className="inventory-section-label">
+                    RECEIPT DETAILS
+                  </legend>
+                  <div className="inventory-details-grid">
+                    <Field
+                      id="receipt-supplier"
+                      label="Receipt supplier"
+                      value={details.supplier}
+                      maxLength={300}
+                      placeholder="Not extracted"
+                      onChange={(e) =>
+                        changeDetails("supplier", e.target.value)
+                      }
+                    />
+                    <Field
+                      id="receipt-number"
+                      label="Receipt number (optional)"
+                      value={details.receipt_number}
+                      maxLength={300}
+                      placeholder="Not extracted"
+                      onChange={(e) =>
+                        changeDetails("receipt_number", e.target.value)
+                      }
+                    />
+                    <Field
+                      id="purchase-date"
+                      label="Purchase date (if known)"
+                      type="date"
+                      value={details.purchase_date}
+                      max={localDate()}
+                      error={errors.purchase_date}
+                      onChange={(e) =>
+                        changeDetails("purchase_date", e.target.value)
+                      }
+                    />
+                    <Field
+                      id="receipt-currency"
+                      label="Currency *"
+                      value={details.currency}
+                      maxLength={3}
+                      placeholder="e.g. MYR"
+                      error={errors.currency}
+                      required
+                      onChange={(e) =>
+                        changeDetails("currency", e.target.value)
+                      }
+                    />
+                    <Field
+                      id="receipt-total"
+                      label="Receipt total (if known)"
+                      type="number"
+                      min="0"
+                      max="1000000000"
+                      step="any"
+                      value={details.total_amount}
+                      placeholder="Not extracted"
+                      error={errors.total_amount}
+                      onChange={(e) =>
+                        changeDetails("total_amount", e.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="inventory-items-heading">
+                    <span className="inventory-section-label">
+                      INGREDIENTS <span>({items.length})</span>
+                    </span>
+                    <span className="inventory-help">* Required</span>
+                  </div>
+                  {errors.items && (
+                    <p className="inventory-field-error" role="alert">
+                      {errors.items}
+                    </p>
+                  )}
+                  <div
+                    className="inventory-item-list"
+                    role="list"
+                    aria-label="Editable extracted ingredients"
+                  >
+                    {items.map((item, index) => {
+                      const error = (key: keyof InventoryItem) =>
+                        errors[`${item.id}.${key}`];
+                      const field = (
+                        key: Exclude<keyof InventoryItem, "id" | "total_price">,
+                        label: string,
+                        props: InputHTMLAttributes<HTMLInputElement> = {},
+                      ) => (
+                        <Field
+                          id={`item-${item.id}-${key}`}
+                          label={label}
+                          value={item[key]}
+                          error={error(key)}
+                          required
+                          maxLength={300}
+                          onChange={(e) =>
+                            changeItem(item.id, key, e.target.value)
+                          }
+                          {...props}
+                        />
+                      );
+                      const lineReady =
+                        validNumber(item.quantity, true) &&
+                        validNumber(item.unit_price);
+                      const lineTotal =
+                        Number(item.quantity) * Number(item.unit_price);
+                      return (
+                        <article
+                          className="inventory-item"
+                          key={item.id}
+                          role="listitem"
+                          aria-label={`Ingredient ${index + 1}`}
+                        >
+                          <div className="inventory-item-top">
+                            <span className="inventory-item-number">
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
+                            <strong>
+                              {item.ingredient_name || "New ingredient"}
+                            </strong>
+                            <button
+                              type="button"
+                              className="inventory-icon-button"
+                              aria-label={`Remove ingredient ${index + 1}`}
+                              onClick={() => {
+                                edit();
+                                setItems((current) =>
+                                  current.filter((row) => row.id !== item.id),
+                                );
+                              }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                          <div className="inventory-item-grid">
+                            {field("ingredient_name", "Ingredient name *", {
+                              placeholder: "Ingredient",
+                            })}
+                            {field("supplier", "Supplier *", {
+                              placeholder: "Supplier name",
+                            })}
+                            {field("quantity", "Quantity *", {
+                              type: "number",
+                              min: "0.000001",
+                              max: "1000000000",
+                              step: "any",
+                              placeholder: "0",
+                            })}
+                            {field("unit", "Unit *", {
+                              list: "inventory-units",
+                              placeholder: "kg, pcs…",
+                              onBlur: () => {
+                                const normalized = normalizeUnit(item.unit);
+                                if (normalized && normalized !== item.unit)
+                                  changeItem(item.id, "unit", normalized);
+                              },
+                            })}
+                            {field(
+                              "unit_price",
+                              `Unit price (${details.currency || "currency"}) *`,
+                              {
+                                type: "number",
+                                min: "0",
+                                max: "1000000000",
+                                step: "any",
+                                placeholder: "0.00",
+                              },
+                            )}
+                            <div className="inventory-line-total">
+                              <span>Calculated line total</span>
+                              <strong>
+                                {lineReady
+                                  ? money(lineTotal, details.currency)
+                                  : "—"}
+                              </strong>
+                              {item.total_price !== null && (
+                                <small>
+                                  Receipt line:{" "}
+                                  {money(item.total_price, details.currency)}
+                                </small>
+                              )}
+                            </div>
+                            {field("received_date", "Received date *", {
+                              type: "date",
+                              max: localDate(),
+                              min: details.purchase_date || undefined,
+                            })}
+                            {field("expiry_date", "Expiry date *", {
+                              type: "date",
+                              min: item.received_date || undefined,
+                            })}
+                          </div>
+                          {lineReady &&
+                            item.total_price !== null &&
+                            Math.abs(lineTotal - item.total_price) > 0.02 && (
+                              <p className="inventory-missing">
+                                Calculated total differs from the receipt line.
+                                Check quantities, prices, discounts, and units.
+                              </p>
+                            )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                  <datalist id="inventory-units">
+                    {["kg", "g", "litre", "ml", "pcs", "pack"].map((unit) => (
+                      <option value={unit} key={unit} />
+                    ))}
+                  </datalist>
+                  <button
+                    type="button"
+                    className="inventory-add"
+                    disabled={items.length >= MAX_RECEIPT_ITEMS}
+                    onClick={() => {
+                      edit();
+                      setItems((current) => [
+                        ...current,
+                        { ...blankItem(), supplier: details.supplier },
+                      ]);
+                    }}
+                  >
+                    <Plus size={16} />
+                    Add ingredient
+                  </button>
+                  <div className="inventory-field inventory-notes">
+                    <label htmlFor="inventory-notes">
+                      Notes <span>(optional)</span>
+                    </label>
+                    <textarea
+                      id="inventory-notes"
+                      value={notes}
+                      maxLength={1000}
+                      rows={2}
+                      placeholder="Delivery details, substitutions, or a note for your team…"
+                      onChange={(e) => {
+                        edit();
+                        setNotes(e.target.value);
+                      }}
+                    />
+                  </div>
+                </fieldset>
+                <div className="inventory-total">
+                  <span>
+                    {items.length} ingredient{items.length === 1 ? "" : "s"}
+                    <small>Calculated from quantity × unit price</small>
+                  </span>
+                  <strong>{money(total, details.currency)}</strong>
+                </div>
+                {details.total_amount &&
+                  validNumber(details.total_amount) &&
+                  Math.abs(total - Number(details.total_amount)) > 0.02 &&
+                  items.length > 0 && (
+                    <p className="inventory-help">
+                      Item total differs from the receipt total. Check for tax,
+                      discounts, fees, or missing lines.
+                    </p>
+                  )}
+                {stage === "ready" && (
+                  <div
+                    className="inventory-confirmation"
+                    role="region"
+                    aria-label="Confirmation summary"
+                    tabIndex={-1}
+                    ref={summary}
+                  >
+                    <h3>
+                      <CircleCheck size={20} />
+                      Ready to update your kitchen?
+                    </h3>
+                    <p>
+                      Confirm {items.length} ingredient
+                      {items.length === 1 ? "" : "s"}, valued at{" "}
+                      <strong>{money(total, details.currency)}</strong>, against
+                      the receipt.
+                    </p>
+                    <ul>
+                      {items.map((item) => (
+                        <li key={item.id}>
+                          <strong>{item.ingredient_name}</strong> ·{" "}
+                          {item.quantity} {item.unit} · {item.supplier}
+                          <small>
+                            Received {item.received_date} · Expires{" "}
+                            {item.expiry_date}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                    {notes && <p>Note: {notes}</p>}
+                    <p className="inventory-help">
+                      This updates stock and history in this page only. Nothing
+                      is saved permanently.
+                    </p>
+                    <div className="inventory-review-actions">
+                      <button
+                        type="button"
+                        className="inventory-button inventory-button-light"
+                        onClick={() => setStage("reviewing")}
+                      >
+                        Keep editing
+                      </button>
+                      <button
+                        type="button"
+                        className="inventory-button inventory-button-primary"
+                        onClick={confirm}
+                      >
+                        <Check size={16} />
+                        Confirm local update
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="inventory-footer-actions">
+                  <span>
+                    <ShieldCheck size={14} />
+                    You have the final say.
+                  </span>
+                  {stage === "confirmed" ? (
+                    <button
+                      type="button"
+                      className="inventory-button inventory-button-primary"
+                      onClick={resetDraft}
+                    >
+                      <Plus size={15} />
+                      Start next receipt
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="inventory-button inventory-button-primary"
+                      disabled={busy || !items.length || stage === "ready"}
+                      onClick={review}
+                    >
+                      Review update
+                      <ArrowRight size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section
+            className="inventory-history inventory-card"
+            aria-labelledby="history-heading"
+          >
+            <div className="inventory-card-heading">
+              <span className="inventory-icon">
+                <History size={21} />
+              </span>
+              <div>
+                <h2 id="history-heading">Your kitchen, this session</h2>
+                <p>Local stock &amp; simulated transaction history</p>
+              </div>
+              <span className="inventory-badge">Memory only</span>
+            </div>
+            <div className="inventory-history-content">
+              {!transactions.length ? (
+                <p className="inventory-help">
+                  Your employee-confirmed updates will appear here. No
+                  transactions yet.
+                </p>
+              ) : (
+                <>
+                  <div className="inventory-stock-grid">
+                    {stock.map((row, index) => (
+                      <div className="inventory-stock" key={index}>
+                        <Leaf size={16} />
+                        <div>
+                          <strong>{row.name}</strong>
+                          <small>{row.supplier}</small>
+                        </div>
+                        <span>
+                          {row.quantity.toLocaleString(undefined, {
+                            maximumFractionDigits: 6,
+                          })}{" "}
+                          {row.unit}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="inventory-transactions">
+                    {transactions.map((transaction) => (
+                      <details key={transaction.id}>
+                        <summary>
+                          <CircleCheck size={16} />
+                          <span>
+                            {transaction.receipt.receipt_number ||
+                              "Manual stock update"}
+                            <small>
+                              {new Date(
+                                transaction.confirmed_at,
+                              ).toLocaleString()}{" "}
+                              · {transaction.items.length} ingredients · Locally
+                              confirmed
+                            </small>
+                          </span>
+                          <strong>
+                            {money(
+                              inventoryTotal(transaction.items),
+                              transaction.receipt.currency,
+                            )}
+                          </strong>
+                        </summary>
+                        <div>
+                          <p>
+                            Receipt supplier:{" "}
+                            {transaction.receipt.supplier || "Not specified"} ·
+                            Purchase date:{" "}
+                            {transaction.receipt.purchase_date ||
+                              "Not specified"}
+                          </p>
+                          {transaction.items.map((item) => (
+                            <p key={item.id}>
+                              <strong>{item.ingredient_name}</strong> ·{" "}
+                              {item.quantity} {item.unit} at{" "}
+                              {money(
+                                Number(item.unit_price),
+                                transaction.receipt.currency,
+                              )}{" "}
+                              · {item.supplier}
+                              <br />
+                              <small>
+                                Received {item.received_date} · Expires{" "}
+                                {item.expiry_date}
+                              </small>
+                            </p>
+                          ))}
+                          {transaction.notes && (
+                            <p>Notes: {transaction.notes}</p>
+                          )}
+                          <p className="inventory-help">
+                            Simulated local transaction. Not saved to a
+                            database.
+                          </p>
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+          <footer className="inventory-page-footer">
+            <span>KitchenSync · A little more in sync.</span>
+            <span>
+              <Leaf size={12} />A well-stocked kitchen starts here.
+            </span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  );
+}

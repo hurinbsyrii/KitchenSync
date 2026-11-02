@@ -1,4 +1,5 @@
 node_modules/
+/public/receipt-ocr/
 .next/
 out/
 dist/

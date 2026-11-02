@@ -7,6 +7,7 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
+    "public/receipt-ocr/**",
     "out/**",
     "next-env.d.ts",
     ".tools/**",

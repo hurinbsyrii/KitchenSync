@@ -67,14 +67,13 @@ uv creates the service virtual environment and can download Python 3.12 when nee
 
 ## 4. Configure the environment
 
-The copied defaults are sufficient for the current registration preview and health endpoint. Leave unused service credentials blank. When integrations are implemented, obtain the team's development credentials through a private channel and fill in the following files:
+The copied defaults are sufficient for the current registration preview and health endpoint. The free receipt scanner at `/inventory` also needs no credentials; it runs locally in the browser. Leave unused service credentials blank. When integrations are implemented, obtain the team's development credentials through a private channel and fill in the following files:
 
 | File                        | Variables                                                          | Purpose                                                                     |
 | --------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | `.env.local`                | `NEXT_PUBLIC_APP_URL`                                              | Local web URL; defaults to `http://localhost:3000`.                         |
 | `.env.local`                | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase project URL and browser-safe publishable key.                      |
 | `.env.local`                | `SUPABASE_SERVICE_ROLE_KEY`                                        | Server-only administrative key, if required by future server code.          |
-| `.env.local`                | `GEMINI_API_KEY`, `GEMINI_MODEL`                                   | Future server-side Gemini integration.                                      |
 | `.env.local`                | `FORECASTING_API_URL`, `FORECASTING_API_KEY`                       | Local Python URL (`http://127.0.0.1:8000`) and future shared API key.       |
 | `.env.local`                | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Future background jobs.                                                     |
 | `.env.local`                | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                              | Future email integration.                                                   |

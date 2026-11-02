@@ -4,7 +4,50 @@ Development environment for the KitchenSync F&B ordering and stock planning proj
 
 For installation, environment configuration, run commands, and troubleshooting on a teammate's device, see the [teammate setup guide](SETUP.md).
 
-The web app includes a café-styled product homepage at `/` and a company registration preview at `/register`. The homepage introduces the system, provides an interactive sample workflow, includes FAQs, and opens a shared sign-in form. The registration page includes responsive layouts, form validation, password controls, and sign-in and policy dialogs. Sign-in remains a preview and does not authenticate or send credentials. The FastAPI service provides a health endpoint. Registration submissions validate locally; they do not create accounts, create workspaces, or save data. Database tables, authentication, company data isolation, AI processing, scheduled jobs, and email sending have not been implemented or connected. No cloud services are provisioned or deployed by this setup.
+The web app includes a café-styled product homepage at `/`, a company registration preview at `/register`, and a free local receipt scanner at `/inventory`. The homepage introduces the system, provides an interactive sample workflow, includes FAQs, and opens a shared sign-in form. The registration page includes responsive layouts, form validation, password controls, and sign-in and policy dialogs. Sign-in remains a preview and does not authenticate or send credentials. The FastAPI service provides a health endpoint. Registration submissions validate locally; they do not create accounts, create workspaces, or save data. The receipt scanner reads images and PDFs locally in the browser with free OCR; confirmed stock updates stay in page memory only. Database tables, authentication, company data isolation, scheduled jobs, and email sending have not been implemented or connected. No cloud services are provisioned or deployed by this setup.
+
+## Free local receipt scanner
+
+Open [Inventory](http://localhost:3000/inventory), or choose **Inventory** on the homepage. Upload a JPG/JPEG, PNG, or PDF up to 8 MB (PDFs: up to 5 pages), then select **Scan receipt for free**.
+
+Scanning uses Tesseract.js OCR and Mozilla PDF.js on your device. There is no API key, cloud AI subscription, quota, or per-scan charge. Workers, WebAssembly, English language data, and PDF support files are served by KitchenSync itself; no CDN is contacted during scanning. Your receipt file and recognized text stay in the browser. The first scan loads the local engine and language files, so give it a moment.
+
+Use Node.js 22.14.0 with npm 10:
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+Installation, development, and production builds automatically run `scripts/prepare-receipt-ocr.mjs` to copy the locked OCR/PDF assets into ignored `public/receipt-ocr/`. No separate Python service or environment configuration is required for scanning. On this workstation, a portable Node.js 22 runtime is also available under `.tools/node-v22.14.0-win-x64/`.
+
+Review the suggested supplier, date, receipt number, currency, totals, ingredients, quantities, units, and prices. Missing or ambiguous fields stay blank. Item unit prices are not guessed from line totals. Distinct repeated receipt rows remain separate. Local parsing excludes recognized tax, subtotal, discount, and payment rows, but layouts vary: compare every suggestion to the preview. OCR works best with clear printed Latin text; it is not a general-purpose language model. Handwriting, skewed photos, unusual layouts, and non-Latin scripts need more manual correction.
+
+Use **Recognized receipt text** to inspect and correct the text. **Rebuild suggestions from text** replaces the draft with suggestions based on your corrections. You can always add or remove ingredients directly. Cancel and retry a scan, replace the receipt, or enter everything manually. Password-protected PDFs require an unlocked copy.
+
+Received dates start at today and should be checked. Enter all required ingredient fields, currency, and expiry dates. Quantities must be positive, prices nonnegative, purchase/received dates cannot be in the future, received dates cannot precede purchase, and expiry cannot precede receipt. Differences between calculated and receipt totals are flagged because tax, discounts, and fees can legitimately differ.
+
+Select **Review update**, inspect the summary, then explicitly select **Confirm local update**. Stock and simulated transaction history update only in this page's memory. The same draft cannot be confirmed twice. **Refresh or navigate away and all drafts, stock, and history are lost.** No database, localStorage, or file persistence is used for receipt data.
+
+Implementation:
+
+- `src/components/inventory-page.tsx` and `src/app/inventory/`: preview, progress/cancellation, editable suggestions, raw text correction, confirmation, stock, and history.
+- `src/lib/receipt-ocr.ts`: browser OCR, embedded PDF text extraction, and scanned PDF rendering/recognition, with bounded image dimensions and page count.
+- `src/lib/receipt-text.ts`: conservative receipt pattern parsing. The parser returns only text and numbers found on the receipt, leaving unidentified values blank.
+- `src/lib/receipt.ts` and `src/lib/inventory.ts`: shared contract, file checks, review validation, totals, and memory-only stock aggregation.
+- `scripts/prepare-receipt-ocr.mjs`: reproducible local assets and license notices.
+- `src/app/api/receipts/scan/route.ts`: the former cloud endpoint returns HTTP 410 and makes no AI calls. Existing Gemini environment values are unused.
+- `tests/receipts.spec.ts` and `tests/fixtures/receipt.png`: parser, real local OCR, upload format, and inventory regression checks using synthetic receipts.
+
+Run verification:
+
+```powershell
+npm.cmd run check
+npm.cmd run test:receipts
+npm.cmd run build
+```
+
+These checks require no API key or paid service. Test a clear photo and both text-based and scanned PDFs in a current browser, review the suggested fields, and verify that confirmation adds history only once and refresh clears it.
 
 ## Employee account preview
 
@@ -17,7 +60,7 @@ Open `/employees/new` for the company owner's employee account form. It includes
 | Web application and API                     | Next.js App Router, React, TypeScript                        |
 | Styling                                     | Tailwind CSS and shadcn/ui configuration                     |
 | Database, authentication, realtime, storage | Supabase SDKs; PostgreSQL hosted on Supabase when configured |
-| AI receipt extraction and recommendations   | Google GenAI SDK for Gemini                                  |
+| Receipt scanning                            | Tesseract.js and PDF.js; local browser processing            |
 | Forecasting service                         | Python 3.12, FastAPI, pandas, scikit-learn                   |
 | Analytics charts                            | Recharts                                                     |
 | Background jobs and email                   | Inngest SDK, Resend SDK                                      |
@@ -72,7 +115,6 @@ The registration preview and health endpoint run without cloud credentials. SDK 
 | Service     | Configuration                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------ |
 | Supabase    | Project URL, publishable key, and server-only administrative key if needed                 |
-| Gemini      | Server-side API key and an available model identifier                                      |
 | Forecasting | Local service URL and, when implementing protected endpoints, a shared server-only API key |
 | Inngest     | Event and signing keys when jobs are implemented                                           |
 | Resend      | API key and a verified sender address                                                      |
@@ -92,7 +134,7 @@ npm run format:check
 .tools/uv.exe run --directory services/forecasting ruff format --check .
 ```
 
-`npm run check` runs linting and type checking; it does not create a production build. GitHub Actions runs these checks and verifies that the Python service imports successfully. Test tools are installed, but there are no feature tests yet.
+`npm run check` runs linting and type checking; it does not create a production build. GitHub Actions runs these checks and verifies that the Python service imports successfully. Receipt scanner regression tests run with `npm.cmd run test:receipts`.
 
 ## Project layout
 
