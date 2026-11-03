@@ -1,11 +1,19 @@
 import Link from "next/link";
-import { Boxes, Coffee, House, Leaf, ShieldCheck, Users } from "lucide-react";
+import {
+  Boxes,
+  Coffee,
+  House,
+  Layers,
+  Leaf,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import "./workspace-sidebar.css";
 
 export default function WorkspaceSidebar({
   active,
 }: {
-  active: "team" | "inventory" | "ingredient";
+  active: "team" | "inventory" | "ingredient" | "deduction";
 }) {
   return (
     <aside className="workspace-sidebar" aria-label="Workspace navigation">
@@ -36,13 +44,25 @@ export default function WorkspaceSidebar({
           <Boxes size={18} />
           Ingredient &amp; Supplier
         </Link>
-        <Link
-          href="/inventory"
-          aria-current={active === "inventory" ? "page" : undefined}
-        >
-          <Leaf size={18} />
-          Inventory
-        </Link>
+        <div className="workspace-nav-group">
+          <Link
+            href="/inventory"
+            aria-current={active === "inventory" ? "page" : undefined}
+          >
+            <Leaf size={18} />
+            Inventory
+          </Link>
+          <div className="workspace-subnav" aria-label="Inventory submenu">
+            <Link
+              href="/inventory/deduction"
+              className="workspace-sublink"
+              aria-current={active === "deduction" ? "page" : undefined}
+            >
+              <Layers size={15} />
+              Automatic Ingredients Deduction
+            </Link>
+          </div>
+        </div>
       </nav>
       <div className="workspace-sidebar-note">
         <Coffee size={27} strokeWidth={1.2} />

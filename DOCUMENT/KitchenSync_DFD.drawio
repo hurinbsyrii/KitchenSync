@@ -1,0 +1,708 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-10-20T03:00:00.000Z" agent="Antigravity-AI" version="24.0.0" type="device">
+  <diagram id="diag_dfd0" name="DFD Level 0 - Context">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="banner_dfd0" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; text-align:left; padding:4px 10px;&quot;&gt;&lt;div style=&quot;font-size:18px; font-weight:bold; color:#0f172a;&quot;&gt;KitchenSync — Data Flow Diagram (DFD) Level 0: Context Diagram&lt;/div&gt;&lt;div style=&quot;font-size:12px; color:#475569; margin-top:2px;&quot;&gt;Track 2: SME 4.0 &amp; Green Transition | High-Level System Boundary &amp; External Entity Exchanges&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=10;fillColor=#f1f5f9;strokeColor=#cbd5e1;strokeWidth=1.5;html=1;whiteSpace=wrap;align=left;" parent="1" vertex="1">
+          <mxGeometry x="50" y="30" width="1500" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_system" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; text-align:center; padding:12px;&quot;&gt;&lt;div style=&quot;font-size:18px; font-weight:800; color:#065f46; letter-spacing:1px;&quot;&gt;0.0&lt;/div&gt;&lt;div style=&quot;font-size:19px; font-weight:800; color:#0f172a; margin-top:4px;&quot;&gt;KitchenSync Platform&lt;/div&gt;&lt;div style=&quot;font-size:11.5px; color:#334155; margin-top:6px; line-height:1.4;&quot;&gt;Integrated F&amp;amp;B Ordering, Automated Kitchen Sync &amp;amp; Intelligent Stock Planning SaaS&lt;/div&gt;&lt;div style=&quot;font-size:10.5px; color:#059669; font-weight:700; margin-top:10px; background:#d1fae5; border-radius:4px; padding:3px 6px; display:inline-block;&quot;&gt;Track 2: SME 4.0 &amp;amp; Green Transition&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=15;fillColor=#ecfdf5;strokeColor=#059669;strokeWidth=3;html=1;whiteSpace=wrap;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="620" y="320" width="360" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="ent_cust" value="Customer" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="80" y="160" width="220" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="ent_emp" value="Employee&#10;(Kitchen &amp; Front-Counter Staff)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="80" y="560" width="220" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="ent_owner" value="Company Owner / Manager" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1300" y="160" width="220" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="ent_admin" value="Platform Administrator" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1300" y="560" width="220" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="ent_ai" value="External AI Engine&#10;(Gemini 2.5 Flash &amp; Prophet)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="690" y="110" width="220" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="ent_notif" value="Notification Service&#10;(Inngest / Resend / Cron)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="690" y="680" width="220" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_1" value="Registration, Login, Cart Order &amp; Payment" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.2;entryDx=0;entryDy=0" parent="1" source="ent_cust" target="proc_system" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_2" value="Digital Menu, Order Confirmation, Live Status, E-Receipt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0;exitY=0.4;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="proc_system" target="ent_cust" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_3" value="Receipt Scans, Verified OCR Edits, Prep Status, Expiry &amp; Waste Logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="ent_emp" target="proc_system" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_4" value="Kitchen Order Display (KDS), OCR Review UI, Low-Stock &amp; Expiry Alerts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0;exitY=0.9;exitDx=0;exitDy=0;entryX=1;entryY=0.8;entryDx=0;entryDy=0" parent="1" source="proc_system" target="ent_emp" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_5" value="Company Reg, Staff Accounts, Menu &amp; Recipes, Reorder Approvals" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.2;entryDx=0;entryDy=0" parent="1" source="ent_owner" target="proc_system" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_6" value="Sales &amp; Stock Dashboards, AI Restock Advice, ESG Waste Reports" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_system" target="ent_owner" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_7" value="Tenant Approvals, Platform Settings, Maintenance Directives" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0;exitY=0.3;exitDx=0;exitDy=0;entryX=1;entryY=0.8;entryDx=0;entryDy=0" parent="1" source="ent_admin" target="proc_system" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_8" value="Multi-Tenant Health Metrics, System Logs, Audit Reports" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=1;exitY=0.9;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="proc_system" target="ent_admin" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_9" value="Receipt Images / PDFs, Sales &amp; Consumption Time-Series" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0.35;exitY=0;exitDx=0;exitDy=0;entryX=0.35;entryY=1;entryDx=0;entryDy=0" parent="1" source="proc_system" target="ent_ai" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_10" value="Parsed Items JSON, Demand Forecasts, Restock Advice &amp; Waste Tips" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0.65;exitY=1;exitDx=0;exitDy=0;entryX=0.65;entryY=0;entryDx=0;entryDy=0" parent="1" source="ent_ai" target="proc_system" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_11" value="Trigger Low-Stock Alert, Imminent Expiry Warning, Webhooks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0.35;exitY=1;exitDx=0;exitDy=0;entryX=0.35;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_system" target="ent_notif" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd0_12" value="Delivery Receipts &amp; Dispatch Confirmation Logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=10;fontColor=#0f172a;;exitX=0.65;exitY=0;exitDx=0;exitDy=0;entryX=0.65;entryY=1;entryDx=0;entryDy=0" parent="1" source="ent_notif" target="proc_system" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="diag_dfd1" name="DFD Level 1 - System">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1750" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="banner_dfd1" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; text-align:left; padding:4px 10px;&quot;&gt;&lt;div style=&quot;font-size:18px; font-weight:bold; color:#0f172a;&quot;&gt;KitchenSync — Data Flow Diagram (DFD) Level 1: System Decomposition&lt;/div&gt;&lt;div style=&quot;font-size:12px; color:#475569; margin-top:2px;&quot;&gt;5 Functional Subsystems, Inter-Process Flows, External Entities &amp; Primary Data Stores&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=10;fillColor=#f1f5f9;strokeColor=#cbd5e1;strokeWidth=1.5;html=1;whiteSpace=wrap;align=left;" parent="1" vertex="1">
+          <mxGeometry x="50" y="30" width="1650" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_1" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; padding:6px;&quot;&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#1e3a8a;&quot;&gt;1.0&lt;/div&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#0f172a;&quot;&gt;Company &amp;amp; User Access Management&lt;/div&gt;&lt;div style=&quot;font-size:10px; color:#64748b; margin-top:2px;&quot;&gt;Tenant Isolation &amp;amp; RBAC&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=16;html=1;whiteSpace=wrap;strokeWidth=2;shadow=1;align=center;fillColor=#eff6ff;strokeColor=#3b82f6;" parent="1" vertex="1">
+          <mxGeometry x="440" y="140" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_2" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; padding:6px;&quot;&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#065f46;&quot;&gt;2.0&lt;/div&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#0f172a;&quot;&gt;AI Receipt Scanning &amp;amp; Inventory Management&lt;/div&gt;&lt;div style=&quot;font-size:10px; color:#64748b; margin-top:2px;&quot;&gt;Gemini OCR &amp;amp; Verified Stock Inflow&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=16;html=1;whiteSpace=wrap;strokeWidth=2;shadow=1;align=center;fillColor=#ecfdf5;strokeColor=#10b981;" parent="1" vertex="1">
+          <mxGeometry x="1050" y="140" width="260" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_3" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; padding:6px;&quot;&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#3730a3;&quot;&gt;3.0&lt;/div&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#0f172a;&quot;&gt;Customer Ordering &amp;amp; Kitchen Sync&lt;/div&gt;&lt;div style=&quot;font-size:10px; color:#64748b; margin-top:2px;&quot;&gt;Live KDS &amp;amp; Recipe BOM Deduction&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=16;html=1;whiteSpace=wrap;strokeWidth=2;shadow=1;align=center;fillColor=#eef2ff;strokeColor=#6366f1;" parent="1" vertex="1">
+          <mxGeometry x="440" y="490" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_4" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; padding:6px;&quot;&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#9f1239;&quot;&gt;4.0&lt;/div&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#0f172a;&quot;&gt;AI Inventory Analytics &amp;amp; Restock Forecasting&lt;/div&gt;&lt;div style=&quot;font-size:10px; color:#64748b; margin-top:2px;&quot;&gt;Time-Series Forecasts &amp;amp; Safety Stock&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=16;html=1;whiteSpace=wrap;strokeWidth=2;shadow=1;align=center;fillColor=#fff1f2;strokeColor=#f43f5e;" parent="1" vertex="1">
+          <mxGeometry x="1050" y="490" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_5" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; padding:6px;&quot;&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#9a3412;&quot;&gt;5.0&lt;/div&gt;&lt;div style=&quot;font-size:13px; font-weight:bold; color:#0f172a;&quot;&gt;Food Expiry &amp;amp; Waste Management&lt;/div&gt;&lt;div style=&quot;font-size:10px; color:#64748b; margin-top:2px;&quot;&gt;Green SME: FIFO Alerts &amp;amp; ESG Reports&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=16;html=1;whiteSpace=wrap;strokeWidth=2;shadow=1;align=center;fillColor=#fff7ed;strokeColor=#ea580c;" parent="1" vertex="1">
+          <mxGeometry x="740" y="860" width="280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ent1_admin" value="Platform Administrator" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="50" y="140" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent1_cust" value="Customer" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="50" y="490" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ent1_emp" value="Employee&#10;(Kitchen / Counter)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="50" y="860" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ent1_owner" value="Company Owner / Manager" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1520" y="320" width="190" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ent1_ai" value="External AI Engine&#10;(Gemini &amp; Prophet)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1520" y="140" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ent1_notif" value="Notification Service&#10;(Inngest / Resend)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1520" y="860" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d1" value="D1 | Companies (Tenant Isolation)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="460" y="270" width="210" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d2" value="D2 | Users &amp; Roles (RBAC)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="460" y="330" width="210" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d3" value="D3 | Receipts &amp; Uploads" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1080" y="270" width="200" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d4" value="D4 | Ingredients &amp; Stock Levels" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="760" y="350" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d5" value="D5 | Stock Transactions (Ledger)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="760" y="690" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d6" value="D6 | Menu &amp; Recipes (BOM)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="460" y="660" width="200" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d7" value="D7 | Orders &amp; Order Items" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="460" y="730" width="200" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d8" value="D8 | AI Restock Forecasts" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1070" y="660" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d9" value="D9 | Ingredient Batches (Expiry)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="760" y="1030" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d10" value="D10 | Waste Records (Green SME)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="460" y="1030" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds_d11" value="D11 | System Alerts &amp; Logs" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter,Segoe UI,sans-serif;fontStyle=1;align=left;spacingLeft=8;fontSize=10.5;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1080" y="1030" width="210" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_1" value="Platform Config &amp; Tenant Approvals" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.4;entryDx=0;entryDy=0" parent="1" source="ent1_admin" target="proc_1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_2" value="System Audit Logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="proc_1" target="ent1_admin" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_3" value="Tenant Details &amp; Staff Accounts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="ent1_owner" target="proc_1" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1450" y="340" />
+              <mxPoint x="1450" y="170" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_4" value="Save Company Profile" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_1" target="ds_d1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_5" value="Save User Account &amp; Role" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_1" target="ds_d2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_6" value="Upload Purchase Invoice" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="ent1_emp" target="proc_2" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="260" y="880" />
+              <mxPoint x="260" y="210" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_7" value="Receipt Image / PDF stream" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_2" target="ent1_ai" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_8" value="Itemized JSON (Names, Qty, Price)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="ent1_ai" target="proc_2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_9" value="Store Receipt Metadata" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_2" target="ds_d3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_10" value="Update On-Hand Stock Qty" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_2" target="ds_d4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1010" y="187" />
+              <mxPoint x="1010" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_11" value="Log Inward Stock Ledger" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_2" target="ds_d5" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1102" y="380" />
+              <mxPoint x="1030" y="380" />
+              <mxPoint x="1030" y="650" />
+              <mxPoint x="936" y="650" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_12" value="Initialize Batch (FIFO Expiry)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_2" target="ds_d9" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1258" y="260" />
+              <mxPoint x="1350" y="260" />
+              <mxPoint x="1350" y="990" />
+              <mxPoint x="936" y="990" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_13" value="Submit Order &amp; Payment" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="ent1_cust" target="proc_3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_14" value="Menu Items, Order Status, Receipt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="proc_3" target="ent1_cust" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_15" value="Read Recipe BOM &amp; Ingredients" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.4;exitY=1;exitDx=0;exitDy=0;entryX=0.4;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_3" target="ds_d6" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_16" value="Write New Order &amp; Status" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_3" target="ds_d7" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_17" value="Auto-Deduct Stock (Recipe x Qty)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="proc_3" target="ds_d4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="510" />
+              <mxPoint x="730" y="368" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_18" value="Record Stock Deduction Ledger" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_3" target="ds_d5" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="570" />
+              <mxPoint x="730" y="700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_19" value="Real-Time Kitchen Display Ticket (KDS)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.9;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_3" target="ent1_emp" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="320" y="580" />
+              <mxPoint x="320" y="890" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_20" value="Historical Order Trends" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0" parent="1" source="ds_d7" target="proc_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="700" y="748" />
+              <mxPoint x="700" y="570" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_21" value="Consumption Velocity" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="ds_d5" target="proc_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1000" y="700" />
+              <mxPoint x="1000" y="540" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_22" value="Historical Time-Series Data" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0" parent="1" source="proc_4" target="ent1_ai" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="520" />
+              <mxPoint x="1350" y="212" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_23" value="Prophet / ML Forecasts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0" parent="1" source="ent1_ai" target="proc_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1558" y="250" />
+              <mxPoint x="1258" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_24" value="Save Restock Recommendations" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="proc_4" target="ds_d8" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_25" value="Predictive Analytics &amp; Safety Stock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="proc_4" target="ent1_owner" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="540" />
+              <mxPoint x="1350" y="390" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_26" value="Query Near-Expiry Batches (FIFO)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.4;exitY=0;exitDx=0;exitDy=0;entryX=0.4;entryY=1;entryDx=0;entryDy=0" parent="1" source="ds_d9" target="proc_5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_27" value="Create Imminent Expiry Alert" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_5" target="ds_d11" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="940" />
+              <mxPoint x="1050" y="1040" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_28" value="Dispatch Expiry / Low-Stock Warning" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="proc_5" target="ent1_notif" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1360" y="890" />
+              <mxPoint x="1360" y="905" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_29" value="Log Damaged / Expired Wastage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.6;entryDx=0;entryDy=0" parent="1" source="ent1_emp" target="proc_5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd1_30" value="Save Wastage Quantity &amp; Cost" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="proc_5" target="ds_d10" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="700" y="940" />
+              <mxPoint x="700" y="1040" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_31" value="Deplete Wasted Inventory Stock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.2;exitY=0;exitDx=0;exitDy=0;entryX=0.2;entryY=1;entryDx=0;entryDy=0" parent="1" source="proc_5" target="ds_d4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="796" y="820" />
+              <mxPoint x="796" y="396" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_32" value="Log Wastage Disposal Ledger" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0" parent="1" source="proc_5" target="ds_d5" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="880" y="820" />
+              <mxPoint x="880" y="736" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd1_33" value="ESG Food Waste Reduction Reports" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.1;exitDx=0;exitDy=0;entryX=0;entryY=0.9;entryDx=0;entryDy=0" parent="1" source="proc_5" target="ent1_owner" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1450" y="870" />
+              <mxPoint x="1450" y="410" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="diag_dfd2_p2" name="DFD Level 2 - AI Receipts (2.0)">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1650" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="banner_dfd2_p2" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; text-align:left; padding:4px 10px;&quot;&gt;&lt;div style=&quot;font-size:18px; font-weight:bold; color:#0f172a;&quot;&gt;KitchenSync — Data Flow Diagram (DFD) Level 2: Process 2.0&lt;/div&gt;&lt;div style=&quot;font-size:12px; color:#475569; margin-top:2px;&quot;&gt;AI Receipt Scanning &amp; Inventory Ingestion (Subprocesses 2.1 to 2.5)&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=10;fillColor=#f1f5f9;strokeColor=#cbd5e1;strokeWidth=1.5;html=1;whiteSpace=wrap;align=left;" parent="1" vertex="1">
+          <mxGeometry x="50" y="30" width="1550" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_1" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;2.1&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Upload Purchase Receipt&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Image / PDF Capture&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="350" y="160" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_2" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;2.2&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Extract Data via Gemini Flash&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;OCR Itemization &amp;amp; Pricing&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="160" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_3" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;2.3&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Interactive Review Modal&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Employee Verification &amp;amp; Edits&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="1130" y="160" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_4" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;2.4&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Update Stock Quantities&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Adjust On-Hand Inventory&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="420" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_5" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;2.5&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Log Ledger &amp;amp; Create Batch&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;FIFO Expiry &amp;amp; Audit Trail&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="680" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent2_emp" value="Employee&#10;(Front-Counter / Kitchen)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="60" y="160" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent2_ai" value="Google Gemini 2.5 Flash API&#10;(AI Vision OCR Microservice)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="740" y="10" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="ds2_d3" value="D3 | Receipts &amp; Uploads" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="310" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds2_d4" value="D4 | Ingredients &amp; Stock Levels" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1130" y="442" width="240" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds2_d9" value="D9 | Ingredient Batches (Expiry)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1130" y="682" width="240" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds2_d5" value="D5 | Stock Transactions (Ledger)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="702" width="240" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_1" value="Physical Receipt Photo / PDF" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.4;entryDx=0;entryDy=0" parent="1" source="ent2_emp" target="p2_1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_2" value="Store Raw File &amp; Initial Status" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p2_1" target="ds2_d3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_3" value="Forward Image Binary Payload" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_1" target="p2_2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_4" value="Vision OCR API Request" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0" parent="1" source="p2_2" target="ent2_ai" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_5" value="Parsed Structured JSON Line Items" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0" parent="1" source="ent2_ai" target="p2_2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_6" value="Parsed Ingredient Names, Qty, Unit Cost" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_2" target="p2_3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_7" value="Interactive Modal: Verify &amp; Edit Values" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0" parent="1" source="p2_3" target="ent2_emp" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1250" y="270" />
+              <mxPoint x="204" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_8" value="Confirmed &amp; Verified Inventory Items" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_3" target="p2_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1250" y="360" />
+              <mxPoint x="1050" y="360" />
+              <mxPoint x="1050" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_9" value="Increment On-Hand Quantities" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_4" target="ds2_d4" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_10" value="Forward Verified Inbound Data" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p2_4" target="p2_5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_11" value="Create New FIFO Batch (Lot &amp; Expiry)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_5" target="ds2_d9" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_12" value="Write Positive Stock Delta Ledger Entry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_5" target="ds2_d5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p2_13" value="Update Verification Status to 'VERIFIED'" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p2_3" target="ds2_d3" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1090" y="224" />
+              <mxPoint x="1090" y="328" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="diag_dfd2_p3" name="DFD Level 2 - Orders &amp; Kitchen (3.0)">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1650" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="banner_dfd2_p3" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; text-align:left; padding:4px 10px;&quot;&gt;&lt;div style=&quot;font-size:18px; font-weight:bold; color:#0f172a;&quot;&gt;KitchenSync — Data Flow Diagram (DFD) Level 2: Process 3.0&lt;/div&gt;&lt;div style=&quot;font-size:12px; color:#475569; margin-top:2px;&quot;&gt;Customer Ordering, Kitchen Synchronization &amp; Recipe-Based Automated Deduction&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=10;fillColor=#f1f5f9;strokeColor=#cbd5e1;strokeWidth=1.5;html=1;whiteSpace=wrap;align=left;" parent="1" vertex="1">
+          <mxGeometry x="50" y="30" width="1550" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_1" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;3.1&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Browse Menu &amp;amp; Cart&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Interactive Item Selection&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="350" y="160" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_2" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;3.2&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Confirm Order &amp;amp; Sale&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Cart Checkout &amp;amp; Payment&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="160" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_3" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;3.3&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Real-Time Kitchen Sync&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;KDS Display &amp;amp; Ticket Routing&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="1130" y="160" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_4" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;3.4&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Query Recipe BOM&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Resolve Ingredients per Dish&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="540" y="420" width="250" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_5" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;3.5&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Deduct Stock &amp;amp; FIFO Batch&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Decrement Ingredients &amp;amp; Lots&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="950" y="420" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_6" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;3.6&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Low-Stock Check &amp;amp; Alert&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Safety Threshold Validation&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="680" width="250" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent3_cust" value="Customer" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="60" y="160" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent3_kitch" value="Kitchen Staff&#10;(KDS Operator)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1440" y="160" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent3_notif" value="Notification Service&#10;(Inngest / Resend)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1140" y="680" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ds3_d6" value="D6 | Menu &amp; Recipes (BOM)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="310" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds3_d7" value="D7 | Orders &amp; Order Items" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="740" y="310" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds3_d4" value="D4 | Ingredients &amp; Stock Levels" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1260" y="420" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds3_d9" value="D9 | Ingredient Batches (Expiry)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1260" y="470" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds3_d5" value="D5 | Stock Transactions (Ledger)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="442" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds3_d11" value="D11 | System Alerts &amp; Logs" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="702" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_1" value="Browse Menu / Select Dishes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0" parent="1" source="ent3_cust" target="p3_1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_2" value="Active Menu Catalog &amp; Pricing" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0" parent="1" source="ds3_d6" target="p3_1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_3" value="Checkout Cart &amp; Payment Confirmation" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_1" target="p3_2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_4" value="Create Order Record &amp; Payment Status" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p3_2" target="ds3_d7" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_5" value="Order Confirmation &amp; Live Status URL" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0" parent="1" source="p3_2" target="ent3_cust" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_6" value="Dispatch Confirmed Ticket (WebSocket/SSE)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_2" target="p3_3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_7" value="Display Real-Time Order on KDS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_3" target="ent3_kitch" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_8" value="Update Prep Status (Preparing -&gt; Ready)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0" parent="1" source="ent3_kitch" target="p3_3" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1530" y="270" />
+              <mxPoint x="1322" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_9" value="Order Item List &amp; Quantities" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p3_2" target="p3_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="786" y="260" />
+              <mxPoint x="665" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_10" value="Lookup Ingredient Bill of Materials" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0" parent="1" source="ds3_d6" target="p3_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="534" y="370" />
+              <mxPoint x="590" y="370" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_11" value="Calculated Ingredient Quantities Needed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_4" target="p3_5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_12" value="Auto-Deduct Total Ingredient Stock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_5" target="ds3_d4" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_13" value="Deplete Earliest Batch (FIFO Priority)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_5" target="ds3_d9" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_14" value="Log Negative Deduction in Audit Ledger" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_5" target="ds3_d5" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="850" y="484" />
+              <mxPoint x="850" y="540" />
+              <mxPoint x="580" y="540" />
+              <mxPoint x="580" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_15" value="Post-Deduction Stock Balance" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p3_5" target="p3_6" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_16" value="Save Low-Stock Alert (if stock &lt; threshold)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_6" target="ds3_d11" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p3_17" value="Trigger Urgent Restock Email / Push" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p3_6" target="ent3_notif" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="diag_dfd2_p5" name="DFD Level 2 - Expiry &amp; Waste (5.0)">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1650" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="banner_dfd2_p5" value="&lt;div style=&quot;font-family:Inter,Segoe UI,sans-serif; text-align:left; padding:4px 10px;&quot;&gt;&lt;div style=&quot;font-size:18px; font-weight:bold; color:#0f172a;&quot;&gt;KitchenSync — Data Flow Diagram (DFD) Level 2: Process 5.0&lt;/div&gt;&lt;div style=&quot;font-size:12px; color:#475569; margin-top:2px;&quot;&gt;Food Expiry Monitoring &amp; Waste Management (Green SME &amp; Circular Kitchen Operations)&lt;/div&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=10;fillColor=#f1f5f9;strokeColor=#cbd5e1;strokeWidth=1.5;html=1;whiteSpace=wrap;align=left;" parent="1" vertex="1">
+          <mxGeometry x="50" y="30" width="1550" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_1" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;5.1&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Register Batch Expiry&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Capture Lot &amp;amp; Expiry Date&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="350" y="160" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_2" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;5.2&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Automated Expiry Scan&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Daily Inngest/Cron Inspection&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="160" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_3" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;5.3&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Dispatch Expiry Warnings&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Proactive 3-Day &amp;amp; 7-Day Alerts&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="1140" y="160" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_4" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;5.4&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Log Food Wastage Record&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Quantity, Reason &amp;amp; Spoilage&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="540" y="430" width="250" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_5" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;5.5&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Deduct Stock &amp;amp; Cost Loss&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Calculate Financial Waste Value&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="950" y="430" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_6" value="&lt;div style=&quot;font-family:Inter; padding:4px;&quot;&gt;&lt;b&gt;5.6&lt;/b&gt;&lt;br/&gt;&lt;b&gt;Compile ESG Waste Reports&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:9.5px; color:#475569;&quot;&gt;Gemini Waste Mitigation Advice&lt;/span&gt;&lt;/div&gt;" style="shape=rect;rounded=1;arcSize=18;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;html=1;whiteSpace=wrap;shadow=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="740" y="690" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent5_emp" value="Employee&#10;(Kitchen Staff)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="60" y="290" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent5_notif" value="Notification Service&#10;(Resend Email / Alerts)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1440" y="160" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent5_owner" value="Company Owner / Manager" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1440" y="690" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ent5_ai" value="Google Gemini 2.5 Flash&#10;(Waste Mitigation AI)" style="shape=rect;rounded=0;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=center;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="690" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ds5_d9" value="D9 | Ingredient Batches (Expiry)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="740" y="310" width="240" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds5_d11" value="D11 | System Alerts &amp; Logs" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1140" y="310" width="240" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds5_d10" value="D10 | Waste Records (Green SME)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="350" y="560" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds5_d4" value="D4 | Ingredients &amp; Stock Levels" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1260" y="430" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ds5_d5" value="D5 | Stock Transactions (Ledger)" style="shape=partialRectangle;right=0;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;html=1;whiteSpace=wrap;fontFamily=Inter;fontStyle=1;align=left;spacingLeft=8;fontSize=10;fontColor=#14532d;shadow=1;" parent="1" vertex="1">
+          <mxGeometry x="1260" y="480" width="230" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_1" value="Batch Label &amp; Expiry Date Entry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="ent5_emp" target="p5_1" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="280" y="306" />
+              <mxPoint x="280" y="200" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_2" value="Store Batch Lot Number &amp; Expiry Date" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0" parent="1" source="p5_1" target="ds5_d9" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="465" y="270" />
+              <mxPoint x="788" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_3" value="Fetch Batches Approaching Expiry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0" parent="1" source="ds5_d9" target="p5_2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_4" value="Flagged Near-Expiry Batches (&lt; 3 Days)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_2" target="p5_3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_5" value="Persist Expiry Warning Records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p5_3" target="ds5_d11" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_6" value="Dispatch Warning Email / SMS to Kitchen" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_3" target="ent5_notif" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_7" value="Log Spoiled / Expired / Damaged Goods" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="ent5_emp" target="p5_4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="280" y="346" />
+              <mxPoint x="280" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_8" value="Write Waste Record (Reason, Qty, Date)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0" parent="1" source="p5_4" target="ds5_d10" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="615" y="530" />
+              <mxPoint x="465" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_9" value="Wasted Ingredient ID &amp; Batch Details" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_4" target="p5_5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_10" value="Decrement Current Inventory On-Hand" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_5" target="ds5_d4" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_11" value="Mark Batch Depleted / Disposed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0" parent="1" source="p5_5" target="ds5_d9" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1028" y="380" />
+              <mxPoint x="932" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_12" value="Write Waste Disposal Ledger Entry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_5" target="ds5_d5" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_13" value="Historical Food Waste Quantities &amp; Costs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0" parent="1" source="ds5_d10" target="p5_6" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="465" y="630" />
+              <mxPoint x="794" y="630" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_14" value="Query Smart Menu Specials to Use Stock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_6" target="ent5_ai" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_15" value="AI Waste Mitigation &amp; Chef Suggestions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0" parent="1" source="ent5_ai" target="p5_6" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_dfd2_p5_16" value="Deliver ESG Green SME Waste Report" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;fontSize=9.5;fontColor=#0f172a;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="p5_6" target="ent5_owner" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

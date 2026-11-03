@@ -1,0 +1,3077 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KitchenSync - System Specification Report</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 18mm 16mm 18mm 16mm;
+        @bottom-right {
+          content: counter(page);
+          font-size: 8.5pt;
+          font-family:
+            -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+            Arial, sans-serif;
+          color: #64748b;
+          font-weight: 600;
+        }
+        @bottom-left {
+          content: "KitchenSync — System Specification | Track 2: SME 4.0 & Green Transition";
+          font-size: 8.5pt;
+          font-family:
+            -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+            Arial, sans-serif;
+          color: #64748b;
+        }
+      }
+
+      @page :first {
+        margin-top: 22mm;
+        @bottom-left {
+          content: none;
+        }
+        @bottom-right {
+          content: none;
+        }
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        color: #1e293b;
+        background-color: #ffffff;
+        line-height: 1.5;
+        font-size: 9.5pt;
+        margin: 0;
+        padding: 0;
+      }
+
+      .page-break {
+        page-break-after: always;
+      }
+
+      .avoid-break {
+        page-break-inside: avoid;
+      }
+
+      /* Cover Page Styling */
+      .cover-container {
+        padding: 30px 15px 15px 15px;
+        text-align: center;
+      }
+
+      .univ-header {
+        font-size: 13pt;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+      }
+
+      .faculty-header {
+        font-size: 10pt;
+        color: #475569;
+        font-weight: 600;
+        margin-bottom: 22px;
+      }
+
+      .badge-track {
+        display: inline-block;
+        background-color: #ecfdf5;
+        color: #065f46;
+        border: 1.5px solid #10b981;
+        border-radius: 9999px;
+        padding: 6px 18px;
+        font-size: 9.5pt;
+        font-weight: 700;
+        margin-bottom: 22px;
+        letter-spacing: 0.3px;
+      }
+
+      .doc-title {
+        font-size: 23pt;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.25;
+        margin-bottom: 12px;
+      }
+
+      .doc-subtitle {
+        font-size: 11pt;
+        color: #334155;
+        font-weight: 500;
+        max-width: 620px;
+        margin: 0 auto 28px auto;
+        line-height: 1.45;
+      }
+
+      .meta-card {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 18px 24px;
+        max-width: 580px;
+        margin: 0 auto 25px auto;
+        text-align: left;
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: 140px 1fr;
+        row-gap: 8px;
+        font-size: 9pt;
+      }
+
+      .meta-label {
+        font-weight: 700;
+        color: #475569;
+      }
+
+      .meta-val {
+        color: #0f172a;
+      }
+
+      .team-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 14px;
+        font-size: 8.8pt;
+      }
+
+      .team-table th {
+        background-color: #e2e8f0;
+        color: #1e293b;
+        padding: 6px 10px;
+        text-align: left;
+        font-weight: 700;
+      }
+
+      .team-table td {
+        border-bottom: 1px solid #cbd5e1;
+        padding: 5px 10px;
+      }
+
+      /* Table of Contents */
+      .toc-card {
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 16px 20px;
+        margin: 20px 0;
+      }
+
+      .toc-title {
+        font-weight: 800;
+        font-size: 11.5pt;
+        color: #0f172a;
+        margin-bottom: 10px;
+        border-bottom: 1.5px solid #cbd5e1;
+        padding-bottom: 4px;
+      }
+
+      .toc-entry {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+        font-size: 9.2pt;
+      }
+
+      .toc-link {
+        font-weight: 600;
+        color: #1e40af;
+        text-decoration: none;
+      }
+
+      .toc-dots {
+        flex-grow: 1;
+        border-bottom: 1px dotted #94a3b8;
+        margin: 0 8px 3px 8px;
+      }
+
+      /* Headings */
+      h1 {
+        font-size: 15pt;
+        font-weight: 800;
+        color: #0f172a;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 5px;
+        margin-top: 24px;
+        margin-bottom: 14px;
+        page-break-after: avoid;
+      }
+
+      h2 {
+        font-size: 12pt;
+        font-weight: 700;
+        color: #1e3a8a;
+        margin-top: 18px;
+        margin-bottom: 8px;
+        page-break-after: avoid;
+      }
+
+      h3 {
+        font-size: 10.5pt;
+        font-weight: 700;
+        color: #0f172a;
+        margin-top: 14px;
+        margin-bottom: 6px;
+        page-break-after: avoid;
+      }
+
+      p {
+        margin-top: 0;
+        margin-bottom: 8px;
+        text-align: justify;
+      }
+
+      /* Callout boxes */
+      .callout {
+        background-color: #f1f5f9;
+        border-left: 4px solid #3b82f6;
+        padding: 9px 13px;
+        margin: 10px 0;
+        border-radius: 0 5px 5px 0;
+        font-size: 9pt;
+      }
+
+      .callout-green {
+        background-color: #f0fdf4;
+        border-left: 4px solid #16a34a;
+      }
+
+      .callout-amber {
+        background-color: #fffbeb;
+        border-left: 4px solid #f59e0b;
+      }
+
+      /* Formula box */
+      .formula-box {
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-left: 4px solid #0f766e;
+        border-radius: 4px;
+        padding: 6px 12px;
+        margin: 6px 0;
+        font-size: 8.8pt;
+        color: #0f172a;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+
+      /* Rule block */
+      .rule-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-left: 4px solid #2563eb;
+        border-radius: 4px;
+        padding: 9px 12px;
+        margin-bottom: 10px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        page-break-inside: avoid;
+      }
+
+      .rule-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 3px;
+      }
+
+      .rule-id {
+        font-weight: 800;
+        color: #1e40af;
+        font-size: 9.5pt;
+      }
+
+      .rule-name {
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 9.5pt;
+        margin-left: 6px;
+      }
+
+      .rule-tag {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+        font-size: 7.5pt;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 3px;
+        border: 1px solid #bfdbfe;
+      }
+
+      .rule-desc {
+        font-size: 8.8pt;
+        color: #334155;
+        margin-bottom: 4px;
+      }
+
+      .rule-constraint {
+        font-size: 8.2pt;
+        color: #64748b;
+        background-color: #f8fafc;
+        padding: 3px 6px;
+        border-radius: 3px;
+        font-family:
+          "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier,
+          monospace;
+      }
+
+      /* Table styling */
+      .table-wrapper {
+        margin-bottom: 18px;
+        page-break-inside: avoid;
+      }
+
+      .table-title-box {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background-color: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        border-bottom: none;
+        padding: 6px 9px;
+      }
+
+      .table-name {
+        font-weight: 800;
+        font-size: 9.5pt;
+        color: #0f172a;
+        font-family: monospace;
+      }
+
+      .table-domain {
+        font-size: 7.5pt;
+        font-weight: 700;
+        color: #475569;
+        text-transform: uppercase;
+      }
+
+      .schema-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 8.2pt;
+      }
+
+      .schema-table th {
+        background-color: #1e293b;
+        color: #ffffff;
+        padding: 5px 7px;
+        text-align: left;
+        font-weight: 700;
+        font-size: 8pt;
+        letter-spacing: 0.2px;
+      }
+
+      .schema-table td {
+        border: 1px solid #cbd5e1;
+        padding: 4px 7px;
+        vertical-align: middle;
+      }
+
+      .schema-table tr {
+        page-break-inside: avoid;
+      }
+
+      .schema-table tr:nth-child(even) {
+        background-color: #f8fafc;
+      }
+
+      /* Badges */
+      .badge {
+        display: inline-block;
+        padding: 1px 4px;
+        border-radius: 2px;
+        font-size: 7pt;
+        font-weight: 700;
+        text-align: center;
+        text-transform: uppercase;
+      }
+
+      .badge-pk {
+        background-color: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #f87171;
+      }
+
+      .badge-fk {
+        background-color: #dbeafe;
+        color: #1e40af;
+        border: 1px solid #60a5fa;
+      }
+
+      .badge-nn {
+        background-color: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+      }
+
+      .datatype {
+        font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+        font-size: 7.8pt;
+        color: #475569;
+      }
+
+      /* Decomposition Diagrams / Visual Box Trees */
+      .decomp-tree {
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 12px;
+        margin: 12px 0;
+      }
+
+      .decomp-module {
+        margin-bottom: 10px;
+        page-break-inside: avoid;
+      }
+
+      .decomp-mod-header {
+        background-color: #e2e8f0;
+        border-left: 4px solid #2563eb;
+        padding: 4px 8px;
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 9pt;
+      }
+
+      .decomp-items {
+        padding-left: 16px;
+        margin-top: 3px;
+        font-size: 8.5pt;
+        color: #334155;
+      }
+
+      .decomp-item {
+        margin-bottom: 2px;
+      }
+
+      /* Layer Box */
+      .layer-card {
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        margin-bottom: 8px;
+        overflow: hidden;
+        page-break-inside: avoid;
+      }
+
+      .layer-head {
+        padding: 5px 10px;
+        font-weight: 700;
+        font-size: 9pt;
+        color: #ffffff;
+      }
+
+      .layer-body {
+        padding: 6px 10px;
+        background-color: #f8fafc;
+        font-size: 8.5pt;
+      }
+
+      .layer-1 {
+        background-color: #1e3a8a;
+      }
+      .layer-2 {
+        background-color: #0f766e;
+      }
+      .layer-3 {
+        background-color: #9333ea;
+      }
+      .layer-4 {
+        background-color: #d97706;
+      }
+      .layer-5 {
+        background-color: #334155;
+      }
+
+      /* Bridge Cards */
+      .bridge-card {
+        background-color: #f8fafc;
+        border: 1.5px solid #2563eb;
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 14px;
+        page-break-inside: avoid;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ================= COVER PAGE ================= -->
+    <div class="cover-container">
+      <div class="univ-header">Universiti Teknikal Malaysia Melaka (UTeM)</div>
+      <div class="faculty-header">
+        Faculty of Information and Communication Technology (FTMK)
+      </div>
+
+      <div class="badge-track">
+        Track 2: SME 4.0 & Green Transition — Resilient SMEs for a Future-Ready
+        Economy
+      </div>
+
+      <div class="doc-title">
+        KitchenSync: Integrated F&B Ordering & Stock Planning
+      </div>
+      <div class="doc-subtitle">
+        System Architecture & Engineering Specification Report: Comprehensive
+        Business Rules, Physical Database Schema, Associative Bridge Tables, and
+        Multi-Tier System Decomposition
+      </div>
+
+      <div class="meta-card">
+        <div class="meta-grid">
+          <div class="meta-label">Course Code:</div>
+          <div class="meta-val">BITU 3923 — Workshop 2 (Bengkel 2)</div>
+
+          <div class="meta-label">Project Group:</div>
+          <div class="meta-val">Group K21</div>
+
+          <div class="meta-label">Deliverable Scope:</div>
+          <div class="meta-val">
+            Business Rules, Database Tables, Bridge Tables & System
+            Decomposition
+          </div>
+
+          <div class="meta-label">Target Architecture:</div>
+          <div class="meta-val">
+            Multi-Tenant SaaS (Next.js, FastAPI, PostgreSQL Supabase, Gemini
+            Flash)
+          </div>
+        </div>
+
+        <table class="team-table">
+          <thead>
+            <tr>
+              <th>Student Name</th>
+              <th>Matric No.</th>
+              <th>Project Role / Responsibility</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hurin Bisyri Binti Nazri</td>
+              <td>B032520026</td>
+              <td>Project Lead & AI Inventory Analytics (Module 4)</td>
+            </tr>
+            <tr>
+              <td>Farisya Nur’Ain Binti Ahmad Fais</td>
+              <td>B032510838</td>
+              <td>Ordering System & Kitchen Display KDS (Module 3)</td>
+            </tr>
+            <tr>
+              <td>Muhammad Zakwan Bin Norman</td>
+              <td>B032410630</td>
+              <td>AI Receipt OCR & Inventory Automation (Module 2)</td>
+            </tr>
+            <tr>
+              <td>Muhammad Hasif Syamil Bin Mohamed Ali</td>
+              <td>B032510620</td>
+              <td>Food Expiry & Green SME Waste Tracking (Module 5)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- ================= EXECUTIVE SUMMARY & TRACK 2 ================= -->
+    <h1>Executive Overview & Track 2 Alignment</h1>
+
+    <p>
+      Small and Medium Enterprises (SMEs) in the Food and Beverage (F&B)
+      industry operate within exceptionally tight operating margins,
+      characterized by high labor intensity, rapid inventory turnover, and
+      perishable raw ingredients. Based on the problem statements identified in
+      the project proposal (PS1: Unsynchronized customer-to-kitchen ordering
+      workflow, PS2: Lack of systematic stock planning aligned with menu and
+      seasonal demand, and PS3: Inadequate control over expiring stock and waste
+      tracking), <strong>KitchenSync</strong> is engineered as a cloud-native,
+      multi-tenant Software-as-a-Service (SaaS) platform tailored to modernize
+      SME food operations.
+    </p>
+
+    <p>
+      KitchenSync directly addresses the core challenge of
+      <strong>Track 2: SME 4.0 & Green Transition</strong> (<em
+        >"How can technology help SMEs improve productivity, reduce costs and
+        meet the demands of digitalisation and sustainability?"</em
+      >) through the following pillars:
+    </p>
+
+    <div class="callout callout-green">
+      <strong
+        >Strategic Alignment with Track 2: SME 4.0 & Green Transition:</strong
+      >
+      <ul style="margin: 4px 0 0 16px; padding: 0">
+        <li>
+          <strong>Automation & Digitalization:</strong> End-to-end synchronized
+          order dispatch directly from customer mobile browsers and counter
+          tablets to Kitchen Display Systems (KDS) with zero paper tickets.
+        </li>
+        <li>
+          <strong>e-Invoicing & Digital Inflows:</strong> AI-assisted vision
+          document extraction (Google Gemini 2.5 Flash Vision OCR) converting
+          paper supplier receipts and invoices into structured inventory lots.
+        </li>
+        <li>
+          <strong>AI for Operations & Cost Reduction:</strong> Machine-learning
+          time-series forecasting (Prophet / Scikit-learn) optimizing safety
+          stock levels and generating automated restocking recommendations.
+        </li>
+        <li>
+          <strong>ESG & Resource Efficiency:</strong> First-In, First-Out (FIFO)
+          lot tracking, proactive expiry notifications (7-day and 3-day alerts),
+          and food wastage loss recording to minimize disposal and report
+          sustainability KPIs.
+        </li>
+      </ul>
+    </div>
+
+    <div class="toc-card avoid-break">
+      <div class="toc-title">Document Structure & Table of Contents</div>
+      <div class="toc-entry">
+        <span class="toc-link">Section 1: Comprehensive Business Rules</span>
+        <span class="toc-dots"></span>
+        <span style="color: #64748b; font-size: 8.5pt"
+          >IAM, Recipes, Orders, Inventory, OCR, Expiry, Waste,
+          Forecasting</span
+        >
+      </div>
+      <div class="toc-entry">
+        <span class="toc-link"
+          >Section 2: Database Schema & Actual Tables Created</span
+        >
+        <span class="toc-dots"></span>
+        <span style="color: #64748b; font-size: 8.5pt"
+          >Full 15-Table Data Dictionary (3NF Normalized PostgreSQL)</span
+        >
+      </div>
+      <div class="toc-entry">
+        <span class="toc-link"
+          >Section 3: In-Depth Analysis of Bridge Tables</span
+        >
+        <span class="toc-dots"></span>
+        <span style="color: #64748b; font-size: 8.5pt"
+          >Associative Entities: RECIPES, ORDER_ITEMS, and RECEIPT_ITEMS</span
+        >
+      </div>
+      <div class="toc-entry">
+        <span class="toc-link">Section 4: Overall System Decomposition</span>
+        <span class="toc-dots"></span>
+        <span style="color: #64748b; font-size: 8.5pt"
+          >Functional Hierarchy, 5-Tier Architecture & Processing
+          Lifecycle</span
+        >
+      </div>
+    </div>
+
+    <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0" />
+
+    <!-- ================= SECTION 1: BUSINESS RULES ================= -->
+    <h1>Section 1: Comprehensive Business Rules</h1>
+
+    <p>
+      Business rules represent the formal policies, operational constraints, and
+      algorithmic logic that govern how KitchenSync maintains data integrity,
+      enforces multi-tenant security boundaries, and automates restaurant
+      operations.
+    </p>
+
+    <h2>1.1 Multi-Tenancy & Access Security (IAM)</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-101</span>
+          <span class="rule-name"
+            >Strict Multi-Tenant Logical Data Isolation</span
+          >
+        </div>
+        <span class="rule-tag">Security & Architecture</span>
+      </div>
+      <div class="rule-desc">
+        Every operational entity within the database (except global platform
+        administrators) must belong to exactly one registered company via a
+        mandatory <code>company_id</code> foreign key. No query, update, or
+        aggregation may span across different tenants. Cross-tenant reads or
+        writes are strictly forbidden at the application middleware and database
+        Row-Level Security (RLS) layers.
+      </div>
+      <div class="rule-constraint">
+        Enforcement:
+        <code>WHERE company_id = :current_tenant_id</code> mandatory on all CRUD
+        operations; Prisma middleware injection.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-102</span>
+          <span class="rule-name"
+            >Role-Based Access Control (RBAC) Hierarchy</span
+          >
+        </div>
+        <span class="rule-tag">IAM Policy</span>
+      </div>
+      <div class="rule-desc">
+        The system recognizes four non-overlapping user roles with distinct
+        privileges:
+        <ul style="margin: 3px 0 0 16px; padding: 0">
+          <li>
+            <strong>PLATFORM_ADMIN:</strong> Platform-wide monitoring, tenant
+            onboarding, subscription management. No access to private recipe
+            secrets.
+          </li>
+          <li>
+            <strong>OWNER:</strong> Full authority over company profile,
+            employee account creation, recipe formulations, financial pricing,
+            and inventory approvals.
+          </li>
+          <li>
+            <strong>EMPLOYEE:</strong> Front-counter order capture, kitchen
+            ticket preparation updates, receipt document uploading, and food
+            waste recording.
+          </li>
+          <li>
+            <strong>CUSTOMER:</strong> Self-service digital menu browsing,
+            shopping cart ordering, digital payment confirmation, and live order
+            status tracking.
+          </li>
+        </ul>
+      </div>
+      <div class="rule-constraint">
+        Enforcement: JWT Claims inspection and Next.js Route Guard middleware
+        checking <code>user.role in permittedRoles</code>.
+      </div>
+    </div>
+
+    <h2>1.2 Menu Catalog, Recipes & Bill of Materials (BOM)</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-201</span>
+          <span class="rule-name"
+            >Mandatory Recipe Formulation for Active Menu Items</span
+          >
+        </div>
+        <span class="rule-tag">Menu & Recipe Logic</span>
+      </div>
+      <div class="rule-desc">
+        For a menu item to be published with <code>is_available = true</code> on
+        the customer-facing ordering portal, it must possess at least one active
+        component record in the <code>RECIPES</code> bridge table linking it to
+        a valid master ingredient with a strictly positive required quantity.
+        Menu items without a recipe definition cannot be ordered online to
+        prevent untracked inventory depletion.
+      </div>
+      <div class="rule-constraint">
+        Enforcement:
+        <code
+          >COUNT(recipes.recipe_id) >= 1 WHERE item_id = :item_id AND
+          quantity_required > 0</code
+        >.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-202</span>
+          <span class="rule-name"
+            >Unit of Measure (UOM) Standardization & Conversion</span
+          >
+        </div>
+        <span class="rule-tag">Inventory Consistency</span>
+      </div>
+      <div class="rule-desc">
+        Each ingredient in the master catalog is assigned a primary base Unit of
+        Measure (UOM) belonging to standardized categories: Mass (g, kg), Volume
+        (ml, l), or Count (pcs, unit). Recipe required quantities must either
+        match the base ingredient UOM directly or be automatically converted to
+        the base UOM upon stock deduction using standard conversion factors
+        (e.g., 1000g = 1kg).
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Conversion matrix lookup prior to executing inventory
+        balance deductions.
+      </div>
+    </div>
+
+    <h2>1.3 Customer Ordering & Real-Time Kitchen Synchronization</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-301</span>
+          <span class="rule-name">Order State Machine Progression</span>
+        </div>
+        <span class="rule-tag">Order Operations</span>
+      </div>
+      <div class="rule-desc">
+        Customer orders must transition strictly through deterministic states:
+        <code>PENDING</code> (awaiting counter or digital payment confirmation)
+        &rarr; <code>PREPARING</code> (order routed to kitchen and active on
+        KDS) &rarr; <code>READY</code> (kitchen staff marked dish completed)
+        &rarr; <code>COMPLETED</code> (order picked up or served). An order may
+        only transition to <code>CANCELLED</code> while in the
+        <code>PENDING</code> state prior to kitchen preparation.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: State transition matrix validation in API controller;
+        terminal states (<code>COMPLETED</code>, <code>CANCELLED</code>) are
+        immutable.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-302</span>
+          <span class="rule-name">Real-Time Kitchen Display Dispatch</span>
+        </div>
+        <span class="rule-tag">KDS Synchronization</span>
+      </div>
+      <div class="rule-desc">
+        Upon transition of an order to <code>PREPARING</code> (or upon verified
+        counter payment for walk-in orders), the system must broadcast an
+        asynchronous Server-Sent Events (SSE) or WebSocket payload within 500ms
+        to the respective company's active Kitchen Display System (KDS) clients,
+        eliminating manual paper ticket printing.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Event trigger on
+        <code>orders.order_status = 'PREPARING'</code> emitting kitchen ticket
+        payload.
+      </div>
+    </div>
+
+    <h2>1.4 Automated Recipe-Based Inventory Deduction</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-401</span>
+          <span class="rule-name"
+            >Atomic Order-to-Inventory Recipe Deduction</span
+          >
+        </div>
+        <span class="rule-tag">Inventory Automation</span>
+      </div>
+      <div class="rule-desc">
+        When an order is confirmed, the system must atomically execute inventory
+        deduction across all ordered dishes within a single database
+        transaction. For each order item, the system calculates the ingredient
+        deduction:
+        <div class="formula-box">
+          <strong>Total Ingredient Deduction (&Delta;Q):</strong> &Delta;Q<sub
+            >ingredient</sub
+          >
+          = &sum; (Quantity Ordered &times; Recipe Required Portion)
+        </div>
+        The master <code>INGREDIENTS.current_stock</code> is decremented, and an
+        audit trail entry is inserted into <code>STOCK_TRANSACTIONS</code> with
+        <code>change_type = 'ORDER_DEDUCT'</code>.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: PostgreSQL ACID Transaction block; any database failure
+        rolls back the entire deduction and order confirmation.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-402</span>
+          <span class="rule-name"
+            >First-In, First-Out (FIFO) Lot Batch Depletion</span
+          >
+        </div>
+        <span class="rule-tag">Green SME & Quality</span>
+      </div>
+      <div class="rule-desc">
+        When ingredient inventory is deducted from an order, the system must
+        deplete available quantities from active batches
+        (<code>INGREDIENT_BATCHES</code>) ordered by
+        <code>expiry_date ASC, received_date ASC</code> (FIFO). The oldest batch
+        must be completely exhausted (<code>remaining_quantity = 0</code> and
+        status updated to <code>DEPLETED</code>) before decrementing the
+        subsequent batch.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Cursor-based allocation algorithm iterating active batches
+        sorted by earliest expiry date.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-403</span>
+          <span class="rule-name">Low-Stock Alert Triggering</span>
+        </div>
+        <span class="rule-tag">Inventory Monitoring</span>
+      </div>
+      <div class="rule-desc">
+        Following any inventory decrement event, if an ingredient's resulting
+        <code>current_stock</code> falls below its predefined
+        <code>reorder_threshold</code>, an automated alert record must be
+        inserted into <code>SYSTEM_ALERTS</code> with
+        <code>alert_type = 'LOW_STOCK'</code>, and an urgent restock
+        notification event must be dispatched to the business owner via
+        email/push.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Post-transaction hook evaluating
+        <code>IF current_stock <= reorder_threshold THEN trigger_alert()</code>.
+      </div>
+    </div>
+
+    <h2>1.5 AI Procurement Receipt Ingestion & OCR Processing</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-501</span>
+          <span class="rule-name">Human-in-the-Loop OCR Verification</span>
+        </div>
+        <span class="rule-tag">AI Transparency & Accuracy</span>
+      </div>
+      <div class="rule-desc">
+        Extracted data generated by the Google Gemini 2.5 Flash Vision OCR
+        service (supplier, invoice date, line items, quantities, and prices)
+        cannot directly alter active inventory upon raw receipt parsing. The
+        receipt remains in <code>PENDING</code> verification status until an
+        authorized employee reviews, edits any OCR discrepancies in an
+        interactive modal, and clicks "Verify & Submit". Only verified receipt
+        items trigger stock additions.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Stock balance update API accepts only payloads signed with
+        <code>verification_status = 'VERIFIED'</code>.
+      </div>
+    </div>
+
+    <h2>1.6 Food Expiry & Waste Management (Green SME Track)</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-601</span>
+          <span class="rule-name">Proactive Tiered Expiry Warning System</span>
+        </div>
+        <span class="rule-tag">Green SME Sustainability</span>
+      </div>
+      <div class="rule-desc">
+        An automated background cron worker (running daily at 00:00 UTC) scans
+        all active ingredient batches. Batches with
+        <code>expiry_date - current_date <= 7 days</code> are flagged as
+        <code>NEAR_EXPIRY</code>. A Tier 1 warning is dispatched 7 days prior, a
+        Tier 2 critical alert is dispatched 3 days prior, and a Tier 3 alert is
+        raised on the day of expiry. The system prompts chefs with promotional
+        menu suggestions to utilize near-expiry items.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Scheduled Inngest / Node-cron job querying
+        <code
+          >WHERE status = 'ACTIVE' AND expiry_date <= CURRENT_DATE + INTERVAL '7
+          days'</code
+        >.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-602</span>
+          <span class="rule-name">Mandatory Waste Loss Cost Recording</span>
+        </div>
+        <span class="rule-tag">Financial & ESG Accountability</span>
+      </div>
+      <div class="rule-desc">
+        Whenever an ingredient is disposed of without being sold in a customer
+        order (due to expiration, spoilage, handling damage, or prep errors),
+        staff must record the disposal in <code>WASTE_RECORDS</code>. The system
+        automatically computes financial loss:
+        <div class="formula-box">
+          <strong>Estimated Financial Loss Cost:</strong> Loss = Quantity Wasted
+          &times; Average Cost Per Unit
+        </div>
+        The stock is written off the active ledger, and the metrics populate the
+        ESG Sustainability Dashboard.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Server-side cost computation deriving unit cost from the
+        depleted batch or master ingredient cost.
+      </div>
+    </div>
+
+    <h2>1.7 AI Inventory Analytics & Restocking</h2>
+
+    <div class="rule-card">
+      <div class="rule-header">
+        <div>
+          <span class="rule-id">BR-701</span>
+          <span class="rule-name"
+            >Predictive Demand Safety Stock Recommendations</span
+          >
+        </div>
+        <span class="rule-tag">AI Microservice</span>
+      </div>
+      <div class="rule-desc">
+        The Python FastAPI microservice executes time-series demand models
+        (Prophet / Scikit-learn) over historical sales and consumption patterns.
+        Recommended reorder quantities are computed using the dynamic safety
+        stock equation:
+        <div class="formula-box">
+          <strong>Suggested Reorder Quantity:</strong> Q<sub>reorder</sub> =
+          (Forecasted Demand + Safety Stock Target) &minus; Current Stock
+          Balance
+        </div>
+        Recommendations are presented with an AI confidence score and require
+        owner approval before initiating purchase orders.
+      </div>
+      <div class="rule-constraint">
+        Enforcement: Recommendations generated with status <code>PENDING</code>;
+        owner approval required to transition to <code>APPROVED</code>.
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- ================= SECTION 2: ACTUAL TABLES CREATED ================= -->
+    <h1>Section 2: Database Schema & Actual Tables Created</h1>
+
+    <p>
+      The KitchenSync relational database is implemented in
+      <strong>PostgreSQL</strong> (hosted via Supabase) and managed using
+      <strong>Prisma ORM</strong>. The relational schema is structured in
+      <strong>Third Normal Form (3NF)</strong>, strictly enforcing referential
+      integrity, foreign key cascading constraints, and audit logging.
+    </p>
+
+    <!-- Table 1: COMPANIES -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">1. COMPANIES</span>
+        <span class="table-domain">Domain: Multi-Tenancy & Platform IAM</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique tenant identifier across the SaaS platform.</td>
+          </tr>
+          <tr>
+            <td><code>business_name</code></td>
+            <td class="datatype">VARCHAR(150)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Registered trading or restaurant business name.</td>
+          </tr>
+          <tr>
+            <td><code>reg_number</code></td>
+            <td class="datatype">VARCHAR(50)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Official company registration number (SSM in Malaysia).</td>
+          </tr>
+          <tr>
+            <td><code>contact_email</code></td>
+            <td class="datatype">VARCHAR(100)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Primary corporate contact and billing email.</td>
+          </tr>
+          <tr>
+            <td><code>contact_phone</code></td>
+            <td class="datatype">VARCHAR(25)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Primary business telephone or mobile number.</td>
+          </tr>
+          <tr>
+            <td><code>subscription_tier</code></td>
+            <td class="datatype">VARCHAR(30)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'STANDARD_SME'</td>
+            <td>
+              Tier for feature access (e.g., TRIAL, STANDARD_SME, ENTERPRISE).
+            </td>
+          </tr>
+          <tr>
+            <td><code>address</code></td>
+            <td class="datatype">TEXT</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Physical address of the restaurant or commercial kitchen.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Tenant account creation timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 2: USERS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">2. USERS</span>
+        <span class="table-domain">Domain: Multi-Tenancy & Platform IAM</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>user_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique user identifier across all authentication flows.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>
+              References <code>COMPANIES.company_id</code>. Null for Platform
+              Admins.
+            </td>
+          </tr>
+          <tr>
+            <td><code>full_name</code></td>
+            <td class="datatype">VARCHAR(120)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>User's legal or display name.</td>
+          </tr>
+          <tr>
+            <td><code>email</code></td>
+            <td class="datatype">VARCHAR(120)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Unique login credential email (Unique constraint).</td>
+          </tr>
+          <tr>
+            <td><code>password_hash</code></td>
+            <td class="datatype">VARCHAR(255)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Securely salted bcrypt or Argon2 cryptographic hash.</td>
+          </tr>
+          <tr>
+            <td><code>role</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'CUSTOMER'</td>
+            <td>One of: PLATFORM_ADMIN, OWNER, EMPLOYEE, CUSTOMER.</td>
+          </tr>
+          <tr>
+            <td><code>phone</code></td>
+            <td class="datatype">VARCHAR(20)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Contact telephone number for SMS notifications.</td>
+          </tr>
+          <tr>
+            <td><code>is_active</code></td>
+            <td class="datatype">BOOLEAN</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>TRUE</td>
+            <td>Flag to deactivate employees or suspended accounts.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Timestamp of user registration.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 3: MENU_CATEGORIES -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">3. MENU_CATEGORIES</span>
+        <span class="table-domain">Domain: Menu & Catalog</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>category_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique category identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>COMPANIES.company_id</code> (Tenant isolation).
+            </td>
+          </tr>
+          <tr>
+            <td><code>category_name</code></td>
+            <td class="datatype">VARCHAR(80)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Name of category (e.g. Mains, Appetizers, Beverages, Desserts).
+            </td>
+          </tr>
+          <tr>
+            <td><code>display_order</code></td>
+            <td class="datatype">INTEGER</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>0</td>
+            <td>
+              Sequential sorting order for menu rendering on customer app.
+            </td>
+          </tr>
+          <tr>
+            <td><code>is_active</code></td>
+            <td class="datatype">BOOLEAN</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>TRUE</td>
+            <td>Allows seasonal categories to be hidden without deletion.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Category creation timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 4: MENU_ITEMS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">4. MENU_ITEMS</span>
+        <span class="table-domain">Domain: Menu & Catalog</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>item_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique dish/beverage menu item identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>category_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>MENU_CATEGORIES.category_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>name</code></td>
+            <td class="datatype">VARCHAR(120)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Dish title (e.g., "Gourmet Chicken Burger", "Iced Matcha Latte").
+            </td>
+          </tr>
+          <tr>
+            <td><code>description</code></td>
+            <td class="datatype">TEXT</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Detailed dish description and allergen highlights.</td>
+          </tr>
+          <tr>
+            <td><code>selling_price</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Current retail selling price charged to customers (> 0).</td>
+          </tr>
+          <tr>
+            <td><code>image_url</code></td>
+            <td class="datatype">VARCHAR(255)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Cloud storage URL for dish presentation photo.</td>
+          </tr>
+          <tr>
+            <td><code>is_available</code></td>
+            <td class="datatype">BOOLEAN</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>TRUE</td>
+            <td>
+              Online ordering toggle (deactivated if ingredients are 86'd).
+            </td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Item registration timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 5: RECIPES (Bridge) -->
+    <div class="table-wrapper">
+      <div
+        class="table-title-box"
+        style="background-color: #fef2f2; border-color: #f87171"
+      >
+        <span class="table-name" style="color: #991b1b"
+          >5. RECIPES (Bridge / Bill of Materials)</span
+        >
+        <span class="table-domain" style="color: #991b1b"
+          >BRIDGE TABLE: MENU_ITEMS &harr; INGREDIENTS</span
+        >
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>recipe_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Surrogate primary key for the recipe formulation link.</td>
+          </tr>
+          <tr>
+            <td><code>item_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>MENU_ITEMS.item_id</code>. Cascade on delete.
+            </td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>INGREDIENTS.ingredient_id</code>. Restrict on
+              delete.
+            </td>
+          </tr>
+          <tr>
+            <td><code>quantity_required</code></td>
+            <td class="datatype">DECIMAL(10,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Exact portion of ingredient deducted per 1 unit of dish sold.
+            </td>
+          </tr>
+          <tr>
+            <td><code>unit_of_measure</code></td>
+            <td class="datatype">VARCHAR(20)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Unit (e.g. 'g', 'ml', 'pcs') matching or converting to base
+              ingredient.
+            </td>
+          </tr>
+          <tr>
+            <td><code>updated_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Timestamp of recipe formula adjustment.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 6: INGREDIENTS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">6. INGREDIENTS</span>
+        <span class="table-domain">Domain: Master Inventory</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique master ingredient identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>name</code></td>
+            <td class="datatype">VARCHAR(100)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Standardized ingredient name (e.g., "Chicken Breast Fillet",
+              "Milk").
+            </td>
+          </tr>
+          <tr>
+            <td><code>category</code></td>
+            <td class="datatype">VARCHAR(50)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>
+              Category classification (e.g., Poultry, Dairy, Produce, Dry
+              Goods).
+            </td>
+          </tr>
+          <tr>
+            <td><code>unit_of_measure</code></td>
+            <td class="datatype">VARCHAR(20)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Standard base inventory unit of measure (e.g., 'kg', 'l', 'pcs').
+            </td>
+          </tr>
+          <tr>
+            <td><code>current_stock</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>0.000</td>
+            <td>Aggregated total stock on hand across all active batches.</td>
+          </tr>
+          <tr>
+            <td><code>min_safety_stock</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>0.000</td>
+            <td>
+              Absolute minimum buffer required to prevent stockout shocks.
+            </td>
+          </tr>
+          <tr>
+            <td><code>reorder_threshold</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>0.000</td>
+            <td>Stock level triggering automated low-stock warnings.</td>
+          </tr>
+          <tr>
+            <td><code>avg_cost_per_unit</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>0.00</td>
+            <td>Weighted moving average procurement cost per unit.</td>
+          </tr>
+          <tr>
+            <td><code>updated_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Timestamp of latest stock balance or cost adjustment.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 7: ORDERS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">7. ORDERS</span>
+        <span class="table-domain">Domain: Customer Orders & Sales</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>order_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique order transaction identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>customer_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>
+              References <code>USERS.user_id</code>. Null for walk-in counter
+              guests.
+            </td>
+          </tr>
+          <tr>
+            <td><code>order_number</code></td>
+            <td class="datatype">VARCHAR(30)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Human-readable daily ticket number (e.g. #ORD-20261022-042).
+            </td>
+          </tr>
+          <tr>
+            <td><code>order_type</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'DINE_IN'</td>
+            <td>DINE_IN, TAKEAWAY, ONLINE_DELIVERY.</td>
+          </tr>
+          <tr>
+            <td><code>table_number</code></td>
+            <td class="datatype">VARCHAR(10)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Restaurant table number for dine-in service routing.</td>
+          </tr>
+          <tr>
+            <td><code>order_status</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'PENDING'</td>
+            <td>PENDING, PREPARING, READY, COMPLETED, CANCELLED.</td>
+          </tr>
+          <tr>
+            <td><code>total_amount</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>0.00</td>
+            <td>Total monetary invoice value of the order.</td>
+          </tr>
+          <tr>
+            <td><code>payment_status</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'UNPAID'</td>
+            <td>UNPAID, PAID, REFUNDED.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Timestamp of order submission.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 8: ORDER_ITEMS (Bridge) -->
+    <div class="table-wrapper">
+      <div
+        class="table-title-box"
+        style="background-color: #fef2f2; border-color: #f87171"
+      >
+        <span class="table-name" style="color: #991b1b"
+          >8. ORDER_ITEMS (Bridge / Order Line Items)</span
+        >
+        <span class="table-domain" style="color: #991b1b"
+          >BRIDGE TABLE: ORDERS &harr; MENU_ITEMS</span
+        >
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>order_item_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Surrogate primary key for the order line item.</td>
+          </tr>
+          <tr>
+            <td><code>order_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>ORDERS.order_id</code>. Cascade on delete.</td>
+          </tr>
+          <tr>
+            <td><code>item_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>MENU_ITEMS.item_id</code>. Restrict on delete.
+            </td>
+          </tr>
+          <tr>
+            <td><code>quantity</code></td>
+            <td class="datatype">INTEGER</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>1</td>
+            <td>Number of portions ordered (> 0).</td>
+          </tr>
+          <tr>
+            <td><code>unit_price</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Historical selling price locked at point of transaction.</td>
+          </tr>
+          <tr>
+            <td><code>subtotal</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Line item total (quantity &times; unit_price).</td>
+          </tr>
+          <tr>
+            <td><code>special_notes</code></td>
+            <td class="datatype">TEXT</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Customer modifications (e.g., "No onions", "Extra spicy").</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 9: RECEIPT_UPLOADS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">9. RECEIPT_UPLOADS</span>
+        <span class="table-domain">Domain: Procurement & AI OCR</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>receipt_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique receipt upload identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>uploaded_by</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>USERS.user_id</code> (Employee who captured
+              receipt).
+            </td>
+          </tr>
+          <tr>
+            <td><code>image_file_path</code></td>
+            <td class="datatype">VARCHAR(255)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Supabase Storage bucket URI / cloud file location.</td>
+          </tr>
+          <tr>
+            <td><code>supplier_name</code></td>
+            <td class="datatype">VARCHAR(120)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Extracted vendor/wholesaler commercial name.</td>
+          </tr>
+          <tr>
+            <td><code>purchase_date</code></td>
+            <td class="datatype">DATE</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Date invoice was issued by supplier.</td>
+          </tr>
+          <tr>
+            <td><code>total_invoice_amt</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Total monetary balance stated on supplier invoice.</td>
+          </tr>
+          <tr>
+            <td><code>verification_status</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'PENDING'</td>
+            <td>PENDING, VERIFIED, REJECTED.</td>
+          </tr>
+          <tr>
+            <td><code>ai_parsed_json</code></td>
+            <td class="datatype">JSONB</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>
+              Raw structured JSON payload returned by Gemini 2.5 Flash API.
+            </td>
+          </tr>
+          <tr>
+            <td><code>uploaded_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Upload timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 10: RECEIPT_ITEMS (Bridge) -->
+    <div class="table-wrapper">
+      <div
+        class="table-title-box"
+        style="background-color: #fef2f2; border-color: #f87171"
+      >
+        <span class="table-name" style="color: #991b1b"
+          >10. RECEIPT_ITEMS (Bridge / Procurement Items)</span
+        >
+        <span class="table-domain" style="color: #991b1b"
+          >BRIDGE TABLE: RECEIPT_UPLOADS &harr; INGREDIENTS</span
+        >
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>receipt_item_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Surrogate primary key for parsed line item.</td>
+          </tr>
+          <tr>
+            <td><code>receipt_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>RECEIPT_UPLOADS.receipt_id</code>. Cascade on
+              delete.
+            </td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>
+              References <code>INGREDIENTS.ingredient_id</code>. Nullable prior
+              to matching.
+            </td>
+          </tr>
+          <tr>
+            <td><code>raw_item_name</code></td>
+            <td class="datatype">VARCHAR(120)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Exact OCR string extracted from receipt paper.</td>
+          </tr>
+          <tr>
+            <td><code>extracted_quantity</code></td>
+            <td class="datatype">DECIMAL(10,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Portion quantity parsed from receipt.</td>
+          </tr>
+          <tr>
+            <td><code>unit_price</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Procured cost per unit.</td>
+          </tr>
+          <tr>
+            <td><code>subtotal</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Total item line expenditure.</td>
+          </tr>
+          <tr>
+            <td><code>is_verified</code></td>
+            <td class="datatype">BOOLEAN</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>FALSE</td>
+            <td>Confirmed by human staff in review modal.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 11: INGREDIENT_BATCHES -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">11. INGREDIENT_BATCHES</span>
+        <span class="table-domain">Domain: FIFO Expiry & Batch Lots</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>batch_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique batch lot identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>INGREDIENTS.ingredient_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>receipt_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>
+              References <code>RECEIPT_UPLOADS.receipt_id</code> (Provenance
+              source).
+            </td>
+          </tr>
+          <tr>
+            <td><code>batch_number</code></td>
+            <td class="datatype">VARCHAR(50)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Lot identifier (e.g. #LOT-CHK-20261019-B1).</td>
+          </tr>
+          <tr>
+            <td><code>initial_quantity</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Total quantity originally received into this lot.</td>
+          </tr>
+          <tr>
+            <td><code>remaining_quantity</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Available quantity remaining to be consumed via FIFO (&ge; 0).
+            </td>
+          </tr>
+          <tr>
+            <td><code>cost_per_unit</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Specific unit acquisition cost for this batch.</td>
+          </tr>
+          <tr>
+            <td><code>received_date</code></td>
+            <td class="datatype">DATE</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_DATE</td>
+            <td>Date batch entered the kitchen premises.</td>
+          </tr>
+          <tr>
+            <td><code>expiry_date</code></td>
+            <td class="datatype">DATE</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Strict expiration date for food safety and alert monitoring.
+            </td>
+          </tr>
+          <tr>
+            <td><code>status</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'ACTIVE'</td>
+            <td>ACTIVE, NEAR_EXPIRY, EXPIRED, DEPLETED.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 12: STOCK_TRANSACTIONS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">12. STOCK_TRANSACTIONS</span>
+        <span class="table-domain">Domain: Audit Ledger & Stock Flow</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>transaction_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Surrogate primary key for the ledger entry.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>INGREDIENTS.ingredient_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>batch_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>References <code>INGREDIENT_BATCHES.batch_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>change_type</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>RECEIPT_IN, ORDER_DEDUCT, WASTE_OUT, MANUAL_ADJUST.</td>
+          </tr>
+          <tr>
+            <td><code>quantity_delta</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Signed stock modification (+ve for restock, -ve for deductions).
+            </td>
+          </tr>
+          <tr>
+            <td><code>reference_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Polymorphic linkage (e.g. order_id, receipt_id, waste_id).</td>
+          </tr>
+          <tr>
+            <td><code>performed_by</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>
+              References <code>USERS.user_id</code> (User responsible for
+              event).
+            </td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Immutable timestamp of inventory event.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 13: WASTE_RECORDS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">13. WASTE_RECORDS</span>
+        <span class="table-domain">Domain: Green SME & ESG Food Waste</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>waste_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Surrogate primary key for wastage record.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>INGREDIENTS.ingredient_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>batch_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>References <code>INGREDIENT_BATCHES.batch_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>quantity_wasted</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Disposed ingredient mass/volume/count (> 0).</td>
+          </tr>
+          <tr>
+            <td><code>estimated_loss_cost</code></td>
+            <td class="datatype">DECIMAL(10,2)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Monetary financial value lost (quantity &times; unit cost).</td>
+          </tr>
+          <tr>
+            <td><code>waste_reason</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>EXPIRED, SPOILED, DAMAGED, PREPARATION_ERROR, OTHER.</td>
+          </tr>
+          <tr>
+            <td><code>logged_by</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>
+              References <code>USERS.user_id</code> (Staff who logged the
+              waste).
+            </td>
+          </tr>
+          <tr>
+            <td><code>waste_date</code></td>
+            <td class="datatype">DATE</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_DATE</td>
+            <td>Date disposal occurred.</td>
+          </tr>
+          <tr>
+            <td><code>notes</code></td>
+            <td class="datatype">TEXT</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Contextual comments (e.g. "Fridge seal broke overnight").</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 14: RESTOCK_RECOMMENDATIONS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">14. RESTOCK_RECOMMENDATIONS</span>
+        <span class="table-domain">Domain: AI Forecasting Microservice</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>recommendation_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique recommendation identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>INGREDIENTS.ingredient_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>predicted_demand_qty</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Expected consumption projected by Prophet / ML model.</td>
+          </tr>
+          <tr>
+            <td><code>suggested_reorder_qty</code></td>
+            <td class="datatype">DECIMAL(12,3)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>
+              Calculated purchasing quantity to reach target safety buffer.
+            </td>
+          </tr>
+          <tr>
+            <td><code>forecast_period_days</code></td>
+            <td class="datatype">INTEGER</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>7</td>
+            <td>Horizon timeframe for the forecast (e.g., 7 days, 14 days).</td>
+          </tr>
+          <tr>
+            <td><code>urgency_level</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'MEDIUM'</td>
+            <td>LOW, MEDIUM, CRITICAL.</td>
+          </tr>
+          <tr>
+            <td><code>ai_confidence_score</code></td>
+            <td class="datatype">DECIMAL(4,3)</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>Model confidence metric (0.000 to 1.000).</td>
+          </tr>
+          <tr>
+            <td><code>waste_reduction_tip</code></td>
+            <td class="datatype">TEXT</td>
+            <td>Nullable</td>
+            <td>None</td>
+            <td>
+              Proactive prompt generated by Gemini to mitigate food waste.
+            </td>
+          </tr>
+          <tr>
+            <td><code>status</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>'PENDING'</td>
+            <td>PENDING, APPROVED, DISMISSED.</td>
+          </tr>
+          <tr>
+            <td><code>generated_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Recommendation generation timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 15: SYSTEM_ALERTS -->
+    <div class="table-wrapper">
+      <div class="table-title-box">
+        <span class="table-name">15. SYSTEM_ALERTS</span>
+        <span class="table-domain">Domain: Notifications & Dispatch</span>
+      </div>
+      <table class="schema-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">Column Name</th>
+            <th style="width: 105px">Data Type</th>
+            <th style="width: 80px">Keys / Null</th>
+            <th style="width: 95px">Default</th>
+            <th>Description & Business Constraints</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>alert_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-pk">PK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>gen_random_uuid()</td>
+            <td>Unique alert record identifier.</td>
+          </tr>
+          <tr>
+            <td><code>company_id</code></td>
+            <td class="datatype">UUID</td>
+            <td>
+              <span class="badge badge-fk">FK</span>
+              <span class="badge badge-nn">NN</span>
+            </td>
+            <td>None</td>
+            <td>References <code>COMPANIES.company_id</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ingredient_id</code></td>
+            <td class="datatype">UUID</td>
+            <td><span class="badge badge-fk">FK</span> Nullable</td>
+            <td>None</td>
+            <td>
+              References <code>INGREDIENTS.ingredient_id</code> (if inventory
+              alert).
+            </td>
+          </tr>
+          <tr>
+            <td><code>alert_type</code></td>
+            <td class="datatype">ENUM</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>LOW_STOCK, EXPIRY_WARNING, HIGH_WASTE_SPIKE.</td>
+          </tr>
+          <tr>
+            <td><code>title</code></td>
+            <td class="datatype">VARCHAR(150)</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Concise alert subject headline.</td>
+          </tr>
+          <tr>
+            <td><code>message</code></td>
+            <td class="datatype">TEXT</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>None</td>
+            <td>Detailed descriptive warning body with actionable steps.</td>
+          </tr>
+          <tr>
+            <td><code>is_read</code></td>
+            <td class="datatype">BOOLEAN</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>FALSE</td>
+            <td>Flag tracking whether user acknowledged the notification.</td>
+          </tr>
+          <tr>
+            <td><code>email_dispatched</code></td>
+            <td class="datatype">BOOLEAN</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>FALSE</td>
+            <td>Delivery confirmation via Resend / SMTP email service.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td class="datatype">TIMESTAMP</td>
+            <td><span class="badge badge-nn">NN</span></td>
+            <td>CURRENT_TIMESTAMP</td>
+            <td>Alert triggering timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- ================= SECTION 3: BRIDGE TABLES ================= -->
+    <h1>Section 3: In-Depth Analysis of Bridge Tables</h1>
+
+    <h2>3.1 Theoretical Foundations of Bridge (Associative) Tables</h2>
+    <p>
+      In relational database theory and Third Normal Form (3NF) modeling, a pure
+      <strong>Many-to-Many ($M:N$)</strong> relationship between two physical
+      entity types cannot be directly modeled with a foreign key placed on
+      either entity without causing severe normalization violations:
+    </p>
+    <ul>
+      <li>
+        If entity $A$ places a foreign key to entity $B$, entity $A$ can only
+        point to <em>one</em> instance of $B$ (violating $1:N$).
+      </li>
+      <li>
+        If an array or comma-delimited string of foreign keys is stored within a
+        single column, it violates <strong>First Normal Form (1NF)</strong>,
+        which mandates that all attribute values must be atomic.
+      </li>
+      <li>
+        Furthermore, an $M:N$ relationship frequently carries its own distinct
+        attributes (known as <em>relationship payload</em> or
+        <em>intersection data</em>) that belong neither to entity $A$ alone nor
+        to entity $B$ alone.
+      </li>
+    </ul>
+
+    <p>
+      To resolve this, relational theory decomposes an $M:N$ relationship into
+      two separate <strong>One-to-Many ($1:N$)</strong> relationships using a
+      <strong>Bridge Table</strong> (also termed an
+      <em>Associative Entity</em> or <em>Junction Table</em>). KitchenSync
+      features <strong>three core bridge tables</strong> essential to its
+      business logic:
+    </p>
+
+    <!-- Bridge 1: RECIPES -->
+    <div class="bridge-card">
+      <h3 style="color: #1e40af; margin-top: 0">
+        Bridge Table 1: RECIPES (Bill of Materials / BOM)
+      </h3>
+      <p>
+        <strong>Entities Connected:</strong> <code>MENU_ITEMS</code> ($M$)
+        &harr; <code>INGREDIENTS</code> ($N$)
+      </p>
+      <p>
+        <strong>The Relational Problem:</strong> In an F&B establishment, a
+        single prepared menu item (e.g., <em>"Signature Beef Burger"</em>) is
+        composed of multiple distinct raw ingredients (Burger Bun, Beef Patty,
+        Cheddar Cheese, Tomato, Special Sauce). Simultaneously, a single raw
+        ingredient (e.g., <em>"Cheddar Cheese"</em>) is reused across dozens of
+        distinct menu items (Burgers, Sandwiches, Cheesy Fries). Thus, an $M:N$
+        relationship exists.
+      </p>
+      <p>
+        <strong>Payload Attributes (Intersection Data):</strong>
+      </p>
+      <ul>
+        <li>
+          <code>quantity_required</code> (DECIMAL): Represents the exact portion
+          of the ingredient utilized in that specific dish.
+          <em>Burger Bun</em> requires <code>1.0 pcs</code>, whereas
+          <em>Cheese</em> requires <code>30.0 g</code>. This portion belongs
+          neither to the Burger alone nor to Cheese in isolation—it exists
+          purely at the intersection.
+        </li>
+        <li>
+          <code>unit_of_measure</code> (VARCHAR): Unit string representing how
+          the portion is measured in the recipe formulation.
+        </li>
+      </ul>
+      <p>
+        <strong>Key Architecture:</strong> Employs a surrogate primary key
+        <code>recipe_id</code> (UUID) coupled with a composite unique business
+        constraint <code>UNIQUE(item_id, ingredient_id)</code> to prevent
+        accidental duplicate ingredient assignments to the same dish.
+      </p>
+      <p>
+        <strong>Critical Engine Functionality:</strong> When a customer confirms
+        an order, the <strong>Automated Recipe Deduction Engine</strong> queries
+        this bridge table to resolve all ingredient dependencies, multiplying
+        <code>quantity_required</code> by the number of dishes ordered to
+        determine the exact inventory write-off.
+      </p>
+    </div>
+
+    <!-- Bridge 2: ORDER_ITEMS -->
+    <div class="bridge-card">
+      <h3 style="color: #3730a3; margin-top: 0">
+        Bridge Table 2: ORDER_ITEMS (Order Line Items)
+      </h3>
+      <p>
+        <strong>Entities Connected:</strong> <code>ORDERS</code> ($M$) &harr;
+        <code>MENU_ITEMS</code> ($N$)
+      </p>
+      <p>
+        <strong>The Relational Problem:</strong> A single customer order can
+        contain multiple diverse menu items (e.g., 2 Burgers, 1 Fries, 2 Iced
+        Teas). Conversely, a single menu item (e.g., <em>"Iced Tea"</em>)
+        appears across thousands of distinct customer orders placed on different
+        days.
+      </p>
+      <p>
+        <strong>Payload Attributes (Intersection Data):</strong>
+      </p>
+      <ul>
+        <li>
+          <code>quantity</code> (INTEGER): Number of units of this specific dish
+          ordered.
+        </li>
+        <li>
+          <code>unit_price</code> (DECIMAL):
+          <strong>Price Snapshot Immutability.</strong> This captures the exact
+          historical price paid at the time of purchase. If the restaurant owner
+          increases the retail price of the dish next week in
+          <code>MENU_ITEMS.selling_price</code>, historical accounting records
+          and past order totals remain unaffected.
+        </li>
+        <li>
+          <code>subtotal</code> (DECIMAL): Computed line item monetary total
+          ($quantity imes unit\_price$).
+        </li>
+        <li>
+          <code>special_notes</code> (TEXT): Specific kitchen instructions per
+          dish (e.g. "No dressing").
+        </li>
+      </ul>
+      <p>
+        <strong>Critical Engine Functionality:</strong> Serves as the
+        operational ticket on the Kitchen Display System (KDS) and provides the
+        quantity multiplier driving the subsequent recipe BOM calculation.
+      </p>
+    </div>
+
+    <!-- Bridge 3: RECEIPT_ITEMS -->
+    <div class="bridge-card">
+      <h3 style="color: #065f46; margin-top: 0">
+        Bridge Table 3: RECEIPT_ITEMS (Procurement Line Items)
+      </h3>
+      <p>
+        <strong>Entities Connected:</strong>
+        <code>RECEIPT_UPLOADS</code> ($1:N$) &harr;
+        <code>INGREDIENTS</code> ($1:N$)
+      </p>
+      <p>
+        <strong>The Relational Problem:</strong> A physical purchase receipt
+        contains multiple itemized lines from an external vendor. These
+        unstructured raw strings (e.g., <em>"AYAM FILLET 2KG PKT"</em>) must be
+        systematically mapped to standard master ingredient records (e.g.,
+        <em>"Chicken Breast Fillet"</em>) with verified quantities and unit
+        prices.
+      </p>
+      <p>
+        <strong>Payload Attributes (Intersection Data):</strong>
+      </p>
+      <ul>
+        <li>
+          <code>raw_item_name</code> (VARCHAR): The raw unnormalized OCR string
+          extracted by Gemini.
+        </li>
+        <li>
+          <code>extracted_quantity</code> (DECIMAL): Portioned quantity
+          extracted from invoice.
+        </li>
+        <li>
+          <code>unit_price</code> (DECIMAL): Wholesale unit cost paid to the
+          supplier.
+        </li>
+        <li>
+          <code>is_verified</code> (BOOLEAN): Human-in-the-loop validation flag
+          confirming mapping correctness.
+        </li>
+      </ul>
+      <p>
+        <strong>Critical Engine Functionality:</strong> Once confirmed, this
+        bridge table populates <code>INGREDIENT_BATCHES</code> to initialize new
+        FIFO tracking lots and recalculates the weighted moving average cost in
+        <code>INGREDIENTS.avg_cost_per_unit</code>.
+      </p>
+    </div>
+
+    <h2>3.2 Bridge Table Comparative Matrix</h2>
+    <table class="schema-table avoid-break" style="margin-top: 8px">
+      <thead>
+        <tr>
+          <th>Bridge Table</th>
+          <th>Parent Entity A</th>
+          <th>Parent Entity B</th>
+          <th>Payload Attributes (Intersection Data)</th>
+          <th>Business Role in KitchenSync</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong><code>RECIPES</code></strong>
+          </td>
+          <td><code>MENU_ITEMS</code> (1)</td>
+          <td><code>INGREDIENTS</code> (1)</td>
+          <td><code>quantity_required</code>, <code>unit_of_measure</code></td>
+          <td>
+            Bill of Materials (BOM) powering automatic inventory deduction upon
+            order prep.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <strong><code>ORDER_ITEMS</code></strong>
+          </td>
+          <td><code>ORDERS</code> (1)</td>
+          <td><code>MENU_ITEMS</code> (1)</td>
+          <td>
+            <code>quantity</code>, <code>unit_price</code>,
+            <code>subtotal</code>, <code>special_notes</code>
+          </td>
+          <td>
+            KDS kitchen ticket lines and immutable financial pricing snapshots.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <strong><code>RECEIPT_ITEMS</code></strong>
+          </td>
+          <td><code>RECEIPT_UPLOADS</code> (1)</td>
+          <td><code>INGREDIENTS</code> (0..1)</td>
+          <td>
+            <code>raw_item_name</code>, <code>extracted_quantity</code>,
+            <code>unit_price</code>, <code>is_verified</code>
+          </td>
+          <td>
+            Staging entity mapping unstructured AI OCR extractions to master
+            inventory lots.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="page-break"></div>
+
+    <!-- ================= SECTION 4: SYSTEM DECOMPOSITION ================= -->
+    <h1>Section 4: Overall System Decomposition</h1>
+
+    <p>
+      System decomposition examines how KitchenSync is structured across
+      functional capabilities, software architectural layers, and end-to-end
+      component data processing lifecycles.
+    </p>
+
+    <h2>4.1 Functional Decomposition (Module & Feature Hierarchy)</h2>
+    <p>
+      KitchenSync is partitioned into five tightly cohesive functional
+      subsystems that collectively automate the SME restaurant lifecycle:
+    </p>
+
+    <div class="decomp-tree">
+      <!-- Module 1 -->
+      <div class="decomp-module">
+        <div class="decomp-mod-header">
+          Module 1.0: Company & User Access Management (Multi-Tenancy & RBAC)
+        </div>
+        <div class="decomp-items">
+          <div class="decomp-item">
+            &bull; <strong>1.1 Multi-Tenant Onboarding:</strong> Company
+            registration, commercial profile management, and database tenant
+            isolation.
+          </div>
+          <div class="decomp-item">
+            &bull;
+            <strong>1.2 Role-Based Access Control (RBAC):</strong> Granular
+            permissions for Platform Admins, Owners, Kitchen/Counter Staff, and
+            Customers.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>1.3 Session & Token Management:</strong> NextAuth.js
+            JWT authentication with cryptographic claim verification.
+          </div>
+        </div>
+      </div>
+
+      <!-- Module 2 -->
+      <div class="decomp-module">
+        <div class="decomp-mod-header">
+          Module 2.0: AI Receipt Scanning & Inventory Ingestion
+        </div>
+        <div class="decomp-items">
+          <div class="decomp-item">
+            &bull; <strong>2.1 Document Ingestion:</strong> Capture and storage
+            of supplier invoices/receipts (PDF, JPG, PNG) into cloud object
+            storage.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>2.2 Gemini 2.5 Flash Vision OCR:</strong> AI
+            extraction of supplier name, invoice date, line items, quantities,
+            and unit costs.
+          </div>
+          <div class="decomp-item">
+            &bull;
+            <strong>2.3 Interactive Review Modal:</strong> Human-in-the-loop
+            verification allowing staff to inspect, correct, and map
+            ingredients.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>2.4 Stock Ledger Commit:</strong> Incrementing master
+            stock balances and initializing new batch lots in the inventory
+            ledger.
+          </div>
+        </div>
+      </div>
+
+      <!-- Module 3 -->
+      <div class="decomp-module">
+        <div class="decomp-mod-header">
+          Module 3.0: Customer Ordering & Real-Time Kitchen Synchronization
+        </div>
+        <div class="decomp-items">
+          <div class="decomp-item">
+            &bull; <strong>3.1 Digital Menu Catalog:</strong> Responsive
+            customer portal displaying categories, dish descriptions, prices,
+            and availability.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>3.2 Shopping Cart & Payment:</strong> Order staging,
+            subtotal calculation, payment gateway checkout, and digital receipt
+            generation.
+          </div>
+          <div class="decomp-item">
+            &bull;
+            <strong>3.3 Real-Time Kitchen Sync (KDS):</strong> Instantaneous
+            ticket routing to kitchen tablet screens via Server-Sent Events
+            (SSE).
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>3.4 Recipe BOM Deduction Engine:</strong> Automated
+            stock deduction multiplying dish portions by ingredient BOM
+            requirements.
+          </div>
+        </div>
+      </div>
+
+      <!-- Module 4 -->
+      <div class="decomp-module">
+        <div class="decomp-mod-header">
+          Module 4.0: AI Inventory Analytics & Restocking Recommendations
+        </div>
+        <div class="decomp-items">
+          <div class="decomp-item">
+            &bull; <strong>4.1 Consumption Trend Aggregation:</strong> Daily and
+            weekly sales velocity tracking across all menu items and
+            ingredients.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>4.2 Predictive Demand Modeling:</strong> Python
+            microservice executing time-series forecasts (Prophet /
+            Scikit-learn).
+          </div>
+          <div class="decomp-item">
+            &bull;
+            <strong>4.3 Intelligent Safety Stock Recommendations:</strong>
+            Automated reorder quantity calculation preventing overstocking and
+            stockouts.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>4.4 Executive Dashboards:</strong> Recharts
+            visualization of inventory turnover, cost of goods sold (COGS), and
+            sales mix.
+          </div>
+        </div>
+      </div>
+
+      <!-- Module 5 -->
+      <div class="decomp-module">
+        <div class="decomp-mod-header">
+          Module 5.0: Food Expiry & Waste Management (Track 2: Green SME)
+        </div>
+        <div class="decomp-items">
+          <div class="decomp-item">
+            &bull; <strong>5.1 FIFO Batch Lot Tracking:</strong> Tracking
+            ingredient acquisition dates and expiration dates at the individual
+            batch level.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>5.2 Automated Expiry Alerts:</strong> Scheduled cron
+            inspection emitting 7-day and 3-day proactive alerts for near-expiry
+            ingredients.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>5.3 Food Spoilage & Wastage Logging:</strong> Logging
+            damaged or expired stock with categorization and automated financial
+            loss costing.
+          </div>
+          <div class="decomp-item">
+            &bull; <strong>5.4 ESG Sustainability Reporting:</strong> Generating
+            food waste reduction reports, carbon mitigation metrics, and AI
+            promotional menu specials.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>4.2 Multi-Tier Architectural Composition</h2>
+    <p>
+      KitchenSync follows a clean, decoupled 5-tier architecture that separates
+      presentation, business logic, artificial intelligence microservices,
+      background workers, and data persistence:
+    </p>
+
+    <!-- Layer 1 -->
+    <div class="layer-card">
+      <div class="layer-head layer-1">
+        Tier 1: Presentation / Client Layer (Frontend Web Apps)
+      </div>
+      <div class="layer-body">
+        <strong>Technologies:</strong> Next.js (React 19), TypeScript, Tailwind
+        CSS, Shadcn/ui, Lucide Icons, Recharts.<br />
+        <strong>Subsystems:</strong>
+        (1) <em>Customer Web App:</em> Mobile-optimized menu browsing, shopping
+        cart, status tracking; (2) <em>Kitchen Display System (KDS):</em> Tablet
+        screen with interactive order status cards and visual sound alerts; (3)
+        <em>Manager / Owner Dashboard:</em> Inventory tables, receipt OCR review
+        modal, waste analytics, restock recommendations.
+      </div>
+    </div>
+
+    <!-- Layer 2 -->
+    <div class="layer-card">
+      <div class="layer-head layer-2">
+        Tier 2: Application & Business Logic Layer (Backend API & Controllers)
+      </div>
+      <div class="layer-body">
+        <strong>Technologies:</strong> Next.js App Router API Routes, Node.js,
+        NextAuth.js JWT, Zod Schema Validation.<br />
+        <strong>Core Engines:</strong>
+        (1) <em>Auth & RBAC Middleware:</em> Enforces tenant isolation and role
+        permissions; (2) <em>Order Processing Controller:</em> Manages state
+        transitions, ticket broadcasting; (3)
+        <em>Recipe BOM Deduction Engine:</em> Executes atomic SQL transactions
+        deducting stock on confirmed orders; (4)
+        <em>Stock Audit Controller:</em> Logs all delta adjustments to the
+        immutable transaction ledger.
+      </div>
+    </div>
+
+    <!-- Layer 3 -->
+    <div class="layer-card">
+      <div class="layer-head layer-3">
+        Tier 3: AI & Machine Learning Microservice Layer
+      </div>
+      <div class="layer-body">
+        <strong>Technologies:</strong> Python (FastAPI), Google Gemini 2.5 Flash
+        API, Scikit-learn, Prophet, Pandas.<br />
+        <strong>Services:</strong>
+        (1) <em>Vision OCR Ingestion Worker:</em> Streams image bytes to Gemini
+        Flash, parsing structured JSON itemization; (2)
+        <em>Time-Series Demand Predictor:</em> Analyzes order seasonality and
+        consumption velocity; (3) <em>Waste Mitigation AI:</em> Analyzes
+        near-expiry batches and prompts chefs with daily specials to utilize
+        stock.
+      </div>
+    </div>
+
+    <!-- Layer 4 -->
+    <div class="layer-card">
+      <div class="layer-head layer-4">
+        Tier 4: Background Jobs & Event Worker Layer
+      </div>
+      <div class="layer-body">
+        <strong>Technologies:</strong> Inngest / Node-cron, Resend Transactional
+        Email API, Webhooks.<br />
+        <strong>Automated Jobs:</strong>
+        (1) <em>Daily Expiry Scanner (00:00 UTC):</em> Evaluates all batch
+        expiration dates and dispatches warning alerts; (2)
+        <em>Stock Threshold Watcher:</em> Dispatches immediate notifications
+        when current stock falls below reorder points; (3)
+        <em>Email Dispatcher:</em> Asynchronously sends HTML email summaries of
+        restock needs and waste analytics to owners.
+      </div>
+    </div>
+
+    <!-- Layer 5 -->
+    <div class="layer-card">
+      <div class="layer-head layer-5">
+        Tier 5: Data Persistence & Cloud Storage Layer
+      </div>
+      <div class="layer-body">
+        <strong>Technologies:</strong> PostgreSQL 16 (Hosted on Supabase),
+        Prisma ORM, Supabase S3 Object Storage.<br />
+        <strong>Assets:</strong>
+        (1) <em>Relational Database:</em> 15 normalized 3NF tables with strict
+        foreign keys and index optimization; (2)
+        <em>Object Buckets:</em> Encrypted cloud storage storing uploaded
+        physical receipt images and menu dish photos; (3)
+        <em>Prisma Client:</em> Type-safe database queries with connection
+        pooling.
+      </div>
+    </div>
+
+    <h2>4.3 Component Interaction & Data Processing Lifecycle</h2>
+    <p>
+      The end-to-end operational lifecycle demonstrates how the modules, bridge
+      tables, and software layers interact during standard business execution:
+    </p>
+
+    <ol
+      style="
+        font-size: 8.8pt;
+        color: #334155;
+        line-height: 1.55;
+        padding-left: 18px;
+      "
+    >
+      <li>
+        <strong>Procurement & AI Scanning:</strong> Staff captures a paper
+        delivery invoice &rarr; Sent to Tier 2 API &rarr; Forwarded to Gemini
+        2.5 Flash OCR in Tier 3 &rarr; Extracted line items populated in
+        <code>RECEIPT_ITEMS</code> bridge table &rarr; Staff confirms values in
+        Tier 1 Review Modal &rarr; Batch initialized in
+        <code>INGREDIENT_BATCHES</code> with expiry date &rarr; Master
+        <code>INGREDIENTS.current_stock</code> updated &rarr; Logged in
+        <code>STOCK_TRANSACTIONS</code>.
+      </li>
+      <li>
+        <strong>Customer Ordering:</strong> Customer selects dishes on Tier 1
+        Web App &rarr; Order submitted to Tier 2 API &rarr; Record created in
+        <code>ORDERS</code> and individual dishes in
+        <code>ORDER_ITEMS</code> bridge table &rarr; Real-time Server-Sent Event
+        pushes ticket to Kitchen Display System (KDS).
+      </li>
+      <li>
+        <strong>Automated Recipe Deduction:</strong> Kitchen staff marks order
+        as <code>PREPARING</code> &rarr; Tier 2 Engine queries
+        <code>RECIPES</code> bridge table to obtain Bill of Materials portions
+        &rarr; System queries <code>INGREDIENT_BATCHES</code> and depletes stock
+        via FIFO (oldest batch consumed first) &rarr; Aggregate
+        <code>INGREDIENTS.current_stock</code> decremented &rarr; Audit trail
+        recorded in <code>STOCK_TRANSACTIONS</code>.
+      </li>
+      <li>
+        <strong>Low-Stock & Forecasting Loop:</strong> Post-deduction hook
+        evaluates if stock is below <code>reorder_threshold</code> &rarr; Emits
+        <code>SYSTEM_ALERTS</code> &rarr; Tier 3 Prophet model aggregates
+        consumption trends &rarr; Generates new record in
+        <code>RESTOCK_RECOMMENDATIONS</code> with suggested reorder portions for
+        owner approval.
+      </li>
+      <li>
+        <strong>Food Waste Prevention (Green SME):</strong> Daily Tier 4 Cron
+        job evaluates batch expiration dates &rarr; Dispatches Tier 1 (7-day)
+        and Tier 2 (3-day) expiry alerts &rarr; Gemini suggests promotional
+        dishes using near-expiry ingredients &rarr; Any spoiled stock is logged
+        via <code>WASTE_RECORDS</code> &rarr; Stock balance written off &rarr;
+        Populates ESG Sustainability Dashboard.
+      </li>
+    </ol>
+
+    <hr
+      style="border: none; border-top: 1px solid #e2e8f0; margin: 25px 0 15px 0"
+    />
+
+    <div style="text-align: center; font-size: 8.2pt; color: #64748b">
+      <strong>KitchenSync System Specification Report</strong> &bull; Group K21
+      &bull; Workshop 2 (BITU 3923) &bull; Universiti Teknikal Malaysia Melaka
+      (UTeM)
+    </div>
+  </body>
+</html>
