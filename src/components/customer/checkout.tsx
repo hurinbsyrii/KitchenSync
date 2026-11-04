@@ -9,6 +9,7 @@ import {
   CircleCheck,
   CreditCard,
   Info,
+  Landmark,
   MapPin,
   ShoppingCart,
   Store,
@@ -26,7 +27,8 @@ import { EmptyState, SummaryRows } from "./shared";
 
 export function CheckoutView() {
   const router = useRouter();
-  const { ready, cart, identity, profile, placeOrder } = useCustomer();
+  const { ready, cart, identity, profile, placeOrder, clearCart } =
+    useCustomer();
   const { restaurant, lines, subtotalCents, serviceCents } =
     getCartDetails(cart);
   const [fulfilment, setFulfilment] = useState<Fulfilment>("delivery");
@@ -39,13 +41,18 @@ export function CheckoutView() {
   const [tableNumber, setTableNumber] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "fpx" | "card">(
+    "cash",
+  );
   const submitted = useRef(false);
   const payment: Payment =
-    fulfilment === "delivery"
-      ? "cash-delivery"
-      : fulfilment === "pickup"
-        ? "cash-pickup"
-        : "cash-dine-in";
+    paymentMethod === "cash"
+      ? fulfilment === "delivery"
+        ? "cash-delivery"
+        : fulfilment === "pickup"
+          ? "cash-pickup"
+          : "cash-dine-in"
+      : paymentMethod;
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
@@ -100,7 +107,7 @@ export function CheckoutView() {
       </Link>
       <div className="ks-page-title-row">
         <div>
-          <span className="ks-eyebrow">ONE LAST STEP</span>
+          <span className="ks-customer-eyebrow">ONE LAST STEP</span>
           <h1>Checkout</h1>
           <p>Review how you would like to receive your order.</p>
         </div>
@@ -230,13 +237,32 @@ export function CheckoutView() {
           <section className="ks-checkout-card">
             <h2>Payment Method</h2>
             <div className="ks-payment-options">
-              <div className="ks-payment-disabled">
+              <button
+                type="button"
+                className={`ks-payment-option ${paymentMethod === "fpx" ? "ks-payment-selected" : ""}`}
+                aria-pressed={paymentMethod === "fpx"}
+                onClick={() => setPaymentMethod("fpx")}
+              >
+                <Landmark size={22} />
+                <span>FPX Online Banking</span>
+                {paymentMethod === "fpx" && <CircleCheck size={18} />}
+              </button>
+              <button
+                type="button"
+                className={`ks-payment-option ${paymentMethod === "card" ? "ks-payment-selected" : ""}`}
+                aria-pressed={paymentMethod === "card"}
+                onClick={() => setPaymentMethod("card")}
+              >
                 <CreditCard size={22} />
-                <span>
-                  Online Payment (FPX / Card)<small>Coming soon</small>
-                </span>
-              </div>
-              <div className="ks-payment-selected">
+                <span>Credit / Debit Card</span>
+                {paymentMethod === "card" && <CircleCheck size={18} />}
+              </button>
+              <button
+                type="button"
+                className={`ks-payment-option ${paymentMethod === "cash" ? "ks-payment-selected" : ""}`}
+                aria-pressed={paymentMethod === "cash"}
+                onClick={() => setPaymentMethod("cash")}
+              >
                 <Banknote size={22} />
                 <span>
                   {fulfilment === "delivery"
@@ -245,12 +271,12 @@ export function CheckoutView() {
                       ? "Cash on Pickup"
                       : "Cash at Restaurant"}
                 </span>
-                <CircleCheck size={18} />
-              </div>
+                {paymentMethod === "cash" && <CircleCheck size={18} />}
+              </button>
             </div>
             <p className="ks-preview-note">
-              <Info size={15} /> This is a frontend preview. No payment is
-              collected.
+              <Info size={15} /> Payment choice is saved for this preview order.
+              No bank or card details are entered and no payment is collected.
             </p>
           </section>
         </div>
@@ -273,12 +299,31 @@ export function CheckoutView() {
           )}
           <button
             type="button"
-            className="ks-button ks-button-primary ks-button-wide"
+            className="ks-customer-button ks-button-primary ks-button-wide"
             disabled={submitting || !restaurant?.available}
             onClick={submit}
           >
             <Check size={18} />{" "}
             {submitting ? "Placing Order..." : "Place Order"}
+          </button>
+          <button
+            type="button"
+            className="ks-customer-button ks-button-outline ks-button-wide ks-cancel-checkout ks-cancel-order"
+            disabled={submitting}
+            onClick={() => {
+              if (
+                !window.confirm("Are you sure you want to cancel this order?")
+              )
+                return;
+              clearCart();
+              router.replace(
+                restaurant
+                  ? `/customer/restaurants/${encodeURIComponent(restaurant.id)}`
+                  : "/customer/restaurants",
+              );
+            }}
+          >
+            Cancel Order
           </button>
           <p className="ks-summary-footnote">
             A preview order is stored only in this browser and starts as Pending

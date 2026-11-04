@@ -12,7 +12,8 @@ import {
 import { getRestaurant, serviceRate, type MenuItem } from "./catalog";
 
 export type Fulfilment = "delivery" | "pickup" | "dine-in";
-export type Payment = "cash-delivery" | "cash-pickup" | "cash-dine-in";
+export type Payment =
+  "cash-delivery" | "cash-pickup" | "cash-dine-in" | "fpx" | "card";
 export type CustomerIdentity =
   { mode: "guest" } | { mode: "email"; email: string };
 export type CustomerProfile = {
@@ -21,7 +22,8 @@ export type CustomerProfile = {
   phone: string;
   address: string;
 };
-export type OrderStatus = "PENDING_CONFIRMATION" | "CONFIRMED" | "REJECTED";
+export type OrderStatus =
+  "PENDING_CONFIRMATION" | "CONFIRMED" | "REJECTED" | "CANCELLED";
 export type CartLine = {
   restaurantId: string;
   itemId: string;
@@ -306,9 +308,11 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     if (input.fulfilment === "dine-in" && !input.tableNumber.trim())
       throw new Error("Enter your table number.");
     if (
-      (input.fulfilment === "delivery" && input.payment !== "cash-delivery") ||
-      (input.fulfilment === "pickup" && input.payment !== "cash-pickup") ||
-      (input.fulfilment === "dine-in" && input.payment !== "cash-dine-in")
+      input.payment !== "fpx" &&
+      input.payment !== "card" &&
+      ((input.fulfilment === "delivery" && input.payment !== "cash-delivery") ||
+        (input.fulfilment === "pickup" && input.payment !== "cash-pickup") ||
+        (input.fulfilment === "dine-in" && input.payment !== "cash-dine-in"))
     )
       throw new Error("Choose an available payment method.");
     const lines: OrderLine[] = cart.map((line) => {

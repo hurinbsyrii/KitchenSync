@@ -64,7 +64,7 @@ export function EmptyState({
       </span>
       <h1>{title}</h1>
       <p>{description}</p>
-      <Link href={href} className="ks-button ks-button-primary">
+      <Link href={href} className="ks-customer-button ks-button-primary">
         {action}
         <ArrowRight size={17} />
       </Link>
@@ -123,6 +123,20 @@ export function OrderDetails({
       <div>
         <span>Restaurant</span>
         <strong>{order.restaurantName}</strong>
+      </div>
+      <div>
+        <span>Payment Method</span>
+        <strong>
+          {order.payment === "fpx"
+            ? "FPX Online Banking (preview)"
+            : order.payment === "card"
+              ? "Credit / Debit Card (preview)"
+              : order.payment === "cash-delivery"
+                ? "Cash on Delivery"
+                : order.payment === "cash-pickup"
+                  ? "Cash on Pickup"
+                  : "Cash at Restaurant"}
+        </strong>
       </div>
       <div>
         <span>Table Number</span>

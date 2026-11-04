@@ -47,7 +47,7 @@ function GuestLogin() {
             {error}
           </p>
         )}
-        <button type="submit" className="ks-button ks-button-primary">
+        <button type="submit" className="ks-customer-button ks-button-primary">
           <Mail size={17} /> Continue with Email
         </button>
       </form>
@@ -157,12 +157,15 @@ function ProfileForm({
           </p>
         )}
         <div className="ks-profile-actions">
-          <button type="submit" className="ks-button ks-button-primary">
+          <button
+            type="submit"
+            className="ks-customer-button ks-button-primary"
+          >
             <Save size={17} /> Save profile
           </button>
           <button
             type="button"
-            className="ks-button ks-button-outline"
+            className="ks-customer-button ks-button-outline"
             onClick={continueAsGuest}
           >
             Sign out
@@ -195,7 +198,7 @@ export function AccountView() {
           <UserRound size={30} />
         )}
       </span>
-      <span className="ks-eyebrow">CUSTOMER PROFILE</span>
+      <span className="ks-customer-eyebrow">CUSTOMER PROFILE</span>
       <h1>{identity?.mode === "email" ? "Your profile" : "Sign in"}</h1>
       <p className="ks-account-intro">
         {identity?.mode === "email"

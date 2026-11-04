@@ -3,16 +3,17 @@
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   CircleCheck,
   Clock3,
   Heart,
   MapPin,
   PackageOpen,
   Plus,
+  ShoppingBag,
   Star,
   Store,
   Truck,
-  UtensilsCrossed,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatMoney, getRestaurant, type MenuCategory } from "./catalog";
@@ -29,18 +30,20 @@ const menuCategories: Array<"All" | MenuCategory> = [
 
 export function MenuView({ restaurantId }: { restaurantId: string }) {
   const restaurant = getRestaurant(restaurantId);
-  const { addItem } = useCustomer();
+  const { addItem, cart } = useCustomer();
   const [activeTab, setActiveTab] = useState<"Menu" | "Reviews" | "Info">(
     "Menu",
   );
   const [category, setCategory] = useState<"All" | MenuCategory>("All");
   const [notice, setNotice] = useState("");
   const [likedItems, setLikedItems] = useState<string[]>([]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 3500);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
   if (!restaurant)
     return (
       <EmptyState
@@ -51,53 +54,78 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
         action="Browse Restaurants"
       />
     );
+
   const menu = restaurant.menu.filter(
     (item) => category === "All" || item.category === category,
   );
-  function add(itemId: string) {
+  const restaurantCart = cart.filter(
+    (line) => line.restaurantId === restaurant.id,
+  );
+  const cartCount = restaurantCart.reduce(
+    (sum, line) => sum + line.quantity,
+    0,
+  );
+  const cartSubtotal = restaurantCart.reduce((sum, line) => {
+    const item = restaurant.menu.find((entry) => entry.id === line.itemId);
+    return sum + (item?.priceCents ?? 0) * line.quantity;
+  }, 0);
+  const bagItems = restaurantCart.flatMap((line) => {
+    const item = restaurant.menu.find((entry) => entry.id === line.itemId);
+    return item ? [{ ...line, name: item.name }] : [];
+  });
+  const otherRestaurantCart = cart.length > 0 && restaurantCart.length === 0;
+
+  function add(itemId: string, itemName: string) {
     const result = addItem(restaurant!.id, itemId);
     setNotice(
       result === "added"
-        ? "Added to cart!"
+        ? `${itemName} added to cart.`
         : result === "different-restaurant"
           ? "Your cart has food from another restaurant. Clear it before switching."
           : "This item is currently unavailable.",
     );
   }
+
   return (
-    <div className="ks-page ks-menu-page">
+    <div
+      className={`ks-page ks-menu-page ${cartCount ? "ks-menu-page-has-cart" : ""}`}
+    >
       <Link href="/customer/restaurants" className="ks-back">
-        <ArrowLeft size={17} /> Back to Restaurants
+        <ArrowLeft size={17} /> All restaurants
       </Link>
-      <section className="ks-restaurant-hero">
-        <FoodImage
-          src={restaurant.image}
-          alt={`${restaurant.name} dining room`}
-          className="ks-cover-image"
-        />
-        <div className="ks-restaurant-identity">
-          <span className="ks-restaurant-avatar">
-            <UtensilsCrossed size={34} />
-          </span>
-          <div className="ks-restaurant-title">
-            <h1>{restaurant.name}</h1>
-            <div className="ks-restaurant-title-meta">
-              <span className="ks-rating">
-                <Star size={16} fill="currentColor" />{" "}
-                {restaurant.rating.toFixed(1)}{" "}
-                <span>({restaurant.reviews} reviews)</span>
-              </span>
-              <span
-                className={
-                  restaurant.available ? "ks-status-open" : "ks-status-closed"
-                }
-              >
-                {restaurant.available ? "● Open" : "● Closed"}
-              </span>
-            </div>
+
+      <section
+        className="ks-restaurant-hero"
+        aria-labelledby="ks-restaurant-name"
+      >
+        <div className="ks-restaurant-banner">
+          <FoodImage
+            src={restaurant.image}
+            alt={`${restaurant.name} dining room`}
+            className="ks-cover-image"
+          />
+          <div className="ks-restaurant-banner-copy">
+            <span className="ks-menu-kicker">RESTAURANT MENU</span>
+            <h1 id="ks-restaurant-name">{restaurant.name}</h1>
+            <p>{restaurant.description}</p>
+            <span className="ks-restaurant-banner-cuisine">
+              {restaurant.cuisineLabel}
+            </span>
           </div>
+          <span
+            className={
+              restaurant.available ? "ks-status-open" : "ks-status-closed"
+            }
+          >
+            {restaurant.available ? "Open now" : "Currently closed"}
+          </span>
         </div>
         <div className="ks-restaurant-facts">
+          <span>
+            <Star size={17} fill="currentColor" />{" "}
+            <strong>{restaurant.rating.toFixed(1)}</strong>{" "}
+            <small>({restaurant.reviews} reviews)</small>
+          </span>
           <span>
             <Clock3 size={18} /> {restaurant.preparationMinutes}
           </span>
@@ -114,124 +142,209 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
           )}
         </div>
       </section>
-      <div
-        className="ks-menu-tabs"
-        role="tablist"
-        aria-label="Restaurant sections"
-      >
-        {(["Menu", "Reviews", "Info"] as const).map((tab) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            className={activeTab === tab ? "ks-menu-tab-active" : ""}
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-      {activeTab === "Menu" && (
-        <section aria-label="Menu items">
+
+      <div className="ks-menu-content">
+        <div className="ks-menu-main">
+          <div className="ks-menu-heading">
+            <div>
+              <span className="ks-customer-eyebrow">FIND SOMETHING GOOD</span>
+              <h2>Explore the menu</h2>
+            </div>
+            <span>{restaurant.menu.length} items to explore</span>
+          </div>
           <div
-            className="ks-pills ks-menu-categories"
-            role="group"
-            aria-label="Filter menu items"
+            className="ks-menu-tabs"
+            role="tablist"
+            aria-label="Restaurant sections"
           >
-            {menuCategories.map((item) => (
+            {(["Menu", "Reviews", "Info"] as const).map((tab) => (
               <button
                 type="button"
-                key={item}
-                className={
-                  category === item ? "ks-pill ks-pill-active" : "ks-pill"
-                }
-                aria-pressed={category === item}
-                onClick={() => setCategory(item)}
+                role="tab"
+                aria-selected={activeTab === tab}
+                className={activeTab === tab ? "ks-menu-tab-active" : ""}
+                key={tab}
+                onClick={() => setActiveTab(tab)}
               >
-                {item}
+                {tab}
               </button>
             ))}
           </div>
-          {menu.length ? (
-            <div className="ks-menu-list">
-              {menu.map((item) => (
-                <article key={item.id} className="ks-menu-item">
-                  <FoodImage
-                    src={item.image}
-                    alt={item.name}
-                    className="ks-menu-item-image"
-                  />
-                  <div className="ks-menu-item-copy">
-                    <h2>{item.name}</h2>
-                    <p>{item.description}</p>
-                    <strong>{formatMoney(item.priceCents)}</strong>
-                  </div>
-                  <div className="ks-menu-item-actions">
-                    <button
-                      type="button"
-                      className={`ks-menu-heart ${likedItems.includes(item.id) ? "ks-favourite-active" : ""}`}
-                      aria-label={`${likedItems.includes(item.id) ? "Remove" : "Add"} ${item.name} ${likedItems.includes(item.id) ? "from" : "to"} favourites`}
-                      aria-pressed={likedItems.includes(item.id)}
-                      onClick={() =>
-                        setLikedItems((current) =>
-                          current.includes(item.id)
-                            ? current.filter((id) => id !== item.id)
-                            : [...current, item.id],
-                        )
-                      }
-                    >
-                      <Heart
-                        size={20}
-                        fill={
-                          likedItems.includes(item.id) ? "currentColor" : "none"
-                        }
+
+          {activeTab === "Menu" && (
+            <section id="menu-items" aria-label="Menu items">
+              <div
+                className="ks-pills ks-menu-categories"
+                role="group"
+                aria-label="Filter menu items"
+              >
+                {menuCategories.map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    className={
+                      category === item ? "ks-pill ks-pill-active" : "ks-pill"
+                    }
+                    aria-pressed={category === item}
+                    onClick={() => setCategory(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+              {menu.length ? (
+                <div className="ks-menu-list">
+                  {menu.map((item) => (
+                    <article key={item.id} className="ks-menu-item">
+                      <FoodImage
+                        src={item.image}
+                        alt={item.name}
+                        className="ks-menu-item-image"
                       />
-                    </button>
-                    <button
-                      type="button"
-                      className="ks-button ks-button-primary ks-add-button"
-                      disabled={!restaurant.available || !item.available}
-                      onClick={() => add(item.id)}
-                    >
-                      <Plus size={15} /> Add
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="ks-inline-empty">
-              <PackageOpen size={26} />
-              <h3>Nothing in this category yet</h3>
-              <p>Try another menu category.</p>
+                      <button
+                        type="button"
+                        className={`ks-menu-heart ${likedItems.includes(item.id) ? "ks-favourite-active" : ""}`}
+                        aria-label={`${likedItems.includes(item.id) ? "Remove" : "Add"} ${item.name} ${likedItems.includes(item.id) ? "from" : "to"} favourites`}
+                        aria-pressed={likedItems.includes(item.id)}
+                        onClick={() =>
+                          setLikedItems((current) =>
+                            current.includes(item.id)
+                              ? current.filter((id) => id !== item.id)
+                              : [...current, item.id],
+                          )
+                        }
+                      >
+                        <Heart
+                          size={19}
+                          fill={
+                            likedItems.includes(item.id)
+                              ? "currentColor"
+                              : "none"
+                          }
+                        />
+                      </button>
+                      <div className="ks-menu-item-copy">
+                        <span>{item.category}</span>
+                        <h2>{item.name}</h2>
+                        <p>{item.description}</p>
+                        <div className="ks-menu-item-bottom">
+                          <strong>{formatMoney(item.priceCents)}</strong>
+                          <button
+                            type="button"
+                            className="ks-customer-button ks-button-primary ks-add-button"
+                            disabled={!restaurant.available || !item.available}
+                            onClick={() => add(item.id, item.name)}
+                          >
+                            <Plus size={16} /> Add
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="ks-inline-empty">
+                  <PackageOpen size={26} />
+                  <h3>Nothing in this category yet</h3>
+                  <p>Try another menu category.</p>
+                </div>
+              )}
+            </section>
+          )}
+          {activeTab === "Reviews" && (
+            <div className="ks-info-card">
+              <Star size={24} fill="currentColor" />
+              <h2>Guest Reviews</h2>
+              <p>
+                {restaurant.name} is rated {restaurant.rating.toFixed(1)} out of
+                5 from {restaurant.reviews} guest reviews. Individual reviews
+                will appear when restaurant accounts are connected.
+              </p>
             </div>
           )}
-        </section>
-      )}
-      {activeTab === "Reviews" && (
-        <div className="ks-info-card">
-          <Star size={24} fill="currentColor" />
-          <h2>Guest Reviews</h2>
-          <p>
-            {restaurant.name} is rated {restaurant.rating.toFixed(1)} out of 5
-            from {restaurant.reviews} guest reviews. Individual reviews will
-            appear when restaurant accounts are connected.
-          </p>
+          {activeTab === "Info" && (
+            <div className="ks-info-card">
+              <MapPin size={25} />
+              <h2>Restaurant Info</h2>
+              <p>{restaurant.description}</p>
+              <p>
+                <strong>Address:</strong> {restaurant.address}
+              </p>
+              <p>
+                <strong>Preparation:</strong> {restaurant.preparationMinutes}
+              </p>
+            </div>
+          )}
         </div>
-      )}
-      {activeTab === "Info" && (
-        <div className="ks-info-card">
-          <MapPin size={25} />
-          <h2>Restaurant Info</h2>
-          <p>{restaurant.description}</p>
+
+        <aside className="ks-menu-bag" aria-label="Your cart summary">
+          <span className="ks-menu-bag-icon">
+            <ShoppingBag size={23} />
+          </span>
+          <h2>
+            {cartCount ? "Your bag is looking good" : "Your bag is waiting"}
+          </h2>
           <p>
-            <strong>Address:</strong> {restaurant.address}
+            {otherRestaurantCart
+              ? "Your cart has items from another restaurant."
+              : cartCount
+                ? `${cartCount} ${cartCount === 1 ? "item" : "items"} from ${restaurant.name}`
+                : "Add something delicious from this menu to get started."}
           </p>
-          <p>
-            <strong>Preparation:</strong> {restaurant.preparationMinutes}
-          </p>
-        </div>
+          {bagItems.length > 0 && (
+            <ul className="ks-menu-bag-items">
+              {bagItems.map((item) => (
+                <li key={item.itemId}>
+                  <span>{item.name}</span>
+                  <strong>×{item.quantity}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          {cartCount > 0 && (
+            <div className="ks-menu-bag-total">
+              <span>Subtotal</span>
+              <strong>{formatMoney(cartSubtotal)}</strong>
+            </div>
+          )}
+          {cartCount > 0 || otherRestaurantCart ? (
+            <Link
+              href="/customer/cart"
+              className="ks-customer-button ks-button-primary"
+            >
+              View cart <ArrowRight size={17} />
+            </Link>
+          ) : (
+            <a
+              href="#menu-items"
+              className="ks-customer-button ks-button-outline"
+            >
+              Browse menu <ArrowRight size={17} />
+            </a>
+          )}
+          <small>Review delivery and payment at checkout.</small>
+        </aside>
+      </div>
+      {cartCount > 0 && (
+        <Link href="/customer/cart" className="ks-menu-mobile-cart">
+          <span className="ks-menu-mobile-cart-details">
+            <span>
+              <ShoppingBag size={19} />
+              <strong>
+                {bagItems.length > 1
+                  ? `${bagItems[0].name} +${bagItems.length - 1} more`
+                  : (bagItems[0]?.name ?? "Your cart")}
+              </strong>
+            </span>
+            <small>
+              {cartCount} {cartCount === 1 ? "item" : "items"} ·{" "}
+              {formatMoney(cartSubtotal)}
+            </small>
+          </span>
+          <strong className="ks-menu-mobile-cart-link">
+            View cart <ArrowRight size={17} />
+          </strong>
+        </Link>
       )}
       {notice && toast(notice, () => setNotice(""))}
     </div>

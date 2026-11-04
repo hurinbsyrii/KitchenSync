@@ -18,6 +18,7 @@ export type Restaurant = {
   cuisineLabel: string;
   description: string;
   image: string;
+  cardImage?: string;
   rating: number;
   reviews: number;
   preparationMinutes: string;
@@ -148,6 +149,7 @@ export const restaurants: Restaurant[] = [
     cuisineLabel: "Local Favourites",
     description: "Hearty neighbourhood meals for every day.",
     image: "/images/customer/restaurant-interior.webp",
+    cardImage: chicken,
     rating: 4.7,
     reviews: 86,
     preparationMinutes: "15–25 min",

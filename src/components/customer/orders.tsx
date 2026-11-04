@@ -13,6 +13,7 @@ import {
   Send,
   ShoppingCart,
   Truck,
+  XCircle,
 } from "lucide-react";
 import { formatMoney } from "./catalog";
 import { useCustomer } from "./store";
@@ -39,13 +40,14 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
     );
   if (order.status === "CONFIRMED")
     return <OrderConfirmedView orderId={orderId} />;
-  if (order.status === "REJECTED") return <OrderStatusView orderId={orderId} />;
+  if (order.status === "REJECTED" || order.status === "CANCELLED")
+    return <OrderStatusView orderId={orderId} />;
   return (
     <div className="ks-page ks-result-page">
       <div className="ks-result-symbol ks-symbol-pending">
         <Send size={38} />
       </div>
-      <span className="ks-eyebrow">ORDER RECEIVED</span>
+      <span className="ks-customer-eyebrow">ORDER RECEIVED</span>
       <h1>Order Placed!</h1>
       <p className="ks-result-description">
         Your order has been received and is pending confirmation from the
@@ -56,11 +58,11 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
       <div className="ks-result-actions">
         <Link
           href={`/customer/orders/${order.id}`}
-          className="ks-button ks-button-primary"
+          className="ks-customer-button ks-button-primary"
         >
           <ReceiptText size={17} /> View Order Details
         </Link>
-        <Link href="/customer" className="ks-button ks-button-outline">
+        <Link href="/customer" className="ks-customer-button ks-button-outline">
           Continue Browsing <ArrowRight size={17} />
         </Link>
       </div>
@@ -80,7 +82,7 @@ export function OrdersView() {
     <div className="ks-page ks-narrow">
       <div className="ks-page-title-row">
         <div>
-          <span className="ks-eyebrow">YOUR ORDER JOURNEY</span>
+          <span className="ks-customer-eyebrow">YOUR ORDER JOURNEY</span>
           <h1>Orders</h1>
           <p>
             Follow your current order or explore the accepted order preview.
@@ -109,14 +111,18 @@ export function OrdersView() {
                     ? "ks-confirmed-badge"
                     : order.status === "REJECTED"
                       ? "ks-rejected-badge"
-                      : "ks-pending-badge"
+                      : order.status === "CANCELLED"
+                        ? "ks-cancelled-badge"
+                        : "ks-pending-badge"
                 }
               >
                 {order.status === "CONFIRMED"
                   ? "Confirmed"
                   : order.status === "REJECTED"
                     ? "Rejected"
-                    : "Pending Confirmation"}
+                    : order.status === "CANCELLED"
+                      ? "Cancelled"
+                      : "Pending Confirmation"}
               </span>
               <Link
                 href={
@@ -155,29 +161,31 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       />
     );
   const steps =
-    order.fulfilment === "delivery"
-      ? [
-          "Order Placed",
-          "Pending Confirmation",
-          "Preparing",
-          "On the Way",
-          "Completed",
-        ]
-      : order.fulfilment === "pickup"
+    order.status === "CANCELLED"
+      ? ["Order Placed", "Cancelled"]
+      : order.fulfilment === "delivery"
         ? [
             "Order Placed",
             "Pending Confirmation",
             "Preparing",
-            "Ready for Pickup",
+            "On the Way",
             "Completed",
           ]
-        : [
-            "Order Placed",
-            "Pending Confirmation",
-            "Preparing",
-            "Ready to Serve",
-            "Completed",
-          ];
+        : order.fulfilment === "pickup"
+          ? [
+              "Order Placed",
+              "Pending Confirmation",
+              "Preparing",
+              "Ready for Pickup",
+              "Completed",
+            ]
+          : [
+              "Order Placed",
+              "Pending Confirmation",
+              "Preparing",
+              "Ready to Serve",
+              "Completed",
+            ];
   return (
     <div className="ks-page ks-status-page">
       <Link href="/customer/orders" className="ks-back">
@@ -185,7 +193,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       </Link>
       <div className="ks-page-title-row">
         <div>
-          <span className="ks-eyebrow">ORDER #{order.id}</span>
+          <span className="ks-customer-eyebrow">ORDER #{order.id}</span>
           <h1>Order Status</h1>
           <p>
             {order.restaurantName} · {dateTime(order.createdAt)}
@@ -197,24 +205,31 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
               ? "ks-confirmed-badge"
               : order.status === "REJECTED"
                 ? "ks-rejected-badge"
-                : "ks-pending-badge"
+                : order.status === "CANCELLED"
+                  ? "ks-cancelled-badge"
+                  : "ks-pending-badge"
           }
         >
           {order.status === "CONFIRMED"
             ? "Confirmed"
             : order.status === "REJECTED"
               ? "Rejected"
-              : "Pending Confirmation"}
+              : order.status === "CANCELLED"
+                ? "Cancelled"
+                : "Pending Confirmation"}
         </span>
       </div>
       <div className="ks-progress" aria-label="Order progress">
         {steps.map((step, index) => (
           <div
-            className={`ks-progress-step ${index === 0 || (index === 1 && order.status !== "REJECTED") ? "ks-progress-done" : order.status === "CONFIRMED" && index === 2 ? "ks-progress-current" : ""}`}
+            className={`ks-progress-step ${index === 0 || (index === 1 && order.status !== "REJECTED" && order.status !== "CANCELLED") ? "ks-progress-done" : order.status === "CONFIRMED" && index === 2 ? "ks-progress-current" : ""}`}
             key={step}
           >
             <span className="ks-progress-dot">
-              {index === 0 || (index === 1 && order.status !== "REJECTED") ? (
+              {index === 0 ||
+              (index === 1 &&
+                order.status !== "REJECTED" &&
+                order.status !== "CANCELLED") ? (
                 <Check size={17} />
               ) : (
                 index + 1
@@ -245,9 +260,21 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           </p>
           <Link
             href={`/customer/orders/${order.id}/confirmed`}
-            className="ks-button ks-button-primary"
+            className="ks-customer-button ks-button-primary"
           >
             View Confirmation <ArrowRight size={17} />
+          </Link>
+        </div>
+      ) : order.status === "CANCELLED" ? (
+        <div className="ks-rejected-card">
+          <XCircle size={34} />
+          <h2>Order Cancelled</h2>
+          <p>This preview order was cancelled before confirmation.</p>
+          <Link
+            href="/customer/restaurants"
+            className="ks-customer-button ks-button-primary"
+          >
+            Browse Restaurants
           </Link>
         </div>
       ) : (
@@ -259,7 +286,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           </p>
           <Link
             href="/customer/restaurants"
-            className="ks-button ks-button-primary"
+            className="ks-customer-button ks-button-primary"
           >
             Browse Restaurants
           </Link>
@@ -279,11 +306,12 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           ))}
         </div>
       </section>
-      <p className="ks-status-note">
-        <Info size={16} /> Status changes can only be made by a future
-        restaurant employee workflow. This frontend preview keeps newly placed
-        orders pending.
-      </p>
+      {order.status === "PENDING_CONFIRMATION" && (
+        <p className="ks-status-note">
+          <Info size={16} /> Restaurant confirmation will be available in a
+          future workflow. This frontend preview keeps new orders pending.
+        </p>
+      )}
     </div>
   );
 }
@@ -308,7 +336,9 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
       />
     );
   if (order.status !== "CONFIRMED")
-    return (
+    return order.status === "CANCELLED" || order.status === "REJECTED" ? (
+      <OrderStatusView orderId={orderId} />
+    ) : (
       <EmptyState
         icon={Info}
         title="Still awaiting confirmation"
@@ -322,7 +352,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
       <div className="ks-result-symbol ks-symbol-confirmed">
         <Check size={44} strokeWidth={3} />
       </div>
-      <span className="ks-eyebrow">RESTAURANT ACCEPTED</span>
+      <span className="ks-customer-eyebrow">RESTAURANT ACCEPTED</span>
       <h1>Order Confirmed!</h1>
       <p className="ks-result-description">
         Your order has been accepted by the restaurant and is being prepared.
@@ -333,7 +363,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
       <OrderDetails order={order} confirmed />
       <Link
         href={`/customer/orders/${order.id}`}
-        className="ks-button ks-button-primary"
+        className="ks-customer-button ks-button-primary"
       >
         <Truck size={18} /> Track Order
       </Link>
