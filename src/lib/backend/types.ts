@@ -1,0 +1,69 @@
+import type { InventoryTransaction } from "@/lib/inventory";
+import type { CustomerOrder } from "@/components/customer/store";
+
+export type Supplier = {
+  id: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+export type Ingredient = {
+  id: string;
+  name: string;
+  unitAmount: number;
+  unit: "kg" | "g" | "litre" | "ml" | "pcs" | "pack";
+  minimumStock: number;
+  currentStock: number;
+  supplierId: string;
+};
+export type Company = {
+  id: string;
+  name: string;
+  registration_number: string;
+  address: string;
+  description: string;
+  cuisine: "Local" | "Western" | "Asian" | "Drinks";
+  delivery_fee_cents: number;
+  published: boolean;
+};
+export type SavedMenu = {
+  id: string;
+  name: string;
+  description: string;
+  category: "Main Course" | "Snacks" | "Drinks" | "Dessert";
+  price_cents: number;
+  available: boolean;
+  image: string;
+  recipes: { ingredientId: string; quantity: number }[];
+};
+export type Batch = {
+  id: string;
+  ingredient_id: string;
+  quantity: number;
+  received_date: string;
+  expiry_date: string | null;
+};
+export type Workspace = {
+  company: Company;
+  role: "owner" | "employee";
+  suppliers: Supplier[];
+  ingredients: Ingredient[];
+  receipts: InventoryTransaction[];
+  menu: SavedMenu[];
+  orders: CustomerOrder[];
+  batches: Batch[];
+  employees: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    active: boolean;
+  }[];
+};
+export type Account = {
+  user: { id: string; email: string } | null;
+  membership: { company_id: string; role: string } | null;
+  profile: { full_name: string; phone: string; address: string } | null;
+};

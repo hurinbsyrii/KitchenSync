@@ -1,0 +1,256 @@
+import { test, expect } from "@playwright/test";
+import {
+  orderSchema,
+  ingredientSchema,
+  menuSchema,
+  registerSchema,
+  employeeCreationSchema,
+} from "../src/lib/backend/validation";
+import { createEmployee } from "../src/lib/backend/create-employee";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const id = "11111111-1111-4111-8111-111111111111";
+const item = "22222222-2222-4222-8222-222222222222";
+test("checkout discards client prices and rejects invalid quantities", () => {
+  const input = {
+    id,
+    restaurantId: id,
+    fulfilment: "pickup",
+    address: "",
+    tableNumber: "",
+    totalCents: 1,
+    lines: [{ itemId: item, quantity: 2, priceCents: 1 }],
+  };
+  const parsed = orderSchema.parse(input);
+  expect(parsed).not.toHaveProperty("totalCents");
+  expect(parsed.lines[0]).not.toHaveProperty("priceCents");
+  for (const quantity of [0, -1, 1.5, 100, Infinity])
+    expect(
+      orderSchema.safeParse({ ...input, lines: [{ itemId: item, quantity }] })
+        .success,
+    ).toBe(false);
+});
+test("checkout requires fulfilment details and unique items", () => {
+  const input = {
+    id,
+    restaurantId: id,
+    fulfilment: "pickup",
+    address: "",
+    tableNumber: "",
+    lines: [{ itemId: item, quantity: 1 }],
+  };
+  expect(
+    orderSchema.safeParse({ ...input, fulfilment: "delivery" }).success,
+  ).toBe(false);
+  expect(
+    orderSchema.safeParse({ ...input, fulfilment: "dine-in" }).success,
+  ).toBe(false);
+  expect(
+    orderSchema.safeParse({ ...input, lines: [...input.lines, ...input.lines] })
+      .success,
+  ).toBe(false);
+});
+test("stock and recipes reject invalid measurements", () => {
+  const input = {
+    name: "Flour",
+    supplierId: id,
+    unit: "g",
+    unitAmount: 1,
+    minimumStock: 1,
+    currentStock: 1,
+  };
+  expect(ingredientSchema.safeParse(input).success).toBe(true);
+  for (const currentStock of [-1, NaN, Infinity])
+    expect(ingredientSchema.safeParse({ ...input, currentStock }).success).toBe(
+      false,
+    );
+  expect(
+    menuSchema.safeParse({
+      name: "Bread",
+      description: "",
+      category: "Main Course",
+      priceCents: 100,
+      available: true,
+      recipes: [],
+    }).success,
+  ).toBe(false);
+});
+test("owner registration requires consent and complete business identity", () => {
+  const input = {
+    companyName: "Kitchen",
+    registrationNumber: "TEST-1",
+    ownerName: "Owner",
+    email: "owner@example.test",
+    password: "example-password",
+    terms: true,
+  };
+  expect(registerSchema.safeParse(input).success).toBe(true);
+  expect(registerSchema.safeParse({ ...input, terms: false }).success).toBe(
+    false,
+  );
+  expect(registerSchema.safeParse({ ...input, companyName: " " }).success).toBe(
+    false,
+  );
+});
+
+test("employee creation validates the temporary password", () => {
+  const employee = {
+    fullName: "Employee",
+    email: "employee@example.test",
+    phone: "0123456789",
+    password: "secret123",
+  };
+  expect(employeeCreationSchema.safeParse(employee).success).toBe(true);
+  expect(
+    employeeCreationSchema.safeParse({ ...employee, password: "short" })
+      .success,
+  ).toBe(false);
+  expect(
+    employeeCreationSchema.safeParse({ ...employee, email: "invalid" }).success,
+  ).toBe(false);
+});
+
+test("employee signup uses a separate session and links the invitation", async () => {
+  const calls: string[] = [];
+  let token = "";
+  const owner = {
+    rpc: async (name: string, args: { p_token: string }) => {
+      calls.push(`owner:${name}`);
+      token = args.p_token;
+      return { error: null };
+    },
+  } as unknown as SupabaseClient;
+  const employee = {
+    auth: {
+      signUp: async (input: {
+        options: { data: { invite_token: string } };
+      }) => {
+        calls.push("employee:signUp");
+        expect(input.options.data.invite_token).toBe(token);
+        return { data: { session: {} }, error: null };
+      },
+    },
+    rpc: async (name: string) => {
+      calls.push(`employee:${name}`);
+      return { data: "company-id", error: null };
+    },
+  } as unknown as SupabaseClient;
+  const result = await createEmployee(
+    owner,
+    employee,
+    {
+      fullName: "Employee",
+      email: "employee@example.test",
+      phone: "1234567",
+      password: "secret123",
+    },
+    "http://localhost:3000/auth/callback",
+  );
+  expect(result.status).toBe("created");
+  expect(token).toMatch(/^[0-9a-f]{64}$/);
+  expect(calls).toEqual([
+    "owner:ks_invite_employee",
+    "employee:signUp",
+    "employee:ks_bootstrap",
+  ]);
+});
+
+test("employee signup reports confirmation and incomplete membership honestly", async () => {
+  const owner = {
+    rpc: async () => ({ error: null }),
+  } as unknown as SupabaseClient;
+  const details = {
+    fullName: "Employee",
+    email: "employee@example.test",
+    phone: "1234567",
+    password: "secret123",
+  };
+  const noSession = {
+    auth: { signUp: async () => ({ data: { session: null }, error: null }) },
+  } as unknown as SupabaseClient;
+  expect(
+    (
+      await createEmployee(
+        owner,
+        noSession,
+        details,
+        "http://localhost:3000/auth/callback",
+      )
+    ).status,
+  ).toBe("pending_confirmation");
+  const failedLink = {
+    auth: { signUp: async () => ({ data: { session: {} }, error: null }) },
+    rpc: async () => ({ data: null, error: new Error("Unavailable") }),
+  } as unknown as SupabaseClient;
+  expect(
+    (
+      await createEmployee(
+        owner,
+        failedLink,
+        details,
+        "http://localhost:3000/auth/callback",
+      )
+    ).status,
+  ).toBe("pending_membership");
+});
+
+test("the isolated Supabase client sends the employee token for membership setup", async () => {
+  const owner = {
+    rpc: async () => ({ error: null }),
+  } as unknown as SupabaseClient;
+  let membershipAuthorization = "";
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes("/auth/v1/signup")) {
+      return new Response(
+        JSON.stringify({
+          access_token: "employee-token",
+          refresh_token: "employee-refresh-token",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: {
+            id,
+            aud: "authenticated",
+            role: "authenticated",
+            email: "employee@example.test",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/rest/v1/rpc/ks_bootstrap")) {
+      membershipAuthorization =
+        new Headers(init?.headers).get("authorization") ?? "";
+      return new Response(JSON.stringify(id), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    throw new Error(`Unexpected mock endpoint: ${url}`);
+  };
+  const employee = createClient(
+    "http://localhost:54321",
+    "publishable-test-key",
+    {
+      global: { fetch: mockFetch },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    },
+  );
+  const outcome = await createEmployee(
+    owner,
+    employee,
+    {
+      fullName: "Employee",
+      email: "employee@example.test",
+      phone: "1234567",
+      password: "secret123",
+    },
+    "http://localhost:3000/auth/callback",
+  );
+  expect(outcome.status).toBe("created");
+  expect(membershipAuthorization).toBe("Bearer employee-token");
+});

@@ -1,0 +1,464 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+test(
+  "KitchenSync PostgreSQL migrations and security",
+  { timeout: 120000 },
+  async (t) => {
+    const db = new PGlite();
+    t.after(() => db.close());
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+    grant usage on schema public,auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`);
+    const directory = new URL("../supabase/migrations/", import.meta.url);
+    for (const name of (await readdir(directory))
+      .filter((n) => n.endsWith(".sql"))
+      .sort())
+      await db.exec(await readFile(new URL(name, directory), "utf8"));
+    async function asUser(id = null) {
+      await db.exec("reset role");
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+        id || "",
+      ]);
+      await db.exec(id ? "set role authenticated" : "set role anon");
+    }
+    async function scalar(sql, args = []) {
+      return Object.values((await db.query(sql, args)).rows[0])[0];
+    }
+    async function rpc(name, args = []) {
+      return scalar(
+        `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(",")})`,
+        args,
+      );
+    }
+    async function addUser(email, metadata = {}, confirmed = true) {
+      const id = randomUUID();
+      await db.exec("reset role");
+      await db.query(
+        "insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,$2,$3,$4)",
+        [
+          id,
+          email,
+          confirmed ? new Date().toISOString() : null,
+          JSON.stringify(metadata),
+        ],
+      );
+      return id;
+    }
+    const ownerA = await addUser("owner-a@example.test", {
+      signup_kind: "business",
+      company_name: "Test Kitchen A",
+      registration_number: "TEST-A",
+      full_name: "Owner A",
+    });
+    await asUser(ownerA);
+    const companyA = await rpc("ks_bootstrap");
+    const ownerB = await addUser("owner-b@example.test", {
+      signup_kind: "business",
+      company_name: "Test Kitchen B",
+      registration_number: "TEST-B",
+    });
+    await asUser(ownerB);
+    const companyB = await rpc("ks_bootstrap");
+    let supplier, ingredient, menu, order;
+    const guest = "a".repeat(64);
+    const date = await scalar(
+      "select ((now() at time zone 'Asia/Kuala_Lumpur')::date)::text",
+    );
+    const future = await scalar(
+      "select (((now() at time zone 'Asia/Kuala_Lumpur')::date)+10)::text",
+    );
+    const earlier = await scalar(
+      "select (((now() at time zone 'Asia/Kuala_Lumpur')::date)+2)::text",
+    );
+    function receipt(items) {
+      return {
+        receipt: {
+          receipt_number: "TEST-1",
+          supplier: "Supplier A",
+          purchase_date: date,
+          currency: "MYR",
+          total_amount: "7",
+        },
+        items: items.map((i) => ({
+          id: randomUUID(),
+          ingredient_name: "Flour",
+          supplier: "Supplier A",
+          unit: "g",
+          unit_price: "1",
+          total_price: null,
+          received_date: date,
+          ...i,
+        })),
+        notes: "Synthetic test receipt",
+      };
+    }
+    await t.test(
+      "owner onboarding is idempotent and cannot be done before email verification",
+      async () => {
+        await asUser(ownerA);
+        assert.equal(await rpc("ks_bootstrap"), companyA);
+        assert.notEqual(companyA, companyB);
+        const pending = await addUser(
+          "pending@example.test",
+          {
+            signup_kind: "business",
+            company_name: "Pending",
+            registration_number: "PENDING",
+          },
+          false,
+        );
+        await asUser(pending);
+        await assert.rejects(rpc("ks_bootstrap"), /Verify your email/);
+        await asUser(ownerA);
+      },
+    );
+    await t.test(
+      "tenant isolation applies to reads, writes, and cross-company foreign keys",
+      async () => {
+        supplier = await rpc("ks_save_supplier", [
+          {
+            name: "Supplier A",
+            contactPerson: "Test",
+            phone: "",
+            email: "",
+            address: "",
+          },
+        ]);
+        ingredient = await rpc("ks_save_ingredient", [
+          {
+            name: "Flour",
+            supplierId: supplier,
+            unit: "g",
+            unitAmount: 1,
+            currentStock: 0,
+            minimumStock: 2,
+          },
+        ]);
+        await asUser(ownerB);
+        assert.equal(
+          await scalar("select count(*)::int from public.suppliers"),
+          0,
+        );
+        await assert.rejects(
+          rpc("ks_save_supplier", [{ id: supplier, name: "Hijacked" }]),
+          /not found/,
+        );
+        await assert.rejects(
+          rpc("ks_save_ingredient", [
+            {
+              name: "Other",
+              supplierId: supplier,
+              unit: "g",
+              unitAmount: 1,
+              currentStock: 0,
+              minimumStock: 0,
+            },
+          ]),
+          /foreign key/,
+        );
+        await assert.rejects(
+          db.query(
+            "insert into public.company_memberships(user_id,company_id,role) values($1,$2,'owner')",
+            [randomUUID(), companyA],
+          ),
+          /permission denied/,
+        );
+        await asUser();
+        await assert.rejects(
+          db.query("select * from public.ingredients"),
+          /permission denied/,
+        );
+        await assert.rejects(rpc("ks_workspace"), /permission denied/);
+        await asUser(ownerA);
+      },
+    );
+    await t.test(
+      "receipts save atomically and retries cannot duplicate stock",
+      async () => {
+        const id = randomUUID();
+        const data = receipt([
+          { quantity: "5", expiry_date: future },
+          { quantity: "2", expiry_date: earlier },
+        ]);
+        await rpc("ks_confirm_receipt", [id, data]);
+        await rpc("ks_confirm_receipt", [id, data]);
+        assert.equal(
+          Number(
+            await scalar("select sum(quantity) from public.ingredient_batches"),
+          ),
+          7,
+        );
+        await assert.rejects(
+          rpc("ks_confirm_receipt", [id, { ...data, notes: "changed" }]),
+          /already used/,
+        );
+        const invalid = receipt([
+          { quantity: "3", expiry_date: future },
+          { quantity: "-1", expiry_date: future },
+        ]);
+        await assert.rejects(
+          rpc("ks_confirm_receipt", [randomUUID(), invalid]),
+          /Invalid receipt/,
+        );
+        assert.equal(
+          Number(
+            await scalar("select sum(quantity) from public.ingredient_batches"),
+          ),
+          7,
+        );
+        assert.equal(
+          await scalar("select count(*)::int from public.receipts"),
+          1,
+        );
+      },
+    );
+    await t.test(
+      "orders use database prices and keep a recipe snapshot",
+      async () => {
+        menu = await rpc("ks_save_menu", [
+          {
+            name: "Bread",
+            category: "Main Course",
+            priceCents: 1000,
+            available: true,
+            recipes: [{ ingredientId: ingredient, quantity: 3 }],
+          },
+        ]);
+        await rpc("ks_save_company", [
+          {
+            name: "Test Kitchen A",
+            address: "Test address",
+            description: "",
+            cuisine: "Local",
+            deliveryFeeCents: 300,
+            published: true,
+          },
+        ]);
+        await asUser();
+        order = randomUUID();
+        const payload = {
+          restaurantId: companyA,
+          fulfilment: "pickup",
+          address: "",
+          tableNumber: "",
+          lines: [{ itemId: menu, quantity: 2, priceCents: 1 }],
+          subtotalCents: 1,
+        };
+        await rpc("ks_place_order", [order, guest, payload]);
+        await rpc("ks_place_order", [order, guest, payload]);
+        const orders = await rpc("ks_customer_orders", [guest]);
+        assert.equal(orders.length, 1);
+        assert.equal(orders[0].subtotalCents, 2000);
+        assert.equal(orders[0].totalCents, 2100);
+        assert.deepEqual(await rpc("ks_customer_orders", ["b".repeat(64)]), []);
+        await asUser(ownerA);
+        await rpc("ks_save_menu", [
+          {
+            id: menu,
+            name: "Bread",
+            category: "Main Course",
+            priceCents: 1500,
+            available: true,
+            recipes: [{ ingredientId: ingredient, quantity: 100 }],
+          },
+        ]);
+      },
+    );
+    await t.test(
+      "acceptance uses earliest expiry and deducts exactly once",
+      async () => {
+        await rpc("ks_order_status", [order, "CONFIRMED"]);
+        await rpc("ks_order_status", [order, "CONFIRMED"]);
+        assert.equal(
+          Number(
+            await scalar("select sum(quantity) from public.ingredient_batches"),
+          ),
+          1,
+        );
+        assert.equal(
+          Number(
+            await scalar(
+              "select sum(quantity) from public.ingredient_batches where expiry_date=$1",
+              [earlier],
+            ),
+          ),
+          0,
+        );
+        const workspace = await rpc("ks_workspace");
+        assert.equal(workspace.orders[0].status, "CONFIRMED");
+        const forecast = await rpc("ks_forecast");
+        assert.equal(forecast.orders, 1);
+        assert.equal(forecast.items[0].daily, 6);
+      },
+    );
+    await t.test(
+      "insufficient stock rolls back all allocation and status changes",
+      async () => {
+        await asUser();
+        const id = randomUUID();
+        await rpc("ks_place_order", [
+          id,
+          guest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: menu, quantity: 1 }],
+          },
+        ]);
+        await asUser(ownerA);
+        await assert.rejects(
+          rpc("ks_order_status", [id, "CONFIRMED"]),
+          /Insufficient/,
+        );
+        assert.equal(
+          Number(
+            await scalar("select sum(quantity) from public.ingredient_batches"),
+          ),
+          1,
+        );
+        const workspace = await rpc("ks_workspace");
+        assert.equal(
+          workspace.orders.find((o) => o.id === id).status,
+          "PENDING_CONFIRMATION",
+        );
+        await asUser(ownerB);
+        await assert.rejects(
+          rpc("ks_order_status", [id, "REJECTED"]),
+          /Invalid order/,
+        );
+        await asUser(ownerA);
+      },
+    );
+    await t.test(
+      "employees cannot create owners and deactivation removes access",
+      async () => {
+        const token = "c".repeat(64);
+        await rpc("ks_invite_employee", [
+          "employee@example.test",
+          "Employee",
+          "",
+          token,
+        ]);
+        const wrong = await addUser("wrong@example.test");
+        await asUser(wrong);
+        await assert.rejects(rpc("ks_accept_invite", [token]), /another email/);
+        const employee = await addUser("employee@example.test", {
+          signup_kind: "employee",
+          invite_token: token,
+          role: "owner",
+        });
+        await asUser(employee);
+        assert.equal(await rpc("ks_bootstrap"), companyA);
+        const employeeWorkspace = await rpc("ks_workspace");
+        assert.equal(employeeWorkspace.role, "employee");
+        assert.equal(employeeWorkspace.company.id, companyA);
+        assert.ok(
+          employeeWorkspace.suppliers.some((row) => row.id === supplier),
+        );
+        assert.ok(
+          employeeWorkspace.ingredients.some((row) => row.id === ingredient),
+        );
+        await assert.rejects(
+          rpc("ks_invite_employee", [
+            "other@example.test",
+            "Other",
+            "",
+            "d".repeat(64),
+          ]),
+          /access denied/,
+        );
+        await assert.rejects(
+          rpc("ks_save_supplier", [{ name: "Forbidden" }]),
+          /access denied/,
+        );
+        await assert.rejects(
+          rpc("ks_delete_setup", ["ingredients", ingredient]),
+          /access denied/,
+        );
+        await asUser(ownerA);
+        await rpc("ks_employee_status", [employee, false]);
+        await asUser(employee);
+        await assert.rejects(rpc("ks_workspace"), /access denied/);
+        assert.equal(
+          await scalar("select count(*)::int from public.ingredients"),
+          0,
+        );
+        await asUser(ownerA);
+      },
+    );
+    await t.test(
+      "expired stock cannot fulfil orders and waste retries deduct once",
+      async () => {
+        const yesterday = await scalar(
+          "select (((now() at time zone 'Asia/Kuala_Lumpur')::date)-1)::text",
+        );
+        const expired = receipt([
+          { quantity: "200", received_date: yesterday, expiry_date: yesterday },
+        ]);
+        expired.receipt.purchase_date = yesterday;
+        await rpc("ks_confirm_receipt", [randomUUID(), expired]);
+        await asUser();
+        const id = randomUUID();
+        await rpc("ks_place_order", [
+          id,
+          guest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: menu, quantity: 1 }],
+          },
+        ]);
+        await asUser(ownerA);
+        await assert.rejects(
+          rpc("ks_order_status", [id, "CONFIRMED"]),
+          /Insufficient/,
+        );
+        const batch = await scalar(
+          "select id from public.ingredient_batches where expiry_date=$1",
+          [yesterday],
+        );
+        const request = randomUUID();
+        await rpc("ks_record_waste", [batch, 10, request]);
+        await rpc("ks_record_waste", [batch, 10, request]);
+        assert.equal(
+          Number(
+            await scalar(
+              "select quantity from public.ingredient_batches where id=$1",
+              [batch],
+            ),
+          ),
+          190,
+        );
+        await assert.rejects(
+          rpc("ks_record_waste", [batch, 20, request]),
+          /already used/,
+        );
+      },
+    );
+    await t.test(
+      "guest capabilities and invitation hashes are never table-readable",
+      async () => {
+        await assert.rejects(
+          db.query("select guest_key from public.orders"),
+          /permission denied/,
+        );
+        await assert.rejects(
+          db.query("select token_hash from public.employee_invitations"),
+          /permission denied/,
+        );
+        const hash = createHash("sha256").update("unknown").digest("hex");
+        await asUser();
+        assert.deepEqual(await rpc("ks_customer_orders", [hash]), []);
+      },
+    );
+  },
+);

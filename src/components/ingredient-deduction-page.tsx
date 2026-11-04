@@ -570,7 +570,7 @@ export default function IngredientDeductionPage() {
       <div className="deduction-body">
         <header className="deduction-topbar">
           <nav className="deduction-breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/">Workspace</Link>
+            <Link href="/dashboard">Dashboard</Link>
             <ChevronRight size={13} />
             <Link href="/inventory">Inventory</Link>
             <ChevronRight size={13} />
@@ -588,6 +588,11 @@ export default function IngredientDeductionPage() {
         </header>
 
         <main className="deduction-main">
+          <p role="note">
+            This page uses sample data and does not change database stock. For
+            real orders and stock deductions, use the{" "}
+            <Link href="/dashboard">dashboard</Link>.
+          </p>
           <div className="deduction-heading">
             <div>
               <p className="deduction-eyebrow">INVENTORY SYNCHRONIZATION</p>
@@ -910,9 +915,7 @@ export default function IngredientDeductionPage() {
                       type="button"
                       className="deduction-btn deduction-btn-primary"
                       disabled={selectedOrder.deducted}
-                      onClick={() =>
-                        executeDeductionForOrder(selectedOrder.id)
-                      }
+                      onClick={() => executeDeductionForOrder(selectedOrder.id)}
                     >
                       {selectedOrder.deducted
                         ? "Already Deducted"

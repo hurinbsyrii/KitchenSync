@@ -1,0 +1,141 @@
+import { z } from "zod";
+
+const name = z.string().trim().min(1).max(120);
+const email = z.email().max(254);
+const password = z.string().min(8).max(128);
+const quantity = z.number().finite().min(0).max(1_000_000_000);
+const id = z.uuid();
+export const registerSchema = z.object({
+  companyName: name,
+  registrationNumber: name,
+  ownerName: name,
+  email,
+  password,
+  terms: z.literal(true),
+});
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1).max(128),
+});
+export const employeeSchema = z.object({
+  fullName: name,
+  email,
+  phone: z.string().trim().max(30),
+});
+export const employeeCreationSchema = employeeSchema.extend({ password });
+export const inviteSignupSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+  email,
+  password,
+});
+export const profileSchema = z.object({
+  name,
+  phone: z.string().max(30),
+  address: z.string().max(500),
+});
+export const supplierSchema = z.object({
+  id: id.optional(),
+  name,
+  contactPerson: z.string().trim().max(120),
+  phone: z.string().max(30),
+  email: z.union([email, z.literal("")]),
+  address: z.string().max(500),
+});
+export const ingredientSchema = z.object({
+  id: id.optional(),
+  name,
+  unit: z.enum(["kg", "g", "litre", "ml", "pcs", "pack"]),
+  unitAmount: quantity.positive(),
+  minimumStock: quantity,
+  currentStock: quantity,
+  supplierId: id,
+});
+export const companySchema = z.object({
+  name,
+  address: z.string().max(500),
+  description: z.string().max(1000),
+  cuisine: z.enum(["Local", "Western", "Asian", "Drinks"]),
+  deliveryFeeCents: z.number().int().min(0).max(100000),
+  published: z.boolean(),
+});
+export const menuSchema = z.object({
+  id: id.optional(),
+  name,
+  description: z.string().max(1000),
+  category: z.enum(["Main Course", "Snacks", "Drinks", "Dessert"]),
+  image: z
+    .string()
+    .regex(/^\/images\/[a-zA-Z0-9/_.-]+$/)
+    .default("/images/customer/chicken-chop.webp"),
+  priceCents: z.number().int().min(0).max(10000000),
+  available: z.boolean(),
+  recipes: z
+    .array(z.object({ ingredientId: id, quantity: quantity.positive() }))
+    .min(1)
+    .max(100),
+});
+export const orderSchema = z
+  .object({
+    id,
+    restaurantId: id,
+    fulfilment: z.enum(["delivery", "pickup", "dine-in"]),
+    address: z.string().max(500),
+    tableNumber: z.string().max(30),
+    customerName: z.string().max(120).default("Guest"),
+    lines: z
+      .array(
+        z.object({ itemId: id, quantity: z.number().int().min(1).max(99) }),
+      )
+      .min(1)
+      .max(50),
+  })
+  .superRefine((value, ctx) => {
+    if (value.fulfilment === "delivery" && value.address.trim().length < 10)
+      ctx.addIssue({
+        code: "custom",
+        message: "Enter a complete delivery address.",
+        path: ["address"],
+      });
+    if (value.fulfilment === "dine-in" && !value.tableNumber.trim())
+      ctx.addIssue({
+        code: "custom",
+        message: "Enter your table number.",
+        path: ["tableNumber"],
+      });
+    if (
+      new Set(value.lines.map((line) => line.itemId)).size !==
+      value.lines.length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Combine duplicate menu items.",
+        path: ["lines"],
+      });
+  });
+export const receiptInputSchema = z.object({
+  id,
+  receipt: z.object({
+    receipt_number: z.string().max(300),
+    supplier: z.string().max(120),
+    purchase_date: z.string().max(10),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    total_amount: z.string().max(30),
+  }),
+  items: z
+    .array(
+      z.object({
+        id,
+        ingredient_name: name,
+        supplier: name,
+        quantity: z.string().max(30),
+        unit: z.enum(["kg", "g", "litre", "ml", "pcs", "pack"]),
+        unit_price: z.string().max(30),
+        total_price: z.number().nullable(),
+        received_date: z.string().max(10),
+        expiry_date: z.string().max(10),
+      }),
+    )
+    .min(1)
+    .max(150),
+  notes: z.string().max(2000),
+});

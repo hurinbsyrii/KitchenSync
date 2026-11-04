@@ -1,0 +1,329 @@
+.backend-workspace {
+  --employee-ink: #3b2c23;
+  --employee-muted: #8b7b6c;
+  --employee-line: #e9e1d6;
+  min-height: 100svh;
+  background: #f7f4ef;
+  color: var(--employee-ink);
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.backend-main {
+  width: 100%;
+  max-width: 1300px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 30px 4.5% 0;
+}
+.backend-heading {
+  margin-top: 8px;
+}
+.backend-main h2 {
+  margin: 0 0 12px;
+  font:
+    23px/1.3 Georgia,
+    serif;
+  letter-spacing: -0.5px;
+  color: #493629;
+}
+.backend-main p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #8b7b6c;
+}
+.backend-main :focus-visible {
+  outline: 2px solid #a5724e;
+  outline-offset: 4px;
+}
+.backend-main svg {
+  flex-shrink: 0;
+}
+.backend-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 26px;
+  padding: 7px;
+  border: 1px solid #e9e1d6;
+  border-radius: 8px;
+  background: #fffcf7;
+}
+.backend-main button,
+.backend-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border: 1px solid #e4d9cb;
+  border-radius: 5px;
+  background: #fffcf7;
+  color: #79614c;
+  font:
+    11px/1.4 Arial,
+    Helvetica,
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+.backend-main button:hover,
+.backend-actions a:hover {
+  background: #f3ece2;
+  border-color: #cdb89f;
+}
+.backend-tabs button {
+  flex: 1 0 auto;
+  background: transparent;
+  border-color: transparent;
+}
+.backend-main button[aria-pressed="true"],
+.backend-main button[type="submit"] {
+  background: #725137;
+  color: #fff9ee;
+  border-color: #725137;
+}
+.backend-main button[aria-pressed="true"]:hover,
+.backend-main button[type="submit"]:hover {
+  background: #5c402b;
+}
+.backend-main button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.backend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 20px 0;
+}
+.backend-card {
+  min-width: 0;
+  margin: 0 0 24px;
+  padding: 26px;
+  border: 1px solid #e9e1d6;
+  border-radius: 10px;
+  background: #fffcf7;
+  box-shadow: 0 4px 18px #59402b04;
+  overflow-x: auto;
+}
+.backend-card > p {
+  margin: 0 0 18px;
+}
+.backend-card .backend-card {
+  margin-top: 18px;
+  margin-bottom: 0;
+  background: #fcf8f2;
+  box-shadow: none;
+}
+.backend-main label {
+  display: grid;
+  gap: 9px;
+  margin: 18px 0;
+  color: #65503e;
+  font-size: 11px;
+  font-weight: 500;
+}
+.backend-main input,
+.backend-main select,
+.backend-main textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 45px;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #e4d9cb;
+  border-radius: 5px;
+  background: #faf6ef;
+  color: #473527;
+  font:
+    11px/1.5 Arial,
+    Helvetica,
+    sans-serif;
+}
+.backend-main input:focus,
+.backend-main select:focus,
+.backend-main textarea:focus {
+  border-color: #ac8967;
+  box-shadow: 0 0 0 3px #a57c5d0c;
+  background: #fffdf9;
+}
+.backend-main input::placeholder,
+.backend-main textarea::placeholder {
+  color: #ac9c8b;
+}
+.backend-main input[type="checkbox"] {
+  width: 14px;
+  min-height: 14px;
+  margin: 0 8px 0 0;
+  accent-color: #725137;
+  vertical-align: middle;
+}
+.backend-main label:has(input[type="checkbox"]) {
+  display: block;
+  padding: 13px;
+  border: 1px solid #e9e1d6;
+  border-radius: 5px;
+  background: #faf6ef;
+  line-height: 1.6;
+}
+.backend-main table {
+  width: 100%;
+  min-width: 460px;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+.backend-main th {
+  padding: 13px 15px;
+  background: #f5efe6;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #947b63;
+  font-weight: 500;
+}
+.backend-main td {
+  padding: 16px 15px;
+  font-size: 11px;
+  color: #65503e;
+}
+.backend-main th,
+.backend-main td {
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid #eee6da;
+}
+.backend-main tbody tr:last-child td {
+  border-bottom: 0;
+}
+.backend-main tbody tr:hover {
+  background: #faf6ef;
+}
+.backend-main td button {
+  padding: 7px 10px;
+  font-size: 10px;
+}
+.backend-main td input {
+  margin-bottom: 7px;
+}
+.backend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px;
+}
+.backend-stats {
+  margin-bottom: 22px;
+}
+.backend-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 23px;
+}
+.backend-stat-card .employee-section-icon {
+  width: 43px;
+  height: 43px;
+  background: #f6efe5;
+  border-radius: 10px;
+}
+.backend-stat-card p {
+  margin: 0 0 8px;
+  font-size: 10px;
+  color: #99836d;
+}
+.backend-stat-card:last-child .employee-section-icon {
+  background: #f8ebe3;
+  color: #b07b54;
+}
+.backend-stock {
+  display: block;
+  font:
+    32px/1 Georgia,
+    serif;
+  color: #59412e;
+}
+.backend-recipe {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(90px, 140px) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+.backend-message {
+  padding: 13px 16px;
+  border: 1px solid #e7ddcf;
+  border-radius: 6px;
+  background: #f2ece2;
+  color: #8c765e;
+}
+.backend-main .backend-caption {
+  font-size: 10px;
+  color: #a08d79;
+}
+.backend-main a {
+  color: #946640;
+}
+.backend-main .backend-actions a {
+  color: #79614c;
+}
+.backend-main .employee-page-footer {
+  margin-top: 36px;
+}
+@media (max-width: 1000px) {
+  .backend-workspace {
+    flex-direction: column;
+  }
+  .backend-main {
+    padding: 26px 4% 0;
+  }
+}
+@media (max-width: 600px) {
+  .backend-main {
+    padding: 24px 5% 0;
+  }
+  .backend-heading h1 {
+    font-size: 32px;
+  }
+  .backend-heading .employee-heading-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+  }
+  .backend-tabs {
+    gap: 4px;
+    padding: 5px;
+  }
+  .backend-tabs button {
+    flex-basis: calc(33.333% - 4px);
+    padding: 9px 8px;
+    font-size: 10px;
+  }
+  .backend-grid {
+    gap: 12px;
+  }
+  .backend-stats {
+    grid-template-columns: 1fr;
+  }
+  .backend-stat-card {
+    padding: 18px;
+  }
+  .backend-card {
+    padding: 20px;
+  }
+  .backend-actions a {
+    flex: 1 1 auto;
+  }
+  .backend-recipe {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .backend-recipe select {
+    grid-column: 1 / -1;
+  }
+  .backend-main .employee-topbar {
+    padding: 0 5%;
+  }
+}

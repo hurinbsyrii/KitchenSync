@@ -1,5 +1,7 @@
 import Homepage from "@/components/homepage";
+import { redirectSignedIn } from "@/lib/backend/server";
 
-export default function Home() {
+export default async function Home() {
+  await redirectSignedIn();
   return <Homepage />;
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/backend/client";
+import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import Link from "next/link";
 import { SignInContent } from "@/components/sign-in-dialog";
 import {
@@ -34,10 +37,12 @@ type FieldName =
 type Errors = Partial<Record<FieldName, string>>;
 
 export default function RegistrationPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
   const [modal, setModal] = useState<Modal>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const strength = [
@@ -56,9 +61,11 @@ export default function RegistrationPage() {
     dialogRef.current?.close();
     setModal(null);
   }
+  const backdrop = useDialogBackdrop(closeModal);
 
-  function submitRegistration(event: FormEvent<HTMLFormElement>) {
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const value = (name: string) => String(data.get(name) ?? "").trim();
@@ -80,10 +87,32 @@ export default function RegistrationPage() {
       form.querySelector<HTMLElement>(`[name="${firstError}"]`)?.focus();
       return;
     }
-    // Registration UI only: never save passwords or claim a workspace exists.
-    setNotice(
-      "Your details look good. Account registration is not available yet, so no account has been created and your details have not been saved.",
-    );
+    setBusy(true);
+    try {
+      const result = await api<{ signedIn: boolean; message: string }>(
+        "auth/register",
+        {
+          companyName: value("companyName"),
+          registrationNumber: value("registrationNumber"),
+          ownerName: value("ownerName"),
+          email: value("email"),
+          password,
+          terms: !!data.get("terms"),
+        },
+      );
+      setNotice(result.message);
+      setPassword("");
+      if (result.signedIn) {
+        router.replace("/dashboard");
+        router.refresh();
+      }
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Registration failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   function clearError(name: FieldName) {
@@ -335,7 +364,7 @@ export default function RegistrationPage() {
                 {errorText("terms")}
               </div>
 
-              <button className="create-button" type="submit">
+              <button className="create-button" type="submit" disabled={busy}>
                 Create my workspace <ArrowRight size={18} />
               </button>
               {notice && (
@@ -433,9 +462,7 @@ export default function RegistrationPage() {
         className="account-dialog"
         aria-labelledby="account-dialog-heading"
         onCancel={() => setModal(null)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) closeModal();
-        }}
+        {...backdrop}
       >
         <button
           className="dialog-close"
@@ -457,30 +484,31 @@ export default function RegistrationPage() {
               {modal === "terms" ? "Terms of Service" : "Your privacy matters."}
             </h2>
             <p className="dialog-description">
-              This is a preview of the KitchenSync registration experience.
+              KitchenSync development service information.
             </p>
             <div className="policy-content">
               {modal === "terms" ? (
                 <>
                   <p>
-                    Account registration and workspace creation are not
-                    available in this preview. Submitting the form will validate
-                    your entries without creating an account.
+                    Registration creates a Supabase account. After email
+                    verification, KitchenSync creates your company workspace.
                   </p>
                   <p>
-                    Final service terms will be provided before registration
-                    becomes available.
+                    This development application is for testing. Use test
+                    business data. Production service terms must be provided
+                    before public launch.
                   </p>
                 </>
               ) : (
                 <>
                   <p>
-                    The registration form in this preview does not send or save
-                    the business details, email address, or password you enter.
+                    Your business details and account information are stored in
+                    Supabase. Supabase Auth manages your password.
                   </p>
                   <p>
-                    Account data handling and the complete privacy policy will
-                    be provided before registration becomes available.
+                    KitchenSync limits workspace data access to authorized
+                    company members. A complete privacy policy must be provided
+                    before public launch.
                   </p>
                 </>
               )}

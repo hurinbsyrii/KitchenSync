@@ -1,0 +1,74 @@
+# KitchenSync backend setup
+
+## Current status
+
+The application code and SQL migrations implement the backend. Run `npm.cmd run check:supabase` to check the configured project. The original customer interface and deduction simulator use sample data; they are not connected to the order backend. Local PostgreSQL tests use a disposable PGlite database and do not modify Supabase.
+
+## Finish the hosted setup
+
+1. Open the KitchenSync project in Supabase and choose **SQL Editor → New query**.
+2. Paste the entire contents of `supabase/setup.sql` and run it once. This generated file installs both migrations in one transaction. Use it for this new KitchenSync database; do not rerun it against an already installed schema. It does not drop or overwrite existing tables.
+3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the allowed redirect URLs. The customer email flow also uses `http://localhost:3000/auth/callback?next=/customer`; allow that exact URL as well.
+4. Keep email verification enabled. Configure your own SMTP provider in Supabase to deliver to employee/customer addresses outside your Supabase project team. Supabase's default test mail service restricts recipients to team addresses and has low sending limits. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
+5. Restart the app and run `npm.cmd run check:supabase`. It should report that the schema is available.
+
+The configured variables are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_APP_URL`. The app uses the publishable key with the user's session. It does not require `SUPABASE_SERVICE_ROLE_KEY`. Never put an administrative key in a `NEXT_PUBLIC_` variable.
+
+When deploying, replace `NEXT_PUBLIC_APP_URL` with the actual HTTPS origin and add the production callback URLs to Supabase. Invitation links use that origin. A localhost invitation is only usable on the machine running the app.
+
+## First complete workflow
+
+1. Register an owner at `/register`, verify the email, and sign in. Workspace creation happens after verification. `/onboarding` retries setup if confirmation happened before the schema was installed.
+2. In `/ingredient/setup`, add a supplier and an ingredient. All quantities use the ingredient's selected unit. Changing an existing ingredient's measurement is blocked; create a new ingredient instead.
+3. At `/inventory`, scan a receipt locally or enter it manually. Review and confirm it. Only the reviewed fields are saved; receipt image/PDF uploads remain on the device. Confirmed receipt items create supplier/ingredient records when necessary and add stock batches.
+4. In `/dashboard → Menu`, add a menu item, a price, and ingredient quantities per serving. Save it as available.
+5. In `/dashboard → Settings`, enter the restaurant details and publish it.
+6. The restored `/customer` screen is a sample preview and does not place database orders. The order backend is available for a future connection to that interface.
+7. In `/dashboard → Orders`, staff can accept database orders. Acceptance deducts the saved recipe snapshot from unexpired stock, earliest expiry first; insufficient stock rolls the transaction back.
+8. Refresh inventory to verify saved receipt and stock data.
+9. Create an employee at `/employees/new` while signed in as the owner. The employee account is linked to the owner's company; share the temporary password privately. If email confirmation is enabled, sign-in requires confirmation first. Existing accounts can instead accept an invitation at `/employees/invite`. Deactivate/reactivate employees in Workspace → Team. A forced password change is not yet implemented.
+
+## Implemented behavior
+
+- Supabase email/password business accounts, email verification callback, session refresh, and authentication API endpoints. Customer passwordless sign-in exists in the backend but is not connected to the restored customer preview.
+- Company membership and owner/employee permissions. Customers may order from multiple restaurants; they are not assigned to a restaurant's staff membership.
+- Supplier and ingredient CRUD with company-scoped foreign keys. Historical stock/recipe references prevent destructive deletion of linked records.
+- Transactional receipt confirmation, stock batches, movements, expiry-aware allocation, and waste records.
+- Restaurant publishing, menu and recipe management, database-calculated prices and 5% service charge, guest/account order history, and staff acceptance/rejection.
+- Receipt, order, and waste request IDs make retrying a submission safe. Recipe and price snapshots protect already-placed orders from later menu edits.
+- A daily-average ingredient demand baseline from accepted orders over up to 28 calendar days, including days without orders. It is not a trained machine-learning forecast.
+
+The order API uses a random HttpOnly cookie and a hashed capability for guest access. The restored customer preview does not use this API: its sample orders and profile stay in local browser storage.
+
+## Security and implementation
+
+Every business table has row-level security. Ordinary clients cannot insert/update/delete tables directly. Narrow `ks_*` database functions validate membership, derive the company from `auth.uid()`, and make transactional writes. Company-scoped foreign keys prevent links to another company's records. Functions use a fixed empty search path and explicit execution grants. Invitation hashes, guest capabilities, and recipe snapshots are not directly readable by clients.
+
+All inventory mutations lock the company row, serializing stock changes within a company. This deliberately prioritizes correctness for the workshop application. Higher-volume deployments may need finer-grained locks and load testing.
+
+The Next.js API validates JSON using Zod, checks the request origin for mutations, and verifies the user before staff operations. PostgreSQL enforces those permissions independently. The API never trusts submitted prices, company roles, or client-side identity labels.
+
+## Verification
+
+```powershell
+npm.cmd run test:database
+npm.cmd run test:backend
+npm.cmd run test:receipts
+npm.cmd run check
+npm.cmd run build
+npm.cmd run check:supabase
+```
+
+Database tests execute the real migration SQL in PostgreSQL via PGlite with an isolated mock `auth.users`/`auth.uid()` environment. They cover tenant isolation, write denial, cross-company references, email verification, invitation ownership, deactivation, receipt idempotency and rollback, server pricing, recipe snapshots, earliest-expiry deduction, insufficient stock rollback, expired stock rejection, waste retries, and secret-column access. They do not replace a hosted Supabase authentication/browser acceptance test after deployment.
+
+Edit SQL under `supabase/migrations/`; regenerate the fresh-install bundle with `npm.cmd run db:bundle`. Once deployed, introduce new migrations rather than editing already-applied migrations.
+
+## Remaining deployment work
+
+- Apply the schema and configure the authentication redirect URLs and email delivery.
+- Connect the restored customer interface to the order backend when ready, then run the real two-company and customer/staff browser workflow against hosted Supabase.
+- Configure hosting and production environment variables when ready to deploy.
+- Online payments, automated expiry email delivery/scheduling, platform-admin tools, public reviews, receipt-file cloud storage, and a trained forecasting model are not implemented. The existing Python forecasting service still only exposes its health endpoint. These integrations require separate product/deployment configuration; the app does not claim they are active.
+- Public launch also needs production terms/privacy information, backup policy, and request/abuse limits beyond the database's per-guest order throttle.
+
+Reference: [Supabase Next.js authentication](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [SMTP](https://supabase.com/docs/guides/auth/auth-smtp).

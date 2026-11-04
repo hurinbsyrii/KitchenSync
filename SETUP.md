@@ -2,7 +2,7 @@
 
 Follow this guide to install and run KitchenSync on a new development device. Run commands from the repository root (the folder containing `package.json`) unless stated otherwise.
 
-The project contains a Next.js product homepage, a company registration preview, and a Python FastAPI health endpoint. The homepage has an interactive workflow using fictional sample data. The registration form validates entries locally without creating accounts or saving data. Database tables, authentication, company data isolation, forecasting, receipt processing, background jobs, and email are not implemented or connected yet. You can run the preview without cloud credentials.
+The project contains a Next.js application with Supabase authentication, company isolation, inventory, receipts, menu recipes, and ordering. After installing dependencies, follow [Backend setup](docs/BACKEND_SETUP.md) to install the database schema and configure authentication. The product homepage can render without a database; functional workspace and customer data require Supabase. The separate Python FastAPI service currently provides a health endpoint. Older service examples below are optional integrations; the backend guide describes the active workflows.
 
 ## 1. Install prerequisites
 
@@ -67,7 +67,7 @@ uv creates the service virtual environment and can download Python 3.12 when nee
 
 ## 4. Configure the environment
 
-The copied defaults are sufficient for the current registration preview and health endpoint. The free receipt scanner at `/inventory` also needs no credentials; it runs locally in the browser. Leave unused service credentials blank. When integrations are implemented, obtain the team's development credentials through a private channel and fill in the following files:
+The homepage, original customer preview, and health endpoint can run without Supabase credentials. The scanner processes images locally, but saving receipts and using the workspace require Supabase configuration. Obtain the team's development credentials through a private channel and fill in the following files:
 
 | File                        | Variables                                                          | Purpose                                                                     |
 | --------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |

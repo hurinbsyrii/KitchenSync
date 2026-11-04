@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+import { api } from "@/lib/backend/client";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,7 +21,7 @@ import {
   UserPlus,
   UserRound,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 const initialValues = {
   fullName: "",
@@ -36,7 +37,10 @@ export default function EmployeeAccountPage() {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<Errors>({});
   const [visible, setVisible] = useState(false);
-  const [validated, setValidated] = useState(false);
+  const [result, setResult] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submissionLock = useRef(false);
   const initials = values.fullName
     .trim()
     .split(/\s+/)
@@ -54,18 +58,21 @@ export default function EmployeeAccountPage() {
       [field]: undefined,
       ...(field === "password" ? { confirmPassword: undefined } : {}),
     }));
-    setValidated(false);
+    setResult("");
+    setSubmissionError("");
   }
 
   function reset() {
     setValues(initialValues);
     setErrors({});
-    setValidated(false);
+    setResult("");
+    setSubmissionError("");
     setVisible(false);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionLock.current) return;
     const next: Errors = {};
     if (!values.fullName.trim())
       next.fullName = "Enter the employee’s full name.";
@@ -85,7 +92,8 @@ export default function EmployeeAccountPage() {
     else if (values.password !== values.confirmPassword)
       next.confirmPassword = "The passwords do not match.";
     setErrors(next);
-    setValidated(false);
+    setResult("");
+    setSubmissionError("");
     const firstError = Object.keys(next)[0];
     if (firstError) {
       event.currentTarget
@@ -93,10 +101,40 @@ export default function EmployeeAccountPage() {
         ?.focus();
       return;
     }
-    // UI preview only. Do not transmit, persist, or log employee credentials.
-    setValidated(true);
-    setValues((current) => ({ ...current, password: "", confirmPassword: "" }));
-    setVisible(false);
+    submissionLock.current = true;
+    setBusy(true);
+    try {
+      const response = await api<{
+        status: "created" | "pending_confirmation" | "pending_membership";
+      }>("employees/create", {
+        fullName: values.fullName.trim(),
+        email: values.email.trim(),
+        phone,
+        password: values.password,
+      });
+      setResult(
+        response.status === "created"
+          ? "Employee account created and linked to your company. Share the temporary password privately."
+          : response.status === "pending_confirmation"
+            ? "If this email can be registered, the employee must confirm it and then sign in. For an existing account, use an invitation link."
+            : "The account was created, but company linking is pending. Ask the employee to sign in to finish setup.",
+      );
+      setValues((current) => ({
+        ...current,
+        password: "",
+        confirmPassword: "",
+      }));
+      setVisible(false);
+    } catch (error) {
+      setSubmissionError(
+        error instanceof Error
+          ? error.message
+          : "Could not create the employee account.",
+      );
+    } finally {
+      submissionLock.current = false;
+      setBusy(false);
+    }
   }
 
   function input(
@@ -130,6 +168,7 @@ export default function EmployeeAccountPage() {
             autoComplete={options.autoComplete}
             maxLength={options.maxLength ?? 128}
             required
+            disabled={busy}
             value={values[field]}
             onChange={(event) => update(field, event.target.value)}
             aria-invalid={!!errors[field]}
@@ -187,7 +226,7 @@ export default function EmployeeAccountPage() {
       <div className="employee-body">
         <header className="employee-topbar">
           <nav aria-label="Breadcrumb">
-            <Link href="/">Workspace</Link>
+            <Link href="/dashboard">Dashboard</Link>
             <ChevronRight size={13} />
             <span>Team</span>
             <ChevronRight size={13} />
@@ -198,8 +237,8 @@ export default function EmployeeAccountPage() {
           </span>
         </header>
         <main id="employee-main" className="employee-main">
-          <Link href="/" className="employee-back">
-            <ArrowLeft size={15} /> Back to homepage
+          <Link href="/dashboard" className="employee-back">
+            <ArrowLeft size={15} /> Back to dashboard
           </Link>
           <div className="employee-heading">
             <div>
@@ -216,8 +255,9 @@ export default function EmployeeAccountPage() {
           <div className="employee-preview-note">
             <Info size={17} />
             <p>
-              <strong>Preview mode.</strong> You can try the form. Accounts are
-              not created or saved yet.
+              Sign in as the company owner to create an employee account. For an
+              existing account,{" "}
+              <Link href="/employees/invite">create an invitation</Link>.
             </p>
           </div>
 
@@ -293,18 +333,19 @@ export default function EmployeeAccountPage() {
                     <LockKeyhole size={13} /> Fixed role
                   </span>
                 </div>
-                {validated && (
+                {result && (
                   <div className="employee-result" role="status">
                     <Check size={20} />
                     <div>
-                      <strong>Everything looks good.</strong>
-                      <p>
-                        This preview has checked the details. No account was
-                        created and nothing was saved. Password fields have been
-                        cleared.
-                      </p>
+                      <strong>Account setup</strong>
+                      <p>{result}</p>
                     </div>
                   </div>
+                )}
+                {submissionError && (
+                  <p className="employee-field-error" role="alert">
+                    {submissionError}
+                  </p>
                 )}
               </div>
               <div className="employee-form-footer">
@@ -312,11 +353,20 @@ export default function EmployeeAccountPage() {
                   <LockKeyhole size={13} /> For your company’s team
                 </span>
                 <div>
-                  <button type="reset" className="employee-secondary-button">
+                  <button
+                    type="reset"
+                    className="employee-secondary-button"
+                    disabled={busy}
+                  >
                     Clear form
                   </button>
-                  <button type="submit" className="employee-primary-button">
-                    Create employee account <ArrowRight size={16} />
+                  <button
+                    type="submit"
+                    className="employee-primary-button"
+                    disabled={busy}
+                  >
+                    {busy ? "Creating account…" : "Create employee account"}{" "}
+                    <ArrowRight size={16} />
                   </button>
                 </div>
               </div>

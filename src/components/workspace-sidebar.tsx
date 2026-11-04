@@ -1,10 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/backend/client";
+import type { Account } from "@/lib/backend/types";
 import {
   Boxes,
   Coffee,
   House,
   Layers,
   Leaf,
+  LogOut,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -13,11 +20,68 @@ import "./workspace-sidebar.css";
 export default function WorkspaceSidebar({
   active,
 }: {
-  active: "team" | "inventory" | "ingredient" | "deduction";
+  active: "dashboard" | "team" | "inventory" | "ingredient" | "deduction";
 }) {
+  const router = useRouter();
+  const [isOwner, setIsOwner] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const logoutLock = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    let requestNumber = 0;
+    function refreshRole() {
+      const currentRequest = ++requestNumber;
+      void api<Account>("account")
+        .then(({ user, membership }) => {
+          if (active && currentRequest === requestNumber) {
+            setSignedIn(!!user);
+            setIsOwner(membership?.role === "owner");
+          }
+        })
+        .catch(() => {
+          if (active && currentRequest === requestNumber) {
+            setSignedIn(false);
+            setIsOwner(false);
+          }
+        });
+    }
+    refreshRole();
+    window.addEventListener("focus", refreshRole);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshRole);
+    };
+  }, []);
+
+  async function logout() {
+    if (logoutLock.current) return;
+    logoutLock.current = true;
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      await api("auth/logout", {});
+      setSignedIn(false);
+      setIsOwner(false);
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error
+          ? error.message
+          : "Could not log out. Please try again.",
+      );
+    } finally {
+      logoutLock.current = false;
+      setLoggingOut(false);
+    }
+  }
+
   return (
     <aside className="workspace-sidebar" aria-label="Workspace navigation">
-      <Link href="/" className="workspace-brand">
+      <Link href="/dashboard" className="workspace-brand">
         <Coffee size={30} strokeWidth={1.4} />
         <span>
           KitchenSync<span className="workspace-dot">.</span>
@@ -26,17 +90,22 @@ export default function WorkspaceSidebar({
       </Link>
       <p className="workspace-label">YOUR WORKSPACE</p>
       <nav aria-label="Workspace">
-        <Link href="/">
-          <House size={18} />
-          Homepage
-        </Link>
         <Link
-          href="/employees/new"
-          aria-current={active === "team" ? "page" : undefined}
+          href="/dashboard"
+          aria-current={active === "dashboard" ? "page" : undefined}
         >
-          <Users size={18} />
-          Team
+          <House size={18} />
+          Dashboard
         </Link>
+        {isOwner && (
+          <Link
+            href="/employees/new"
+            aria-current={active === "team" ? "page" : undefined}
+          >
+            <Users size={18} />
+            Team
+          </Link>
+        )}
         <Link
           href="/ingredient/setup"
           aria-current={active === "ingredient" ? "page" : undefined}
@@ -63,7 +132,23 @@ export default function WorkspaceSidebar({
             </Link>
           </div>
         </div>
+        {signedIn && (
+          <button
+            type="button"
+            className="workspace-logout"
+            onClick={logout}
+            disabled={loggingOut}
+          >
+            <LogOut size={18} />
+            {loggingOut ? "Logging out…" : "Log out"}
+          </button>
+        )}
       </nav>
+      {logoutError && (
+        <p className="workspace-logout-error" role="alert">
+          {logoutError}
+        </p>
+      )}
       <div className="workspace-sidebar-note">
         <Coffee size={27} strokeWidth={1.2} />
         <p>

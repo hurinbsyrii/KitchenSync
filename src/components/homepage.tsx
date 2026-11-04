@@ -139,9 +139,6 @@ export default function Homepage() {
           <a href="#faq" onClick={() => setMobileNav(false)}>
             FAQs
           </a>
-          <Link href="/inventory" onClick={() => setMobileNav(false)}>
-            Inventory
-          </Link>
           <Link href="/customer" onClick={() => setMobileNav(false)}>
             Order food
           </Link>

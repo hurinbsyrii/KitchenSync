@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+import { api } from "@/lib/backend/client";
+import type { Workspace } from "@/lib/backend/types";
 
 type Supplier = {
   id: string;
@@ -33,7 +35,7 @@ type Ingredient = {
   id: string;
   name: string;
   unitAmount: number;
-  unit: "kg" | "g" | "litre" | "ml" | "pieces" | "packs";
+  unit: "kg" | "g" | "litre" | "ml" | "pcs" | "pack";
   minimumStock: number;
   currentStock: number;
   supplierId: string;
@@ -63,7 +65,7 @@ type SupplierValues = {
 type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
 const pageSize = 8;
-const units = ["kg", "g", "litre", "ml", "pieces", "packs"] as const;
+const units = ["kg", "g", "litre", "ml", "pcs", "pack"] as const;
 const emptyIngredient: IngredientValues = {
   name: "",
   unitAmount: "",
@@ -100,6 +102,7 @@ export default function IngredientSetup() {
   const [tab, setTab] = useState<Tab>("ingredients");
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [role, setRole] = useState<Workspace["role"] | null>(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
   const [page, setPage] = useState(1);
@@ -130,6 +133,30 @@ export default function IngredientSetup() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  async function refreshRecords() {
+    const data = await api<Workspace>("workspace");
+    setIngredients(data.ingredients);
+    setSuppliers(data.suppliers);
+    setRole(data.role);
+  }
+  useEffect(() => {
+    let active = true;
+    void api<Workspace>("workspace")
+      .then((data) => {
+        if (active) {
+          setIngredients(data.ingredients);
+          setSuppliers(data.suppliers);
+          setRole(data.role);
+        }
+      })
+      .catch((error) => {
+        if (active) setToast(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function switchTab(next: Tab) {
     setTab(next);
     setSearch("");
@@ -138,6 +165,7 @@ export default function IngredientSetup() {
   }
 
   function openModal(next: Modal) {
+    if (role !== "owner") return;
     setModalError("");
     setIngredientErrors({});
     setSupplierErrors({});
@@ -178,7 +206,7 @@ export default function IngredientSetup() {
     setModalError("");
   }
 
-  function submitIngredient(event: FormEvent<HTMLFormElement>) {
+  async function submitIngredient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current || modal?.kind !== "ingredient") return;
     const errors: FieldErrors<keyof IngredientValues> = {};
@@ -220,21 +248,19 @@ export default function IngredientSetup() {
       currentStock: Number(ingredientValues.currentStock || 0),
       supplierId: ingredientValues.supplierId,
     };
-    setIngredients((current) =>
-      modal.item
-        ? current.map((item) => (item.id === ingredient.id ? ingredient : item))
-        : [...current, ingredient],
-    );
-    setModal(null);
-    setToast(
-      modal.item
-        ? "Ingredient updated successfully!"
-        : "Ingredient added successfully!",
-    );
-    submittingRef.current = false;
+    try {
+      await api("ingredients", ingredient);
+      await refreshRecords();
+      setModal(null);
+      setToast("Ingredient saved.");
+    } catch (error) {
+      setModalError(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      submittingRef.current = false;
+    }
   }
 
-  function submitSupplier(event: FormEvent<HTMLFormElement>) {
+  async function submitSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current || modal?.kind !== "supplier") return;
     const errors: FieldErrors<keyof SupplierValues> = {};
@@ -264,50 +290,39 @@ export default function IngredientSetup() {
       email: supplierValues.email.trim(),
       address: supplierValues.address.trim(),
     };
-    setSuppliers((current) =>
-      modal.item
-        ? current.map((item) => (item.id === supplier.id ? supplier : item))
-        : [...current, supplier],
-    );
-    setModal(null);
-    setToast(
-      modal.item
-        ? "Supplier updated successfully!"
-        : "Supplier added successfully!",
-    );
-    submittingRef.current = false;
+    try {
+      await api("suppliers", supplier);
+      await refreshRecords();
+      setModal(null);
+      setToast("Supplier saved.");
+    } catch (error) {
+      setModalError(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      submittingRef.current = false;
+    }
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (submittingRef.current || !modal) return;
     submittingRef.current = true;
-    if (modal.kind === "deleteIngredient") {
-      setIngredients((current) =>
-        current.filter((ingredient) => ingredient.id !== modal.item.id),
-      );
-      setToast("Ingredient deleted successfully!");
-    } else if (modal.kind === "deleteSupplier") {
-      if (
-        ingredients.some(
-          (ingredient) => ingredient.supplierId === modal.item.id,
-        )
-      ) {
-        setModalError(
-          "This supplier is linked to ingredients. Reassign or delete those ingredients first.",
-        );
-        submittingRef.current = false;
+    try {
+      if (modal.kind !== "deleteIngredient" && modal.kind !== "deleteSupplier")
         return;
-      }
-      setSuppliers((current) =>
-        current.filter((supplier) => supplier.id !== modal.item.id),
+      await api(
+        modal.kind === "deleteIngredient" ? "ingredients" : "suppliers",
+        { id: modal.item.id },
+        "DELETE",
       );
-      setToast("Supplier deleted successfully!");
-    } else {
+      await refreshRecords();
+      setModal(null);
+      setToast("Record deleted.");
+    } catch (error) {
+      setModalError(
+        error instanceof Error ? error.message : "Could not delete.",
+      );
+    } finally {
       submittingRef.current = false;
-      return;
     }
-    setModal(null);
-    submittingRef.current = false;
   }
 
   const supplierNames = new Map(
@@ -433,8 +448,9 @@ export default function IngredientSetup() {
           <div className="inventory-storage-note">
             <Info size={17} />
             <span>
-              UI preview only. You can try adding, editing, and deleting
-              records; they reset when you refresh the page.
+              {role === "employee"
+                ? "You can view and search ingredients and suppliers. Only the company owner can add, edit, or delete them."
+                : "Records are saved to your company workspace. For existing ingredients, change stock using receipts or waste records; keep measurements unchanged."}
             </span>
           </div>
 
@@ -499,6 +515,7 @@ export default function IngredientSetup() {
                 <button
                   className="inventory-primary"
                   type="button"
+                  disabled={role !== "owner"}
                   onClick={() => openModal({ kind: "ingredient" })}
                 >
                   <Plus size={17} /> Add Ingredient
@@ -599,6 +616,7 @@ export default function IngredientSetup() {
                                 <div className="inventory-actions">
                                   <button
                                     type="button"
+                                    disabled={role !== "owner"}
                                     onClick={() =>
                                       openModal({
                                         kind: "ingredient",
@@ -612,6 +630,7 @@ export default function IngredientSetup() {
                                   <button
                                     type="button"
                                     className="inventory-delete-action"
+                                    disabled={role !== "owner"}
                                     onClick={() =>
                                       openModal({
                                         kind: "deleteIngredient",
@@ -705,6 +724,7 @@ export default function IngredientSetup() {
                 <button
                   className="inventory-primary"
                   type="button"
+                  disabled={role !== "owner"}
                   onClick={() => openModal({ kind: "supplier" })}
                 >
                   <Plus size={17} /> Add Supplier
@@ -770,6 +790,7 @@ export default function IngredientSetup() {
                               <div className="inventory-actions">
                                 <button
                                   type="button"
+                                  disabled={role !== "owner"}
                                   onClick={() =>
                                     openModal({
                                       kind: "supplier",
@@ -783,6 +804,7 @@ export default function IngredientSetup() {
                                 <button
                                   type="button"
                                   className="inventory-delete-action"
+                                  disabled={role !== "owner"}
                                   onClick={() =>
                                     openModal({
                                       kind: "deleteSupplier",

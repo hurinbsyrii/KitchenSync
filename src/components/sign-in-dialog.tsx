@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { api } from "@/lib/backend/client";
+import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import { ArrowRight, Coffee, Eye, EyeOff, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -13,6 +15,7 @@ export function SignInContent({
 }) {
   const fieldId = useId();
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -25,11 +28,25 @@ export function SignInContent({
       </p>
       <form
         className="signin-form"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          setNotice(
-            "Sign in is not available yet. No account details have been sent or saved.",
-          );
+          if (busy) return;
+          const form = new FormData(event.currentTarget);
+          setBusy(true);
+          setNotice("");
+          try {
+            const result = await api<{ redirect: string }>("auth/login", {
+              email: String(form.get("email")),
+              password: String(form.get("password")),
+            });
+            window.location.assign(result.redirect);
+          } catch (error) {
+            setNotice(
+              error instanceof Error ? error.message : "Sign-in failed.",
+            );
+          } finally {
+            setBusy(false);
+          }
         }}
         onChange={() => setNotice("")}
       >
@@ -66,7 +83,7 @@ export function SignInContent({
             {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </div>
-        <button type="submit" className="create-button">
+        <button type="submit" className="create-button" disabled={busy}>
           Sign in <ArrowRight size={17} />
         </button>
         {notice && (
@@ -97,6 +114,7 @@ export default function SignInDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
+  const backdrop = useDialogBackdrop(onClose);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -112,9 +130,7 @@ export default function SignInDialog({
       aria-labelledby={headingId}
       onCancel={onClose}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdrop}
     >
       <button
         className="dialog-close"

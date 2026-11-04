@@ -426,6 +426,12 @@
 .inventory-actions .inventory-delete-action:hover {
   background: #fae8e2;
 }
+.inventory-actions button:disabled,
+.inventory-actions button:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: transparent;
+}
 .inventory-address-cell {
   max-width: 230px;
   overflow: hidden;

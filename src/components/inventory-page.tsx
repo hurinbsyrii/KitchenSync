@@ -24,6 +24,8 @@ import {
   Upload,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+import { api } from "@/lib/backend/client";
+import type { Workspace } from "@/lib/backend/types";
 import {
   MAX_RECEIPT_ITEMS,
   RECEIPT_ACCEPT,
@@ -39,7 +41,6 @@ import {
   inventoryTotal,
   localDate,
   receiptToDraft,
-  summarizeStock,
   validateInventory,
   validNumber,
   type InventoryErrors,
@@ -110,10 +111,16 @@ export default function InventoryPage() {
   const scanLock = useRef(false);
   const confirmLock = useRef(false);
   const selectionVersion = useRef(0);
-  const busy = stage === "preparing" || stage === "analyzing" || validating;
+  const [saving, setSaving] = useState(false);
+  const [stock, setStock] = useState<
+    { name: string; unit: string; quantity: number; supplier: string }[]
+  >([]);
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const busy =
+    saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
   const total = inventoryTotal(items);
-  const stock = summarizeStock(transactions);
+
   const missing =
     items.some(
       (item) =>
@@ -133,7 +140,7 @@ export default function InventoryPage() {
     error: "Scan needs attention",
     reviewing: "Reviewing ingredients",
     ready: "Ready for your confirmation",
-    confirmed: "Locally confirmed",
+    confirmed: "Saved to your workspace",
   };
 
   useEffect(
@@ -150,7 +157,44 @@ export default function InventoryPage() {
     [],
   );
 
+  async function refreshInventory() {
+    const data = await api<Workspace>("workspace");
+    setTransactions(data.receipts);
+    setStock(
+      data.ingredients.map((item) => ({
+        name: item.name,
+        unit: item.unit,
+        quantity: item.currentStock,
+        supplier:
+          data.suppliers.find((s) => s.id === item.supplierId)?.name ?? "",
+      })),
+    );
+  }
+  useEffect(() => {
+    let active = true;
+    void api<Workspace>("workspace")
+      .then((data) => {
+        if (!active) return;
+        setTransactions(data.receipts);
+        setStock(
+          data.ingredients.map((item) => ({
+            name: item.name,
+            unit: item.unit,
+            quantity: item.currentStock,
+            supplier:
+              data.suppliers.find((s) => s.id === item.supplierId)?.name ?? "",
+          })),
+        );
+      })
+      .catch((error) => {
+        if (active) setMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   function edit() {
+    setRequestId(null);
     setStage("reviewing");
     setErrors({});
     setMessage("");
@@ -190,6 +234,7 @@ export default function InventoryPage() {
         );
       if (version !== selectionVersion.current) return;
       setSelected({ file, url: URL.createObjectURL(file) });
+      setRequestId(null);
       setDetails(emptyDetails);
       setItems([]);
       setNotes("");
@@ -267,6 +312,7 @@ export default function InventoryPage() {
   }
 
   function rebuildFromText() {
+    setRequestId(null);
     try {
       const result = parseReceiptText(recognizedText);
       const draft = receiptToDraft(result.receipt);
@@ -307,7 +353,7 @@ export default function InventoryPage() {
     window.setTimeout(() => summary.current?.focus(), 0);
   }
 
-  function confirm() {
+  async function confirm() {
     if (stage !== "ready" || confirmLock.current) return;
     const next = validateInventory(details, items);
     if (Object.keys(next).length) {
@@ -317,7 +363,7 @@ export default function InventoryPage() {
     }
     confirmLock.current = true;
     const transaction: InventoryTransaction = {
-      id: crypto.randomUUID(),
+      id: requestId ?? crypto.randomUUID(),
       confirmed_at: new Date().toISOString(),
       receipt: { ...details },
       items: items.map((item) => ({
@@ -328,14 +374,32 @@ export default function InventoryPage() {
       })),
       notes: notes.trim(),
     };
-    setTransactions((current) => [transaction, ...current]);
-    setStage("confirmed");
-    setMessage(
-      "Stock updated in this page's memory. This is a local confirmation, not a permanently saved record.",
-    );
+    setRequestId(transaction.id);
+    setSaving(true);
+    try {
+      await api("receipts", {
+        id: transaction.id,
+        receipt: transaction.receipt,
+        items: transaction.items,
+        notes: transaction.notes,
+      });
+      setStage("confirmed");
+      setMessage("Receipt saved and stock updated.");
+      await refreshInventory();
+    } catch (error) {
+      confirmLock.current = false;
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not save receipt. Retry with the same draft.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   function resetDraft() {
+    setRequestId(null);
     selectionVersion.current += 1;
     setSelected(null);
     setDetails(emptyDetails);
@@ -361,7 +425,7 @@ export default function InventoryPage() {
       <div className="inventory-body">
         <header className="inventory-topbar">
           <nav aria-label="Breadcrumb">
-            <Link href="/">Workspace</Link>
+            <Link href="/dashboard">Dashboard</Link>
             <ChevronRight size={13} />
             <span>Ingredient &amp; Supplier</span>
             <ChevronRight size={13} />
@@ -369,7 +433,7 @@ export default function InventoryPage() {
           </nav>
           <span className="inventory-badge">
             <ShieldCheck size={14} />
-            Local workspace
+            Company workspace
           </span>
         </header>
         <main id="inventory-main" className="inventory-main">
@@ -388,9 +452,9 @@ export default function InventoryPage() {
           <div className="inventory-notice">
             <Info size={17} />
             <p>
-              <strong>Your kitchen, in preview.</strong> Confirmed updates stay
-              in this page only and disappear on refresh or navigation. No
-              database is connected.
+              <strong>Review before saving.</strong> Scanning runs on your
+              device. Confirming saves the reviewed fields and stock batches to
+              your company workspace.
             </p>
           </div>
           <ol className="inventory-steps" aria-label="Receipt workflow">
@@ -415,7 +479,7 @@ export default function InventoryPage() {
               }
             >
               <span>{stage === "confirmed" ? <Check size={13} /> : "3"}</span>
-              Confirm locally
+              Save to workspace
             </li>
           </ol>
           <div className="inventory-modules">
@@ -1042,7 +1106,7 @@ export default function InventoryPage() {
                         onClick={confirm}
                       >
                         <Check size={16} />
-                        Confirm local update
+                        Confirm stock update
                       </button>
                     </div>
                   </div>
@@ -1167,8 +1231,7 @@ export default function InventoryPage() {
                             <p>Notes: {transaction.notes}</p>
                           )}
                           <p className="inventory-help">
-                            Simulated local transaction. Not saved to a
-                            database.
+                            Saved receipt transaction.
                           </p>
                         </div>
                       </details>
