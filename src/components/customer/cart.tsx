@@ -10,13 +10,28 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatMoney } from "./catalog";
-import { getCartDetails, useCustomer } from "./store";
+import { getCartDetails, tableHref, useCustomer } from "./store-runtime";
 import { EmptyState, FoodImage, SummaryRows } from "./shared";
 
 export function CartView() {
-  const { ready, cart, cartCount, changeQuantity, removeItem } = useCustomer();
-  const { restaurant, lines, subtotalCents, serviceCents } =
-    getCartDetails(cart);
+  const {
+    ready,
+    cart,
+    cartCount,
+    changeQuantity,
+    removeItem,
+    restaurants,
+    table,
+    tableCode,
+  } = useCustomer();
+  const { restaurant, lines, subtotalCents, serviceCents } = getCartDetails(
+    cart,
+    restaurants,
+  );
+  const menuHref = tableHref(
+    `/customer/restaurants/${table?.restaurantId ?? restaurant?.id ?? ""}`,
+    tableCode,
+  );
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
@@ -29,16 +44,13 @@ export function CartView() {
         icon={ShoppingCart}
         title="Your cart is empty."
         description="Find something delicious and add it to your cart."
-        href="/customer/restaurants"
-        action="Browse Restaurants"
+        href={table ? menuHref : "/customer/restaurants"}
+        action={table ? "Back to menu" : "Browse Restaurants"}
       />
     );
   return (
     <div className="ks-page ks-cart-page">
-      <Link
-        href={`/customer/restaurants/${restaurant?.id}`}
-        className="ks-back"
-      >
+      <Link href={menuHref} className="ks-back">
         <ArrowLeft size={16} /> Back to menu
       </Link>
       <div className="ks-page-title-row">
@@ -48,10 +60,8 @@ export function CartView() {
             <ShoppingCart size={31} /> Your Cart
           </h1>
           <p>
-            From{" "}
-            <Link href={`/customer/restaurants/${restaurant?.id}`}>
-              {restaurant?.name}
-            </Link>
+            From <Link href={menuHref}>{restaurant?.name}</Link>
+            {table && ` · Table ${table.label}`}
           </p>
         </div>
         <span className="ks-count-pill">
@@ -112,7 +122,7 @@ export function CartView() {
             total={subtotalCents + serviceCents}
           />
           <Link
-            href="/customer/checkout"
+            href={tableHref("/customer/checkout", tableCode)}
             className="ks-customer-button ks-button-primary ks-button-wide"
           >
             <ShoppingCart size={19} /> Proceed to Checkout{" "}

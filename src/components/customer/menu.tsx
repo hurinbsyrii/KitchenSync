@@ -16,8 +16,8 @@ import {
   Truck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatMoney, getRestaurant, type MenuCategory } from "./catalog";
-import { useCustomer } from "./store";
+import { formatMoney, type MenuCategory } from "./catalog";
+import { tableHref, useCustomer } from "./store-runtime";
 import { EmptyState, FoodImage, toast } from "./shared";
 
 const menuCategories: Array<"All" | MenuCategory> = [
@@ -29,8 +29,9 @@ const menuCategories: Array<"All" | MenuCategory> = [
 ];
 
 export function MenuView({ restaurantId }: { restaurantId: string }) {
-  const restaurant = getRestaurant(restaurantId);
-  const { addItem, cart } = useCustomer();
+  const { addItem, cart, restaurants, ready, table, tableCode } = useCustomer();
+  const restaurant = restaurants.find((entry) => entry.id === restaurantId);
+  const cartHref = tableHref("/customer/cart", tableCode);
   const [activeTab, setActiveTab] = useState<"Menu" | "Reviews" | "Info">(
     "Menu",
   );
@@ -44,12 +45,13 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  if (!restaurant)
+  if (!ready) return <p className="ks-loading">Loading the menu…</p>;
+  if (!restaurant || (table && table.restaurantId !== restaurantId))
     return (
       <EmptyState
         icon={Store}
         title="Restaurant not found"
-        description="The restaurant you requested is not in this preview."
+        description="This restaurant menu is unavailable."
         href="/customer/restaurants"
         action="Browse Restaurants"
       />
@@ -105,7 +107,9 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
             className="ks-cover-image"
           />
           <div className="ks-restaurant-banner-copy">
-            <span className="ks-menu-kicker">RESTAURANT MENU</span>
+            <span className="ks-menu-kicker">
+              {table ? `DINE IN · TABLE ${table.label}` : "RESTAURANT MENU"}
+            </span>
             <h1 id="ks-restaurant-name">{restaurant.name}</h1>
             <p>{restaurant.description}</p>
             <span className="ks-restaurant-banner-cuisine">
@@ -309,7 +313,7 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
           )}
           {cartCount > 0 || otherRestaurantCart ? (
             <Link
-              href="/customer/cart"
+              href={cartHref}
               className="ks-customer-button ks-button-primary"
             >
               View cart <ArrowRight size={17} />
@@ -322,11 +326,11 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               Browse menu <ArrowRight size={17} />
             </a>
           )}
-          <small>Review delivery and payment at checkout.</small>
+          <small>Review your order at checkout.</small>
         </aside>
       </div>
       {cartCount > 0 && (
-        <Link href="/customer/cart" className="ks-menu-mobile-cart">
+        <Link href={cartHref} className="ks-menu-mobile-cart">
           <span className="ks-menu-mobile-cart-details">
             <span>
               <ShoppingBag size={19} />

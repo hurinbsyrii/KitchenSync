@@ -2,12 +2,12 @@
 
 ## Current status
 
-The application code and SQL migrations implement the backend. Run `npm.cmd run check:supabase` to check the configured project. The original customer interface and deduction simulator use sample data; they are not connected to the order backend. Local PostgreSQL tests use a disposable PGlite database and do not modify Supabase.
+The application code and SQL migrations implement the backend. Run `npm.cmd run check:supabase` to check the configured project. The customer interface uses published menus and the order backend. The deduction simulator uses sample data. Local PostgreSQL tests use a disposable PGlite database and do not modify Supabase.
 
 ## Finish the hosted setup
 
 1. Open the KitchenSync project in Supabase and choose **SQL Editor → New query**.
-2. Paste the entire contents of `supabase/setup.sql` and run it once. This generated file installs both migrations in one transaction. Use it for this new KitchenSync database; do not rerun it against an already installed schema. It does not drop or overwrite existing tables.
+2. Paste the entire contents of `supabase/setup.sql` and run it once. This generated file installs all migrations in one transaction. Use it for this new KitchenSync database; do not rerun it against an already installed schema. It does not drop or overwrite existing tables.
 3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the allowed redirect URLs. The customer email flow also uses `http://localhost:3000/auth/callback?next=/customer`; allow that exact URL as well.
 4. Keep email verification enabled. Configure your own SMTP provider in Supabase to deliver to employee/customer addresses outside your Supabase project team. Supabase's default test mail service restricts recipients to team addresses and has low sending limits. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 5. Restart the app and run `npm.cmd run check:supabase`. It should report that the schema is available.
@@ -16,6 +16,8 @@ The configured variables are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_P
 
 When deploying, replace `NEXT_PUBLIC_APP_URL` with the actual HTTPS origin and add the production callback URLs to Supabase. Invitation links use that origin. A localhost invitation is only usable on the machine running the app.
 
+For an existing KitchenSync database with the core and workflow migrations installed, run only `supabase/migrations/202611060001_table_ordering.sql` in the SQL Editor to add table ordering. Set `NEXT_PUBLIC_APP_URL` to the deployed HTTPS origin before downloading QR codes for customers' phones.
+
 ## First complete workflow
 
 1. Register an owner at `/register`, verify the email, and sign in. Workspace creation happens after verification. `/onboarding` retries setup if confirmation happened before the schema was installed.
@@ -23,14 +25,14 @@ When deploying, replace `NEXT_PUBLIC_APP_URL` with the actual HTTPS origin and a
 3. At `/inventory`, scan a receipt locally or enter it manually. Review and confirm it. Only the reviewed fields are saved; receipt image/PDF uploads remain on the device. Confirmed receipt items create supplier/ingredient records when necessary and add stock batches.
 4. In `/dashboard → Menu`, add a menu item, a price, and ingredient quantities per serving. Save it as available.
 5. In `/dashboard → Settings`, enter the restaurant details and publish it.
-6. The restored `/customer` screen is a sample preview and does not place database orders. The order backend is available for a future connection to that interface.
+6. In Dashboard > Tables, add a table and download its QR code. Scan it to open the restaurant menu with the table selected, then submit a dine-in order as a guest.
 7. In `/dashboard → Orders`, staff can accept database orders. Acceptance deducts the saved recipe snapshot from unexpired stock, earliest expiry first; insufficient stock rolls the transaction back.
 8. Refresh inventory to verify saved receipt and stock data.
 9. Create an employee at `/employees/new` while signed in as the owner. The employee account is linked to the owner's company; share the temporary password privately. If email confirmation is enabled, sign-in requires confirmation first. Existing accounts can instead accept an invitation at `/employees/invite`. Deactivate/reactivate employees in Workspace → Team. A forced password change is not yet implemented.
 
 ## Implemented behavior
 
-- Supabase email/password business accounts, email verification callback, session refresh, and authentication API endpoints. Customer passwordless sign-in exists in the backend but is not connected to the restored customer preview.
+- Supabase email/password business accounts, email verification callback, session refresh, and authentication API endpoints. Customers can sign in with an email link or order as guests.
 - Company membership and owner/employee permissions. Customers may order from multiple restaurants; they are not assigned to a restaurant's staff membership.
 - Supplier and ingredient CRUD with company-scoped foreign keys. Historical stock/recipe references prevent destructive deletion of linked records.
 - Transactional receipt confirmation, stock batches, movements, expiry-aware allocation, and waste records.
@@ -38,7 +40,7 @@ When deploying, replace `NEXT_PUBLIC_APP_URL` with the actual HTTPS origin and a
 - Receipt, order, and waste request IDs make retrying a submission safe. Recipe and price snapshots protect already-placed orders from later menu edits.
 - A daily-average ingredient demand baseline from accepted orders over up to 28 calendar days, including days without orders. It is not a trained machine-learning forecast.
 
-The order API uses a random HttpOnly cookie and a hashed capability for guest access. The restored customer preview does not use this API: its sample orders and profile stay in local browser storage.
+The order API uses a random HttpOnly cookie and a hashed capability for guest access. A scanned table link is validated against the published restaurant, and the database supplies the table label on the order.
 
 ## Security and implementation
 

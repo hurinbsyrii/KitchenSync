@@ -225,16 +225,52 @@ async function handle(request: NextRequest, context: Context) {
       };
     } else if (method === "GET" && path === "catalog") {
       result = await rpc("ks_catalog");
+    } else if (method === "GET" && path === "tables") {
+      const { membership } = await requireWorkspace(true);
+      const tables: { id: string; label: string; active: boolean }[] =
+        await rpc("ks_tables");
+      result = tables.map((table) => {
+        const url = new URL(
+          `/customer/restaurants/${membership.company_id}`,
+          appOrigin(request),
+        );
+        url.searchParams.set("table", table.id);
+        return { ...table, url: url.href };
+      });
+    } else if (method === "POST" && path === "tables") {
+      await requireWorkspace(true);
+      const { label } = z
+        .object({ label: z.string().trim().min(1).max(20) })
+        .parse(input);
+      result = { id: await rpc("ks_create_table", { p_label: label }) };
+    } else if (method === "POST" && path === "tables/status") {
+      await requireWorkspace(true);
+      const { id, active } = z
+        .object({ id: z.uuid(), active: z.boolean() })
+        .parse(input);
+      await rpc("ks_table_status", { p_id: id, p_active: active });
+      result = { ok: true };
+    } else if (method === "GET" && path === "table") {
+      const id = z.uuid().safeParse(request.nextUrl.searchParams.get("code"));
+      result = id.success
+        ? await rpc("ks_public_table", { p_id: id.data })
+        : null;
+      if (!result)
+        throw new ApiError(
+          "This table is unavailable. Scan the QR code at your table again.",
+          404,
+        );
     } else if (method === "GET" && path === "orders") {
       result = await rpc("ks_customer_orders", {
         p_guest_key: await guestKey(),
       });
     } else if (method === "POST" && path === "orders") {
-      const { id, ...data } = v.orderSchema.parse(input);
-      await rpc("ks_place_order", {
+      const { id, tableCode, ...data } = v.orderSchema.parse(input);
+      await rpc(tableCode ? "ks_place_table_order" : "ks_place_order", {
         p_id: id,
         p_guest_key: await guestKey(),
         p_data: data,
+        ...(tableCode ? { p_table: tableCode } : {}),
       });
       result = { id };
     } else if (method === "POST" && path === "orders/status") {

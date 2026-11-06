@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { CustomerProvider } from "@/components/customer/store";
+import { Suspense, type ReactNode } from "react";
+import { CustomerProvider } from "@/components/customer/store-runtime";
 import { CustomerShell } from "@/components/customer/shell";
 import "./customer.css";
 
 export const metadata: Metadata = {
   title: "Order food | KitchenSync",
-  description:
-    "Browse local restaurants and preview ordering with KitchenSync.",
+  description: "Browse restaurant menus and order with KitchenSync.",
 };
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   return (
-    <CustomerProvider>
-      <CustomerShell>{children}</CustomerShell>
-    </CustomerProvider>
+    <Suspense fallback={<p role="status">Loading KitchenSync…</p>}>
+      <CustomerProvider>
+        <CustomerShell>{children}</CustomerShell>
+      </CustomerProvider>
+    </Suspense>
   );
 }

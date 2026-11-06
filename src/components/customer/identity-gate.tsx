@@ -2,7 +2,7 @@
 
 import { ChefHat, Mail, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useCustomer } from "./store";
+import { useCustomer } from "./store-runtime";
 
 function GoogleMark() {
   return (
@@ -32,6 +32,7 @@ export function IdentityGate() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [enteringEmail, setEnteringEmail] = useState(false);
   const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const open = ready && !identity;
 
@@ -48,10 +49,12 @@ export function IdentityGate() {
     };
   }, [open]);
 
-  function submitEmail(event: FormEvent<HTMLFormElement>) {
+  async function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
     try {
-      continueWithEmail(email);
+      const result = await continueWithEmail(email);
+      setMessage(result.message);
       setError("");
     } catch (cause) {
       setError(
@@ -94,6 +97,7 @@ export function IdentityGate() {
             aria-describedby={error ? "ks-entry-error" : undefined}
             autoFocus
           />
+          {message && <p role="status">{message}</p>}
           {error && (
             <p id="ks-entry-error" className="ks-error" role="alert">
               {error}

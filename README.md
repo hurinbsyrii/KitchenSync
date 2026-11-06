@@ -17,23 +17,23 @@ Set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE
 
 ## Application
 
-| Route                           | Purpose                                                                                                     |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `/`                             | Product homepage                                                                                            |
-| `/register`, `/login`           | Company owner registration and account sign-in                                                              |
-| `/auth/callback`, `/onboarding` | Email confirmation and workspace setup                                                                      |
-| `/dashboard` | Stock summary, orders, menus/recipes, restaurant publishing, team access, expiry/waste, and demand baseline |
-| `/workspace` | Redirects signed-in staff to `/dashboard` |
-| `/employees/new`                | Owner creates employee accounts with temporary passwords                                                    |
-| `/employees/invite`, `/invite`  | Employee invitations and acceptance                                                                         |
-| `/ingredient/setup`             | Shared supplier and ingredient page; owner-managed                                                          |
-| `/inventory`                    | Receipt OCR, reviewed stock receipt confirmation, and saved history                                         |
-| `/inventory/deduction`          | Original sample deduction simulation; live order processing is under `/dashboard`                           |
-| `/customer`                     | Original customer interface and sample data preview                                                         |
+| Route                           | Purpose                                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `/`                             | Product homepage                                                                                                            |
+| `/register`, `/login`           | Company owner registration and account sign-in                                                                              |
+| `/auth/callback`, `/onboarding` | Email confirmation and workspace setup                                                                                      |
+| `/dashboard`                    | Stock summary, orders, menus/recipes, restaurant publishing, table QR codes, team access, expiry/waste, and demand baseline |
+| `/workspace`                    | Redirects signed-in staff to `/dashboard`                                                                                   |
+| `/employees/new`                | Owner creates employee accounts with temporary passwords                                                                    |
+| `/employees/invite`, `/invite`  | Employee invitations and acceptance                                                                                         |
+| `/ingredient/setup`             | Shared supplier and ingredient page; owner-managed                                                                          |
+| `/inventory`                    | Receipt OCR, reviewed stock receipt confirmation, and saved history                                                         |
+| `/inventory/deduction`          | Original sample deduction simulation; live order processing is under `/dashboard`                                           |
+| `/customer`                     | Published restaurant menus, guest ordering, and order history                                                               |
 
-Database-backed business pages require a verified account and an active company membership. Owner-only writes are enforced by both the API and the database. The restored customer interface uses sample data and local browser storage; its orders and profiles are not connected to the database.
+Database-backed business pages require a verified account and an active company membership. Owner-only writes are enforced by both the API and the database. Customers can order from any published restaurant. Owners can download one dine-in QR code per table from Dashboard > Tables.
 
-The order backend calculates prices and service charges. Accepting a database order in the workspace consumes its saved ingredient requirements from unexpired batches, earliest expiry first, in one transaction. Request IDs prevent duplicate receipts, orders, and waste submissions. The original customer interface and deduction simulator remain previews.
+The order backend calculates prices and service charges. Accepting a database order in the workspace consumes its saved ingredient requirements from unexpired batches, earliest expiry first, in one transaction. Request IDs prevent duplicate receipts, orders, and waste submissions. The deduction simulator remains a preview.
 
 ## Local receipt scanning
 
@@ -65,7 +65,7 @@ npm.cmd run check:supabase
 | `src/lib/supabase/`, `src/proxy.ts`           | Cookie-based Supabase clients and session refresh                    |
 | `supabase/migrations/`                        | PostgreSQL schema, RLS, transactional functions, and explicit grants |
 | `supabase/setup.sql`                          | Generated single-transaction setup for a new database                |
-| `src/components/customer/`                    | Original customer UI preview and local sample state                  |
+| `src/components/customer/`                    | Customer menus, checkout, and order history                          |
 | `src/lib/receipt*.ts`, `src/lib/inventory.ts` | Local OCR, parsing, validation, and receipt contracts                |
 | `services/forecasting/`                       | Python FastAPI health service; future trained forecasting            |
 

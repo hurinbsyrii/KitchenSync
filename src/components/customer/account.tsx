@@ -3,17 +3,21 @@
 import Link from "next/link";
 import { ArrowLeft, Mail, Save, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useCustomer, type CustomerProfile } from "./store";
+import { useCustomer } from "./store-runtime";
+import type { CustomerProfile } from "./store";
 
 function GuestLogin() {
   const { continueWithEmail } = useCustomer();
   const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
     try {
-      continueWithEmail(email);
+      const result = await continueWithEmail(email);
+      setMessage(result.message);
       setError("");
     } catch (cause) {
       setError(
@@ -42,6 +46,7 @@ function GuestLogin() {
           maxLength={254}
           aria-invalid={!!error}
         />
+        {message && <p role="status">{message}</p>}
         {error && (
           <p className="ks-error" role="alert">
             {error}
@@ -71,10 +76,10 @@ function ProfileForm({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      saveProfile({ name, email: currentEmail, phone, address });
+      await saveProfile({ name, email: currentEmail, phone, address });
       setError("");
       setSaved(true);
     } catch (cause) {

@@ -460,5 +460,82 @@ test(
         assert.deepEqual(await rpc("ks_customer_orders", [hash]), []);
       },
     );
+    await t.test(
+      "table links route guest orders to the owning restaurant",
+      async () => {
+        await asUser(ownerA);
+        const table = await rpc("ks_create_table", ["Patio 2"]);
+        assert.deepEqual(await rpc("ks_tables"), [
+          { id: table, label: "Patio 2", active: true },
+        ]);
+        await asUser(ownerB);
+        assert.deepEqual(await rpc("ks_tables"), []);
+        await assert.rejects(
+          rpc("ks_table_status", [table, false]),
+          /Table not found/,
+        );
+        const unpublished = await rpc("ks_create_table", ["Patio 2"]);
+
+        await asUser();
+        assert.equal(await rpc("ks_public_table", [unpublished]), null);
+        assert.deepEqual(await rpc("ks_public_table", [table]), {
+          restaurantId: companyA,
+          label: "Patio 2",
+        });
+        await assert.rejects(rpc("ks_tables"), /permission denied/);
+        const id = randomUUID();
+        const tableGuest = "d".repeat(64);
+        const payload = {
+          restaurantId: companyA,
+          fulfilment: "dine-in",
+          tableNumber: "Wrong table",
+          address: "",
+          lines: [{ itemId: menu, quantity: 1 }],
+        };
+        await assert.rejects(
+          rpc("ks_place_table_order", [
+            id,
+            tableGuest,
+            { ...payload, restaurantId: companyB },
+            table,
+          ]),
+          /table is unavailable/,
+        );
+        await assert.rejects(
+          rpc("ks_place_table_order", [
+            id,
+            tableGuest,
+            { ...payload, fulfilment: "pickup" },
+            table,
+          ]),
+          /table is unavailable/,
+        );
+        await rpc("ks_place_table_order", [id, tableGuest, payload, table]);
+        await rpc("ks_place_table_order", [id, tableGuest, payload, table]);
+        const orders = await rpc("ks_customer_orders", [tableGuest]);
+        assert.equal(orders.length, 1);
+        assert.equal(orders[0].tableNumber, "Patio 2");
+        assert.equal(orders[0].restaurantId, companyA);
+
+        await asUser(ownerA);
+        const workspace = await rpc("ks_workspace");
+        assert.equal(
+          workspace.orders.find((order) => order.id === id)?.tableNumber,
+          "Patio 2",
+        );
+        await rpc("ks_table_status", [table, false]);
+        await asUser();
+        assert.equal(await rpc("ks_public_table", [table]), null);
+        await assert.rejects(
+          rpc("ks_place_table_order", [
+            randomUUID(),
+            tableGuest,
+            payload,
+            table,
+          ]),
+          /table is unavailable/,
+        );
+      },
+    );
   },
 );

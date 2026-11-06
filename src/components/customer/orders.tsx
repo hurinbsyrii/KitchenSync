@@ -16,7 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { formatMoney } from "./catalog";
-import { useCustomer } from "./store";
+import { useCustomer } from "./store-runtime";
 import { dateTime, EmptyState, OrderDetails } from "./shared";
 
 export function OrderPlacedView({ orderId }: { orderId: string }) {
@@ -33,7 +33,7 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
       <EmptyState
         icon={PackageOpen}
         title="Order not found"
-        description="This preview order could not be found in this browser."
+        description="This order could not be found in your session."
         href="/customer/orders"
         action="View Orders"
       />
@@ -84,9 +84,7 @@ export function OrdersView() {
         <div>
           <span className="ks-customer-eyebrow">YOUR ORDER JOURNEY</span>
           <h1>Orders</h1>
-          <p>
-            Follow your current order or explore the accepted order preview.
-          </p>
+          <p>Follow your orders and see when the restaurant confirms them.</p>
         </div>
       </div>
       <div className="ks-orders-list">
@@ -155,7 +153,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       <EmptyState
         icon={PackageOpen}
         title="Order not found"
-        description="This preview order could not be found in this browser."
+        description="This order could not be found in your session."
         href="/customer/orders"
         action="View Orders"
       />
@@ -269,7 +267,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         <div className="ks-rejected-card">
           <XCircle size={34} />
           <h2>Order Cancelled</h2>
-          <p>This preview order was cancelled before confirmation.</p>
+          <p>This order was cancelled before confirmation.</p>
           <Link
             href="/customer/restaurants"
             className="ks-customer-button ks-button-primary"
@@ -308,8 +306,8 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       </section>
       {order.status === "PENDING_CONFIRMATION" && (
         <p className="ks-status-note">
-          <Info size={16} /> Restaurant confirmation will be available in a
-          future workflow. This frontend preview keeps new orders pending.
+          <Info size={16} /> The restaurant has received your order and will
+          review it.
         </p>
       )}
     </div>
@@ -330,7 +328,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
       <EmptyState
         icon={PackageOpen}
         title="Order not found"
-        description="This preview order could not be found in this browser."
+        description="This order could not be found in your session."
         href="/customer/orders"
         action="View Orders"
       />

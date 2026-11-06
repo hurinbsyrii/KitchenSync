@@ -12,11 +12,12 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { IdentityGate } from "./identity-gate";
-import { useCustomer } from "./store";
+import { useCustomer, tableHref } from "./store-runtime";
 
 export function CustomerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { cartCount, ready, identity } = useCustomer();
+  const { cartCount, ready, identity, error, table, tableCode, tableError } =
+    useCustomer();
   return (
     <div className="ks-customer">
       <a href="#customer-main" className="ks-customer-skip">
@@ -64,7 +65,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </nav>
           <div className="ks-customer-header-actions">
             <Link
-              href="/customer/cart"
+              href={tableHref("/customer/cart", tableCode)}
               className="ks-header-icon ks-header-cart"
               aria-label={`Cart, ${ready ? cartCount : 0} items`}
               aria-current={pathname === "/customer/cart" ? "page" : undefined}
@@ -96,13 +97,28 @@ export function CustomerShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="customer-main" className="ks-main">
-        {children}
+        {error && (
+          <p className="ks-error" role="alert">
+            {error}
+          </p>
+        )}
+        {tableError ? (
+          <p className="ks-error" role="alert">
+            {tableError}
+          </p>
+        ) : tableCode && !table ? (
+          <p className="ks-loading" role="status">
+            Loading your table…
+          </p>
+        ) : (
+          children
+        )}
       </main>
       <footer className="ks-customer-footer">
         <span>KitchenSync · Good food, a little closer.</span>
         <span>Made for good food.</span>
       </footer>
-      <IdentityGate />
+      {!tableCode && <IdentityGate />}
     </div>
   );
 }

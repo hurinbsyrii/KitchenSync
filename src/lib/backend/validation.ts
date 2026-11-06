@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defaultMenuImage, maxMenuImageLength } from "@/lib/menu-image";
 
 const name = z.string().trim().min(1).max(120);
 const email = z.email().max(254);
@@ -65,8 +66,11 @@ export const menuSchema = z.object({
   category: z.enum(["Main Course", "Snacks", "Drinks", "Dessert"]),
   image: z
     .string()
-    .regex(/^\/images\/[a-zA-Z0-9/_.-]+$/)
-    .default("/images/customer/chicken-chop.webp"),
+    .max(maxMenuImageLength)
+    .regex(
+      /^(?:\/images\/[a-zA-Z0-9/_.-]+|data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2})$/,
+    )
+    .default(defaultMenuImage),
   priceCents: z.number().int().min(0).max(10000000),
   available: z.boolean(),
   recipes: z
@@ -81,6 +85,7 @@ export const orderSchema = z
     fulfilment: z.enum(["delivery", "pickup", "dine-in"]),
     address: z.string().max(500),
     tableNumber: z.string().max(30),
+    tableCode: id.optional(),
     customerName: z.string().max(120).default("Guest"),
     lines: z
       .array(
@@ -96,7 +101,11 @@ export const orderSchema = z
         message: "Enter a complete delivery address.",
         path: ["address"],
       });
-    if (value.fulfilment === "dine-in" && !value.tableNumber.trim())
+    if (
+      value.fulfilment === "dine-in" &&
+      !value.tableCode &&
+      !value.tableNumber.trim()
+    )
       ctx.addIssue({
         code: "custom",
         message: "Enter your table number.",

@@ -7,6 +7,12 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import {
+  defaultMenuImage,
+  menuImageTypes,
+  prepareMenuImage,
+} from "@/lib/menu-image";
 import {
   Boxes,
   ChevronRight,
@@ -17,13 +23,15 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import WorkspaceSidebar from "./workspace-sidebar";
+import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import type { Workspace, SavedMenu, Batch } from "@/lib/backend/types";
 import { formatMoney } from "./customer/catalog";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 
-type Tab = "overview" | "orders" | "menu" | "settings" | "team" | "expiry";
+type Tab =
+  "overview" | "orders" | "menu" | "tables" | "settings" | "team" | "expiry";
 export default function WorkspaceDashboard({
   initialTab = "overview",
 }: {
@@ -116,7 +124,7 @@ export default function WorkspaceDashboard({
                     "orders",
                     "expiry",
                     ...(data.role === "owner"
-                      ? ["menu", "settings", "team"]
+                      ? ["menu", "tables", "settings", "team"]
                       : []),
                   ] as Tab[]
                 ).map((value) => (
@@ -310,6 +318,9 @@ export default function WorkspaceDashboard({
               )}
               {tab === "menu" && data.role === "owner" && (
                 <MenuEditor data={data} reload={reload} />
+              )}
+              {tab === "tables" && data.role === "owner" && (
+                <TableOrdering published={data.company.published} />
               )}
               {tab === "settings" && data.role === "owner" && (
                 <CompanySettings data={data} reload={reload} />
@@ -576,12 +587,18 @@ function MenuForm({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState(selected?.id);
+  const [image, setImage] = useState(selected?.image || defaultMenuImage);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     const f = new FormData(event.currentTarget);
     try {
+      const photo = f.get("photo");
+      const nextImage =
+        photo instanceof File && photo.name
+          ? await prepareMenuImage(photo)
+          : image;
       const result = await api<{ id: string }>("menu", {
         id,
         name: f.get("name"),
@@ -589,10 +606,11 @@ function MenuForm({
         category: f.get("category"),
         priceCents: Math.round(Number(f.get("price")) * 100),
         available: f.get("available") === "on",
-        image: selected?.image || "/images/customer/chicken-chop.webp",
+        image: nextImage,
         recipes,
       });
       setId(result.id);
+      setImage(nextImage);
       await reload();
       setMessage("Menu item and recipe saved.");
     } catch (error) {
@@ -606,6 +624,25 @@ function MenuForm({
   return (
     <form className="backend-card" onSubmit={submit}>
       <h2>{selected ? "Edit" : "New"} menu item</h2>
+      <label>
+        Menu photo
+        <input
+          name="photo"
+          type="file"
+          accept={menuImageTypes.join(",")}
+          disabled={busy}
+        />
+      </label>
+      <p>Optional. Choose a JPG, PNG, or WebP up to 10 MB.</p>
+      {image !== defaultMenuImage && (
+        <Image
+          src={image}
+          width={160}
+          height={120}
+          alt="Saved menu photo"
+          style={{ objectFit: "contain" }}
+        />
+      )}
       <label>
         Name
         <input

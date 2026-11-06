@@ -46,7 +46,7 @@ export async function requireWorkspace(ownerOnly = false) {
       "You do not have permission for this workspace action.",
       403,
     );
-  return result;
+  return { ...result, user: result.user, membership: result.membership };
 }
 export async function protectPage(ownerOnly = false) {
   const { user, membership } = await account();

@@ -14,13 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import {
-  formatMoney,
-  restaurants,
-  type Cuisine,
-  type Restaurant,
-} from "./catalog";
-import { useCustomer } from "./store";
+import { formatMoney, type Cuisine, type Restaurant } from "./catalog";
+import { useCustomer } from "./store-runtime";
 import { FoodImage } from "./shared";
 
 type CuisineFilter = "All" | Cuisine;
@@ -114,13 +109,13 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
 }
 
 export function Discover({ listing = false }: { listing?: boolean }) {
-  const { favourites, cartCount } = useCustomer();
+  const { favourites, cartCount, restaurants, ready } = useCustomer();
   const [query, setQuery] = useState("");
   const [cuisine, setCuisine] = useState<CuisineFilter>("All");
   const [savedOnly, setSavedOnly] = useState(false);
   const [openOnly, setOpenOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("recommended");
-  const featured = restaurants[0];
+  const featured = restaurants.find((restaurant) => restaurant.menu.length > 0);
   const filtered = restaurants
     .filter((restaurant) => {
       const searchable =
@@ -351,9 +346,17 @@ export function Discover({ listing = false }: { listing?: boolean }) {
         ) : (
           <div className="ks-inline-empty">
             <Search size={26} />
-            <h3>No restaurants found</h3>
-            <p>Try another dish or remove a filter.</p>
-            {hasFilters && (
+            <h3>
+              {!ready
+                ? "Loading restaurants..."
+                : restaurants.length
+                  ? "No restaurants found"
+                  : "No restaurants available yet"}
+            </h3>
+            {ready && restaurants.length > 0 && (
+              <p>Try another dish or remove a filter.</p>
+            )}
+            {ready && hasFilters && (
               <button
                 type="button"
                 className="ks-customer-button ks-button-outline"
@@ -366,7 +369,7 @@ export function Discover({ listing = false }: { listing?: boolean }) {
         )}
       </section>
 
-      {!listing && (
+      {!listing && featured && (
         <section className="ks-market-picks" aria-labelledby="ks-picks-title">
           <div className="ks-market-section-heading">
             <div>

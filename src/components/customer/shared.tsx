@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, X, type LucideIcon } from "lucide-react";
-import { formatMoney, getRestaurant } from "./catalog";
+import { formatMoney } from "./catalog";
+import { useCustomer } from "./store-runtime";
 import type { CustomerOrder } from "./store";
 
 export function FoodImage({
@@ -17,7 +18,12 @@ export function FoodImage({
 }) {
   return (
     <span className={`ks-food-image ${className}`}>
-      <Image src={src} alt={alt} fill sizes="(max-width: 640px) 100vw, 500px" />
+      <Image
+        src={src || "/images/customer/chicken-chop.webp"}
+        alt={alt}
+        fill
+        sizes="(max-width: 640px) 100vw, 500px"
+      />
     </span>
   );
 }
@@ -114,6 +120,7 @@ export function OrderDetails({
   order: CustomerOrder;
   confirmed?: boolean;
 }) {
+  const { restaurants } = useCustomer();
   return (
     <div className="ks-order-details">
       <div>
@@ -140,13 +147,15 @@ export function OrderDetails({
       </div>
       <div>
         <span>Table Number</span>
-        <strong>{order.tableNumber ?? "Not applicable"}</strong>
+        <strong>{order.tableNumber || "Not applicable"}</strong>
       </div>
       <div>
         <span>{confirmed ? "Estimated Preparation" : "Order Time"}</span>
         <strong>
           {confirmed
-            ? (getRestaurant(order.restaurantId)?.preparationMinutes ?? "—")
+            ? (restaurants.find(
+                (restaurant) => restaurant.id === order.restaurantId,
+              )?.preparationMinutes ?? "—")
             : dateTime(order.createdAt)}
         </strong>
       </div>

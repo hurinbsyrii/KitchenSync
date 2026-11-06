@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/backend/client";
 import type { Account } from "@/lib/backend/types";
 import { serviceRate, type Restaurant } from "./catalog";
@@ -17,12 +18,10 @@ import type {
   CustomerOrder,
   CustomerProfile,
   Fulfilment,
-  Payment,
 } from "./store";
 
 type OrderInput = {
   fulfilment: Fulfilment;
-  payment: Payment;
   address: string;
   tableNumber: string;
 };
@@ -30,6 +29,9 @@ type Store = {
   ready: boolean;
   error: string;
   restaurants: Restaurant[];
+  table: { restaurantId: string; label: string } | null;
+  tableCode: string | null;
+  tableError: string;
   cart: CartLine[];
   orders: CustomerOrder[];
   favourites: string[];
@@ -37,7 +39,7 @@ type Store = {
   profile: CustomerProfile | null;
   cartCount: number;
   continueAsGuest: () => Promise<void>;
-  continueWithEmail: (email: string) => Promise<void>;
+  continueWithEmail: (email: string) => Promise<{ message: string }>;
   clearIdentity: () => Promise<void>;
   saveProfile: (profile: CustomerProfile) => Promise<void>;
   addItem: (
@@ -52,7 +54,6 @@ type Store = {
   getOrder: (id: string) => CustomerOrder | undefined;
 };
 const CustomerContext = createContext<Store | null>(null);
-const cartKey = "kitchensync-cart-v2";
 function stored<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
@@ -62,8 +63,34 @@ function stored<T>(key: string, fallback: T): T {
 }
 
 export function CustomerProvider({ children }: { children: ReactNode }) {
+  const code = useSearchParams().get("table");
+  const tableCode =
+    code === null
+      ? null
+      : /^[0-9a-f-]{36}$/i.test(code)
+        ? code.toLowerCase()
+        : "invalid";
+  return (
+    <CustomerSession key={tableCode ?? ""} tableCode={tableCode}>
+      {children}
+    </CustomerSession>
+  );
+}
+
+function CustomerSession({
+  children,
+  tableCode,
+}: {
+  children: ReactNode;
+  tableCode: string | null;
+}) {
+  const cartKey = tableCode
+    ? `kitchensync-cart-table-${tableCode}`
+    : "kitchensync-cart-v2";
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [table, setTable] = useState<Store["table"]>(null);
+  const [tableError, setTableError] = useState("");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
@@ -71,7 +98,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<CustomerIdentity | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const locked = useRef(false);
-  const requestId = useRef<string | null>(null);
+  const request = useRef<{ id: string; payload: string } | null>(null);
   const refresh = useCallback(async () => {
     const results = await Promise.allSettled([
       api<Restaurant[]>("catalog"),
@@ -110,7 +137,9 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
   useEffect(() => {
+    let active = true;
     queueMicrotask(() => {
+      if (!active) return;
       const saved = stored<CartLine[]>(cartKey, []);
       setCart(
         Array.isArray(saved)
@@ -137,16 +166,31 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
+      active = false;
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [refresh]);
+  }, [refresh, cartKey]);
+  useEffect(() => {
+    if (!tableCode) return;
+    let active = true;
+    void api<NonNullable<Store["table"]>>(`table?code=${tableCode}`)
+      .then((table) => {
+        if (active) setTable(table);
+      })
+      .catch((error: Error) => {
+        if (active) setTableError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tableCode]);
   useEffect(() => {
     if (ready)
       try {
         localStorage.setItem(cartKey, JSON.stringify(cart));
       } catch {}
-  }, [cart, ready]);
+  }, [cart, ready, cartKey]);
   useEffect(() => {
     if (ready)
       try {
@@ -165,7 +209,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     }
   }
   async function continueWithEmail(email: string) {
-    await api("auth/email", { email: email.trim() });
+    return api<{ message: string }>("auth/email", { email: email.trim() });
   }
   async function clearIdentity() {
     await api("auth/logout", {});
@@ -188,13 +232,13 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     setProfile(input);
   }
   function addItem(restaurantId: string, itemId: string) {
-    if (locked.current) return "unavailable" as const;
+    if (locked.current || (tableCode && table?.restaurantId !== restaurantId))
+      return "unavailable" as const;
     const r = restaurants.find((r) => r.id === restaurantId);
     if (!r?.available || !r.menu.find((m) => m.id === itemId)?.available)
       return "unavailable" as const;
     if (cart.some((l) => l.restaurantId !== restaurantId))
       return "different-restaurant" as const;
-    requestId.current = null;
     setCart((current) =>
       current.some((l) => l.itemId === itemId)
         ? current.map((l) =>
@@ -208,7 +252,6 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   }
   function changeQuantity(itemId: string, delta: number) {
     if (locked.current) return;
-    requestId.current = null;
     setCart((current) =>
       current.map((l) =>
         l.itemId === itemId
@@ -219,24 +262,32 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   }
   function removeItem(id: string) {
     if (locked.current) return;
-    requestId.current = null;
     setCart((current) => current.filter((l) => l.itemId !== id));
   }
   async function placeOrder(input: OrderInput) {
     if (locked.current) throw new Error("Your order is being submitted.");
     if (!cart.length) throw new Error("Your cart is empty.");
-    if (!identity) throw new Error("Choose guest access or sign in first.");
+    if (tableCode && table?.restaurantId !== cart[0].restaurantId)
+      throw new Error("Scan the QR code at your table again.");
+    if (!identity && !tableCode)
+      throw new Error("Choose guest access or sign in first.");
+    const data = {
+      restaurantId: cart[0].restaurantId,
+      fulfilment: input.fulfilment,
+      address: input.address,
+      tableNumber: input.tableNumber,
+      tableCode: tableCode ?? undefined,
+      customerName: profile?.name || "Guest",
+      lines: cart.map((l) => ({ itemId: l.itemId, quantity: l.quantity })),
+    };
+    const payload = JSON.stringify(data);
+    if (request.current?.payload !== payload)
+      request.current = { id: crypto.randomUUID(), payload };
     locked.current = true;
-    requestId.current ??= crypto.randomUUID();
     try {
       const { id } = await api<{ id: string }>("orders", {
-        id: requestId.current,
-        restaurantId: cart[0].restaurantId,
-        fulfilment: input.fulfilment,
-        address: input.address,
-        tableNumber: input.tableNumber,
-        customerName: profile?.name || "Guest",
-        lines: cart.map((l) => ({ itemId: l.itemId, quantity: l.quantity })),
+        id: request.current.id,
+        ...data,
       });
       const history = await api<CustomerOrder[]>("orders");
       const order = history.find((o) => o.id === id);
@@ -245,8 +296,14 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
           "Order saved, but status could not be loaded. Retry to recover it.",
         );
       setOrders(history);
+      if (tableCode && !identity) {
+        setIdentity({ mode: "guest" });
+        try {
+          localStorage.setItem("ks-guest-choice", "yes");
+        } catch {}
+      }
       setCart([]);
-      requestId.current = null;
+      request.current = null;
       return order;
     } finally {
       locked.current = false;
@@ -256,6 +313,9 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     ready,
     error,
     restaurants,
+    table,
+    tableCode,
+    tableError,
     cart,
     orders,
     favourites,
@@ -271,7 +331,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     removeItem,
     clearCart: () => {
       if (!locked.current) {
-        requestId.current = null;
+        request.current = null;
         setCart([]);
       }
     },
@@ -294,6 +354,9 @@ export function useCustomer() {
   const value = useContext(CustomerContext);
   if (!value) throw new Error("CustomerProvider is missing.");
   return value;
+}
+export function tableHref(path: string, code: string | null) {
+  return code ? `${path}?table=${encodeURIComponent(code)}` : path;
 }
 export function getCartDetails(cart: CartLine[], restaurants: Restaurant[]) {
   const restaurant = restaurants.find((r) => r.id === cart[0]?.restaurantId);

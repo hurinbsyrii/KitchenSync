@@ -6,10 +6,6 @@ import {
   ArrowLeft,
   Banknote,
   Check,
-  CircleCheck,
-  CreditCard,
-  Info,
-  Landmark,
   MapPin,
   ShoppingCart,
   Store,
@@ -17,42 +13,44 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import {
-  getCartDetails,
-  useCustomer,
-  type Fulfilment,
-  type Payment,
-} from "./store";
+import type { Fulfilment } from "./store";
+import { getCartDetails, tableHref, useCustomer } from "./store-runtime";
 import { EmptyState, SummaryRows } from "./shared";
 
 export function CheckoutView() {
   const router = useRouter();
-  const { ready, cart, identity, profile, placeOrder, clearCart } =
-    useCustomer();
-  const { restaurant, lines, subtotalCents, serviceCents } =
-    getCartDetails(cart);
-  const [fulfilment, setFulfilment] = useState<Fulfilment>("delivery");
+  const {
+    ready,
+    cart,
+    identity,
+    profile,
+    placeOrder,
+    clearCart,
+    restaurants,
+    table,
+    tableCode,
+  } = useCustomer();
+  const { restaurant, lines, subtotalCents, serviceCents } = getCartDetails(
+    cart,
+    restaurants,
+  );
+  const menuHref = tableHref(
+    `/customer/restaurants/${table?.restaurantId ?? restaurant?.id ?? ""}`,
+    tableCode,
+  );
+  const [fulfilmentInput, setFulfilment] = useState<Fulfilment>("delivery");
+  const fulfilment = table ? "dine-in" : fulfilmentInput;
   const [addressInput, setAddressInput] = useState<string | null>(null);
   const address =
     addressInput ??
     (identity?.mode === "email" && profile?.email === identity.email
       ? profile.address
       : "");
-  const [tableNumber, setTableNumber] = useState("");
+  const [tableInput, setTableNumber] = useState("");
+  const tableNumber = table?.label ?? tableInput;
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "fpx" | "card">(
-    "cash",
-  );
   const submitted = useRef(false);
-  const payment: Payment =
-    paymentMethod === "cash"
-      ? fulfilment === "delivery"
-        ? "cash-delivery"
-        : fulfilment === "pickup"
-          ? "cash-pickup"
-          : "cash-dine-in"
-      : paymentMethod;
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
@@ -65,14 +63,14 @@ export function CheckoutView() {
         icon={ShoppingCart}
         title="Your cart is empty."
         description="Add food to your cart before checking out."
-        href="/customer/restaurants"
-        action="Browse Restaurants"
+        href={table ? menuHref : "/customer/restaurants"}
+        action={table ? "Back to menu" : "Browse Restaurants"}
       />
     );
   const deliveryCents =
     fulfilment === "delivery" ? (restaurant?.deliveryFeeCents ?? 0) : 0;
   const totalCents = subtotalCents + serviceCents + deliveryCents;
-  function submit() {
+  async function submit() {
     if (submitted.current) return;
     setError("");
     if (fulfilment === "delivery" && address.trim().length < 10) {
@@ -88,21 +86,19 @@ export function CheckoutView() {
     submitted.current = true;
     setSubmitting(true);
     try {
-      const order = placeOrder({ fulfilment, payment, address, tableNumber });
+      const order = await placeOrder({ fulfilment, address, tableNumber });
       router.push(`/customer/orders/${order.id}/placed`);
     } catch (cause) {
       submitted.current = false;
       setSubmitting(false);
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not place this preview order.",
+        cause instanceof Error ? cause.message : "Could not place your order.",
       );
     }
   }
   return (
     <div className="ks-page ks-checkout-page">
-      <Link href="/customer/cart" className="ks-back">
+      <Link href={tableHref("/customer/cart", tableCode)} className="ks-back">
         <ArrowLeft size={17} /> Back to Cart
       </Link>
       <div className="ks-page-title-row">
@@ -114,59 +110,61 @@ export function CheckoutView() {
       </div>
       <div className="ks-checkout-grid">
         <div className="ks-checkout-sections">
-          <section className="ks-checkout-card">
-            <h2>Delivery / Pickup / Dine in</h2>
-            <div className="ks-choice-grid">
-              <button
-                type="button"
-                className={
-                  fulfilment === "delivery"
-                    ? "ks-choice ks-choice-active"
-                    : "ks-choice"
-                }
-                aria-pressed={fulfilment === "delivery"}
-                onClick={() => {
-                  setFulfilment("delivery");
-                  setError("");
-                }}
-              >
-                <Truck size={21} />
-                <span>Delivery</span>
-              </button>
-              <button
-                type="button"
-                className={
-                  fulfilment === "pickup"
-                    ? "ks-choice ks-choice-active"
-                    : "ks-choice"
-                }
-                aria-pressed={fulfilment === "pickup"}
-                onClick={() => {
-                  setFulfilment("pickup");
-                  setError("");
-                }}
-              >
-                <Store size={21} />
-                <span>Pickup</span>
-              </button>
-              <button
-                type="button"
-                className={
-                  fulfilment === "dine-in"
-                    ? "ks-choice ks-choice-active"
-                    : "ks-choice"
-                }
-                aria-pressed={fulfilment === "dine-in"}
-                onClick={() => {
-                  setFulfilment("dine-in");
-                  setError("");
-                }}
-              >
-                <UtensilsCrossed size={20} />
-                <span>Dine in</span>
-              </button>
-            </div>
-          </section>
+          {!table && (
+            <section className="ks-checkout-card">
+              <h2>Delivery / Pickup / Dine in</h2>
+              <div className="ks-choice-grid">
+                <button
+                  type="button"
+                  className={
+                    fulfilment === "delivery"
+                      ? "ks-choice ks-choice-active"
+                      : "ks-choice"
+                  }
+                  aria-pressed={fulfilment === "delivery"}
+                  onClick={() => {
+                    setFulfilment("delivery");
+                    setError("");
+                  }}
+                >
+                  <Truck size={21} />
+                  <span>Delivery</span>
+                </button>
+                <button
+                  type="button"
+                  className={
+                    fulfilment === "pickup"
+                      ? "ks-choice ks-choice-active"
+                      : "ks-choice"
+                  }
+                  aria-pressed={fulfilment === "pickup"}
+                  onClick={() => {
+                    setFulfilment("pickup");
+                    setError("");
+                  }}
+                >
+                  <Store size={21} />
+                  <span>Pickup</span>
+                </button>
+                <button
+                  type="button"
+                  className={
+                    fulfilment === "dine-in"
+                      ? "ks-choice ks-choice-active"
+                      : "ks-choice"
+                  }
+                  aria-pressed={fulfilment === "dine-in"}
+                  onClick={() => {
+                    setFulfilment("dine-in");
+                    setError("");
+                  }}
+                >
+                  <UtensilsCrossed size={20} />
+                  <span>Dine in</span>
+                </button>
+              </div>
+            </section>
+          )}
           <section className="ks-checkout-card">
             <h2>
               {fulfilment === "delivery"
@@ -223,6 +221,7 @@ export function CheckoutView() {
                   id="ks-table-number"
                   name="tableNumber"
                   value={tableNumber}
+                  readOnly={!!table}
                   onChange={(event) => {
                     setTableNumber(event.target.value);
                     setError("");
@@ -236,47 +235,13 @@ export function CheckoutView() {
           </section>
           <section className="ks-checkout-card">
             <h2>Payment Method</h2>
-            <div className="ks-payment-options">
-              <button
-                type="button"
-                className={`ks-payment-option ${paymentMethod === "fpx" ? "ks-payment-selected" : ""}`}
-                aria-pressed={paymentMethod === "fpx"}
-                onClick={() => setPaymentMethod("fpx")}
-              >
-                <Landmark size={22} />
-                <span>FPX Online Banking</span>
-                {paymentMethod === "fpx" && <CircleCheck size={18} />}
-              </button>
-              <button
-                type="button"
-                className={`ks-payment-option ${paymentMethod === "card" ? "ks-payment-selected" : ""}`}
-                aria-pressed={paymentMethod === "card"}
-                onClick={() => setPaymentMethod("card")}
-              >
-                <CreditCard size={22} />
-                <span>Credit / Debit Card</span>
-                {paymentMethod === "card" && <CircleCheck size={18} />}
-              </button>
-              <button
-                type="button"
-                className={`ks-payment-option ${paymentMethod === "cash" ? "ks-payment-selected" : ""}`}
-                aria-pressed={paymentMethod === "cash"}
-                onClick={() => setPaymentMethod("cash")}
-              >
-                <Banknote size={22} />
-                <span>
-                  {fulfilment === "delivery"
-                    ? "Cash on Delivery"
-                    : fulfilment === "pickup"
-                      ? "Cash on Pickup"
-                      : "Cash at Restaurant"}
-                </span>
-                {paymentMethod === "cash" && <CircleCheck size={18} />}
-              </button>
-            </div>
-            <p className="ks-preview-note">
-              <Info size={15} /> Payment choice is saved for this preview order.
-              No bank or card details are entered and no payment is collected.
+            <p>
+              <Banknote size={20} />{" "}
+              {fulfilment === "delivery"
+                ? "Cash on delivery"
+                : fulfilment === "pickup"
+                  ? "Cash on pickup"
+                  : "Pay at the restaurant"}
             </p>
           </section>
         </div>
@@ -317,17 +282,14 @@ export function CheckoutView() {
                 return;
               clearCart();
               router.replace(
-                restaurant
-                  ? `/customer/restaurants/${encodeURIComponent(restaurant.id)}`
-                  : "/customer/restaurants",
+                restaurant || table ? menuHref : "/customer/restaurants",
               );
             }}
           >
             Cancel Order
           </button>
           <p className="ks-summary-footnote">
-            A preview order is stored only in this browser and starts as Pending
-            Confirmation.
+            The restaurant will review your order after you place it.
           </p>
         </aside>
       </div>
