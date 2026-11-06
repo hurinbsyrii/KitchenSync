@@ -18,9 +18,13 @@ import {
   ChevronRight,
   ClipboardList,
   Coffee,
+  ImagePlus,
   LayoutDashboard,
+  QrCode,
   ShieldCheck,
   SlidersHorizontal,
+  Users,
+  Utensils,
 } from "lucide-react";
 import WorkspaceSidebar from "./workspace-sidebar";
 import { TableOrdering } from "./table-ordering";
@@ -32,6 +36,27 @@ import "./workspace-dashboard.css";
 
 type Tab =
   "overview" | "orders" | "menu" | "tables" | "settings" | "team" | "expiry";
+const sections = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "orders", label: "Orders", icon: ClipboardList },
+  { id: "expiry", label: "Stock & expiry", icon: Boxes },
+  { id: "menu", label: "Menu", icon: Utensils, ownerOnly: true },
+  { id: "tables", label: "Table QR codes", icon: QrCode, ownerOnly: true },
+  {
+    id: "settings",
+    label: "Settings",
+    icon: SlidersHorizontal,
+    ownerOnly: true,
+  },
+  { id: "team", label: "Team", icon: Users, ownerOnly: true },
+] satisfies {
+  id: Tab;
+  label: string;
+  icon: typeof Boxes;
+  ownerOnly?: boolean;
+}[];
+
+const pendingStatus = "PENDING_CONFIRMATION";
 export default function WorkspaceDashboard({
   initialTab = "overview",
 }: {
@@ -41,9 +66,12 @@ export default function WorkspaceDashboard({
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(initialTab);
   const [busy, setBusy] = useState(false);
+  const pendingOrders =
+    data?.orders.filter((order) => order.status === pendingStatus) ?? [];
   const reload = useCallback(async () => {
     const next = await api<Workspace>("workspace");
     setData(next);
+    setError("");
   }, []);
   useEffect(() => {
     let active = true;
@@ -99,10 +127,8 @@ export default function WorkspaceDashboard({
           <div className="employee-heading backend-heading">
             <div>
               <p className="employee-eyebrow">YOUR KITCHEN AT A GLANCE</p>
-              <h1>
-                A little more <em>in sync.</em>
-              </h1>
-              <p>Orders, ingredients, and your team in one place.</p>
+              <h1>Restaurant dashboard</h1>
+              <p>Review orders, check stock, and manage your restaurant.</p>
             </div>
             <span className="employee-heading-icon">
               <LayoutDashboard size={28} strokeWidth={1.3} />
@@ -114,28 +140,46 @@ export default function WorkspaceDashboard({
             </p>
           )}
           {!data ? (
-            <p>Loading workspace…</p>
+            error ? (
+              <div className="backend-actions">
+                <button
+                  onClick={() =>
+                    void reload().catch((cause: Error) =>
+                      setError(cause.message),
+                    )
+                  }
+                >
+                  Retry loading workspace
+                </button>
+              </div>
+            ) : (
+              <p role="status">Loading workspace…</p>
+            )
           ) : (
             <>
               <nav className="backend-tabs" aria-label="Workspace sections">
-                {(
-                  [
-                    "overview",
-                    "orders",
-                    "expiry",
-                    ...(data.role === "owner"
-                      ? ["menu", "tables", "settings", "team"]
-                      : []),
-                  ] as Tab[]
-                ).map((value) => (
-                  <button
-                    key={value}
-                    aria-pressed={tab === value}
-                    onClick={() => setTab(value)}
-                  >
-                    {value[0].toUpperCase() + value.slice(1)}
-                  </button>
-                ))}
+                {sections
+                  .filter(
+                    (section) => !section.ownerOnly || data.role === "owner",
+                  )
+                  .map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      aria-pressed={tab === id}
+                      onClick={() => setTab(id)}
+                    >
+                      <Icon size={17} aria-hidden="true" />
+                      {label}
+                      {id === "orders" && pendingOrders.length > 0 && (
+                        <span
+                          className="backend-count"
+                          aria-label={`${pendingOrders.length} pending`}
+                        >
+                          {pendingOrders.length}
+                        </span>
+                      )}
+                    </button>
+                  ))}
               </nav>
               {tab === "overview" && (
                 <>
@@ -143,9 +187,7 @@ export default function WorkspaceDashboard({
                     {[
                       {
                         label: "Pending orders",
-                        value: data.orders.filter(
-                          (o) => o.status === "PENDING_CONFIRMATION",
-                        ).length,
+                        value: pendingOrders.length,
                         icon: ClipboardList,
                       },
                       {
@@ -175,39 +217,67 @@ export default function WorkspaceDashboard({
                       </section>
                     ))}
                   </div>
-                  <div className="backend-actions">
-                    <Link href="/inventory">Receive stock / scan receipt</Link>
-                    {data.role === "owner" && (
-                      <Link href="/ingredient/setup">
-                        Manage ingredients and suppliers
+                  <section className="backend-card backend-quick-actions">
+                    <h2>Quick actions</h2>
+                    <div className="backend-actions">
+                      <button onClick={() => setTab("orders")}>
+                        <ClipboardList size={17} /> Review orders
+                      </button>
+                      <Link href="/inventory">
+                        <Boxes size={17} /> Receive stock
                       </Link>
-                    )}
-                    <Link href="/customer">View customer ordering</Link>
-                  </div>
+                      {data.role === "owner" && (
+                        <>
+                          <button onClick={() => setTab("menu")}>
+                            <Utensils size={17} /> Edit menu
+                          </button>
+                          <button onClick={() => setTab("tables")}>
+                            <QrCode size={17} /> Get table QR codes
+                          </button>
+                          <Link href="/ingredient/setup">
+                            Manage ingredients
+                          </Link>
+                        </>
+                      )}
+                      {data.company.published ? (
+                        <Link href={`/customer/restaurants/${data.company.id}`}>
+                          View public menu
+                        </Link>
+                      ) : (
+                        data.role === "owner" && (
+                          <button onClick={() => setTab("settings")}>
+                            Set up public menu
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </section>
                   <section className="backend-card">
                     <h2>Stock on hand</h2>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Ingredient</th>
-                          <th>Quantity</th>
-                          <th>Minimum</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.ingredients.map((i) => (
-                          <tr key={i.id}>
-                            <td>{i.name}</td>
-                            <td>
-                              {i.currentStock} {i.unit}
-                            </td>
-                            <td>
-                              {i.minimumStock} {i.unit}
-                            </td>
+                    {data.ingredients.length > 0 && (
+                      <table className="backend-stock-table">
+                        <thead>
+                          <tr>
+                            <th>Ingredient</th>
+                            <th>Quantity</th>
+                            <th>Minimum</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {data.ingredients.map((i) => (
+                            <tr key={i.id}>
+                              <td>{i.name}</td>
+                              <td>
+                                {i.currentStock} {i.unit}
+                              </td>
+                              <td>
+                                {i.minimumStock} {i.unit}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
                     {!data.ingredients.length && (
                       <p>
                         Add suppliers and ingredients, or confirm a purchase
@@ -220,11 +290,10 @@ export default function WorkspaceDashboard({
               )}
               {tab === "orders" && (
                 <section className="backend-card">
-                  <h2>Orders and ingredient deduction</h2>
+                  <h2>Customer orders</h2>
                   <p>
-                    Accepting an order deducts its recipe quantities from
-                    unexpired batches, earliest expiry first. Insufficient stock
-                    leaves the order pending.
+                    Review pending orders first. Accepting an order updates your
+                    stock.
                   </p>
                   {!data.orders.length && (
                     <p>
@@ -232,11 +301,23 @@ export default function WorkspaceDashboard({
                       receiving orders.
                     </p>
                   )}
-                  {data.orders.map((order) => (
+                  {[
+                    ...pendingOrders,
+                    ...data.orders.filter(
+                      (order) => order.status !== pendingStatus,
+                    ),
+                  ].map((order) => (
                     <article className="backend-card" key={order.id}>
                       <strong>
-                        #{order.id.slice(0, 8)} ·{" "}
-                        {order.status.replaceAll("_", " ")}
+                        #{order.id.slice(0, 8)}{" "}
+                        <span
+                          className="backend-order-status"
+                          data-status={order.status}
+                        >
+                          {order.status === pendingStatus
+                            ? "Pending"
+                            : order.status.toLowerCase()}
+                        </span>
                       </strong>
                       <p>
                         {order.fulfilment}{" "}
@@ -263,7 +344,7 @@ export default function WorkspaceDashboard({
                               })
                             }
                           >
-                            Accept and deduct stock
+                            Accept order
                           </button>
                           <button
                             disabled={busy}
@@ -546,8 +627,13 @@ function MenuEditor({
           Recipe quantities use each ingredient’s displayed unit. For example,
           enter 0.2 for 200 g when the ingredient unit is kg.
         </p>
-        <div className="backend-actions">
+        <div
+          className="backend-actions backend-menu-picker"
+          role="group"
+          aria-label="Choose a menu item"
+        >
           <button
+            aria-pressed={!selected}
             onClick={() => {
               setSelected(null);
               setVersion((v) => v + 1);
@@ -558,12 +644,17 @@ function MenuEditor({
           {data.menu.map((m) => (
             <button
               key={m.id}
+              aria-pressed={selected?.id === m.id}
               onClick={() => {
                 setSelected(m);
                 setVersion((v) => v + 1);
               }}
             >
-              {m.name} · {formatMoney(m.price_cents)}
+              <span>{m.name}</span>
+              <span>
+                {formatMoney(m.price_cents)}
+                {m.available ? "" : " · Unavailable"}
+              </span>
             </button>
           ))}
         </div>
@@ -588,17 +679,31 @@ function MenuForm({
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState(selected?.id);
   const [image, setImage] = useState(selected?.image || defaultMenuImage);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function choosePhoto(file: File) {
+    setPreparingPhoto(true);
+    setPhotoError("");
+    setMessage("");
+    try {
+      setImage(await prepareMenuImage(file));
+    } catch (error) {
+      setPhotoError(
+        error instanceof Error ? error.message : "Could not open this photo.",
+      );
+    } finally {
+      setPreparingPhoto(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || preparingPhoto) return;
     setBusy(true);
     const f = new FormData(event.currentTarget);
     try {
-      const photo = f.get("photo");
-      const nextImage =
-        photo instanceof File && photo.name
-          ? await prepareMenuImage(photo)
-          : image;
       const result = await api<{ id: string }>("menu", {
         id,
         name: f.get("name"),
@@ -606,11 +711,10 @@ function MenuForm({
         category: f.get("category"),
         priceCents: Math.round(Number(f.get("price")) * 100),
         available: f.get("available") === "on",
-        image: nextImage,
+        image,
         recipes,
       });
       setId(result.id);
-      setImage(nextImage);
       await reload();
       setMessage("Menu item and recipe saved.");
     } catch (error) {
@@ -624,25 +728,41 @@ function MenuForm({
   return (
     <form className="backend-card" onSubmit={submit}>
       <h2>{selected ? "Edit" : "New"} menu item</h2>
-      <label>
-        Menu photo
-        <input
-          name="photo"
-          type="file"
-          accept={menuImageTypes.join(",")}
-          disabled={busy}
-        />
-      </label>
-      <p>Optional. Choose a JPG, PNG, or WebP up to 10 MB.</p>
-      {image !== defaultMenuImage && (
-        <Image
-          src={image}
-          width={160}
-          height={120}
-          alt="Saved menu photo"
-          style={{ objectFit: "contain" }}
-        />
-      )}
+      <div className="backend-menu-photo">
+        {image !== defaultMenuImage && (
+          <Image
+            src={image}
+            width={160}
+            height={120}
+            alt="Menu photo preview"
+          />
+        )}
+        <div>
+          <strong>Menu photo</strong>
+          <p>Optional. JPG, PNG, or WebP up to 10 MB.</p>
+          <input
+            ref={photoInput}
+            type="file"
+            accept={menuImageTypes.join(",")}
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void choosePhoto(file);
+            }}
+          />
+          <button
+            type="button"
+            disabled={busy || preparingPhoto}
+            onClick={() => photoInput.current?.click()}
+          >
+            <ImagePlus size={17} aria-hidden="true" />
+            {image === defaultMenuImage ? "Add photo" : "Change photo"}
+          </button>
+          {preparingPhoto && <p role="status">Preparing photo…</p>}
+          {photoError && <p role="alert">{photoError}</p>}
+        </div>
+      </div>
       <label>
         Name
         <input
@@ -748,7 +868,10 @@ function MenuForm({
         />
         Available to order
       </label>
-      <button type="submit" disabled={busy || !recipes.length}>
+      <button
+        type="submit"
+        disabled={busy || preparingPhoto || !recipes.length}
+      >
         Save menu item
       </button>
       <p role="status">{message}</p>

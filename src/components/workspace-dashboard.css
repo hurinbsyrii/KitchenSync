@@ -27,9 +27,9 @@
   color: #493629;
 }
 .backend-main p {
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
-  color: #8b7b6c;
+  color: #6f5947;
 }
 .backend-main :focus-visible {
   outline: 2px solid #a5724e;
@@ -60,7 +60,7 @@
   background: #fffcf7;
   color: #79614c;
   font:
-    11px/1.4 Arial,
+    14px/1.4 Arial,
     Helvetica,
     sans-serif;
   text-decoration: none;
@@ -76,8 +76,59 @@
 }
 .backend-tabs button {
   flex: 1 0 auto;
+  min-height: 44px;
   background: transparent;
   border-color: transparent;
+}
+.backend-count,
+.backend-order-status {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #efe4d8;
+  color: #60462f;
+  font-size: 12px;
+}
+.backend-order-status {
+  margin-left: 8px;
+  text-transform: capitalize;
+}
+.backend-order-status[data-status="PENDING_CONFIRMATION"] {
+  background: #fff0cc;
+  color: #744a14;
+}
+.backend-order-status[data-status="CONFIRMED"] {
+  background: #e5efe1;
+  color: #355a36;
+}
+.backend-quick-actions .backend-actions,
+.backend-menu-picker {
+  margin-bottom: 0;
+}
+.backend-menu-picker button {
+  flex-wrap: wrap;
+  text-align: left;
+}
+.backend-menu-picker button span:first-child {
+  font-weight: 700;
+}
+.backend-menu-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--employee-line);
+  border-radius: 8px;
+  background: #faf6ef;
+}
+.backend-menu-photo img {
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.backend-menu-photo p {
+  margin: 5px 0 10px;
 }
 .backend-main button[aria-pressed="true"],
 .backend-main button[type="submit"] {
@@ -123,7 +174,7 @@
   gap: 9px;
   margin: 18px 0;
   color: #65503e;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 500;
 }
 .backend-main input,
@@ -139,7 +190,7 @@
   background: #faf6ef;
   color: #473527;
   font:
-    11px/1.5 Arial,
+    16px/1.5 Arial,
     Helvetica,
     sans-serif;
 }
@@ -175,18 +226,21 @@
   border-collapse: collapse;
   margin-top: 20px;
 }
+.backend-main .backend-stock-table {
+  min-width: 0;
+}
 .backend-main th {
   padding: 13px 15px;
   background: #f5efe6;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #947b63;
+  color: #715842;
   font-weight: 500;
 }
 .backend-main td {
   padding: 16px 15px;
-  font-size: 11px;
+  font-size: 14px;
   color: #65503e;
 }
 .backend-main th,
@@ -203,7 +257,7 @@
 }
 .backend-main td button {
   padding: 7px 10px;
-  font-size: 10px;
+  font-size: 13px;
 }
 .backend-main td input {
   margin-bottom: 7px;
@@ -231,8 +285,8 @@
 }
 .backend-stat-card p {
   margin: 0 0 8px;
-  font-size: 10px;
-  color: #99836d;
+  font-size: 13px;
+  color: #715842;
 }
 .backend-stat-card:last-child .employee-section-icon {
   background: #f8ebe3;
@@ -297,9 +351,9 @@
     padding: 5px;
   }
   .backend-tabs button {
-    flex-basis: calc(33.333% - 4px);
+    flex-basis: calc(50% - 4px);
     padding: 9px 8px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .backend-grid {
     gap: 12px;
@@ -313,8 +367,12 @@
   .backend-card {
     padding: 20px;
   }
-  .backend-actions a {
+  .backend-actions a,
+  .backend-quick-actions button {
     flex: 1 1 auto;
+  }
+  .backend-main .backend-stock-table :is(th, td) {
+    padding: 10px 6px;
   }
   .backend-recipe {
     grid-template-columns: 1fr auto;
