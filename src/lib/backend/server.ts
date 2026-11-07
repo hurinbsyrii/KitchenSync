@@ -55,6 +55,11 @@ export async function protectPage(ownerOnly = false) {
   if (ownerOnly && membership.role !== "owner") redirect("/dashboard");
 }
 export async function redirectSignedIn() {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  )
+    return;
   const { user, membership } = await account();
   if (!user) return;
   if (membership) redirect("/dashboard");
