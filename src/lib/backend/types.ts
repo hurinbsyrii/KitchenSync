@@ -25,6 +25,7 @@ export type Company = {
   address: string;
   description: string;
   cuisine: "Local" | "Western" | "Asian" | "Drinks";
+  image: string;
   delivery_fee_cents: number;
   published: boolean;
 };

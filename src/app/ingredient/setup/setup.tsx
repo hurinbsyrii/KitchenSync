@@ -197,9 +197,9 @@ export default function IngredientSetup() {
   function applyWorkspaceData(data: Workspace) {
     setIngredients(data.ingredients ?? []);
     setSuppliers(data.suppliers ?? []);
-    const nextMenu = (data.menu ?? []).slice().sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
+    const nextMenu = (data.menu ?? [])
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name));
     setMenu(nextMenu);
     setRole(data.role);
     if (!initializedServingsRef.current && nextMenu.length > 0) {

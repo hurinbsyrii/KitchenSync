@@ -1,4 +1,6 @@
 export const defaultMenuImage = "/images/customer/chicken-chop.webp";
+export const defaultRestaurantImage =
+  "/images/customer/restaurant-interior.webp";
 export const maxMenuImageLength = 60_000;
 export const menuImageTypes = ["image/jpeg", "image/png", "image/webp"];
 

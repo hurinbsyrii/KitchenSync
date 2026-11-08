@@ -221,7 +221,7 @@ async function handle(request: NextRequest, context: Context) {
               : "";
         if (
           key === "ingredients" &&
-          "id" in data &&
+          "currentStock" in data &&
           data.id &&
           msg.includes("Use receipts or waste records")
         ) {
