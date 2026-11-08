@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -6,11 +6,16 @@ import { createClient as createStandaloneClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createEmployee } from "@/lib/backend/create-employee";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
+import type { Workspace } from "@/lib/backend/types";
 import * as v from "@/lib/backend/validation";
 import { validateInventory } from "@/lib/inventory";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
+function deterministicUuid(seed: string, suffix: string) {
+  const hex = createHash("sha256").update(`${seed}:${suffix}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 function appOrigin(request: Request) {
   return new URL(process.env.NEXT_PUBLIC_APP_URL || request.url).origin;
 }
@@ -205,7 +210,97 @@ async function handle(request: NextRequest, context: Context) {
       };
       const key = path as keyof typeof schemas;
       const data = schemas[key].parse(input);
-      result = { id: await rpc(names[key], { p_data: data }) };
+      try {
+        result = { id: await rpc(names[key], { p_data: data }) };
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : typeof err === "object" && err && "message" in err
+              ? String((err as { message: string }).message)
+              : "";
+        if (
+          key === "ingredients" &&
+          "id" in data &&
+          data.id &&
+          msg.includes("Use receipts or waste records")
+        ) {
+          const ws = (await rpc("ks_workspace")) as Workspace;
+          const existing = ws.ingredients.find((i) => i.id === data.id);
+          if (!existing) throw err;
+          const savedId = await rpc("ks_save_ingredient", {
+            p_data: {
+              ...data,
+              currentStock: existing.currentStock,
+              unit: existing.unit,
+              unitAmount: existing.unitAmount,
+            },
+          });
+          const diff = Number(
+            (data.currentStock - existing.currentStock).toFixed(4),
+          );
+          if (diff > 0) {
+            const today = new Date().toLocaleDateString("en-CA", {
+              timeZone: "Asia/Kuala_Lumpur",
+            });
+            const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+            const supName =
+              ws.suppliers.find((s) => s.id === data.supplierId)?.name ||
+              ws.suppliers.find((s) => s.id === existing.supplierId)?.name ||
+              "Manual Stock Adjustment";
+            await rpc("ks_confirm_receipt", {
+              p_id: randomUUID(),
+              p_data: {
+                receipt: {
+                  receipt_number: `ADJ-${Date.now()}`,
+                  supplier: supName,
+                  purchase_date: today,
+                  currency: "MYR",
+                  total_amount: "0",
+                },
+                items: [
+                  {
+                    id: randomUUID(),
+                    ingredient_name: data.name,
+                    supplier: supName,
+                    quantity: String(diff),
+                    unit: existing.unit,
+                    unit_price: "0",
+                    total_price: 0,
+                    received_date: today,
+                    expiry_date: nextYear,
+                  },
+                ],
+                notes: "Stock adjustment from Ingredient Setup",
+              },
+            });
+          } else if (diff < 0) {
+            let remaining = Math.abs(diff);
+            const batches = ws.batches
+              .filter((b) => b.ingredient_id === existing.id && b.quantity > 0)
+              .sort((a, b) =>
+                (a.expiry_date || "9999-12-31").localeCompare(
+                  b.expiry_date || "9999-12-31",
+                ),
+              );
+            for (const batch of batches) {
+              const taken = Math.min(remaining, batch.quantity);
+              if (taken > 0) {
+                await rpc("ks_record_waste", {
+                  p_id: batch.id,
+                  p_quantity: taken,
+                  p_request_id: randomUUID(),
+                });
+                remaining = Number((remaining - taken).toFixed(4));
+              }
+              if (remaining <= 0) break;
+            }
+          }
+          result = { id: savedId };
+        } else {
+          throw err;
+        }
+      }
     } else if (
       method === "DELETE" &&
       ["suppliers", "ingredients"].includes(path)
@@ -295,6 +390,84 @@ async function handle(request: NextRequest, context: Context) {
         p_request_id: data.requestId,
       });
       result = { ok: true };
+    } else if (method === "POST" && path === "deductions") {
+      await requireWorkspace();
+      const data = v.recipeDeductionSchema.parse(input);
+      try {
+        const id = await rpc("ks_deduct_recipes", {
+          p_id: data.requestId,
+          p_data: { lines: data.lines },
+        });
+        result = { id };
+      } catch (err) {
+        const errCode =
+          typeof err === "object" && err && "code" in err
+            ? String(err.code)
+            : "";
+        if (errCode !== "PGRST202") throw err;
+        const ws = (await rpc("ks_workspace")) as Workspace;
+        const requiredByIng = new Map<string, number>();
+        for (const line of data.lines) {
+          const menuItem = ws.menu.find((m) => m.id === line.itemId);
+          if (!menuItem || !menuItem.recipes.length) {
+            throw new ApiError(
+              "A selected menu item or recipe is unavailable.",
+            );
+          }
+          for (const r of menuItem.recipes) {
+            requiredByIng.set(
+              r.ingredientId,
+              (requiredByIng.get(r.ingredientId) ?? 0) +
+                r.quantity * line.quantity,
+            );
+          }
+        }
+        const today = new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Kuala_Lumpur",
+        });
+        const allocations: { batchId: string; taken: number }[] = [];
+        for (const [ingredientId, needed] of requiredByIng.entries()) {
+          let remaining = needed;
+          const eligibleBatches = ws.batches
+            .filter(
+              (b) =>
+                b.ingredient_id === ingredientId &&
+                b.quantity > 0 &&
+                (!b.expiry_date || b.expiry_date >= today),
+            )
+            .sort((a, b) => {
+              if (a.expiry_date && b.expiry_date)
+                return a.expiry_date.localeCompare(b.expiry_date);
+              if (a.expiry_date) return -1;
+              if (b.expiry_date) return 1;
+              return a.received_date.localeCompare(b.received_date);
+            });
+          for (const batch of eligibleBatches) {
+            const taken = Math.min(remaining, batch.quantity);
+            if (taken > 0) {
+              allocations.push({ batchId: batch.id, taken });
+              remaining = Number((remaining - taken).toFixed(4));
+            }
+            if (remaining <= 0) break;
+          }
+          if (remaining > 0) {
+            const ingName =
+              ws.ingredients.find((i) => i.id === ingredientId)?.name ??
+              "ingredient";
+            throw new ApiError(
+              `Insufficient unexpired stock for ${ingName}. Receive more stock before confirming.`,
+            );
+          }
+        }
+        for (const alloc of allocations) {
+          await rpc("ks_record_waste", {
+            p_id: alloc.batchId,
+            p_quantity: alloc.taken,
+            p_request_id: deterministicUuid(data.requestId, alloc.batchId),
+          });
+        }
+        result = { id: data.requestId };
+      }
     } else throw new ApiError("Endpoint not found.", 404);
     return NextResponse.json(result, {
       headers: { "Cache-Control": "private, no-store" },

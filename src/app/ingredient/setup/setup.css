@@ -341,13 +341,15 @@
   width: 100%;
   overflow-x: auto;
 }
-.inventory-table-card table {
+.inventory-table-card table,
+.recipe-impact-card table {
   width: 100%;
   border-collapse: collapse;
   min-width: 1000px;
   text-align: left;
 }
-.inventory-table-card th {
+.inventory-table-card th,
+.recipe-impact-card th {
   padding: 15px 18px;
   background: #fbf7f1;
   color: #978472;
@@ -356,7 +358,8 @@
   letter-spacing: 0.35px;
   white-space: nowrap;
 }
-.inventory-table-card td {
+.inventory-table-card td,
+.recipe-impact-card td {
   padding: 16px 18px;
   border-top: 1px solid #f0e9df;
   color: #75624f;
@@ -364,7 +367,9 @@
   white-space: nowrap;
 }
 .inventory-table-card th:not(:first-child),
-.inventory-table-card td:not(:first-child) {
+.inventory-table-card td:not(:first-child),
+.recipe-impact-card th:not(:first-child),
+.recipe-impact-card td:not(:first-child) {
   text-align: center;
 }
 .inventory-table-card td a {
@@ -372,7 +377,8 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.inventory-table-card td.inventory-name-cell {
+.inventory-table-card td.inventory-name-cell,
+.recipe-impact-card td.inventory-name-cell {
   color: #443126;
 }
 .inventory-name-cell strong {
@@ -396,6 +402,10 @@
 .inventory-stock-low {
   background: #fae8e2;
   color: #af5847;
+}
+.inventory-stock-out {
+  background: #fce8e6;
+  color: #a52a21;
 }
 .inventory-stock-in {
   background: #eaf1e5;
@@ -730,6 +740,177 @@
   border: 0;
   background: transparent;
   color: #78916e;
+}
+.inventory-toast-error {
+  border-color: #efc9c2;
+  background: #fcece8;
+  color: #a44334;
+}
+.inventory-toast-error > span {
+  background: #f7dcd6;
+}
+.inventory-toast-error button {
+  color: #a44334;
+}
+.recipe-impact-card {
+  margin-top: 26px;
+  border: 1px solid var(--inventory-line);
+  border-radius: 9px;
+  background: #fffcf7;
+  box-shadow: 0 4px 18px #59402b04;
+  overflow: hidden;
+}
+.recipe-impact-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--inventory-line);
+  background: #fbf7f1;
+  flex-wrap: wrap;
+}
+.recipe-impact-top h3 {
+  margin: 0 0 4px;
+  font:
+    20px Georgia,
+    serif;
+  letter-spacing: -0.4px;
+  color: var(--inventory-ink);
+}
+.recipe-impact-top p {
+  margin: 0;
+  color: var(--inventory-muted);
+  font-size: 11px;
+}
+.recipe-impact-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.recipe-impact-body {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.recipe-sub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.recipe-sub-label {
+  display: block;
+  margin: 0 0 10px;
+  color: #8d7455;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.recipe-sub-header .recipe-sub-label {
+  margin-bottom: 0;
+}
+.servings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.dish-serving-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e7dfd1;
+  border-radius: 7px;
+  background: #faf6ef;
+}
+.dish-serving-card.has-servings {
+  border-color: #c7a987;
+  background: #fffdf9;
+}
+.dish-serving-info strong {
+  display: block;
+  font-size: 11px;
+  color: #443126;
+  margin-bottom: 3px;
+}
+.dish-serving-info small {
+  display: block;
+  font-size: 9px;
+  color: #968370;
+}
+.servings-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #fffcf7;
+  border: 1px solid #dfd3c0;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.stepper-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid #e2d6c3;
+  background: #f5efe4;
+  color: #6b4c32;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.stepper-btn:hover:enabled {
+  background: #eadecd;
+}
+.stepper-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.deduction-pill {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #fae8e2;
+  color: #a53f2f;
+  font-weight: 700;
+  font-size: 10px;
+}
+.recipe-impact-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 22px;
+  border-top: 1px solid var(--inventory-line);
+  background: #fbf7f1;
+  flex-wrap: wrap;
+}
+.recipe-impact-note {
+  font-size: 11px;
+  color: #75624f;
+}
+.recipe-impact-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recipe-modal-rows {
+  display: grid;
+  gap: 10px;
+}
+.recipe-modal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  gap: 10px;
+  align-items: center;
 }
 @media (max-width: 850px) {
   .inventory-workspace {

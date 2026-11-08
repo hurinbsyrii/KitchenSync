@@ -1,11 +1,21 @@
 import { z } from "zod";
-import { defaultMenuImage, maxMenuImageLength } from "@/lib/menu-image";
+import {
+  defaultMenuImage,
+  defaultRestaurantImage,
+  maxMenuImageLength,
+} from "@/lib/menu-image";
 
 const name = z.string().trim().min(1).max(120);
 const email = z.email().max(254);
 const password = z.string().min(8).max(128);
 const quantity = z.number().finite().min(0).max(1_000_000_000);
 const id = z.uuid();
+const image = z
+  .string()
+  .max(maxMenuImageLength)
+  .regex(
+    /^(?:\/images\/[a-zA-Z0-9/_.-]+|data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2})$/,
+  );
 export const registerSchema = z.object({
   companyName: name,
   registrationNumber: name,
@@ -56,6 +66,7 @@ export const companySchema = z.object({
   address: z.string().max(500),
   description: z.string().max(1000),
   cuisine: z.enum(["Local", "Western", "Asian", "Drinks"]),
+  image: image.default(defaultRestaurantImage),
   deliveryFeeCents: z.number().int().min(0).max(100000),
   published: z.boolean(),
 });
@@ -64,13 +75,7 @@ export const menuSchema = z.object({
   name,
   description: z.string().max(1000),
   category: z.enum(["Main Course", "Snacks", "Drinks", "Dessert"]),
-  image: z
-    .string()
-    .max(maxMenuImageLength)
-    .regex(
-      /^(?:\/images\/[a-zA-Z0-9/_.-]+|data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2})$/,
-    )
-    .default(defaultMenuImage),
+  image: image.default(defaultMenuImage),
   priceCents: z.number().int().min(0).max(10000000),
   available: z.boolean(),
   recipes: z
@@ -148,3 +153,27 @@ export const receiptInputSchema = z.object({
     .max(150),
   notes: z.string().max(2000),
 });
+export const recipeDeductionSchema = z
+  .object({
+    requestId: id,
+    lines: z
+      .array(
+        z.object({
+          itemId: id,
+          quantity: z.number().int().min(1).max(99),
+        }),
+      )
+      .min(1)
+      .max(50),
+  })
+  .superRefine((value, ctx) => {
+    if (
+      new Set(value.lines.map((line) => line.itemId)).size !==
+      value.lines.length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Combine duplicate menu items.",
+        path: ["lines"],
+      });
+  });

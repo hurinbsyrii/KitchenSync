@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import IngredientDeductionPage from "@/components/ingredient-deduction-page";
+import IngredientSetup from "@/app/ingredient/setup/setup";
 import { protectPage } from "@/lib/backend/server";
-import "./deduction.css";
+import "../../employees/new/employee.css";
+import "../../ingredient/setup/setup.css";
 
 export const metadata: Metadata = {
-  title: "Automatic ingredients deduction | KitchenSync",
+  title: "Ingredient and supplier setup | KitchenSync",
 };
 
 export default async function AutomaticIngredientsDeductionRoute() {
   await protectPage();
-  return <IngredientDeductionPage />;
+  return <IngredientSetup />;
 }

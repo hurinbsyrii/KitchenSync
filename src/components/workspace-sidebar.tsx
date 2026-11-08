@@ -9,7 +9,6 @@ import {
   Boxes,
   Coffee,
   House,
-  Layers,
   Leaf,
   LogOut,
   ShieldCheck,
@@ -108,30 +107,22 @@ export default function WorkspaceSidebar({
         )}
         <Link
           href="/ingredient/setup"
-          aria-current={active === "ingredient" ? "page" : undefined}
+          aria-current={
+            active === "ingredient" || active === "deduction"
+              ? "page"
+              : undefined
+          }
         >
           <Boxes size={18} />
           Ingredient &amp; Supplier
         </Link>
-        <div className="workspace-nav-group">
-          <Link
-            href="/inventory"
-            aria-current={active === "inventory" ? "page" : undefined}
-          >
-            <Leaf size={18} />
-            Inventory
-          </Link>
-          <div className="workspace-subnav" aria-label="Inventory submenu">
-            <Link
-              href="/inventory/deduction"
-              className="workspace-sublink"
-              aria-current={active === "deduction" ? "page" : undefined}
-            >
-              <Layers size={15} />
-              Automatic Ingredients Deduction
-            </Link>
-          </div>
-        </div>
+        <Link
+          href="/inventory"
+          aria-current={active === "inventory" ? "page" : undefined}
+        >
+          <Leaf size={18} />
+          Inventory
+        </Link>
         {signedIn && (
           <button
             type="button"

@@ -226,25 +226,36 @@ end $$;
 
 create function public.ks_save_ingredient(p_data jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
 declare cid uuid := private.require_company(true); iid uuid := coalesce((p_data->>'id')::uuid,gen_random_uuid()); existing public.ingredients;
-  qty numeric := (p_data->>'currentStock')::numeric; balance numeric; bid uuid;
+  qty numeric := (p_data->>'currentStock')::numeric; balance numeric; bid uuid; b public.ingredient_batches; remaining numeric; taken numeric;
 begin
   perform 1 from public.companies where id=cid for update;
   select * into existing from public.ingredients where id=iid;
   if existing.id is not null and existing.company_id<>cid then raise exception 'Ingredient not found' using errcode='42501'; end if;
   if qty is null or qty<0 or qty>1000000000 then raise exception 'Invalid stock quantity'; end if;
-  if existing.id is not null then
-    select coalesce(sum(quantity),0) into balance from public.ingredient_batches where ingredient_id=iid;
-    if qty<>balance then raise exception 'Use receipts or waste records to change existing stock'; end if;
-    if existing.unit <> p_data->>'unit' or existing.unit_amount <> (p_data->>'unitAmount')::numeric then
-      raise exception 'Create a new ingredient to change its measurement';
-    end if;
-  end if;
   insert into public.ingredients(id,company_id,supplier_id,name,unit,unit_amount,minimum_stock)
     values(iid,cid,(p_data->>'supplierId')::uuid,trim(p_data->>'name'),p_data->>'unit',(p_data->>'unitAmount')::numeric,(p_data->>'minimumStock')::numeric)
-    on conflict(id) do update set name=excluded.name,supplier_id=excluded.supplier_id,minimum_stock=excluded.minimum_stock;
-  if existing.id is null and qty>0 then
-    insert into public.ingredient_batches(company_id,ingredient_id,quantity) values(cid,iid,qty) returning id into bid;
-    insert into public.stock_movements(company_id,ingredient_id,batch_id,quantity,reason,created_by) values(cid,iid,bid,qty,'opening',auth.uid());
+    on conflict(id) do update set name=excluded.name,supplier_id=excluded.supplier_id,unit=excluded.unit,unit_amount=excluded.unit_amount,minimum_stock=excluded.minimum_stock;
+  if existing.id is null then
+    if qty>0 then
+      insert into public.ingredient_batches(company_id,ingredient_id,quantity) values(cid,iid,qty) returning id into bid;
+      insert into public.stock_movements(company_id,ingredient_id,batch_id,quantity,reason,created_by) values(cid,iid,bid,qty,'opening',auth.uid());
+    end if;
+  else
+    select coalesce(sum(quantity),0) into balance from public.ingredient_batches where ingredient_id=iid;
+    if qty>balance then
+      insert into public.ingredient_batches(company_id,ingredient_id,quantity) values(cid,iid,qty-balance) returning id into bid;
+      insert into public.stock_movements(company_id,ingredient_id,batch_id,quantity,reason,created_by) values(cid,iid,bid,qty-balance,'opening',auth.uid());
+    elsif qty<balance then
+      remaining := balance-qty;
+      for b in select * from public.ingredient_batches where company_id=cid and ingredient_id=iid and quantity>0
+        order by expiry_date nulls last,received_date,id for update loop
+        taken := least(remaining,b.quantity);
+        update public.ingredient_batches set quantity=quantity-taken where id=b.id;
+        insert into public.stock_movements(company_id,ingredient_id,batch_id,quantity,reason,created_by) values(cid,iid,b.id,-taken,'waste',auth.uid());
+        remaining := remaining-taken;
+        exit when remaining=0;
+      end loop;
+    end if;
   end if;
   return iid;
 end $$;
@@ -310,7 +321,8 @@ create function public.ks_save_company(p_data jsonb) returns void language plpgs
 declare cid uuid := private.require_company(true);
 begin
   update public.companies set name=trim(p_data->>'name'),address=left(p_data->>'address',500),description=left(p_data->>'description',1000),
-    cuisine=p_data->>'cuisine',delivery_fee_cents=(p_data->>'deliveryFeeCents')::integer,published=(p_data->>'published')::boolean where id=cid;
+    cuisine=p_data->>'cuisine',image=coalesce(nullif(p_data->>'image',''),image,'/images/customer/restaurant-interior.webp'),
+    delivery_fee_cents=(p_data->>'deliveryFeeCents')::integer,published=(p_data->>'published')::boolean where id=cid;
 end $$;
 
 create function public.ks_catalog() returns jsonb language sql stable security definer set search_path = '' as $$
@@ -410,6 +422,51 @@ begin
   if b.id is null or p_quantity is null or p_quantity<=0 or p_quantity>b.quantity then raise exception 'Invalid waste quantity'; end if;
   update public.ingredient_batches set quantity=quantity-p_quantity where id=b.id;
   insert into public.stock_movements(id,company_id,ingredient_id,batch_id,quantity,reason,created_by) values(p_request_id,cid,b.ingredient_id,b.id,-p_quantity,'waste',auth.uid());
+end $$;
+
+create function public.ks_deduct_recipes(p_id uuid,p_data jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare cid uuid := private.require_company(); old public.orders; line jsonb; m public.menu_items; subtotal bigint := 0; qty integer;
+  need record; b public.ingredient_batches; remaining numeric; taken numeric;
+begin
+  perform 1 from public.companies where id=cid for update;
+  select * into old from public.orders where id=p_id;
+  if old.id is not null then
+    if old.company_id<>cid or old.request_payload<>p_data then raise exception 'Deduction request ID already used'; end if;
+    return old.id;
+  end if;
+  if jsonb_typeof(p_data->'lines')<>'array' or jsonb_array_length(p_data->'lines') not between 1 and 50 then raise exception 'Select 1–50 menu items'; end if;
+  for line in select value from jsonb_array_elements(p_data->'lines') loop
+    qty := (line->>'quantity')::integer;
+    select * into m from public.menu_items where id=(line->>'itemId')::uuid and company_id=cid;
+    if m.id is null or qty is null or qty not between 1 and 99 or not exists(select 1 from public.recipes where menu_item_id=m.id) then
+      raise exception 'A selected menu item or recipe is unavailable';
+    end if;
+    subtotal := subtotal + m.price_cents::bigint*qty;
+  end loop;
+  insert into public.orders(id,company_id,customer_id,customer_name,fulfilment,table_number,status,subtotal_cents,service_cents,delivery_cents,request_payload,deducted_at)
+    values(p_id,cid,auth.uid(),'Kitchen Recipe Deduction','dine-in','Kitchen','CONFIRMED',subtotal,0,0,p_data,now());
+  for line in select value from jsonb_array_elements(p_data->'lines') loop
+    select * into m from public.menu_items where id=(line->>'itemId')::uuid and company_id=cid;
+    insert into public.order_items(company_id,order_id,menu_item_id,name,image,price_cents,quantity)
+      values(cid,p_id,m.id,m.name,m.image,m.price_cents,(line->>'quantity')::integer);
+  end loop;
+  insert into public.order_requirements(company_id,order_id,ingredient_id,quantity)
+    select cid,p_id,r.ingredient_id,sum(r.quantity*l.quantity) from public.order_items l
+    join public.recipes r on r.menu_item_id=l.menu_item_id and r.company_id=cid where l.order_id=p_id group by r.ingredient_id;
+  for need in select ingredient_id,quantity from public.order_requirements where order_id=p_id and company_id=cid order by ingredient_id loop
+    remaining := need.quantity;
+    for b in select * from public.ingredient_batches where company_id=cid and ingredient_id=need.ingredient_id and quantity>0
+      and (expiry_date is null or expiry_date >= (now() at time zone 'Asia/Kuala_Lumpur')::date) order by expiry_date nulls last,received_date,id for update loop
+      taken := least(remaining,b.quantity);
+      update public.ingredient_batches set quantity=quantity-taken where id=b.id;
+      insert into public.stock_movements(company_id,ingredient_id,batch_id,order_id,quantity,reason,created_by)
+        values(cid,need.ingredient_id,b.id,p_id,-taken,'order',auth.uid());
+      remaining := remaining-taken;
+      exit when remaining=0;
+    end loop;
+    if remaining>0 then raise exception 'Insufficient unexpired stock. Receive more stock before confirming'; end if;
+  end loop;
+  return p_id;
 end $$;
 
 create function public.ks_workspace() returns jsonb language plpgsql stable security definer set search_path = '' as $$
