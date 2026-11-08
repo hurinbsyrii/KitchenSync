@@ -173,7 +173,6 @@ export default function IngredientSetup() {
   const [toastError, setToastError] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submittingRef = useRef(false);
-  const initializedServingsRef = useRef(false);
   const deductionRequestRef = useRef<string | null>(null);
 
   function showNotification(message: string, isError = false) {
@@ -202,14 +201,6 @@ export default function IngredientSetup() {
       .sort((a, b) => a.name.localeCompare(b.name));
     setMenu(nextMenu);
     setRole(data.role);
-    if (!initializedServingsRef.current && nextMenu.length > 0) {
-      initializedServingsRef.current = true;
-      const defaults: Record<string, number> = {};
-      nextMenu.forEach((item, idx) => {
-        defaults[item.id] = idx === 0 ? 2 : idx === 1 ? 1 : idx === 2 ? 3 : 0;
-      });
-      setServingsByDish(defaults);
-    }
   }
 
   async function refreshRecords() {
@@ -418,7 +409,7 @@ export default function IngredientSetup() {
     }
     submittingRef.current = true;
     try {
-      const saved = await api<{ id: string }>("menu", {
+      await api("menu", {
         id: modal.item?.id,
         name: recipeValues.name.trim(),
         description: modal.item?.description ?? "",
@@ -435,10 +426,6 @@ export default function IngredientSetup() {
         })),
       });
       await refreshRecords();
-      setServingsByDish((prev) => ({
-        ...prev,
-        [saved.id]: Math.max(1, prev[saved.id] ?? 1),
-      }));
       setModal(null);
       showNotification("Dish recipe saved.");
     } catch (error) {
@@ -690,7 +677,6 @@ export default function IngredientSetup() {
           });
         }
       }
-      initializedServingsRef.current = false;
       await refreshRecords();
       showNotification("Starter kitchen recipes and ingredients saved.");
     } catch (error) {
@@ -856,6 +842,7 @@ export default function IngredientSetup() {
         lines,
       });
       deductionRequestRef.current = null;
+      setServingsByDish({});
       await refreshRecords();
       showNotification(
         `Deducted ${impactRows.length} ingredient${impactRows.length === 1 ? "" : "s"} from your kitchen stock.`,
