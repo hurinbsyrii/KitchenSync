@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ClipboardList,
-  Coffee,
-  ShoppingCart,
-  UserRound,
-} from "lucide-react";
+import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCustomer, tableHref } from "./store-runtime";
 
