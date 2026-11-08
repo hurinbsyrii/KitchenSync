@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Mail, Save, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useCustomer } from "./store-runtime";
+import { tableHref, useCustomer } from "./store-runtime";
 import type { CustomerProfile } from "./store";
 
 function GuestLogin() {
@@ -72,7 +72,7 @@ function ProfileForm({
   const [name, setName] = useState(matchingProfile?.name ?? "");
   const [currentEmail, setCurrentEmail] = useState(email);
   const [phone, setPhone] = useState(matchingProfile?.phone ?? "");
-  const [address, setAddress] = useState(matchingProfile?.address ?? "");
+  const address = matchingProfile?.address ?? "";
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -136,21 +136,6 @@ function ProfileForm({
           maxLength={20}
           placeholder="+60 12 345 6789"
         />
-        <label htmlFor="ks-profile-address">
-          Delivery address <span>(optional)</span>
-        </label>
-        <textarea
-          id="ks-profile-address"
-          value={address}
-          onChange={(event) => {
-            setAddress(event.target.value);
-            setSaved(false);
-          }}
-          autoComplete="street-address"
-          maxLength={300}
-          rows={3}
-          placeholder="House number, street, city, postcode and state"
-        />
         {error && (
           <p className="ks-error" role="alert">
             {error}
@@ -182,7 +167,10 @@ function ProfileForm({
 }
 
 export function AccountView() {
-  const { ready, identity, profile } = useCustomer();
+  const { ready, identity, profile, table, tableCode } = useCustomer();
+  const menuHref = table
+    ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
+    : "/customer";
 
   if (!ready)
     return (
@@ -193,8 +181,8 @@ export function AccountView() {
 
   return (
     <div className="ks-page ks-account-page">
-      <Link href="/customer" className="ks-back">
-        <ArrowLeft size={17} /> Back to browsing
+      <Link href={menuHref} className="ks-back">
+        <ArrowLeft size={17} /> Back to menu
       </Link>
       <span className="ks-account-icon">
         {identity?.mode === "email" ? (
@@ -208,7 +196,7 @@ export function AccountView() {
       <p className="ks-account-intro">
         {identity?.mode === "email"
           ? `Signed in as ${identity.email}`
-          : "Continue with your email to manage your profile, or keep browsing as a guest."}
+          : "Continue with your email to manage your profile, or order as a guest."}
       </p>
       {identity?.mode === "email" ? (
         <ProfileForm

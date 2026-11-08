@@ -43,9 +43,13 @@ export function CartView() {
       <EmptyState
         icon={ShoppingCart}
         title="Your cart is empty."
-        description="Find something delicious and add it to your cart."
-        href={table ? menuHref : "/customer/restaurants"}
-        action={table ? "Back to menu" : "Browse Restaurants"}
+        description={
+          table
+            ? "Add something from this restaurant's menu."
+            : "Scan the QR code at your table to open the menu."
+        }
+        href={table ? menuHref : "/customer"}
+        action={table ? "Back to menu" : "How to order"}
       />
     );
   return (

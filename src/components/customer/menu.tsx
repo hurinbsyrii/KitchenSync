@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   CircleCheck,
   Clock3,
@@ -13,7 +12,6 @@ import {
   ShoppingBag,
   Star,
   Store,
-  Truck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatMoney, type MenuCategory } from "./catalog";
@@ -52,8 +50,8 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
         icon={Store}
         title="Restaurant not found"
         description="This restaurant menu is unavailable."
-        href="/customer/restaurants"
-        action="Browse Restaurants"
+        href="/customer"
+        action="How to order"
       />
     );
 
@@ -92,10 +90,6 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
     <div
       className={`ks-page ks-menu-page ${cartCount ? "ks-menu-page-has-cart" : ""}`}
     >
-      <Link href="/customer/restaurants" className="ks-back">
-        <ArrowLeft size={17} /> All restaurants
-      </Link>
-
       <section
         className="ks-restaurant-hero"
         aria-labelledby="ks-restaurant-name"
@@ -133,12 +127,6 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
           <span>
             <Clock3 size={18} /> {restaurant.preparationMinutes}
           </span>
-          <span>
-            <Truck size={18} />{" "}
-            {restaurant.deliveryFeeCents === 0
-              ? "Free delivery"
-              : `${formatMoney(restaurant.deliveryFeeCents)} delivery`}
-          </span>
           {restaurant.halal && (
             <span>
               <CircleCheck size={18} /> Halal
@@ -146,6 +134,12 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
           )}
         </div>
       </section>
+
+      {!table && (
+        <p className="ks-info-card" role="status">
+          Scan the QR code at your table to order from this menu.
+        </p>
+      )}
 
       <div className="ks-menu-content">
         <div className="ks-menu-main">
@@ -236,7 +230,9 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                           <button
                             type="button"
                             className="ks-customer-button ks-button-primary ks-add-button"
-                            disabled={!restaurant.available || !item.available}
+                            disabled={
+                              !table || !restaurant.available || !item.available
+                            }
                             onClick={() => add(item.id, item.name)}
                           >
                             <Plus size={16} /> Add
@@ -249,8 +245,16 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               ) : (
                 <div className="ks-inline-empty">
                   <PackageOpen size={26} />
-                  <h3>Nothing in this category yet</h3>
-                  <p>Try another menu category.</p>
+                  <h3>
+                    {restaurant.menu.length
+                      ? "Nothing in this category yet"
+                      : "No menu items available yet"}
+                  </h3>
+                  <p>
+                    {restaurant.menu.length
+                      ? "Try another menu category."
+                      : "Please check with the restaurant for its menu."}
+                  </p>
                 </div>
               )}
             </section>

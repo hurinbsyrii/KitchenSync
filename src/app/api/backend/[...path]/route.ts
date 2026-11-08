@@ -493,7 +493,13 @@ async function handle(request: NextRequest, context: Context) {
       status = 409;
     } else if (code === "23503") {
       message =
-        "This record is linked to other records or does not belong to your company.";
+        request.method === "DELETE" &&
+        request.nextUrl.pathname.endsWith("/ingredients")
+          ? "This ingredient is used by a recipe or stock history and cannot be deleted. Create a replacement ingredient if needed."
+          : request.method === "DELETE" &&
+              request.nextUrl.pathname.endsWith("/suppliers")
+            ? "This supplier is used by ingredients. Reassign them before deleting it."
+            : "This record is linked to other records or does not belong to your company.";
       status = 409;
     } else if (code === "42501") {
       message = "You do not have permission for this action.";

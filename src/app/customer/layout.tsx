@@ -6,7 +6,7 @@ import "./customer.css";
 
 export const metadata: Metadata = {
   title: "Order food | KitchenSync",
-  description: "Browse restaurant menus and order with KitchenSync.",
+  description: "Scan your table QR code to view the restaurant menu and order.",
 };
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {

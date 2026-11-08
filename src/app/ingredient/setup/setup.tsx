@@ -1663,7 +1663,9 @@ export default function IngredientSetup() {
               <form onSubmit={submitIngredient} noValidate>
                 <div className="inventory-dialog-content">
                   <p className="inventory-dialog-description">
-                    Add the details your kitchen needs to monitor stock.
+                    {modal.item
+                      ? "Update this ingredient's details and stock. Its measurement is fixed to preserve existing stock and recipe quantities."
+                      : "Add the details your kitchen needs to monitor stock."}
                   </p>
                   {field(
                     "name",
@@ -1688,6 +1690,7 @@ export default function IngredientSetup() {
                           step="any"
                           placeholder="e.g. 2"
                           value={ingredientValues.unitAmount}
+                          disabled={!!modal.item}
                           onChange={(event) =>
                             updateIngredient("unitAmount", event.target.value)
                           }
@@ -1695,7 +1698,9 @@ export default function IngredientSetup() {
                           aria-describedby={
                             ingredientErrors.unitAmount
                               ? "inventory-unitAmount-error"
-                              : undefined
+                              : modal.item
+                                ? "inventory-measurement-help"
+                                : undefined
                           }
                         />
                         {ingredientErrors.unitAmount && (
@@ -1713,6 +1718,7 @@ export default function IngredientSetup() {
                           id="inventory-unit"
                           name="unit"
                           value={ingredientValues.unit}
+                          disabled={!!modal.item}
                           onChange={(event) =>
                             updateIngredient("unit", event.target.value)
                           }
@@ -1720,7 +1726,9 @@ export default function IngredientSetup() {
                           aria-describedby={
                             ingredientErrors.unit
                               ? "inventory-unit-error"
-                              : undefined
+                              : modal.item
+                                ? "inventory-measurement-help"
+                                : undefined
                           }
                         >
                           <option value="">Select unit</option>
@@ -1740,6 +1748,15 @@ export default function IngredientSetup() {
                         )}
                       </div>
                     </div>
+                    {modal.item && (
+                      <p
+                        id="inventory-measurement-help"
+                        className="inventory-field-help"
+                      >
+                        To use a different amount or unit, create a new
+                        ingredient.
+                      </p>
+                    )}
                   </div>
                   <div className="inventory-field inventory-supplier-select">
                     <label htmlFor="inventory-supplierId">
@@ -2082,7 +2099,7 @@ export default function IngredientSetup() {
                 <div className="inventory-dialog-content inventory-delete-content">
                   <p>
                     {modal.kind === "deleteIngredient"
-                      ? "Are you sure you want to delete this ingredient? This action cannot be undone."
+                      ? "Only ingredients with no recipes or stock history can be deleted. This action cannot be undone."
                       : "Are you sure you want to delete this supplier? This action cannot be undone."}
                   </p>
                   <strong>{modal.item.name}</strong>

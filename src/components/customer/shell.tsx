@@ -5,19 +5,19 @@ import { usePathname } from "next/navigation";
 import {
   ClipboardList,
   Coffee,
-  House,
   ShoppingCart,
-  Store,
   UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { IdentityGate } from "./identity-gate";
 import { useCustomer, tableHref } from "./store-runtime";
 
 export function CustomerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { cartCount, ready, identity, error, table, tableCode, tableError } =
     useCustomer();
+  const menuHref = table
+    ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
+    : "/customer";
   return (
     <div className="ks-customer">
       <a href="#customer-main" className="ks-customer-skip">
@@ -25,7 +25,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       </a>
       <header className="ks-customer-header">
         <div className="ks-header-inner">
-          <Link href="/customer" className="ks-logo">
+          <Link href={menuHref} className="ks-logo">
             <span className="ks-logo-mark">
               <Coffee size={24} strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -36,25 +36,18 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </Link>
           <nav className="ks-main-nav" aria-label="Customer navigation">
             <Link
-              href="/customer"
-              aria-current={pathname === "/customer" ? "page" : undefined}
-            >
-              <House size={17} strokeWidth={1.9} aria-hidden="true" />
-              <span>Home</span>
-            </Link>
-            <Link
-              href="/customer/restaurants"
+              href={menuHref}
               aria-current={
-                pathname.startsWith("/customer/restaurants")
+                pathname.startsWith("/customer/restaurants/")
                   ? "page"
                   : undefined
               }
             >
-              <Store size={17} strokeWidth={1.9} aria-hidden="true" />
-              <span>Restaurants</span>
+              <Coffee size={17} strokeWidth={1.9} aria-hidden="true" />
+              <span>Menu</span>
             </Link>
             <Link
-              href="/customer/orders"
+              href={tableHref("/customer/orders", tableCode)}
               aria-current={
                 pathname.startsWith("/customer/orders") ? "page" : undefined
               }
@@ -78,7 +71,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
             </Link>
             <div className="ks-profile-wrap">
               <Link
-                href="/customer/account"
+                href={tableHref("/customer/account", tableCode)}
                 className="ks-header-icon ks-header-account"
                 aria-label={
                   identity?.mode === "email"
@@ -118,7 +111,6 @@ export function CustomerShell({ children }: { children: ReactNode }) {
         <span>KitchenSync · Good food, a little closer.</span>
         <span>Made for good food.</span>
       </footer>
-      {!tableCode && <IdentityGate />}
     </div>
   );
 }

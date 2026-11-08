@@ -656,6 +656,12 @@
   background: #fffdf9;
   box-shadow: 0 0 0 3px #a57c5d0c;
 }
+.inventory-field input:disabled,
+.inventory-field select:disabled {
+  cursor: not-allowed;
+  background: #f0ebe3;
+  color: #806d5b;
+}
 .inventory-field [aria-invalid="true"] {
   border-color: #b4513f;
 }

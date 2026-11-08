@@ -16,11 +16,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { formatMoney } from "./catalog";
-import { useCustomer } from "./store-runtime";
+import { tableHref, useCustomer } from "./store-runtime";
 import { dateTime, EmptyState, OrderDetails } from "./shared";
 
 export function OrderPlacedView({ orderId }: { orderId: string }) {
-  const { ready, getOrder } = useCustomer();
+  const { ready, getOrder, table, tableCode } = useCustomer();
+  const menuHref = table
+    ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
+    : "/customer";
   if (!ready)
     return (
       <div className="ks-page">
@@ -34,7 +37,7 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
         icon={PackageOpen}
         title="Order not found"
         description="This order could not be found in your session."
-        href="/customer/orders"
+        href={tableHref("/customer/orders", tableCode)}
         action="View Orders"
       />
     );
@@ -57,13 +60,13 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
       <OrderDetails order={order} />
       <div className="ks-result-actions">
         <Link
-          href={`/customer/orders/${order.id}`}
+          href={tableHref(`/customer/orders/${order.id}`, tableCode)}
           className="ks-customer-button ks-button-primary"
         >
           <ReceiptText size={17} /> View Order Details
         </Link>
-        <Link href="/customer" className="ks-customer-button ks-button-outline">
-          Continue Browsing <ArrowRight size={17} />
+        <Link href={menuHref} className="ks-customer-button ks-button-outline">
+          Back to menu <ArrowRight size={17} />
         </Link>
       </div>
     </div>
@@ -71,7 +74,7 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
 }
 
 export function OrdersView() {
-  const { ready, orders } = useCustomer();
+  const { ready, orders, tableCode } = useCustomer();
   if (!ready)
     return (
       <div className="ks-page">
@@ -123,11 +126,12 @@ export function OrdersView() {
                       : "Pending Confirmation"}
               </span>
               <Link
-                href={
+                href={tableHref(
                   order.status === "CONFIRMED"
                     ? `/customer/orders/${order.id}/confirmed`
-                    : `/customer/orders/${order.id}`
-                }
+                    : `/customer/orders/${order.id}`,
+                  tableCode,
+                )}
               >
                 View Order <ArrowRight size={16} />
               </Link>
@@ -140,7 +144,10 @@ export function OrdersView() {
 }
 
 export function OrderStatusView({ orderId }: { orderId: string }) {
-  const { ready, getOrder } = useCustomer();
+  const { ready, getOrder, table, tableCode } = useCustomer();
+  const menuHref = table
+    ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
+    : "/customer";
   if (!ready)
     return (
       <div className="ks-page">
@@ -154,7 +161,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         icon={PackageOpen}
         title="Order not found"
         description="This order could not be found in your session."
-        href="/customer/orders"
+        href={tableHref("/customer/orders", tableCode)}
         action="View Orders"
       />
     );
@@ -186,7 +193,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             ];
   return (
     <div className="ks-page ks-status-page">
-      <Link href="/customer/orders" className="ks-back">
+      <Link href={tableHref("/customer/orders", tableCode)} className="ks-back">
         <ArrowLeft size={17} /> Back to Orders
       </Link>
       <div className="ks-page-title-row">
@@ -257,7 +264,10 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             prepared.
           </p>
           <Link
-            href={`/customer/orders/${order.id}/confirmed`}
+            href={tableHref(
+              `/customer/orders/${order.id}/confirmed`,
+              tableCode,
+            )}
             className="ks-customer-button ks-button-primary"
           >
             View Confirmation <ArrowRight size={17} />
@@ -269,24 +279,24 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           <h2>Order Cancelled</h2>
           <p>This order was cancelled before confirmation.</p>
           <Link
-            href="/customer/restaurants"
+            href={menuHref}
             className="ks-customer-button ks-button-primary"
           >
-            Browse Restaurants
+            Back to menu
           </Link>
         </div>
       ) : (
         <div className="ks-rejected-card">
           <h2>Order Rejected</h2>
           <p>
-            The restaurant could not accept this order. Please browse for
-            another meal.
+            The restaurant could not accept this order. You can return to its
+            menu.
           </p>
           <Link
-            href="/customer/restaurants"
+            href={menuHref}
             className="ks-customer-button ks-button-primary"
           >
-            Browse Restaurants
+            Back to menu
           </Link>
         </div>
       )}
@@ -315,7 +325,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
 }
 
 export function OrderConfirmedView({ orderId }: { orderId: string }) {
-  const { ready, getOrder } = useCustomer();
+  const { ready, getOrder, tableCode } = useCustomer();
   if (!ready)
     return (
       <div className="ks-page">
@@ -329,7 +339,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
         icon={PackageOpen}
         title="Order not found"
         description="This order could not be found in your session."
-        href="/customer/orders"
+        href={tableHref("/customer/orders", tableCode)}
         action="View Orders"
       />
     );
@@ -341,7 +351,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
         icon={Info}
         title="Still awaiting confirmation"
         description="This screen appears only after the restaurant accepts an order. Your order is still pending."
-        href={`/customer/orders/${order.id}`}
+        href={tableHref(`/customer/orders/${order.id}`, tableCode)}
         action="View Order Status"
       />
     );
@@ -360,7 +370,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
       )}
       <OrderDetails order={order} confirmed />
       <Link
-        href={`/customer/orders/${order.id}`}
+        href={tableHref(`/customer/orders/${order.id}`, tableCode)}
         className="ks-customer-button ks-button-primary"
       >
         <Truck size={18} /> Track Order

@@ -10,7 +10,6 @@ import {
   Search,
   ShoppingBag,
   Star,
-  Truck,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -85,12 +84,6 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
             </span>
             <span>
               <Clock3 size={14} /> {restaurant.preparationMinutes}
-            </span>
-            <span>
-              <Truck size={14} />{" "}
-              {restaurant.deliveryFeeCents
-                ? formatMoney(restaurant.deliveryFeeCents)
-                : "Free"}
             </span>
           </span>
         </span>

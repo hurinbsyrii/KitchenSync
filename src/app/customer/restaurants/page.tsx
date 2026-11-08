@@ -1,5 +1,5 @@
-import { Discover } from "@/components/customer/discover";
+import { redirect } from "next/navigation";
 
 export default function RestaurantsPage() {
-  return <Discover listing />;
+  redirect("/customer");
 }
