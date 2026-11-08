@@ -10,6 +10,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   defaultMenuImage,
+  defaultRestaurantImage,
   menuImageTypes,
   prepareMenuImage,
 } from "@/lib/menu-image";
@@ -535,9 +536,29 @@ function CompanySettings({
   const c = data.company;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [image, setImage] = useState(c.image || defaultRestaurantImage);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function choosePhoto(file: File) {
+    setPreparingPhoto(true);
+    setPhotoError("");
+    setMessage("");
+    try {
+      setImage(await prepareMenuImage(file));
+    } catch (error) {
+      setPhotoError(
+        error instanceof Error ? error.message : "Could not open this photo.",
+      );
+    } finally {
+      setPreparingPhoto(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || preparingPhoto) return;
     const f = new FormData(event.currentTarget);
     setBusy(true);
     try {
@@ -546,6 +567,7 @@ function CompanySettings({
         address: f.get("address"),
         description: f.get("description"),
         cuisine: f.get("cuisine"),
+        image,
         deliveryFeeCents: Math.round(Number(f.get("delivery")) * 100),
         published: f.get("published") === "on",
       });
@@ -560,6 +582,57 @@ function CompanySettings({
   return (
     <form className="backend-card" onSubmit={submit}>
       <h2>Restaurant settings</h2>
+      <div className="backend-menu-photo">
+        <Image
+          src={image}
+          width={160}
+          height={120}
+          alt="Restaurant photo preview"
+        />
+        <div>
+          <strong>Restaurant photo</strong>
+          <p>
+            Shown on your restaurant card and banner in the customer catalog.
+            JPG, PNG, or WebP up to 10 MB.
+          </p>
+          <input
+            ref={photoInput}
+            type="file"
+            accept={menuImageTypes.join(",")}
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void choosePhoto(file);
+            }}
+          />
+          <div className="backend-actions">
+            <button
+              type="button"
+              disabled={busy || preparingPhoto}
+              onClick={() => photoInput.current?.click()}
+            >
+              <ImagePlus size={17} aria-hidden="true" />
+              {image === defaultRestaurantImage ? "Add photo" : "Change photo"}
+            </button>
+            {image !== defaultRestaurantImage && (
+              <button
+                type="button"
+                disabled={busy || preparingPhoto}
+                onClick={() => {
+                  setImage(defaultRestaurantImage);
+                  setPhotoError("");
+                  setMessage("");
+                }}
+              >
+                Use default photo
+              </button>
+            )}
+          </div>
+          {preparingPhoto && <p role="status">Preparing photo…</p>}
+          {photoError && <p role="alert">{photoError}</p>}
+        </div>
+      </div>
       <label>
         Restaurant name
         <input name="name" defaultValue={c.name} required maxLength={120} />
