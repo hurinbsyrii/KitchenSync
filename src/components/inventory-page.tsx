@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
-import type { Workspace } from "@/lib/backend/types";
+import type { ReceiptAlias, Workspace } from "@/lib/backend/types";
 import {
   MAX_RECEIPT_ITEMS,
   RECEIPT_ACCEPT,
@@ -33,6 +33,10 @@ import {
   normalizeUnit,
   receiptFileError,
 } from "@/lib/receipt";
+import {
+  receiptNameKey,
+  suggestReceiptIngredient,
+} from "@/lib/receipt-matching";
 import { parseReceiptText } from "@/lib/receipt-text";
 import type { ReceiptScanProgress } from "@/lib/receipt-ocr";
 import {
@@ -59,6 +63,11 @@ type Stage =
   | "reviewing"
   | "ready"
   | "confirmed";
+type DraftItem = InventoryItem & { choice?: string };
+type EditableItemField = Exclude<
+  keyof InventoryItem,
+  "id" | "total_price" | "ingredient_id" | "receipt_item_name" | "supplier"
+>;
 type SelectedReceipt = { file: File; url: string };
 type FieldProps = {
   label: string;
@@ -100,10 +109,12 @@ export default function InventoryPage() {
   const [recognizedText, setRecognizedText] = useState("");
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const [details, setDetails] = useState<ReceiptDetails>(emptyDetails);
-  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [items, setItems] = useState<DraftItem[]>([]);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<InventoryErrors>({});
-  const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [aliases, setAliases] = useState<ReceiptAlias[] | null>(null);
+  const [catalogError, setCatalogError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLFieldSetElement>(null);
   const summary = useRef<HTMLDivElement>(null);
@@ -112,17 +123,61 @@ export default function InventoryPage() {
   const confirmLock = useRef(false);
   const selectionVersion = useRef(0);
   const [saving, setSaving] = useState(false);
-  const [stock, setStock] = useState<
-    { name: string; unit: string; quantity: number; supplier: string }[]
-  >([]);
   const [requestId, setRequestId] = useState<string | null>(null);
   const busy =
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
-  const total = inventoryTotal(items);
+  const suppliers = workspace?.suppliers ?? [];
+  const ingredients = workspace?.ingredients ?? [];
+  const stock = ingredients.map((item) => ({
+    name: item.name,
+    unit: item.unit,
+    quantity: item.currentStock,
+    supplier:
+      suppliers.find((entry) => entry.id === item.supplierId)?.name ?? "",
+  }));
+  const transactions = workspace?.receipts ?? [];
+  const supplierName = receiptNameKey(details.supplier);
+  const supplierMatches = suppliers.filter(
+    (entry) => receiptNameKey(entry.name) === supplierName,
+  );
+  const supplier =
+    details.supplier_id !== undefined
+      ? suppliers.find((entry) => entry.id === details.supplier_id)
+      : supplierMatches.length === 1
+        ? supplierMatches[0]
+        : undefined;
+  const reviewedDetails = {
+    ...details,
+    supplier: supplier?.name ?? details.supplier.trim(),
+    supplier_id: supplier?.id,
+  };
+  const rows = items.map(({ choice: override, ...item }) => {
+    const choice =
+      override ??
+      suggestReceiptIngredient(item, supplier?.id, ingredients, aliases ?? [])
+        ?.id ??
+      "";
+    const ingredient = ingredients.find((entry) => entry.id === choice);
+    return {
+      choice,
+      ingredient,
+      item: {
+        ...item,
+        ingredient_name: ingredient?.name ?? item.ingredient_name,
+        ingredient_id: ingredient?.id,
+        supplier: reviewedDetails.supplier,
+        unit: normalizeUnit(item.unit) ?? "",
+      },
+    };
+  });
+  const activeItems = rows
+    .filter((row) => row.choice !== "skip")
+    .map((row) => row.item);
+  const total = inventoryTotal(activeItems);
 
   const missing =
-    items.some(
+    activeItems.some(
       (item) =>
         !item.ingredient_name ||
         !item.quantity ||
@@ -130,7 +185,7 @@ export default function InventoryPage() {
         !item.unit_price ||
         !item.supplier,
     ) ||
-    (items.length > 0 && !details.currency);
+    (activeItems.length > 0 && !details.currency);
   const stageLabels: Record<Stage, string> = {
     empty: "Waiting for a receipt",
     selected: "Receipt ready to scan",
@@ -157,37 +212,24 @@ export default function InventoryPage() {
     [],
   );
 
-  async function refreshInventory() {
-    const data = await api<Workspace>("workspace");
-    setTransactions(data.receipts);
-    setStock(
-      data.ingredients.map((item) => ({
-        name: item.name,
-        unit: item.unit,
-        quantity: item.currentStock,
-        supplier:
-          data.suppliers.find((s) => s.id === item.supplierId)?.name ?? "",
-      })),
-    );
-  }
   useEffect(() => {
     let active = true;
     void api<Workspace>("workspace")
       .then((data) => {
-        if (!active) return;
-        setTransactions(data.receipts);
-        setStock(
-          data.ingredients.map((item) => ({
-            name: item.name,
-            unit: item.unit,
-            quantity: item.currentStock,
-            supplier:
-              data.suppliers.find((s) => s.id === item.supplierId)?.name ?? "",
-          })),
-        );
+        if (active) setWorkspace(data);
       })
       .catch((error) => {
-        if (active) setMessage(error.message);
+        if (active) setCatalogError(error.message);
+      });
+    void api<ReceiptAlias[]>("receipt-aliases")
+      .then((data) => {
+        if (active) setAliases(data);
+      })
+      .catch(() => {
+        if (active)
+          setCatalogError(
+            "Receipt matching is unavailable. Reload the page to retry.",
+          );
       });
     return () => {
       active = false;
@@ -199,14 +241,21 @@ export default function InventoryPage() {
     setErrors({});
     setMessage("");
   }
-  function changeDetails(key: keyof ReceiptDetails, value: string) {
+  function changeDetails(
+    key: Exclude<keyof ReceiptDetails, "supplier_id">,
+    value: string,
+  ) {
     edit();
     setDetails((current) => ({
       ...current,
       [key]: key === "currency" ? value.toUpperCase() : value,
     }));
   }
-  function changeItem(id: string, key: keyof InventoryItem, value: string) {
+  function changeItem(
+    id: string,
+    key: EditableItemField | "choice",
+    value: string,
+  ) {
     edit();
     setItems((current) =>
       current.map((item) =>
@@ -260,6 +309,7 @@ export default function InventoryPage() {
   async function scan() {
     if (!selected || busy || scanLock.current || stage === "confirmed") return;
     scanLock.current = true;
+    setRequestId(null);
     const controller = new AbortController();
     scanController.current = controller;
     setStage("preparing");
@@ -332,8 +382,31 @@ export default function InventoryPage() {
     }
   }
 
+  function reviewErrors() {
+    const next = validateInventory(reviewedDetails, activeItems);
+    if (!reviewedDetails.supplier || reviewedDetails.supplier.length > 120)
+      next.supplier = "Enter a supplier name of 1–120 characters.";
+    else if (!supplier && supplierMatches.length)
+      next.supplier = "Choose the existing supplier or enter a different name.";
+    for (const { choice, ingredient, item } of rows) {
+      if (choice === "skip") continue;
+      if (!ingredient && choice !== "new")
+        next[`${item.id}.choice`] =
+          "Choose an existing ingredient, create one, or skip this line.";
+      if (ingredient && item.unit !== ingredient.unit)
+        next[`${item.id}.unit`] =
+          `Enter the quantity and unit price in ${ingredient.unit} and set the unit to ${ingredient.unit}.`;
+      else if (!["kg", "g", "litre", "ml", "pcs", "pack"].includes(item.unit))
+        next[`${item.id}.unit`] = "Use kg, g, litre, ml, pcs, or pack.";
+      if (item.ingredient_name.trim().length > 120)
+        next[`${item.id}.ingredient_name`] =
+          "Use an ingredient name of 120 characters or fewer.";
+    }
+    return next;
+  }
+
   function review() {
-    const next = validateInventory(details, items);
+    const next = reviewErrors();
     setErrors(next);
     if (Object.keys(next).length) {
       setMessage("Complete the highlighted fields before reviewing.");
@@ -354,8 +427,9 @@ export default function InventoryPage() {
   }
 
   async function confirm() {
-    if (stage !== "ready" || confirmLock.current) return;
-    const next = validateInventory(details, items);
+    if (stage !== "ready" || confirmLock.current || !workspace || !aliases)
+      return;
+    const next = reviewErrors();
     if (Object.keys(next).length) {
       setErrors(next);
       setStage("reviewing");
@@ -365,8 +439,8 @@ export default function InventoryPage() {
     const transaction: InventoryTransaction = {
       id: requestId ?? crypto.randomUUID(),
       confirmed_at: new Date().toISOString(),
-      receipt: { ...details },
-      items: items.map((item) => ({
+      receipt: reviewedDetails,
+      items: activeItems.map((item) => ({
         ...item,
         ingredient_name: item.ingredient_name.trim(),
         supplier: item.supplier.trim(),
@@ -385,7 +459,22 @@ export default function InventoryPage() {
       });
       setStage("confirmed");
       setMessage("Receipt saved and stock updated.");
-      await refreshInventory();
+      await Promise.all([
+        api<Workspace>("workspace")
+          .then(setWorkspace)
+          .catch(() => {
+            setWorkspace(null);
+            setCatalogError("Receipt saved. Reload to refresh the workspace.");
+          }),
+        api<ReceiptAlias[]>("receipt-aliases")
+          .then(setAliases)
+          .catch(() => {
+            setAliases(null);
+            setCatalogError(
+              "Receipt saved. Reload to refresh ingredient matches.",
+            );
+          }),
+      ]);
     } catch (error) {
       confirmLock.current = false;
       setMessage(
@@ -806,16 +895,47 @@ export default function InventoryPage() {
                     RECEIPT DETAILS
                   </legend>
                   <div className="inventory-details-grid">
-                    <Field
-                      id="receipt-supplier"
-                      label="Receipt supplier"
-                      value={details.supplier}
-                      maxLength={300}
-                      placeholder="Not extracted"
-                      onChange={(e) =>
-                        changeDetails("supplier", e.target.value)
-                      }
-                    />
+                    <div className="inventory-field">
+                      <label htmlFor="receipt-supplier-choice">
+                        Receipt supplier *
+                      </label>
+                      <select
+                        id="receipt-supplier-choice"
+                        value={supplier?.id ?? "new"}
+                        onChange={(event) => {
+                          edit();
+                          const id = event.target.value;
+                          const existing = suppliers.find(
+                            (entry) => entry.id === id,
+                          );
+                          setDetails((current) => ({
+                            ...current,
+                            supplier: existing?.name ?? "",
+                            supplier_id: existing?.id ?? "",
+                          }));
+                        }}
+                      >
+                        <option value="new">Create supplier</option>
+                        {suppliers.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {!supplier && (
+                      <Field
+                        id="receipt-supplier"
+                        label="New supplier name *"
+                        value={details.supplier}
+                        maxLength={120}
+                        error={errors.supplier}
+                        placeholder="Supplier name"
+                        onChange={(event) =>
+                          changeDetails("supplier", event.target.value)
+                        }
+                      />
+                    )}
                     <Field
                       id="receipt-number"
                       label="Receipt number (optional)"
@@ -880,18 +1000,18 @@ export default function InventoryPage() {
                     role="list"
                     aria-label="Editable extracted ingredients"
                   >
-                    {items.map((item, index) => {
-                      const error = (key: keyof InventoryItem) =>
+                    {rows.map(({ item, choice, ingredient }, index) => {
+                      const error = (key: EditableItemField | "choice") =>
                         errors[`${item.id}.${key}`];
                       const field = (
-                        key: Exclude<keyof InventoryItem, "id" | "total_price">,
+                        key: EditableItemField,
                         label: string,
                         props: InputHTMLAttributes<HTMLInputElement> = {},
                       ) => (
                         <Field
                           id={`item-${item.id}-${key}`}
                           label={label}
-                          value={item[key]}
+                          value={key === "unit" ? items[index].unit : item[key]}
                           error={error(key)}
                           required
                           maxLength={300}
@@ -918,7 +1038,9 @@ export default function InventoryPage() {
                               {String(index + 1).padStart(2, "0")}
                             </span>
                             <strong>
-                              {item.ingredient_name || "New ingredient"}
+                              {item.receipt_item_name ||
+                                item.ingredient_name ||
+                                "New ingredient"}
                             </strong>
                             <button
                               type="button"
@@ -934,65 +1056,118 @@ export default function InventoryPage() {
                               <Trash2 size={15} />
                             </button>
                           </div>
-                          <div className="inventory-item-grid">
-                            {field("ingredient_name", "Ingredient name *", {
-                              placeholder: "Ingredient",
-                            })}
-                            {field("supplier", "Supplier *", {
-                              placeholder: "Supplier name",
-                            })}
-                            {field("quantity", "Quantity *", {
-                              type: "number",
-                              min: "0.000001",
-                              max: "1000000000",
-                              step: "any",
-                              placeholder: "0",
-                            })}
-                            {field("unit", "Unit *", {
-                              list: "inventory-units",
-                              placeholder: "kg, pcs…",
-                              onBlur: () => {
-                                const normalized = normalizeUnit(item.unit);
-                                if (normalized && normalized !== item.unit)
-                                  changeItem(item.id, "unit", normalized);
-                              },
-                            })}
-                            {field(
-                              "unit_price",
-                              `Unit price (${details.currency || "currency"}) *`,
-                              {
+                          <div className="inventory-field">
+                            <label htmlFor={`item-${item.id}-choice`}>
+                              Stock ingredient *
+                            </label>
+                            <select
+                              id={`item-${item.id}-choice`}
+                              value={choice}
+                              aria-invalid={!!error("choice")}
+                              aria-describedby={
+                                error("choice")
+                                  ? `item-${item.id}-choice-error`
+                                  : undefined
+                              }
+                              onChange={(event) =>
+                                changeItem(
+                                  item.id,
+                                  "choice",
+                                  event.target.value,
+                                )
+                              }
+                            >
+                              <option value="">Choose an ingredient</option>
+                              <option value="new">Create ingredient</option>
+                              <option value="skip">Skip this line</option>
+                              {ingredients.map((entry) => (
+                                <option key={entry.id} value={entry.id}>
+                                  {entry.name} ({entry.unit}) ·{" "}
+                                  {
+                                    suppliers.find(
+                                      (s) => s.id === entry.supplierId,
+                                    )?.name
+                                  }
+                                </option>
+                              ))}
+                            </select>
+                            {error("choice") && (
+                              <small
+                                id={`item-${item.id}-choice-error`}
+                                className="inventory-field-error"
+                              >
+                                {error("choice")}
+                              </small>
+                            )}
+                          </div>
+                          {choice === "skip" ? (
+                            <p className="inventory-help">
+                              This line will be left out of the stock update.
+                            </p>
+                          ) : (
+                            <div className="inventory-item-grid">
+                              {!ingredient &&
+                                field("ingredient_name", "Ingredient name *", {
+                                  maxLength: 120,
+                                  placeholder: "Ingredient",
+                                })}
+                              {field("quantity", "Quantity *", {
                                 type: "number",
-                                min: "0",
+                                min: "0.000001",
                                 max: "1000000000",
                                 step: "any",
-                                placeholder: "0.00",
-                              },
-                            )}
-                            <div className="inventory-line-total">
-                              <span>Calculated line total</span>
-                              <strong>
-                                {lineReady
-                                  ? money(lineTotal, details.currency)
-                                  : "—"}
-                              </strong>
-                              {item.total_price !== null && (
-                                <small>
-                                  Receipt line:{" "}
-                                  {money(item.total_price, details.currency)}
-                                </small>
+                                placeholder: "0",
+                              })}
+                              {field("unit", "Unit *", {
+                                list: "inventory-units",
+                                placeholder: "kg, pcs…",
+                                onBlur: () => {
+                                  const normalized = normalizeUnit(item.unit);
+                                  if (
+                                    normalized &&
+                                    normalized !== items[index].unit
+                                  )
+                                    changeItem(item.id, "unit", normalized);
+                                },
+                              })}
+                              {field(
+                                "unit_price",
+                                `Unit price (${details.currency || "currency"}) *`,
+                                {
+                                  type: "number",
+                                  min: "0",
+                                  max: "1000000000",
+                                  step: "any",
+                                  placeholder: "0.00",
+                                },
                               )}
+                              <div className="inventory-line-total">
+                                <span>Calculated line total</span>
+                                <strong>
+                                  {lineReady
+                                    ? money(lineTotal, details.currency)
+                                    : "—"}
+                                </strong>
+                                {item.total_price !== null && (
+                                  <small>
+                                    Receipt line:{" "}
+                                    {money(item.total_price, details.currency)}
+                                  </small>
+                                )}
+                              </div>
+                              {field("received_date", "Received date *", {
+                                type: "date",
+                                max: localDate(),
+                                min: details.purchase_date || undefined,
+                              })}
+                              {field("expiry_date", "Expiry date *", {
+                                type: "date",
+                                min: item.received_date || undefined,
+                              })}
                             </div>
-                            {field("received_date", "Received date *", {
-                              type: "date",
-                              max: localDate(),
-                              min: details.purchase_date || undefined,
-                            })}
-                            {field("expiry_date", "Expiry date *", {
-                              type: "date",
-                              min: item.received_date || undefined,
-                            })}
-                          </div>
-                          {lineReady &&
+                          )}
+                          {choice !== "skip" &&
+                            lineReady &&
                             item.total_price !== null &&
                             Math.abs(lineTotal - item.total_price) > 0.02 && (
                               <p className="inventory-missing">
@@ -1017,7 +1192,7 @@ export default function InventoryPage() {
                       edit();
                       setItems((current) => [
                         ...current,
-                        { ...blankItem(), supplier: details.supplier },
+                        { ...blankItem(), choice: "new" },
                       ]);
                     }}
                   >
@@ -1043,7 +1218,8 @@ export default function InventoryPage() {
                 </fieldset>
                 <div className="inventory-total">
                   <span>
-                    {items.length} ingredient{items.length === 1 ? "" : "s"}
+                    {activeItems.length} ingredient
+                    {activeItems.length === 1 ? "" : "s"}
                     <small>Calculated from quantity × unit price</small>
                   </span>
                   <strong>{money(total, details.currency)}</strong>
@@ -1051,7 +1227,7 @@ export default function InventoryPage() {
                 {details.total_amount &&
                   validNumber(details.total_amount) &&
                   Math.abs(total - Number(details.total_amount)) > 0.02 &&
-                  items.length > 0 && (
+                  activeItems.length > 0 && (
                     <p className="inventory-help">
                       Item total differs from the receipt total. Check for tax,
                       discounts, fees, or missing lines.
@@ -1070,13 +1246,13 @@ export default function InventoryPage() {
                       Ready to update your kitchen?
                     </h3>
                     <p>
-                      Confirm {items.length} ingredient
-                      {items.length === 1 ? "" : "s"}, valued at{" "}
+                      Confirm {activeItems.length} ingredient
+                      {activeItems.length === 1 ? "" : "s"}, valued at{" "}
                       <strong>{money(total, details.currency)}</strong>, against
                       the receipt.
                     </p>
                     <ul>
-                      {items.map((item) => (
+                      {activeItems.map((item) => (
                         <li key={item.id}>
                           <strong>{item.ingredient_name}</strong> ·{" "}
                           {item.quantity} {item.unit} · {item.supplier}
@@ -1089,8 +1265,8 @@ export default function InventoryPage() {
                     </ul>
                     {notes && <p>Note: {notes}</p>}
                     <p className="inventory-help">
-                      This updates stock and history in this page only. Nothing
-                      is saved permanently.
+                      Confirmation saves the receipt, updates company stock, and
+                      remembers ingredient matches for this supplier.
                     </p>
                     <div className="inventory-review-actions">
                       <button
@@ -1103,6 +1279,7 @@ export default function InventoryPage() {
                       <button
                         type="button"
                         className="inventory-button inventory-button-primary"
+                        disabled={busy || !workspace || !aliases}
                         onClick={confirm}
                       >
                         <Check size={16} />
@@ -1110,6 +1287,11 @@ export default function InventoryPage() {
                       </button>
                     </div>
                   </div>
+                )}
+                {catalogError && (
+                  <p className="inventory-field-error" role="alert">
+                    {catalogError}
+                  </p>
                 )}
                 <div className="inventory-footer-actions">
                   <span>
@@ -1120,6 +1302,7 @@ export default function InventoryPage() {
                     <button
                       type="button"
                       className="inventory-button inventory-button-primary"
+                      disabled={saving}
                       onClick={resetDraft}
                     >
                       <Plus size={15} />
@@ -1129,7 +1312,13 @@ export default function InventoryPage() {
                     <button
                       type="button"
                       className="inventory-button inventory-button-primary"
-                      disabled={busy || !items.length || stage === "ready"}
+                      disabled={
+                        busy ||
+                        !items.length ||
+                        stage === "ready" ||
+                        !workspace ||
+                        !aliases
+                      }
                       onClick={review}
                     >
                       Review update

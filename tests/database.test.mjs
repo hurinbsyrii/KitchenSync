@@ -182,11 +182,24 @@ test(
       async () => {
         const id = randomUUID();
         const data = receipt([
-          { quantity: "5", expiry_date: future },
+          {
+            quantity: "5",
+            expiry_date: future,
+            ingredient_id: ingredient,
+            receipt_item_name: "  TEPUNG   GANDUM ",
+          },
           { quantity: "2", expiry_date: earlier },
         ]);
+        data.receipt.supplier_id = supplier;
         await rpc("ks_confirm_receipt", [id, data]);
         await rpc("ks_confirm_receipt", [id, data]);
+        assert.deepEqual(await rpc("ks_receipt_aliases"), [
+          {
+            supplierId: supplier,
+            receiptItemName: "tepung gandum",
+            ingredientId: ingredient,
+          },
+        ]);
         assert.equal(
           Number(
             await scalar("select sum(quantity) from public.ingredient_batches"),
@@ -215,6 +228,75 @@ test(
           await scalar("select count(*)::int from public.receipts"),
           1,
         );
+      },
+    );
+    await t.test(
+      "receipt matches reject foreign IDs and incompatible units, and learn only on confirmation",
+      async () => {
+        const data = receipt([
+          {
+            quantity: "1",
+            expiry_date: future,
+            ingredient_id: ingredient,
+            receipt_item_name: "TEPUNG GANDUM",
+          },
+        ]);
+        await asUser(ownerB);
+        assert.deepEqual(await rpc("ks_receipt_aliases"), []);
+        await assert.rejects(
+          rpc("ks_confirm_receipt", [
+            randomUUID(),
+            {
+              ...data,
+              receipt: { ...data.receipt, supplier_id: supplier },
+            },
+          ]),
+          /supplier is unavailable/,
+        );
+        await assert.rejects(
+          rpc("ks_confirm_receipt", [randomUUID(), data]),
+          /ingredient is unavailable/,
+        );
+        assert.equal(
+          await scalar("select count(*)::int from public.suppliers"),
+          0,
+        );
+
+        const local = receipt([
+          {
+            quantity: "1",
+            expiry_date: future,
+            receipt_item_name: "TEPUNG GANDUM",
+          },
+        ]);
+        await rpc("ks_confirm_receipt", [randomUUID(), local]);
+        const [localMatch] = await rpc("ks_receipt_aliases");
+        assert.notEqual(localMatch.ingredientId, ingredient);
+        assert.notEqual(localMatch.supplierId, supplier);
+
+        await asUser(ownerA);
+        data.receipt.supplier_id = supplier;
+        data.items[0].unit = "kg";
+        data.items[0].receipt_item_name = "WRONG UNIT";
+        await assert.rejects(
+          rpc("ks_confirm_receipt", [randomUUID(), data]),
+          /unit has changed/,
+        );
+        assert.deepEqual(await rpc("ks_receipt_aliases"), [
+          {
+            supplierId: supplier,
+            receiptItemName: "tepung gandum",
+            ingredientId: ingredient,
+          },
+        ]);
+        assert.equal(
+          await scalar("select count(*)::int from public.receipts"),
+          1,
+        );
+
+        await asUser();
+        await assert.rejects(rpc("ks_receipt_aliases"), /permission denied/);
+        await asUser(ownerA);
       },
     );
     await t.test(

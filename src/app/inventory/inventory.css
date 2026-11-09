@@ -521,6 +521,7 @@
   color: #9a8976;
 }
 .inventory-field input,
+.inventory-field select,
 .inventory-field textarea {
   width: 100%;
   min-width: 0;
@@ -533,18 +534,21 @@
   font-size: 11px;
   line-height: 1.4;
 }
-.inventory-field input {
+.inventory-field input,
+.inventory-field select {
   height: 37px;
 }
 .inventory-field input::placeholder,
 .inventory-field textarea::placeholder {
   color: #a49886;
 }
-.inventory-field input[aria-invalid="true"] {
+.inventory-field input[aria-invalid="true"],
+.inventory-field select[aria-invalid="true"] {
   border-color: #b95743;
   background: #fff8f4;
 }
 .inventory-field input:disabled,
+.inventory-field select:disabled,
 .inventory-field textarea:disabled {
   background: #f5f1e8;
   color: #77634e;

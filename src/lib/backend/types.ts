@@ -18,6 +18,11 @@ export type Ingredient = {
   currentStock: number;
   supplierId: string;
 };
+export type ReceiptAlias = {
+  supplierId: string;
+  receiptItemName: string;
+  ingredientId: string;
+};
 export type Company = {
   id: string;
   name: string;

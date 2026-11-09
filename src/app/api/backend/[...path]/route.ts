@@ -148,6 +148,9 @@ async function handle(request: NextRequest, context: Context) {
     } else if (method === "GET" && path === "workspace") {
       await requireWorkspace();
       result = await rpc("ks_workspace");
+    } else if (method === "GET" && path === "receipt-aliases") {
+      await requireWorkspace();
+      result = await rpc("ks_receipt_aliases");
     } else if (method === "GET" && path === "forecast") {
       await requireWorkspace();
       result = await rpc("ks_forecast");

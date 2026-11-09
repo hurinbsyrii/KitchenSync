@@ -3,6 +3,8 @@ import { isValidDate, type Receipt } from "./receipt";
 export type InventoryItem = {
   id: string;
   ingredient_name: string;
+  ingredient_id?: string;
+  receipt_item_name?: string;
   quantity: string;
   unit: string;
   unit_price: string;
@@ -13,6 +15,7 @@ export type InventoryItem = {
 };
 export type ReceiptDetails = {
   receipt_number: string;
+  supplier_id?: string;
   supplier: string;
   purchase_date: string;
   currency: string;
@@ -66,6 +69,7 @@ export function receiptToDraft(receipt: Receipt) {
     items: receipt.items.map((item) => ({
       ...blankItem(),
       ingredient_name: item.ingredient_name ?? "",
+      receipt_item_name: item.ingredient_name ?? undefined,
       quantity: item.quantity?.toString() ?? "",
       unit: item.unit ?? "",
       unit_price: item.unit_price?.toString() ?? "",

@@ -16,13 +16,13 @@ The configured variables are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_P
 
 When deploying, replace `NEXT_PUBLIC_APP_URL` with the actual HTTPS origin and add the production callback URLs to Supabase. Invitation links use that origin. A localhost invitation is only usable on the machine running the app.
 
-For an existing KitchenSync database with the core and workflow migrations installed, run only `supabase/migrations/202611060001_table_ordering.sql` in the SQL Editor to add table ordering. Set `NEXT_PUBLIC_APP_URL` to the deployed HTTPS origin before downloading QR codes for customers' phones.
+For an existing KitchenSync database, apply any pending migrations in filename order in the SQL Editor. If table ordering is already installed, apply `supabase/migrations/202611090001_receipt_matching.sql` before running the updated Inventory page. Set `NEXT_PUBLIC_APP_URL` to the deployed HTTPS origin before downloading QR codes for customers' phones.
 
 ## First complete workflow
 
 1. Register an owner at `/register`, verify the email, and sign in. Workspace creation happens after verification. `/onboarding` retries setup if confirmation happened before the schema was installed.
 2. In `/ingredient/setup`, add a supplier and an ingredient. All quantities use the ingredient's selected unit. Changing an existing ingredient's measurement is blocked; create a new ingredient instead.
-3. At `/inventory`, scan a receipt locally or enter it manually. Review and confirm it. Only the reviewed fields are saved; receipt image/PDF uploads remain on the device. Confirmed receipt items create supplier/ingredient records when necessary and add stock batches.
+3. At `/inventory`, scan a receipt locally or enter it manually. Check the supplier and choose an existing ingredient, create a new one, or skip each line. Fill in missing details such as expiry dates and confirm. The app adds stock to the chosen ingredients and remembers scanned names for that company's supplier. Receipt images and PDFs stay on the device.
 4. In `/dashboard → Menu`, add a menu item, a price, and ingredient quantities per serving. Save it as available.
 5. In `/dashboard → Settings`, enter the restaurant details and publish it.
 6. In Dashboard > Tables, add a table and download its QR code. Scan it to open the restaurant menu with the table selected, then submit a dine-in order as a guest.

@@ -130,6 +130,7 @@ export const receiptInputSchema = z.object({
   id,
   receipt: z.object({
     receipt_number: z.string().max(300),
+    supplier_id: id.optional(),
     supplier: z.string().max(120),
     purchase_date: z.string().max(10),
     currency: z.string().regex(/^[A-Z]{3}$/),
@@ -140,6 +141,8 @@ export const receiptInputSchema = z.object({
       z.object({
         id,
         ingredient_name: name,
+        ingredient_id: id.optional(),
+        receipt_item_name: z.string().trim().min(1).max(300).optional(),
         supplier: name,
         quantity: z.string().max(30),
         unit: z.enum(["kg", "g", "litre", "ml", "pcs", "pack"]),
