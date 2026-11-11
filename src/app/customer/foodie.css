@@ -1,0 +1,525 @@
+/* Customer storefront inspired by the food shop reference. */
+.ks-customer {
+  --ks-brown: #ed6813;
+  --ks-brown-dark: #c94d08;
+  --ks-brown-mid: #f47b20;
+  --ks-ink: #302219;
+  --ks-muted: #807268;
+  --ks-border: #eee2d8;
+  --ks-cream: #fffaf5;
+  background: #fbf1e8;
+}
+.ks-customer .ks-customer-header {
+  background: #fffaf5f5;
+  border-color: #eee2d8;
+  box-shadow: none;
+}
+.ks-customer .ks-logo-mark {
+  color: #ee6c18;
+  background: #fff0df;
+}
+.ks-customer .ks-logo-wordmark,
+.ks-customer .ks-logo-period {
+  color: #ee6c18;
+}
+.ks-customer .ks-main-nav a[aria-current="page"] {
+  color: #ed6813;
+  border-color: #ed6813;
+}
+.ks-customer .ks-button-primary {
+  background: #f26d13;
+  box-shadow: none;
+  border-color: #f26d13;
+  color: white;
+}
+.ks-customer .ks-button-primary:hover {
+  background: #d95709;
+}
+.ks-customer .ks-cart-badge {
+  background: #ef6b15;
+  color: white;
+}
+.ks-customer .ks-main {
+  max-width: 1400px;
+  margin: auto;
+}
+.ks-customer .foodie-home {
+  padding-top: 22px;
+}
+.foodie-hero {
+  position: relative;
+  min-height: 490px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #fff9f2;
+}
+.foodie-hero-copy {
+  z-index: 1;
+  padding: 60px 0 55px 42px;
+}
+.foodie-kicker {
+  color: #df641d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.foodie-hero h1 {
+  font:
+    700 clamp(38px, 4.6vw, 68px)/1.08 Georgia,
+    serif;
+  letter-spacing: -2px;
+  margin: 22px 0;
+}
+.foodie-hero h1 em {
+  color: #ed6813;
+  font-style: normal;
+}
+.foodie-hero-copy > p {
+  max-width: 360px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #807268;
+  margin: 0 0 28px;
+}
+.ks-customer .foodie-hero-image {
+  width: 100%;
+  height: 100%;
+  min-height: 490px;
+}
+.foodie-hero-image img {
+  object-fit: cover;
+}
+.foodie-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 36px;
+  font-size: 11px;
+  color: #75675b;
+}
+.foodie-benefits span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.foodie-benefits svg {
+  color: #e66b22;
+}
+.foodie-hero-note {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 300px;
+  padding: 20px;
+  border-radius: 14px;
+  background: #fffaf4f5;
+  box-shadow: 0 8px 30px #43281715;
+}
+.foodie-hero-note > svg {
+  color: #f26d13;
+  flex-shrink: 0;
+}
+.foodie-hero-note strong {
+  font-size: 13px;
+}
+.foodie-hero-note p {
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 6px 0 0;
+  color: #807268;
+}
+.foodie-categories,
+.foodie-browse {
+  margin-top: 24px;
+  padding: 30px;
+  border-radius: 18px;
+  background: #fffaf5;
+}
+.foodie-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+.foodie-section-heading h2,
+.foodie-how > h2 {
+  font:
+    700 26px/1.3 Georgia,
+    serif;
+  margin: 7px 0;
+}
+.foodie-section-heading > span {
+  font-size: 12px;
+  color: #958477;
+}
+.foodie-category-list {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 24px;
+}
+.foodie-category-list button {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  border-radius: 14px;
+  color: #49372a;
+}
+.ks-customer .foodie-category-list .ks-food-image {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid transparent;
+}
+.foodie-category-list button[aria-pressed="true"] .ks-food-image {
+  border-color: #ee701d;
+  box-shadow: 0 0 0 5px #fce9d7;
+}
+.foodie-category-list strong {
+  font-size: 12px;
+}
+.foodie-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 1px solid #eddfd4;
+  border-radius: 10px;
+  color: #968478;
+}
+.foodie-search input {
+  min-width: 0;
+  width: 190px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 12px;
+  color: #49372a;
+}
+.foodie-search:focus-within {
+  outline: 2px solid #f26d13;
+}
+.foodie-restaurant-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.foodie-restaurant-card {
+  border: 1px solid #eee2d8;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  color: #302219;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.foodie-restaurant-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px #6542200d;
+}
+.ks-customer .foodie-restaurant-card > .ks-food-image {
+  width: 100%;
+  height: 190px;
+}
+.foodie-restaurant-card > div {
+  padding: 20px;
+}
+.foodie-restaurant-card h3 {
+  font:
+    700 22px Georgia,
+    serif;
+  margin: 10px 0;
+}
+.foodie-restaurant-card p {
+  color: #807268;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.foodie-card-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  font-size: 11px;
+  margin-top: 20px;
+  color: #958477;
+}
+.foodie-card-bottom strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #e7600c;
+}
+.foodie-no-results {
+  padding: 35px;
+  text-align: center;
+  color: #807268;
+}
+.foodie-no-results svg {
+  margin: auto;
+  color: #ed6813;
+}
+.foodie-how {
+  padding: 40px 30px;
+}
+.foodie-how > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+  margin-top: 25px;
+}
+.foodie-how article > span {
+  color: #ef6b15;
+  font:
+    700 24px Georgia,
+    serif;
+}
+.foodie-how h3 {
+  font-size: 15px;
+  margin: 14px 0 8px;
+}
+.foodie-how p {
+  color: #807268;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.ks-customer .ks-menu-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.ks-customer .ks-menu-item,
+.ks-customer .ks-menu-item + .ks-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid #eee2d8;
+  border-radius: 14px;
+  background: #fffaf5;
+  overflow: hidden;
+  position: relative;
+  margin: 0;
+}
+.ks-customer .ks-menu-item-image {
+  width: 100%;
+  height: 210px;
+  border-radius: 0;
+}
+.ks-customer .ks-menu-item-copy {
+  padding: 20px;
+}
+.ks-customer .ks-menu-item-copy h2 {
+  font:
+    700 22px Georgia,
+    serif;
+}
+.ks-customer .ks-menu-item-copy p {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.ks-customer .ks-menu-item-copy strong {
+  color: #e56414;
+}
+.ks-customer .ks-menu-heart {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #fffaf5;
+}
+.ks-customer .ks-checkout-card,
+.ks-customer .ks-cart-summary,
+.ks-customer .ks-checkout-summary {
+  border-color: #eee2d8;
+  background: #fffaf5;
+  border-radius: 16px;
+  box-shadow: none;
+}
+.ks-customer .ks-customer-footer {
+  background: transparent;
+  border-color: #eee2d8;
+  color: #958477;
+}
+@media (max-width: 900px) {
+  .foodie-hero {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .foodie-hero-copy {
+    padding: 40px 20px;
+  }
+  .foodie-benefits {
+    gap: 12px;
+  }
+  .foodie-hero-note {
+    right: 15px;
+    bottom: 15px;
+    max-width: 230px;
+  }
+  .foodie-restaurant-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .foodie-hero {
+    grid-template-columns: 1fr;
+  }
+  .foodie-hero-copy {
+    padding: 32px 24px;
+  }
+  .foodie-hero h1 {
+    font-size: 42px;
+  }
+  .ks-customer .foodie-hero-image {
+    min-height: 260px;
+    height: 260px;
+  }
+  .foodie-hero-note {
+    bottom: 18px;
+    right: 18px;
+  }
+  .foodie-categories,
+  .foodie-browse {
+    padding: 22px 16px;
+  }
+  .foodie-section-heading {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .foodie-category-list {
+    gap: 12px;
+    display: flex;
+    overflow-x: auto;
+    padding: 5px;
+  }
+  .foodie-category-list button {
+    flex: 0 0 80px;
+  }
+  .ks-customer .foodie-category-list .ks-food-image {
+    width: 70px;
+    height: 70px;
+  }
+  .foodie-restaurant-grid,
+  .foodie-how > div,
+  .ks-customer .ks-menu-list {
+    grid-template-columns: 1fr;
+  }
+  .foodie-search {
+    width: 100%;
+  }
+  .foodie-search input {
+    width: 100%;
+  }
+  .foodie-how {
+    padding: 30px 16px;
+  }
+}
+.ks-customer .ks-header-cart,
+.ks-customer .ks-header-cart:hover,
+.ks-customer .ks-header-cart[aria-current="page"] {
+  background: #ef6b15;
+  color: white;
+  box-shadow: none;
+  border-color: #ef6b15;
+}
+.foodie-restaurant-card p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Entry without a table QR: guidance only, no restaurant discovery. */
+.qr-welcome {
+  max-width: 900px;
+  margin: auto;
+  padding-top: 45px;
+}
+.qr-welcome-card {
+  background: #fffaf5;
+  border: 1px solid #eee2d8;
+  border-radius: 24px;
+  padding: 50px 35px;
+  text-align: center;
+}
+.qr-welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 86px;
+  height: 86px;
+  margin: 0 auto 25px;
+  border-radius: 24px;
+  background: #ffebd9;
+  color: #ed6813;
+}
+.qr-welcome-kicker {
+  display: block;
+  color: #df641d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+}
+.qr-welcome h1 {
+  font:
+    700 clamp(32px, 4vw, 48px)/1.2 Georgia,
+    serif;
+  margin: 20px 0;
+}
+.qr-welcome h1 em {
+  font-style: normal;
+  color: #ed6813;
+}
+.qr-welcome p {
+  max-width: 480px;
+  margin: 0 auto;
+  color: #807268;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.qr-welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin: 35px 0;
+  padding: 25px 0;
+  border-top: 1px solid #eee2d8;
+  border-bottom: 1px solid #eee2d8;
+}
+.qr-welcome-steps > div {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.qr-welcome-steps svg {
+  color: #ed6813;
+}
+.qr-welcome-steps strong {
+  font-size: 13px;
+}
+.qr-welcome-steps span,
+.qr-welcome-card > small {
+  color: #807268;
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .qr-welcome {
+    padding-top: 20px;
+  }
+  .qr-welcome-card {
+    padding: 30px 20px;
+  }
+  .qr-welcome-steps {
+    grid-template-columns: 1fr;
+    gap: 25px;
+  }
+}

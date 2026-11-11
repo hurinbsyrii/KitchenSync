@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { CustomerProvider } from "@/components/customer/store-runtime";
 import { CustomerShell } from "@/components/customer/shell";
 import "./customer.css";
+import "./foodie.css";
 
 export const metadata: Metadata = {
   title: "Order food | KitchenSync",
