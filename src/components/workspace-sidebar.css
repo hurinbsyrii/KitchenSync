@@ -7,8 +7,8 @@
   display: flex;
   flex-direction: column;
   padding: 35px 20px 23px;
-  background: #392c24;
-  color: #f8eee0;
+  background: #fff;
+  color: #252a34;
   font-family: Arial, Helvetica, sans-serif;
 }
 .workspace-sidebar a {
@@ -19,16 +19,17 @@
   align-items: center;
   gap: 10px;
   padding: 0 9px;
-  color: #fff6e8;
+  color: #252a34;
 }
 .workspace-brand > span {
   font:
-    26px Georgia,
-    serif;
+    26px Arial,
+    Helvetica,
+    sans-serif;
   letter-spacing: -1px;
 }
 .workspace-dot {
-  color: #d5a875;
+  color: #89909d;
 }
 .workspace-brand small {
   display: block;
@@ -37,11 +38,11 @@
     7px Arial,
     sans-serif;
   letter-spacing: 1.8px;
-  color: #c8b8a4;
+  color: #89909d;
 }
 .workspace-label {
   margin: 61px 13px 17px;
-  color: #b3a18f;
+  color: #89909d;
   font-size: 9px;
   letter-spacing: 1.8px;
 }
@@ -55,7 +56,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px 10px;
-  color: #d0bfad;
+  color: #5b606b;
   font-size: 12px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -72,27 +73,28 @@
   opacity: 0.6;
 }
 .workspace-logout-error {
-  color: #ffd9bd;
+  color: #e5e7eb;
   font-size: 11px;
   line-height: 1.4;
   margin: 8px 10px 0;
 }
 .workspace-sidebar nav a:hover,
 .workspace-sidebar nav .workspace-logout:hover {
-  background: #ffffff08;
-  color: #fff;
+  background: #f6f7fa;
+  color: #202329;
 }
 .workspace-sidebar nav a[aria-current] {
-  background: #ffffff0c;
-  border-color: #ffffff1c;
-  color: #fff7e8;
+  background: #fff0e9;
+  border-color: transparent;
+  color: #d64120;
+  font-weight: 700;
 }
 .workspace-sidebar nav a[aria-current]::after {
   content: "";
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #d9ac7d;
+  background: #f45a36;
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -114,24 +116,25 @@
   padding: 10px 10px;
   font-size: 11px;
   gap: 9px;
-  color: #c2b09c;
+  color: #89909d;
   line-height: 1.3;
 }
 .workspace-sidebar-note {
   margin: auto 11px 36px;
   padding-top: 50px;
-  color: #caa67f;
+  color: #89909d;
 }
 .workspace-sidebar-note p {
   font:
-    italic 25px/1.35 Georgia,
-    serif;
-  color: #e7d8c5;
+    italic 25px/1.35 Arial,
+    Helvetica,
+    sans-serif;
+  color: #5b606b;
   margin: 17px 0 12px;
 }
 .workspace-sidebar-note > span {
   font-size: 10px;
-  color: #c4b29f;
+  color: #89909d;
 }
 .workspace-person {
   border-top: 1px solid #ffffff16;
@@ -142,16 +145,16 @@
   font-size: 11px;
 }
 .workspace-person > svg {
-  color: #dec19e;
+  color: #5b606b;
 }
 .workspace-person small {
   display: block;
   margin-top: 6px;
-  color: #c4b29f;
+  color: #89909d;
   font-size: 9px;
 }
 .workspace-sidebar :focus-visible {
-  outline: 2px solid #dbb98c;
+  outline: 2px solid #89909d;
   outline-offset: 3px;
 }
 @media (max-width: 1000px) {

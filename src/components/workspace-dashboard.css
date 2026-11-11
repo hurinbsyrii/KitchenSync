@@ -1,9 +1,9 @@
 .backend-workspace {
-  --employee-ink: #3b2c23;
-  --employee-muted: #8b7b6c;
-  --employee-line: #e9e1d6;
+  --employee-ink: #252a34;
+  --employee-muted: #667080;
+  --employee-line: #e5e7eb;
   min-height: 100svh;
-  background: #f7f4ef;
+  background: #f6f7fa;
   color: var(--employee-ink);
   font-family: Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -21,18 +21,19 @@
 .backend-main h2 {
   margin: 0 0 12px;
   font:
-    23px/1.3 Georgia,
-    serif;
+    23px/1.3 Arial,
+    Helvetica,
+    sans-serif;
   letter-spacing: -0.5px;
-  color: #493629;
+  color: #252a34;
 }
 .backend-main p {
   font-size: 14px;
   line-height: 1.7;
-  color: #6f5947;
+  color: #414956;
 }
 .backend-main :focus-visible {
-  outline: 2px solid #a5724e;
+  outline: 2px solid #f45a36;
   outline-offset: 4px;
 }
 .backend-main svg {
@@ -44,9 +45,9 @@
   gap: 7px;
   margin: 0 0 26px;
   padding: 7px;
-  border: 1px solid #e9e1d6;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  background: #fffcf7;
+  background: #ffffff;
 }
 .backend-main button,
 .backend-actions a {
@@ -55,10 +56,10 @@
   justify-content: center;
   gap: 7px;
   padding: 11px 16px;
-  border: 1px solid #e4d9cb;
+  border: 1px solid #e5e7eb;
   border-radius: 5px;
-  background: #fffcf7;
-  color: #79614c;
+  background: #ffffff;
+  color: #414956;
   font:
     14px/1.4 Arial,
     Helvetica,
@@ -71,8 +72,8 @@
 }
 .backend-main button:hover,
 .backend-actions a:hover {
-  background: #f3ece2;
-  border-color: #cdb89f;
+  background: #e5e7eb;
+  border-color: #89909d;
 }
 .backend-tabs button {
   flex: 1 0 auto;
@@ -85,8 +86,8 @@
   display: inline-block;
   padding: 3px 8px;
   border-radius: 999px;
-  background: #efe4d8;
-  color: #60462f;
+  background: #e5e7eb;
+  color: #414956;
   font-size: 12px;
 }
 .backend-order-status {
@@ -94,8 +95,8 @@
   text-transform: capitalize;
 }
 .backend-order-status[data-status="PENDING_CONFIRMATION"] {
-  background: #fff0cc;
-  color: #744a14;
+  background: #e5e7eb;
+  color: #414956;
 }
 .backend-order-status[data-status="CONFIRMED"] {
   background: #e5efe1;
@@ -120,7 +121,7 @@
   padding: 16px;
   border: 1px solid var(--employee-line);
   border-radius: 8px;
-  background: #faf6ef;
+  background: #f6f7fa;
 }
 .backend-menu-photo img {
   max-width: 100%;
@@ -132,13 +133,13 @@
 }
 .backend-main button[aria-pressed="true"],
 .backend-main button[type="submit"] {
-  background: #725137;
-  color: #fff9ee;
-  border-color: #725137;
+  background: #f45a36;
+  color: #ffffff;
+  border-color: #f45a36;
 }
 .backend-main button[aria-pressed="true"]:hover,
 .backend-main button[type="submit"]:hover {
-  background: #5c402b;
+  background: #f45a36;
 }
 .backend-main button:disabled {
   opacity: 0.5;
@@ -154,10 +155,10 @@
   min-width: 0;
   margin: 0 0 24px;
   padding: 26px;
-  border: 1px solid #e9e1d6;
+  border: 1px solid #e5e7eb;
   border-radius: 10px;
-  background: #fffcf7;
-  box-shadow: 0 4px 18px #59402b04;
+  background: #ffffff;
+  box-shadow: 0 4px 18px #41495604;
   overflow-x: auto;
 }
 .backend-card > p {
@@ -166,14 +167,14 @@
 .backend-card .backend-card {
   margin-top: 18px;
   margin-bottom: 0;
-  background: #fcf8f2;
+  background: #ffffff;
   box-shadow: none;
 }
 .backend-main label {
   display: grid;
   gap: 9px;
   margin: 18px 0;
-  color: #65503e;
+  color: #414956;
   font-size: 14px;
   font-weight: 500;
 }
@@ -185,10 +186,10 @@
   min-height: 45px;
   box-sizing: border-box;
   padding: 11px 12px;
-  border: 1px solid #e4d9cb;
+  border: 1px solid #e5e7eb;
   border-radius: 5px;
-  background: #faf6ef;
-  color: #473527;
+  background: #f6f7fa;
+  color: #252a34;
   font:
     16px/1.5 Arial,
     Helvetica,
@@ -197,27 +198,27 @@
 .backend-main input:focus,
 .backend-main select:focus,
 .backend-main textarea:focus {
-  border-color: #ac8967;
-  box-shadow: 0 0 0 3px #a57c5d0c;
-  background: #fffdf9;
+  border-color: #f45a36;
+  box-shadow: 0 0 0 3px #f45a360c;
+  background: #ffffff;
 }
 .backend-main input::placeholder,
 .backend-main textarea::placeholder {
-  color: #ac9c8b;
+  color: #89909d;
 }
 .backend-main input[type="checkbox"] {
   width: 14px;
   min-height: 14px;
   margin: 0 8px 0 0;
-  accent-color: #725137;
+  accent-color: #f45a36;
   vertical-align: middle;
 }
 .backend-main label:has(input[type="checkbox"]) {
   display: block;
   padding: 13px;
-  border: 1px solid #e9e1d6;
+  border: 1px solid #e5e7eb;
   border-radius: 5px;
-  background: #faf6ef;
+  background: #f6f7fa;
   line-height: 1.6;
 }
 .backend-main table {
@@ -231,29 +232,29 @@
 }
 .backend-main th {
   padding: 13px 15px;
-  background: #f5efe6;
+  background: #f6f7fa;
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #715842;
+  color: #414956;
   font-weight: 500;
 }
 .backend-main td {
   padding: 16px 15px;
   font-size: 14px;
-  color: #65503e;
+  color: #414956;
 }
 .backend-main th,
 .backend-main td {
   text-align: left;
   vertical-align: middle;
-  border-bottom: 1px solid #eee6da;
+  border-bottom: 1px solid #e5e7eb;
 }
 .backend-main tbody tr:last-child td {
   border-bottom: 0;
 }
 .backend-main tbody tr:hover {
-  background: #faf6ef;
+  background: #f6f7fa;
 }
 .backend-main td button {
   padding: 7px 10px;
@@ -280,24 +281,25 @@
 .backend-stat-card .employee-section-icon {
   width: 43px;
   height: 43px;
-  background: #f6efe5;
+  background: #f6f7fa;
   border-radius: 10px;
 }
 .backend-stat-card p {
   margin: 0 0 8px;
   font-size: 13px;
-  color: #715842;
+  color: #414956;
 }
 .backend-stat-card:last-child .employee-section-icon {
-  background: #f8ebe3;
-  color: #b07b54;
+  background: #f6f7fa;
+  color: #667080;
 }
 .backend-stock {
   display: block;
   font:
-    32px/1 Georgia,
-    serif;
-  color: #59412e;
+    32px/1 Arial,
+    Helvetica,
+    sans-serif;
+  color: #414956;
 }
 .backend-recipe {
   display: grid;
@@ -308,20 +310,20 @@
 }
 .backend-message {
   padding: 13px 16px;
-  border: 1px solid #e7ddcf;
+  border: 1px solid #e5e7eb;
   border-radius: 6px;
-  background: #f2ece2;
-  color: #8c765e;
+  background: #e5e7eb;
+  color: #667080;
 }
 .backend-main .backend-caption {
   font-size: 10px;
-  color: #a08d79;
+  color: #667080;
 }
 .backend-main a {
-  color: #946640;
+  color: #667080;
 }
 .backend-main .backend-actions a {
-  color: #79614c;
+  color: #414956;
 }
 .backend-main .employee-page-footer {
   margin-top: 36px;

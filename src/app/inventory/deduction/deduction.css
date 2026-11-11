@@ -1,25 +1,25 @@
 .deduction-workspace {
-  --bg-workspace: #f7f4ef;
-  --bg-card: #fffdf9;
-  --bg-subtle: #faf7f1;
-  --ink: #3b2c23;
-  --ink-strong: #574334;
-  --ink-muted: #80705f;
-  --ink-soft: #9c8d7a;
-  --coffee: #765138;
-  --coffee-hover: #5c3c29;
-  --accent-gold: #98724b;
-  --border: #e7dfd3;
-  --border-soft: #eee7dc;
-  --border-input: #e1d7c7;
+  --bg-workspace: #f6f7fa;
+  --bg-card: #ffffff;
+  --bg-subtle: #f6f7fa;
+  --ink: #252a34;
+  --ink-strong: #414956;
+  --ink-muted: #667080;
+  --ink-soft: #667080;
+  --coffee: #414956;
+  --coffee-hover: #414956;
+  --accent-gold: #667080;
+  --border: #e5e7eb;
+  --border-soft: #e5e7eb;
+  --border-input: #c9ced8;
 
   --status-green-bg: #e7f3e9;
   --status-green-border: #bddbc3;
   --status-green-text: #276738;
 
-  --status-yellow-bg: #fef5d8;
-  --status-yellow-border: #edd382;
-  --status-yellow-text: #8a610d;
+  --status-yellow-bg: #f6f7fa;
+  --status-yellow-border: #89909d;
+  --status-yellow-text: #414956;
 
   --status-red-bg: #fce8e6;
   --status-red-border: #efb6b0;
@@ -71,8 +71,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: #fffcf7;
-  border-bottom: 1px solid #e9e1d6;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .deduction-breadcrumbs {
@@ -81,7 +81,7 @@
   align-items: center;
   gap: 9px;
   font-size: 11px;
-  color: #796958;
+  color: #667080;
 }
 
 .deduction-breadcrumbs a {
@@ -127,14 +127,15 @@
 
 .deduction-heading h1 {
   font:
-    42px/1.15 Georgia,
-    serif;
+    42px/1.15 Arial,
+    Helvetica,
+    sans-serif;
   letter-spacing: -1.3px;
   margin: 0;
 }
 
 .deduction-heading h1 em {
-  color: #9b704c;
+  color: #667080;
   font-weight: normal;
 }
 
@@ -168,8 +169,9 @@
 
 .deduction-kpi-card strong {
   font:
-    26px/1 Georgia,
-    serif;
+    26px/1 Arial,
+    Helvetica,
+    sans-serif;
   color: var(--ink);
   display: block;
 }
@@ -233,7 +235,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 4px 18px #4b351106;
+  box-shadow: 0 4px 18px #252a3406;
 }
 
 .deduction-card-heading {
@@ -248,8 +250,9 @@
 
 .deduction-card-heading h2 {
   font:
-    18px Georgia,
-    serif;
+    18px Arial,
+    Helvetica,
+    sans-serif;
   letter-spacing: -0.3px;
   margin: 0;
 }
@@ -268,13 +271,13 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border: 1px solid #e3d9cb;
+  border: 1px solid #e5e7eb;
   border-radius: 5px;
   padding: 4px 9px;
-  color: #78614e;
+  color: #414956;
   font-size: 10px;
   font-weight: 600;
-  background: #fffdf9;
+  background: #ffffff;
   white-space: nowrap;
 }
 
@@ -333,7 +336,7 @@
 
 .deduction-btn-primary {
   background: var(--coffee);
-  color: #fffaf0;
+  color: #ffffff;
   border-color: var(--coffee);
 }
 
@@ -343,26 +346,26 @@
 }
 
 .deduction-btn-light {
-  background: #fffcf7;
-  border-color: #d9c9b3;
-  color: #715237;
+  background: #ffffff;
+  border-color: #c9ced8;
+  color: #414956;
 }
 
 .deduction-btn-light:hover:enabled {
-  background: #f2e9dc;
+  background: #e5e7eb;
 }
 
 .deduction-btn-subtle {
-  background: #f6f0e6;
-  border-color: #e2d5c1;
-  color: #6f5238;
+  background: #f6f7fa;
+  border-color: #c9ced8;
+  color: #414956;
   height: 30px;
   padding: 0 10px;
   font-size: 10px;
 }
 
 .deduction-btn-subtle:hover:enabled {
-  background: #ece2d2;
+  background: #e5e7eb;
 }
 
 /* Orders List */
@@ -374,9 +377,9 @@
 
 .deduction-filter-chip {
   height: 32px;
-  border: 1px solid #e2d8c9;
-  background: #faf7f1;
-  color: #7c6853;
+  border: 1px solid #c9ced8;
+  background: #f6f7fa;
+  color: #667080;
   border-radius: 5px;
   font-size: 10px;
   font-weight: 600;
@@ -385,7 +388,7 @@
 .deduction-filter-chip.active {
   background: var(--coffee);
   border-color: var(--coffee);
-  color: #fffaf0;
+  color: #ffffff;
 }
 
 .deduction-order-list {
@@ -397,9 +400,9 @@
 .deduction-order-item {
   text-align: left;
   width: 100%;
-  border: 1px solid #e7dfd1;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  background: #fcfaf6;
+  background: #ffffff;
   padding: 14px;
   transition:
     border-color 0.15s,
@@ -407,14 +410,14 @@
 }
 
 .deduction-order-item:hover {
-  border-color: #cbb596;
-  background: #fffdf9;
+  border-color: #89909d;
+  background: #ffffff;
 }
 
 .deduction-order-item.is-selected {
   border-color: var(--coffee);
-  background: #fffcf6;
-  box-shadow: 0 0 0 2px #76513818;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #41495618;
 }
 
 .deduction-order-top {
@@ -427,8 +430,9 @@
 
 .deduction-order-id {
   font:
-    600 13px Georgia,
-    serif;
+    600 13px Arial,
+    Helvetica,
+    sans-serif;
   color: var(--ink);
 }
 
@@ -451,9 +455,9 @@
   font-size: 10px;
   padding: 3px 7px;
   border-radius: 4px;
-  background: #f2ebe0;
-  color: #68513c;
-  border: 1px solid #e3d7c5;
+  background: #e5e7eb;
+  color: #414956;
+  border: 1px solid #c9ced8;
 }
 
 .deduction-simulator-box {
@@ -464,7 +468,7 @@
 
 .deduction-section-label {
   font-size: 9px;
-  color: #8d7455;
+  color: #f45a36;
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
@@ -482,10 +486,10 @@
   width: 100%;
   height: 36px;
   border: 1px solid var(--border-input);
-  background: #fffefa;
+  background: #ffffff;
   padding: 0 10px;
   border-radius: 6px;
-  color: #493728;
+  color: #252a34;
   font-size: 11px;
 }
 
@@ -497,14 +501,15 @@
   gap: 12px;
   padding: 14px 16px;
   background: var(--bg-subtle);
-  border: 1px solid #e5dac9;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
 }
 
 .deduction-order-banner h3 {
   font:
-    17px Georgia,
-    serif;
+    17px Arial,
+    Helvetica,
+    sans-serif;
   margin: 0 0 3px;
 }
 
@@ -521,9 +526,9 @@
 }
 
 .deduction-recipe-card {
-  border: 1px solid #e8dfd1;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  background: #fcfaf6;
+  background: #ffffff;
   overflow: hidden;
 }
 
@@ -533,7 +538,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px 14px;
-  background: #f5efe4;
+  background: #f6f7fa;
 }
 
 .deduction-recipe-header strong {
@@ -545,8 +550,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #fffdf9;
-  border: 1px solid #dccdb8;
+  background: #ffffff;
+  border: 1px solid #c9ced8;
   border-radius: 5px;
   padding: 2px 6px;
   font-size: 10px;
@@ -556,9 +561,9 @@
   width: 20px;
   height: 20px;
   border-radius: 4px;
-  border: 1px solid #dfd3c0;
-  background: #f8f2e8;
-  color: #6b4c32;
+  border: 1px solid #c9ced8;
+  background: #f6f7fa;
+  color: #414956;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -567,7 +572,7 @@
 
 /* Table */
 .deduction-table-wrap {
-  border: 1px solid #e7dfd1;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
   overflow-x: auto;
 }
@@ -576,7 +581,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 11px;
-  background: #fffdf9;
+  background: #ffffff;
 }
 
 .deduction-table th {
@@ -585,14 +590,14 @@
   font-size: 9px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #8b7760;
-  background: #f7f1e6;
-  border-bottom: 1px solid #e7dfd1;
+  color: #667080;
+  background: #f6f7fa;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .deduction-table td {
   padding: 10px 14px;
-  border-bottom: 1px solid #f0e8dc;
+  border-bottom: 1px solid #e5e7eb;
   vertical-align: middle;
 }
 
@@ -619,7 +624,7 @@
 
 .deduction-amount {
   font-weight: 700;
-  color: #6e482b;
+  color: #414956;
 }
 
 /* Action Bar */
@@ -630,14 +635,14 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  background: #f6f0e5;
-  border: 1px solid #e5dac8;
+  background: #f6f7fa;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
 }
 
 .deduction-guard-note {
   font-size: 11px;
-  color: #6d5843;
+  color: #414956;
 }
 
 /* Live Inventory */
@@ -648,10 +653,10 @@
 }
 
 .deduction-stock-tile {
-  border: 1px solid #e7dfd1;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
   padding: 14px 16px;
-  background: #fcfaf6;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -681,9 +686,10 @@
 
 .deduction-qty-value {
   font:
-    600 14px/1 Georgia,
-    serif;
-  color: #62482d;
+    600 14px/1 Arial,
+    Helvetica,
+    sans-serif;
+  color: #414956;
 }
 
 /* Stock Transactions */
@@ -694,9 +700,9 @@
 }
 
 .deduction-txn-entry {
-  border: 1px solid #e6ddd0;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  background: #fcfaf6;
+  background: #ffffff;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -709,7 +715,7 @@
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #ece3d5;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .deduction-txn-left {
@@ -722,7 +728,7 @@
   font-family: Consolas, monospace;
   font-size: 12px;
   font-weight: 700;
-  color: #5f452d;
+  color: #414956;
 }
 
 .deduction-txn-meta {
@@ -743,8 +749,8 @@
   gap: 8px;
   padding: 8px 12px;
   border-radius: 6px;
-  background: #fffdf9;
-  border: 1px solid #e7dfd1;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
   font-size: 11px;
 }
 

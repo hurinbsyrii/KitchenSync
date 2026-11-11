@@ -1,0 +1,758 @@
+/* Shared kitchen workspace visual system. */
+:is(.employee-workspace, .inventory-workspace) {
+  --employee-ink: #202329;
+  --employee-muted: #737780;
+  --employee-line: #e9eaf0;
+  --inventory-ink: #202329;
+  --inventory-muted: #737780;
+  --inventory-line: #e9eaf0;
+  background: #f6f7fa;
+  color: #202329;
+  font-family: Arial, Helvetica, sans-serif;
+}
+:is(.employee-workspace, .inventory-workspace) .workspace-sidebar {
+  width: 240px;
+  padding: 30px 18px 20px;
+  background: #fff;
+  border-right: 1px solid #e9eaf0;
+  color: #30333a;
+  overflow-y: auto;
+}
+.workspace-sidebar .workspace-brand {
+  color: #23262c;
+}
+.workspace-sidebar .workspace-brand > svg {
+  padding: 6px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: white;
+  background: #f45a36;
+}
+.workspace-sidebar .workspace-brand > span {
+  font:
+    700 22px Arial,
+    sans-serif;
+  letter-spacing: -0.8px;
+}
+.workspace-sidebar .workspace-brand small {
+  color: #858994;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+.workspace-sidebar .workspace-dot {
+  color: #f45a36;
+}
+.workspace-sidebar .workspace-label {
+  margin: 35px 12px 15px;
+  color: #8a8e98;
+  font-size: 10px;
+}
+.workspace-sidebar nav a,
+.workspace-sidebar nav .workspace-logout {
+  color: #5b606b;
+  font-size: 13px;
+  padding: 13px 12px;
+  border-radius: 9px;
+}
+.workspace-sidebar nav a:hover,
+.workspace-sidebar nav .workspace-logout:hover {
+  background: #f6f7fa;
+  color: #202329;
+}
+.workspace-sidebar nav a[aria-current] {
+  background: #f6f7fa;
+  border-color: transparent;
+  color: #d64120;
+  font-weight: 700;
+}
+.workspace-sidebar nav a[aria-current]::after {
+  background: #f45a36;
+}
+.workspace-sidebar .workspace-sidebar-note {
+  background: #f6f7fa;
+  border: 0;
+  border-radius: 14px;
+  padding: 20px 15px;
+  margin-top: 25px;
+}
+.workspace-sidebar .workspace-sidebar-note p {
+  font:
+    600 18px/1.5 Arial,
+    sans-serif;
+  color: #252a34;
+  margin: 10px 0;
+}
+.workspace-sidebar .workspace-sidebar-note > span {
+  color: #667080;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.workspace-sidebar .workspace-person {
+  border-color: #eee;
+  margin-top: auto;
+  padding-top: 20px;
+  color: #444;
+}
+.workspace-sidebar .workspace-person small {
+  color: #81858e;
+}
+:is(.employee-workspace, .inventory-workspace)
+  :is(.employee-topbar, .inventory-topbar) {
+  background: #fff;
+  border-color: #e9eaf0;
+  color: #747984;
+  min-height: 72px;
+}
+:is(.employee-workspace, .inventory-workspace)
+  :is(.employee-main, .inventory-main) {
+  max-width: 1500px;
+  padding: 30px 32px;
+  margin: auto;
+}
+:is(.employee-workspace, .inventory-workspace) :is(h1, h2, h3) {
+  color: #23262c;
+  letter-spacing: -0.6px;
+}
+:is(.employee-workspace, .inventory-workspace) h1 {
+  font:
+    700 30px/1.25 Arial,
+    sans-serif;
+}
+:is(.employee-workspace, .inventory-workspace) :is(h1 em, h1 strong) {
+  font-style: normal;
+  color: #f05a37;
+}
+:is(.employee-workspace, .inventory-workspace)
+  :is(.employee-eyebrow, .inventory-eyebrow, .modern-eyebrow) {
+  color: #848994;
+  font:
+    700 10px/1.5 Arial,
+    sans-serif;
+  letter-spacing: 1.6px;
+}
+:is(.employee-workspace, .inventory-workspace)
+  :is(.employee-heading-icon, .inventory-intro-icon, .inventory-heading-mark) {
+  background: #f6f7fa;
+  color: #e35431;
+  border: 0;
+  border-radius: 16px;
+}
+.backend-main .backend-card,
+.inventory-workspace :is(.inventory-panel, .recipe-impact-card) {
+  background: #fff;
+  border: 1px solid #e9eaf0;
+  border-radius: 16px;
+  box-shadow: 0 3px 15px #25293803;
+}
+.backend-main .backend-card {
+  padding: 24px;
+}
+.backend-main h2 {
+  font:
+    700 19px/1.4 Arial,
+    sans-serif;
+  color: #23262c;
+  letter-spacing: -0.4px;
+}
+.backend-main p {
+  color: #747984;
+}
+.backend-main :is(button, .backend-actions a),
+.inventory-workspace :is(.inventory-primary, .inventory-secondary) {
+  border-radius: 9px;
+  min-height: 44px;
+  border-color: #e5e7ed;
+  color: #414650;
+  background: #fff;
+}
+.backend-main button[type="submit"],
+.backend-main .shift-priority button,
+.inventory-workspace .inventory-primary,
+.backend-main .menu-library-heading > button {
+  background: #f45a36;
+  border-color: #f45a36;
+  color: white;
+}
+.backend-main button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.backend-main :is(input, select, textarea),
+.inventory-workspace :is(input, select, textarea) {
+  border: 1px solid #e2e5ec;
+  border-radius: 8px;
+  background: #fcfcfe;
+  min-height: 44px;
+  color: #30343b;
+}
+.backend-main .backend-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.backend-main .backend-stat-card {
+  padding: 22px;
+}
+.backend-main .backend-stat-card .employee-section-icon {
+  background: #f6f7fa;
+  color: #f45a36;
+  border-radius: 12px;
+}
+.backend-main .backend-stat-card p {
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+.backend-main .backend-stock {
+  font:
+    700 30px Arial,
+    sans-serif;
+}
+.shift-overview {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 20px;
+}
+.shift-priority {
+  background: linear-gradient(120deg, #fff, #ffffff) !important;
+}
+.shift-overview h2 {
+  margin-top: 12px;
+}
+.modern-setup {
+  margin: 0 0 24px;
+  border: 1px solid #e7e9ee;
+  border-radius: 14px;
+  background: #fff;
+}
+.modern-setup summary {
+  padding: 20px 24px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+}
+.modern-setup summary span {
+  margin-left: 10px;
+  color: #838894;
+  font-size: 12px;
+  font-weight: 400;
+}
+.modern-setup .workspace-guide {
+  border: 0;
+  margin: 0;
+}
+:is(.employee-workspace, .inventory-workspace)
+  :is(.workspace-guide, .workspace-flow-hint) {
+  background: #fff;
+  border-color: #e8eaf0;
+  border-radius: 14px;
+}
+:is(.employee-workspace, .inventory-workspace) .workspace-flow-hint {
+  border-left: 3px solid #f45a36;
+  padding: 18px 22px;
+}
+:is(.employee-workspace, .inventory-workspace) .workspace-guide-kicker {
+  color: #cf4c2d;
+}
+:is(.employee-workspace, .inventory-workspace) .workspace-flow-hint h2 {
+  font:
+    700 18px Arial,
+    sans-serif;
+}
+:is(.employee-workspace, .inventory-workspace)
+  .workspace-guide-steps
+  li[data-state="next"] {
+  background: #ffffff;
+  border-color: #c9ced8;
+}
+:is(.employee-workspace, .inventory-workspace) .workspace-guide-actions > a {
+  background: #f45a36;
+}
+.backend-main table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.backend-main th {
+  text-align: left;
+  color: #8a8e98;
+  font-size: 11px;
+  font-weight: 600;
+  background: #fafbfc;
+}
+.backend-main :is(th, td) {
+  padding: 14px 12px;
+  border-bottom: 1px solid #edf0f4;
+}
+.menu-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.menu-library-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.menu-library-heading h2 {
+  margin: 5px 0 0;
+}
+.menu-library-heading small {
+  color: #9499a3;
+  font-weight: 400;
+}
+.backend-main .menu-search {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  color: #777e89;
+}
+.backend-main .menu-search input {
+  width: 100%;
+  padding: 12px;
+}
+.menu-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 22px;
+}
+.backend-main .menu-categories button {
+  border-radius: 30px;
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 11px;
+}
+.backend-main .menu-categories button[aria-pressed="true"] {
+  color: white;
+  background: #25282e;
+  border-color: #25282e;
+}
+.menu-dish-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.backend-main .menu-dish {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: stretch;
+  justify-content: start;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.backend-main .menu-dish[aria-pressed="true"] {
+  border: 2px solid #f45a36;
+  background: #ffffff;
+}
+.menu-dish img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  background: #f5f6f8;
+}
+.menu-dish-copy {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.menu-dish-copy strong {
+  font-size: 16px;
+  color: #25282e;
+}
+.menu-dish-copy small {
+  font-size: 11px;
+  color: #808691;
+}
+.menu-dish-copy > span {
+  font-weight: 700;
+  color: #e65332;
+}
+.menu-editor-panel > .backend-card {
+  border-top: 3px solid #f45a36;
+}
+.menu-next-step {
+  padding: 20px;
+  background: #f6f7fa;
+  border-radius: 14px;
+  font-size: 13px;
+}
+.menu-next-step a {
+  color: #bd3e21;
+}
+.modern-empty {
+  padding: 40px 15px;
+  text-align: center;
+  color: #8a8f99;
+}
+.modern-empty svg {
+  margin: auto;
+  color: #f45a36;
+}
+.backend-main .backend-recipe {
+  gap: 8px;
+}
+.backend-main .backend-recipe select {
+  min-width: 0;
+}
+@media (max-width: 1150px) {
+  .menu-studio {
+    grid-template-columns: 1fr;
+  }
+  .backend-main .backend-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  :is(.employee-workspace, .inventory-workspace) {
+    flex-direction: column;
+  }
+  :is(.employee-workspace, .inventory-workspace) .workspace-sidebar {
+    width: 100%;
+    padding: 18px 24px;
+    overflow: visible;
+  }
+  .workspace-sidebar nav {
+    width: 100%;
+  }
+  .workspace-sidebar nav a,
+  .workspace-sidebar nav .workspace-logout {
+    padding: 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) {
+  :is(.employee-workspace, .inventory-workspace)
+    :is(.employee-main, .inventory-main) {
+    padding: 22px 16px;
+  }
+  .shift-overview {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .backend-main .backend-card {
+    padding: 18px;
+  }
+  .menu-dish-grid {
+    gap: 10px;
+  }
+  .menu-dish img {
+    height: 120px;
+  }
+  .menu-dish-copy {
+    padding: 12px;
+  }
+  .modern-setup summary span {
+    display: block;
+    margin: 8px 0 0;
+  }
+  .backend-main .backend-recipe {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Consistent controls and surfaces, including compound inputs and dialogs. */
+body :is(.employee-workspace, .inventory-workspace) {
+  --employee-ink: #252a34;
+  --employee-muted: #737c8b;
+  --employee-line: #e7eaf0;
+  --inventory-ink: #252a34;
+  --inventory-muted: #737c8b;
+  --inventory-line: #e7eaf0;
+  background: #f6f7fa;
+}
+body :is(.employee-workspace, .inventory-workspace) :is(h1, h2, h3, h4) {
+  font-family: Arial, Helvetica, sans-serif;
+  font-style: normal;
+  font-weight: 700;
+  color: #252a34;
+}
+body :is(.employee-workspace, .inventory-workspace) h1 {
+  font-size: 30px;
+  line-height: 1.25;
+}
+body :is(.employee-workspace, .inventory-workspace) h2 {
+  font-size: 20px;
+  line-height: 1.4;
+}
+body :is(.employee-workspace, .inventory-workspace) h3 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+body :is(.employee-workspace, .inventory-workspace) :is(h1 em, h1 span) {
+  color: #252a34;
+  font-style: normal;
+}
+body .inventory-panel {
+  padding: 24px;
+}
+body
+  :is(
+    .inventory-panel,
+    .inventory-table-card,
+    .inventory-card,
+    .employee-form-card,
+    .employee-preview-card,
+    .recipe-impact-card
+  ) {
+  background: #fff;
+  border: 1px solid #e7eaf0;
+  border-radius: 14px;
+  box-shadow: none;
+}
+body :is(.inventory-storage-note, .inventory-notice, .employee-preview-note) {
+  background: #eef2f8;
+  color: #596578;
+  border: 0;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+body
+  :is(
+    .inventory-section-heading,
+    .employee-card-heading,
+    .inventory-card-heading
+  ) {
+  color: #252a34;
+}
+body
+  :is(
+    .inventory-stat,
+    .employee-preview-header,
+    .backend-menu-photo,
+    .recipe-impact-top,
+    .recipe-impact-footer,
+    .inventory-tools
+  ) {
+  background: #fff;
+  border-color: #e7eaf0;
+}
+body
+  :is(
+    .inventory-stat-icon,
+    .employee-section-icon,
+    .inventory-card-icon,
+    .inventory-upload-icon,
+    .employee-preview-avatar
+  ) {
+  background: #fff0e9;
+  color: #ed5632;
+  border: 0;
+}
+body :is(.employee-workspace, .inventory-workspace) :is(th, td) {
+  border-color: #edf0f4;
+}
+body :is(.employee-workspace, .inventory-workspace) th {
+  background: #f7f8fb;
+  color: #737c8b;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+body :is(.employee-workspace, .inventory-workspace) td {
+  background: #fff;
+  color: #414956;
+}
+body :is(.inventory-tabs) {
+  border: 0;
+  display: inline-flex;
+  background: #eceff4;
+  padding: 5px;
+  border-radius: 12px;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+body .inventory-tabs button {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 22px;
+  color: #6b7483;
+}
+body .inventory-tabs .inventory-tab-active {
+  background: #fff;
+  color: #e04c29;
+  box-shadow: 0 2px 6px #2029380a;
+}
+body :is(.inventory-search, .inventory-filter, .employee-input) {
+  min-height: 44px;
+  height: auto;
+  background: #fff;
+  border: 1px solid #e0e4ec;
+  border-radius: 9px;
+  color: #88919f;
+}
+body
+  :is(
+    .inventory-search input,
+    .inventory-filter select,
+    .employee-input input
+  ) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  min-height: 42px;
+  box-shadow: none;
+  font-size: 13px;
+  padding: 0;
+}
+body
+  :is(.employee-workspace, .inventory-workspace)
+  :is(input, textarea, select)::placeholder {
+  color: #929aa7;
+}
+body :is(.employee-input, .inventory-search, .inventory-filter):focus-within {
+  border-color: #f45a36;
+  box-shadow: 0 0 0 3px #f45a3614;
+}
+body
+  :is(.employee-workspace, .inventory-workspace)
+  :is(button, a):focus-visible {
+  outline: 2px solid #f45a36;
+  outline-offset: 3px;
+}
+body .workspace-flow-hint div,
+body .workspace-flow-hint p {
+  color: #667080;
+}
+body .workspace-flow-hint a,
+body .workspace-guide a {
+  color: #df4c28;
+}
+body .workspace-guide-actions > a {
+  color: white;
+}
+body .inventory-dialog {
+  background: #fff;
+  color: #252a34;
+  border: 1px solid #e7eaf0;
+  border-radius: 16px;
+}
+body :is(.inventory-dialog-heading, .inventory-dialog-footer) {
+  background: #f8f9fc;
+  border-color: #e7eaf0;
+}
+body .inventory-dialog h2 {
+  font:
+    700 21px/1.4 Arial,
+    Helvetica,
+    sans-serif;
+  color: #252a34;
+}
+body .inventory-dialog :is(input, select, textarea) {
+  background: #fff;
+  border: 1px solid #e0e4ec;
+  border-radius: 8px;
+  color: #252a34;
+}
+body :is(.employee-workspace, .inventory-workspace) button[type="submit"],
+body .inventory-primary {
+  background: #f45a36;
+  border-color: #f45a36;
+  color: white;
+}
+body :is(.employee-workspace, .inventory-workspace) button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+body :is(.inventory-dropzone, .inventory-upload-zone) {
+  background: #fafbfe;
+  border-color: #cdd3de;
+}
+body :is(.inventory-dropzone, .inventory-upload-zone):hover {
+  border-color: #f45a36;
+  background: #fff8f5;
+}
+body :is(.inventory-steps .is-current, .inventory-steps .is-done) {
+  color: #e34e2b;
+}
+body :is(.employee-footer, .inventory-footer) {
+  color: #89919e;
+  border-color: #e7eaf0;
+}
+@media (max-width: 600px) {
+  body .inventory-panel {
+    padding: 16px;
+  }
+  body .inventory-tools {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+  body .inventory-search {
+    width: 100%;
+  }
+  body .inventory-stats {
+    flex-wrap: wrap;
+  }
+}
+body .inventory-button-primary,
+body .inventory-button-primary:hover:enabled {
+  background: #f45a36;
+  border-color: #f45a36;
+  color: #fff;
+  box-shadow: none;
+}
+body .inventory-button {
+  border-radius: 9px;
+  min-height: 44px;
+  font-size: 13px !important;
+}
+body .inventory-card-heading {
+  background: #fff;
+  border-color: #e7eaf0;
+}
+body .inventory-icon {
+  background: #fff0e9;
+  color: #ed5632;
+  border: 0;
+}
+body .inventory-card-number {
+  color: #cbd1db;
+  font:
+    700 22px Arial,
+    Helvetica,
+    sans-serif;
+}
+body .inventory-steps .is-current > span {
+  background: #f45a36;
+  border-color: #f45a36;
+  color: white;
+}
+body
+  :is(
+    .inventory-section-heading p,
+    .inventory-stat div > span,
+    .inventory-search input,
+    .inventory-filter select,
+    .employee-field label,
+    .employee-input input
+  ) {
+  font-size: 13px;
+}
+body .inventory-table-card :is(th, td),
+body .recipe-impact-card :is(th, td) {
+  font-size: 12px;
+  padding: 16px 18px;
+}
+body .inventory-table-card td a {
+  color: #e04c29;
+}
+body .inventory-row-action {
+  color: #667080;
+}
+body .inventory-row-delete {
+  color: #cc3d42;
+}
+body .inventory-dialog .inventory-primary {
+  background: #f45a36;
+  color: #fff;
+  border-color: #f45a36;
+}
+body .backend-main input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  accent-color: #f45a36;
+}

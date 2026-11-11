@@ -9,7 +9,6 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import {
-  defaultMenuImage,
   defaultRestaurantImage,
   menuImageTypes,
   prepareMenuImage,
@@ -27,21 +26,21 @@ import {
   Users,
   Utensils,
 } from "lucide-react";
+import { WorkspaceGuide, WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "./workspace-sidebar";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
-import type { Workspace, SavedMenu, Batch } from "@/lib/backend/types";
+import type { Workspace, Batch } from "@/lib/backend/types";
 import { formatMoney } from "./customer/catalog";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
+import "@/components/workspace-modern.css";
 
-type Tab =
-  "overview" | "orders" | "menu" | "tables" | "settings" | "team" | "expiry";
+type Tab = "overview" | "orders" | "tables" | "settings" | "team" | "expiry";
 const sections = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "orders", label: "Orders", icon: ClipboardList },
   { id: "expiry", label: "Stock & expiry", icon: Boxes },
-  { id: "menu", label: "Menu", icon: Utensils, ownerOnly: true },
   { id: "tables", label: "Table QR codes", icon: QrCode, ownerOnly: true },
   {
     id: "settings",
@@ -111,7 +110,7 @@ export default function WorkspaceDashboard({
       <a className="employee-skip" href="#dashboard-main">
         Skip to main content
       </a>
-      <WorkspaceSidebar active="dashboard" />
+      <WorkspaceSidebar active="dashboard" section={tab} />
       <div className="employee-body">
         <header className="employee-topbar">
           <nav aria-label="Breadcrumb">
@@ -128,7 +127,12 @@ export default function WorkspaceDashboard({
           <div className="employee-heading backend-heading">
             <div>
               <p className="employee-eyebrow">YOUR KITCHEN AT A GLANCE</p>
-              <h1>Restaurant dashboard</h1>
+              <h1>
+                {sections.find((section) => section.id === tab)?.label ===
+                "Overview"
+                  ? "Your kitchen, at a glance"
+                  : sections.find((section) => section.id === tab)?.label}
+              </h1>
               <p>Review orders, check stock, and manage your restaurant.</p>
             </div>
             <span className="employee-heading-icon">
@@ -158,30 +162,6 @@ export default function WorkspaceDashboard({
             )
           ) : (
             <>
-              <nav className="backend-tabs" aria-label="Workspace sections">
-                {sections
-                  .filter(
-                    (section) => !section.ownerOnly || data.role === "owner",
-                  )
-                  .map(({ id, label, icon: Icon }) => (
-                    <button
-                      key={id}
-                      aria-pressed={tab === id}
-                      onClick={() => setTab(id)}
-                    >
-                      <Icon size={17} aria-hidden="true" />
-                      {label}
-                      {id === "orders" && pendingOrders.length > 0 && (
-                        <span
-                          className="backend-count"
-                          aria-label={`${pendingOrders.length} pending`}
-                        >
-                          {pendingOrders.length}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-              </nav>
               {tab === "overview" && (
                 <>
                   <div className="backend-grid backend-stats">
@@ -190,6 +170,11 @@ export default function WorkspaceDashboard({
                         label: "Pending orders",
                         value: pendingOrders.length,
                         icon: ClipboardList,
+                      },
+                      {
+                        label: "Menu items",
+                        value: data.menu.length,
+                        icon: Utensils,
                       },
                       {
                         label: "Ingredients",
@@ -218,6 +203,61 @@ export default function WorkspaceDashboard({
                       </section>
                     ))}
                   </div>
+                  <div className="shift-overview">
+                    <section className="backend-card shift-priority">
+                      <span className="modern-eyebrow">TODAY’S PRIORITY</span>
+                      <h2>
+                        {pendingOrders.length
+                          ? `${pendingOrders.length} orders need your attention`
+                          : "Ready for your next order"}
+                      </h2>
+                      <p>
+                        {pendingOrders.length
+                          ? "Review incoming orders and confirm what your kitchen can prepare. Stock updates when you accept."
+                          : "Keep your menu available and your stock up to date for a smooth service."}
+                      </p>
+                      <div className="backend-actions">
+                        <button onClick={() => setTab("orders")}>
+                          Open orders →
+                        </button>
+                        <Link href="/inventory">Receive stock</Link>
+                      </div>
+                    </section>
+                    <section className="backend-card">
+                      <span className="modern-eyebrow">RESTAURANT STATUS</span>
+                      <h2>
+                        {data.company.published
+                          ? "You’re visible to customers"
+                          : "Your restaurant is unpublished"}
+                      </h2>
+                      <p>
+                        {data.menu.filter((item) => item.available).length}{" "}
+                        available dishes · {data.suppliers.length} suppliers
+                      </p>
+                      <div className="backend-actions">
+                        {data.role === "owner" && (
+                          <button onClick={() => setTab("settings")}>
+                            {data.company.published
+                              ? "Manage restaurant"
+                              : "Review & publish"}{" "}
+                            →
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                  {data.role === "owner" && (
+                    <details
+                      className="modern-setup"
+                      open={!data.company.published}
+                    >
+                      <summary>
+                        Restaurant setup{" "}
+                        <span>Follow your progress and revisit each step</span>
+                      </summary>
+                      <WorkspaceGuide data={data} />
+                    </details>
+                  )}
                   <section className="backend-card backend-quick-actions">
                     <h2>Quick actions</h2>
                     <div className="backend-actions">
@@ -229,9 +269,9 @@ export default function WorkspaceDashboard({
                       </Link>
                       {data.role === "owner" && (
                         <>
-                          <button onClick={() => setTab("menu")}>
+                          <Link href="/menu">
                             <Utensils size={17} /> Edit menu
-                          </button>
+                          </Link>
                           <button onClick={() => setTab("tables")}>
                             <QrCode size={17} /> Get table QR codes
                           </button>
@@ -397,9 +437,6 @@ export default function WorkspaceDashboard({
                     </tbody>
                   </table>
                 </section>
-              )}
-              {tab === "menu" && data.role === "owner" && (
-                <MenuEditor data={data} reload={reload} />
               )}
               {tab === "tables" && data.role === "owner" && (
                 <TableOrdering published={data.company.published} />
@@ -581,6 +618,21 @@ function CompanySettings({
   }
   return (
     <form className="backend-card" onSubmit={submit}>
+      <WorkflowHint
+        step="STEP 5 OF 5 · PUBLISH"
+        title="Make your restaurant ready for customers"
+      >
+        <p>
+          Review your restaurant details below. Before publishing, save an
+          available menu item with a recipe and receive stock for its
+          ingredients.
+        </p>
+        <p>
+          After saving, open your public menu from Overview. Use Orders to
+          review incoming orders; accepting an order deducts recipe stock
+          automatically.
+        </p>
+      </WorkflowHint>
       <h2>Restaurant settings</h2>
       <div className="backend-menu-photo">
         <Image
@@ -678,274 +730,6 @@ function CompanySettings({
       </p>
       <button type="submit" disabled={busy}>
         Save settings
-      </button>
-      <p role="status">{message}</p>
-    </form>
-  );
-}
-function MenuEditor({
-  data,
-  reload,
-}: {
-  data: Workspace;
-  reload: () => Promise<void>;
-}) {
-  const [selected, setSelected] = useState<SavedMenu | null>(null);
-  const [version, setVersion] = useState(0);
-  return (
-    <>
-      <section className="backend-card">
-        <h2>Menu and recipes</h2>
-        <p>
-          Recipe quantities use each ingredient’s displayed unit. For example,
-          enter 0.2 for 200 g when the ingredient unit is kg.
-        </p>
-        <div
-          className="backend-actions backend-menu-picker"
-          role="group"
-          aria-label="Choose a menu item"
-        >
-          <button
-            aria-pressed={!selected}
-            onClick={() => {
-              setSelected(null);
-              setVersion((v) => v + 1);
-            }}
-          >
-            New menu item
-          </button>
-          {data.menu.map((m) => (
-            <button
-              key={m.id}
-              aria-pressed={selected?.id === m.id}
-              onClick={() => {
-                setSelected(m);
-                setVersion((v) => v + 1);
-              }}
-            >
-              <span>{m.name}</span>
-              <span>
-                {formatMoney(m.price_cents)}
-                {m.available ? "" : " · Unavailable"}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-      <MenuForm key={version} selected={selected} data={data} reload={reload} />
-    </>
-  );
-}
-function MenuForm({
-  selected,
-  data,
-  reload,
-}: {
-  selected: SavedMenu | null;
-  data: Workspace;
-  reload: () => Promise<void>;
-}) {
-  const [recipes, setRecipes] = useState(
-    selected?.recipes || [{ ingredientId: "", quantity: 1 }],
-  );
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [id, setId] = useState(selected?.id);
-  const [image, setImage] = useState(selected?.image || defaultMenuImage);
-  const photoInput = useRef<HTMLInputElement>(null);
-  const [preparingPhoto, setPreparingPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-
-  async function choosePhoto(file: File) {
-    setPreparingPhoto(true);
-    setPhotoError("");
-    setMessage("");
-    try {
-      setImage(await prepareMenuImage(file));
-    } catch (error) {
-      setPhotoError(
-        error instanceof Error ? error.message : "Could not open this photo.",
-      );
-    } finally {
-      setPreparingPhoto(false);
-    }
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || preparingPhoto) return;
-    setBusy(true);
-    const f = new FormData(event.currentTarget);
-    try {
-      const result = await api<{ id: string }>("menu", {
-        id,
-        name: f.get("name"),
-        description: f.get("description"),
-        category: f.get("category"),
-        priceCents: Math.round(Number(f.get("price")) * 100),
-        available: f.get("available") === "on",
-        image,
-        recipes,
-      });
-      setId(result.id);
-      await reload();
-      setMessage("Menu item and recipe saved.");
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not save menu.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form className="backend-card" onSubmit={submit}>
-      <h2>{selected ? "Edit" : "New"} menu item</h2>
-      <div className="backend-menu-photo">
-        {image !== defaultMenuImage && (
-          <Image
-            src={image}
-            width={160}
-            height={120}
-            alt="Menu photo preview"
-          />
-        )}
-        <div>
-          <strong>Menu photo</strong>
-          <p>Optional. JPG, PNG, or WebP up to 10 MB.</p>
-          <input
-            ref={photoInput}
-            type="file"
-            accept={menuImageTypes.join(",")}
-            hidden
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) void choosePhoto(file);
-            }}
-          />
-          <button
-            type="button"
-            disabled={busy || preparingPhoto}
-            onClick={() => photoInput.current?.click()}
-          >
-            <ImagePlus size={17} aria-hidden="true" />
-            {image === defaultMenuImage ? "Add photo" : "Change photo"}
-          </button>
-          {preparingPhoto && <p role="status">Preparing photo…</p>}
-          {photoError && <p role="alert">{photoError}</p>}
-        </div>
-      </div>
-      <label>
-        Name
-        <input
-          name="name"
-          required
-          maxLength={120}
-          defaultValue={selected?.name}
-        />
-      </label>
-      <label>
-        Description
-        <textarea
-          name="description"
-          maxLength={1000}
-          defaultValue={selected?.description}
-        />
-      </label>
-      <div className="backend-grid">
-        <label>
-          Price (MYR)
-          <input
-            name="price"
-            type="number"
-            required
-            min="0"
-            max="100000"
-            step="0.01"
-            defaultValue={(selected?.price_cents || 0) / 100}
-          />
-        </label>
-        <label>
-          Category
-          <select name="category" defaultValue={selected?.category}>
-            {["Main Course", "Snacks", "Drinks", "Dessert"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <h2>Ingredients per serving</h2>
-      {recipes.map((r, index) => (
-        <div className="backend-recipe" key={index}>
-          <select
-            aria-label={`Recipe ingredient ${index + 1}`}
-            required
-            value={r.ingredientId}
-            onChange={(event) =>
-              setRecipes((rows) =>
-                rows.map((v, i) =>
-                  i === index ? { ...v, ingredientId: event.target.value } : v,
-                ),
-              )
-            }
-          >
-            <option value="">Choose ingredient</option>
-            {data.ingredients.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name} ({i.unit})
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label={`Quantity per serving ${index + 1}`}
-            type="number"
-            min="0.0001"
-            step="0.0001"
-            max="1000000000"
-            required
-            value={r.quantity}
-            onChange={(event) =>
-              setRecipes((rows) =>
-                rows.map((v, i) =>
-                  i === index
-                    ? { ...v, quantity: Number(event.target.value) }
-                    : v,
-                ),
-              )
-            }
-          />
-          <button
-            type="button"
-            onClick={() =>
-              setRecipes((rows) => rows.filter((_, i) => i !== index))
-            }
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() =>
-          setRecipes((rows) => [...rows, { ingredientId: "", quantity: 1 }])
-        }
-      >
-        Add ingredient
-      </button>
-      <label>
-        <input
-          name="available"
-          type="checkbox"
-          defaultChecked={selected?.available}
-        />
-        Available to order
-      </label>
-      <button
-        type="submit"
-        disabled={busy || preparingPhoto || !recipes.length}
-      >
-        Save menu item
       </button>
       <p role="status">{message}</p>
     </form>

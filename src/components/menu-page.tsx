@@ -1,0 +1,476 @@
+"use client";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { ChevronRight, ImagePlus, Utensils } from "lucide-react";
+import {
+  defaultMenuImage,
+  menuImageTypes,
+  prepareMenuImage,
+} from "@/lib/menu-image";
+import { api } from "@/lib/backend/client";
+import type { Workspace, SavedMenu } from "@/lib/backend/types";
+import { formatMoney } from "./customer/catalog";
+import WorkspaceSidebar from "./workspace-sidebar";
+import { WorkflowHint } from "./workspace-guide";
+import "@/app/employees/new/employee.css";
+import "./workspace-dashboard.css";
+import "@/components/workspace-modern.css";
+
+export default function MenuPage() {
+  const [data, setData] = useState<Workspace | null>(null);
+  const [error, setError] = useState("");
+  const reload = useCallback(async () => {
+    const next = await api<Workspace>("workspace");
+    setData(next);
+    setError("");
+  }, []);
+  useEffect(() => {
+    let active = true;
+    void api<Workspace>("workspace")
+      .then((next) => {
+        if (active) setData(next);
+      })
+      .catch((cause) => {
+        if (active)
+          setError(
+            cause instanceof Error ? cause.message : "Could not load menu.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <div className="employee-workspace backend-workspace">
+      <a className="employee-skip" href="#menu-main">
+        Skip to main content
+      </a>
+      <WorkspaceSidebar active="menu" />
+      <div className="employee-body">
+        <header className="employee-topbar">
+          <nav aria-label="Breadcrumb">
+            <Link href="/dashboard">Workspace</Link>
+            <ChevronRight size={13} />
+            <strong>Menu &amp; recipes</strong>
+          </nav>
+        </header>
+        <main className="employee-main backend-main" id="menu-main">
+          <div className="employee-heading backend-heading">
+            <div>
+              <p className="employee-eyebrow">STEP 3 · BUILD YOUR MENU</p>
+              <h1>Menu &amp; recipes</h1>
+              <p>
+                Create dishes, set prices, and define ingredients per serving.
+              </p>
+            </div>
+            <span className="employee-heading-icon">
+              <Utensils size={28} strokeWidth={1.3} />
+            </span>
+          </div>
+          {error && (
+            <p className="backend-message" role="alert">
+              {error}
+            </p>
+          )}
+          {!data ? (
+            error ? (
+              <button
+                onClick={() =>
+                  void reload().catch((cause: Error) => setError(cause.message))
+                }
+              >
+                Retry loading menu
+              </button>
+            ) : (
+              <p role="status">Loading menu…</p>
+            )
+          ) : data.role === "owner" ? (
+            <MenuEditor data={data} reload={reload} />
+          ) : (
+            <p>
+              Only owners can manage menus.{" "}
+              <Link href="/dashboard">Return to dashboard</Link>
+            </p>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+function MenuEditor({
+  data,
+  reload,
+}: {
+  data: Workspace;
+  reload: () => Promise<void>;
+}) {
+  const [selected, setSelected] = useState<SavedMenu | null>(null);
+  const [version, setVersion] = useState(0);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const filtered = data.menu.filter(
+    (item) =>
+      (category === "All" || item.category === category) &&
+      item.name.toLowerCase().includes(search.toLowerCase()),
+  );
+  return (
+    <>
+      {data.ingredients.length === 0 && (
+        <WorkflowHint
+          step="BEFORE YOU CREATE A DISH"
+          title="Add your ingredients first"
+        >
+          <p>
+            Recipes connect every dish to your stock.{" "}
+            <Link href="/ingredient/setup">
+              Set up suppliers and ingredients →
+            </Link>
+          </p>
+        </WorkflowHint>
+      )}
+      <div className="menu-studio">
+        <section className="backend-card menu-library">
+          <div className="menu-library-heading">
+            <div>
+              <span className="modern-eyebrow">YOUR COLLECTION</span>
+              <h2>
+                Menu items <small>({data.menu.length})</small>
+              </h2>
+            </div>
+            <button
+              onClick={() => {
+                setSelected(null);
+                setVersion((v) => v + 1);
+              }}
+            >
+              + New dish
+            </button>
+          </div>
+          <label className="menu-search">
+            Find a dish
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search your menu…"
+              type="search"
+            />
+          </label>
+          <div
+            className="menu-categories"
+            role="group"
+            aria-label="Menu categories"
+          >
+            {["All", "Main Course", "Snacks", "Drinks", "Dessert"].map(
+              (value) => (
+                <button
+                  key={value}
+                  aria-pressed={category === value}
+                  onClick={() => setCategory(value)}
+                >
+                  {value}
+                </button>
+              ),
+            )}
+          </div>
+          <div className="menu-dish-grid">
+            {filtered.map((item) => (
+              <button
+                className="menu-dish"
+                key={item.id}
+                aria-pressed={selected?.id === item.id}
+                onClick={() => {
+                  setSelected(item);
+                  setVersion((v) => v + 1);
+                }}
+              >
+                <Image
+                  src={item.image || defaultMenuImage}
+                  width={240}
+                  height={160}
+                  alt=""
+                />
+                <span className="menu-dish-copy">
+                  <small>{item.category}</small>
+                  <strong>{item.name}</strong>
+                  <span>
+                    {formatMoney(item.price_cents)}{" "}
+                    <small>
+                      · {item.available ? "Available" : "Unavailable"}
+                    </small>
+                  </span>
+                  <small>{item.recipes.length} ingredients per serving</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {!filtered.length && (
+            <div className="modern-empty">
+              <Utensils size={30} />
+              <h3>
+                {data.menu.length
+                  ? "No matching dishes"
+                  : "Your first dish starts here"}
+              </h3>
+              <p>
+                {data.menu.length
+                  ? "Try another name or category."
+                  : "Choose New dish, add a photo and price, then build its recipe in the editor."}
+              </p>
+            </div>
+          )}
+        </section>
+        <div className="menu-editor-panel">
+          <MenuForm
+            key={version}
+            selected={selected}
+            data={data}
+            reload={reload}
+          />
+          <div className="menu-next-step">
+            <strong>What’s next?</strong>
+            <p>Receive stock for your recipes, then publish your restaurant.</p>
+            <Link href="/inventory">Receive stock →</Link>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function MenuForm({
+  selected,
+  data,
+  reload,
+}: {
+  selected: SavedMenu | null;
+  data: Workspace;
+  reload: () => Promise<void>;
+}) {
+  const [recipes, setRecipes] = useState(
+    selected?.recipes || [{ ingredientId: "", quantity: 1 }],
+  );
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [id, setId] = useState(selected?.id);
+  const [image, setImage] = useState(selected?.image || defaultMenuImage);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function choosePhoto(file: File) {
+    setPreparingPhoto(true);
+    setPhotoError("");
+    setMessage("");
+    try {
+      setImage(await prepareMenuImage(file));
+    } catch (error) {
+      setPhotoError(
+        error instanceof Error ? error.message : "Could not open this photo.",
+      );
+    } finally {
+      setPreparingPhoto(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || preparingPhoto) return;
+    setBusy(true);
+    const f = new FormData(event.currentTarget);
+    try {
+      const result = await api<{ id: string }>("menu", {
+        id,
+        name: f.get("name"),
+        description: f.get("description"),
+        category: f.get("category"),
+        priceCents: Math.round(Number(f.get("price")) * 100),
+        available: f.get("available") === "on",
+        image,
+        recipes,
+      });
+      setId(result.id);
+      await reload();
+      setMessage("Menu item and recipe saved.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Could not save menu.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="backend-card" onSubmit={submit}>
+      <h2>{selected ? "Edit" : "New"} menu item</h2>
+      <div className="backend-menu-photo">
+        {image !== defaultMenuImage && (
+          <Image
+            src={image}
+            width={160}
+            height={120}
+            alt="Menu photo preview"
+          />
+        )}
+        <div>
+          <strong>Menu photo</strong>
+          <p>Optional. JPG, PNG, or WebP up to 10 MB.</p>
+          <input
+            ref={photoInput}
+            type="file"
+            accept={menuImageTypes.join(",")}
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void choosePhoto(file);
+            }}
+          />
+          <button
+            type="button"
+            disabled={busy || preparingPhoto}
+            onClick={() => photoInput.current?.click()}
+          >
+            <ImagePlus size={17} aria-hidden="true" />
+            {image === defaultMenuImage ? "Add photo" : "Change photo"}
+          </button>
+          {preparingPhoto && <p role="status">Preparing photo…</p>}
+          {photoError && <p role="alert">{photoError}</p>}
+        </div>
+      </div>
+      <label>
+        Name
+        <input
+          name="name"
+          required
+          maxLength={120}
+          defaultValue={selected?.name}
+        />
+      </label>
+      <label>
+        Description
+        <textarea
+          name="description"
+          maxLength={1000}
+          defaultValue={selected?.description}
+        />
+      </label>
+      <div className="backend-grid">
+        <label>
+          Price (MYR)
+          <input
+            name="price"
+            type="number"
+            required
+            min="0"
+            max="100000"
+            step="0.01"
+            defaultValue={(selected?.price_cents || 0) / 100}
+          />
+        </label>
+        <label>
+          Category
+          <select name="category" defaultValue={selected?.category}>
+            {["Main Course", "Snacks", "Drinks", "Dessert"].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <h2>Ingredients per serving</h2>
+      <p>
+        Missing an ingredient?{" "}
+        <Link
+          href="/ingredient/setup"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Add an ingredient (opens in a new tab)
+        </Link>
+        , then{" "}
+        <button type="button" onClick={() => void reload()}>
+          Refresh ingredients
+        </button>{" "}
+        to use it here.
+      </p>
+      {recipes.map((r, index) => (
+        <div className="backend-recipe" key={index}>
+          <select
+            aria-label={`Recipe ingredient ${index + 1}`}
+            required
+            value={r.ingredientId}
+            onChange={(event) =>
+              setRecipes((rows) =>
+                rows.map((v, i) =>
+                  i === index ? { ...v, ingredientId: event.target.value } : v,
+                ),
+              )
+            }
+          >
+            <option value="">Choose ingredient</option>
+            {data.ingredients.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name} ({i.unit})
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label={`Quantity per serving ${index + 1}`}
+            type="number"
+            min="0.0001"
+            step="0.0001"
+            max="1000000000"
+            required
+            value={r.quantity}
+            onChange={(event) =>
+              setRecipes((rows) =>
+                rows.map((v, i) =>
+                  i === index
+                    ? { ...v, quantity: Number(event.target.value) }
+                    : v,
+                ),
+              )
+            }
+          />
+          <button
+            type="button"
+            onClick={() =>
+              setRecipes((rows) => rows.filter((_, i) => i !== index))
+            }
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() =>
+          setRecipes((rows) => [...rows, { ingredientId: "", quantity: 1 }])
+        }
+      >
+        Add ingredient
+      </button>
+      <label>
+        <input
+          name="available"
+          type="checkbox"
+          defaultChecked={selected?.available}
+        />
+        Available to order
+      </label>
+      <button
+        type="submit"
+        disabled={busy || preparingPhoto || !recipes.length}
+      >
+        Save menu item
+      </button>
+      <p role="status">{message}</p>
+    </form>
+  );
+}

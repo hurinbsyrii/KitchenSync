@@ -1,4 +1,5 @@
 "use client";
+import "@/components/workspace-modern.css";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -23,6 +24,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { ReceiptAlias, Workspace } from "@/lib/backend/types";
@@ -538,6 +540,30 @@ export default function InventoryPage() {
               <Leaf size={31} strokeWidth={1.2} />
             </span>
           </div>
+          <WorkflowHint
+            step="STEP 4 OF 5 · RECEIVE STOCK"
+            title="Record what arrives in your kitchen"
+          >
+            <p>
+              Scan or enter a receipt, review its ingredients, quantities and
+              expiry dates, then confirm to add stock.
+            </p>
+            <p>
+              Before you start:{" "}
+              <Link href="/ingredient/setup">
+                Set up suppliers and ingredients
+              </Link>
+              .{" "}
+              {workspace?.role === "owner" && (
+                <>
+                  Next:{" "}
+                  <Link href="/dashboard?tab=settings">
+                    Review details and publish your restaurant →
+                  </Link>
+                </>
+              )}
+            </p>
+          </WorkflowHint>
           <div className="inventory-notice">
             <Info size={17} />
             <p>

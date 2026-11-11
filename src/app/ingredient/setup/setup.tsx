@@ -18,11 +18,13 @@ import {
   Utensils,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { WorkflowHint } from "@/components/workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { SavedMenu, Workspace } from "@/lib/backend/types";
-import { defaultMenuImage } from "@/lib/menu-image";
+import "@/components/workspace-modern.css";
 
 type Supplier = {
   id: string;
@@ -47,7 +49,6 @@ type Tab = "ingredients" | "suppliers";
 type Modal =
   | { kind: "ingredient"; item?: Ingredient }
   | { kind: "supplier"; item?: Supplier }
-  | { kind: "recipe"; item?: SavedMenu }
   | { kind: "deleteIngredient"; item: Ingredient }
   | { kind: "deleteSupplier"; item: Supplier };
 type IngredientValues = {
@@ -65,22 +66,10 @@ type SupplierValues = {
   email: string;
   address: string;
 };
-type RecipeValues = {
-  name: string;
-  category: SavedMenu["category"];
-  price: string;
-  rows: { ingredientId: string; quantity: string }[];
-};
 type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
 const pageSize = 8;
 const units = ["kg", "g", "litre", "ml", "pcs", "pack"] as const;
-const categories: SavedMenu["category"][] = [
-  "Main Course",
-  "Snacks",
-  "Drinks",
-  "Dessert",
-];
 const emptyIngredient: IngredientValues = {
   name: "",
   unitAmount: "",
@@ -96,13 +85,6 @@ const emptySupplier: SupplierValues = {
   email: "",
   address: "",
 };
-const emptyRecipe: RecipeValues = {
-  name: "",
-  category: "Main Course",
-  price: "12.00",
-  rows: [{ ingredientId: "", quantity: "1" }],
-};
-
 function validStock(value: string) {
   return (
     value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0
@@ -144,8 +126,12 @@ function renderStockBadge(current: number, minimum: number) {
   );
 }
 
-export default function IngredientSetup() {
-  const [tab, setTab] = useState<Tab>("ingredients");
+export default function IngredientSetup({
+  initialTab = "ingredients",
+}: {
+  initialTab?: Tab;
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [menu, setMenu] = useState<SavedMenu[]>([]);
@@ -153,7 +139,6 @@ export default function IngredientSetup() {
     {},
   );
   const [deducting, setDeducting] = useState(false);
-  const [seedingRecipes, setSeedingRecipes] = useState(false);
   const [role, setRole] = useState<Workspace["role"] | null>(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
@@ -161,7 +146,6 @@ export default function IngredientSetup() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [ingredientValues, setIngredientValues] = useState(emptyIngredient);
   const [supplierValues, setSupplierValues] = useState(emptySupplier);
-  const [recipeValues, setRecipeValues] = useState(emptyRecipe);
   const [ingredientErrors, setIngredientErrors] = useState<
     FieldErrors<keyof IngredientValues>
   >({});
@@ -251,26 +235,6 @@ export default function IngredientSetup() {
     }
     if (next.kind === "supplier") {
       setSupplierValues(next.item ? { ...next.item } : emptySupplier);
-    }
-    if (next.kind === "recipe") {
-      setRecipeValues(
-        next.item
-          ? {
-              name: next.item.name,
-              category: next.item.category,
-              price: (next.item.price_cents / 100).toFixed(2),
-              rows: next.item.recipes.length
-                ? next.item.recipes.map((r) => ({
-                    ingredientId: r.ingredientId,
-                    quantity: String(r.quantity),
-                  }))
-                : [{ ingredientId: ingredients[0]?.id ?? "", quantity: "1" }],
-            }
-          : {
-              ...emptyRecipe,
-              rows: [{ ingredientId: ingredients[0]?.id ?? "", quantity: "1" }],
-            },
-      );
     }
     setModal(next);
   }
@@ -385,309 +349,6 @@ export default function IngredientSetup() {
       setModalError(error instanceof Error ? error.message : "Could not save.");
     } finally {
       submittingRef.current = false;
-    }
-  }
-
-  async function submitRecipe(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submittingRef.current || modal?.kind !== "recipe") return;
-    if (!recipeValues.name.trim()) {
-      setModalError("Enter a dish name.");
-      return;
-    }
-    const validRows = recipeValues.rows.filter(
-      (r) =>
-        r.ingredientId &&
-        Number.isFinite(Number(r.quantity)) &&
-        Number(r.quantity) > 0,
-    );
-    if (validRows.length === 0) {
-      setModalError(
-        "Select at least one ingredient with a quantity greater than 0.",
-      );
-      return;
-    }
-    submittingRef.current = true;
-    try {
-      await api("menu", {
-        id: modal.item?.id,
-        name: recipeValues.name.trim(),
-        description: modal.item?.description ?? "",
-        category: recipeValues.category,
-        priceCents: Math.max(
-          0,
-          Math.round(Number(recipeValues.price || 0) * 100),
-        ),
-        available: modal.item?.available ?? true,
-        image: modal.item?.image || defaultMenuImage,
-        recipes: validRows.map((r) => ({
-          ingredientId: r.ingredientId,
-          quantity: Number(r.quantity),
-        })),
-      });
-      await refreshRecords();
-      setModal(null);
-      showNotification("Dish recipe saved.");
-    } catch (error) {
-      setModalError(
-        error instanceof Error ? error.message : "Could not save recipe.",
-      );
-    } finally {
-      submittingRef.current = false;
-    }
-  }
-
-  async function loadStarterKitchenRecipes() {
-    if (seedingRecipes || role !== "owner") return;
-    setSeedingRecipes(true);
-    try {
-      const starterSuppliers = [
-        {
-          name: "Highland Poultry & Meats",
-          contactPerson: "Ahmad Faiz",
-          phone: "+60 12-348 9920",
-          email: "orders@highlandmeats.my",
-          address: "Lot 14, Taman Perindustrian Subang, 47500 Subang Jaya",
-        },
-        {
-          name: "Verde Pantry & Grocer",
-          contactPerson: "Melissa Tan",
-          phone: "+60 17-882 4105",
-          email: "supply@verdepantry.com",
-          address: "88 Jalan Maarof, Bangsar, 59000 Kuala Lumpur",
-        },
-        {
-          name: "Artisan Dairy & Deli",
-          contactPerson: "Harith Iskandar",
-          phone: "+60 19-220 7731",
-          email: "trade@artisandairy.my",
-          address: "12 Persiaran Surian, Petaling Jaya, 47810 Selangor",
-        },
-        {
-          name: "Ceylon & Citrus Beverage Co.",
-          contactPerson: "Priya Nair",
-          phone: "+60 16-551 3098",
-          email: "hello@ceyloncitrus.my",
-          address: "23 Jalan Tun Sambanthan, Brickfields, 50470 Kuala Lumpur",
-        },
-      ];
-      const supIdByName = new Map<string, string>(
-        suppliers.map((s) => [s.name.toLowerCase(), s.id]),
-      );
-      for (const sup of starterSuppliers) {
-        if (!supIdByName.has(sup.name.toLowerCase())) {
-          const res = await api<{ id: string }>("suppliers", sup);
-          supIdByName.set(sup.name.toLowerCase(), res.id);
-        }
-      }
-      const starterIngredients: {
-        name: string;
-        unitAmount: number;
-        unit: Ingredient["unit"];
-        minimumStock: number;
-        currentStock: number;
-        supplierName: string;
-      }[] = [
-        {
-          name: "Boneless Chicken Thigh",
-          unitAmount: 220,
-          unit: "g",
-          minimumStock: 600,
-          currentStock: 620,
-          supplierName: "Highland Poultry & Meats",
-        },
-        {
-          name: "Black Pepper Sauce",
-          unitAmount: 45,
-          unit: "ml",
-          minimumStock: 250,
-          currentStock: 950,
-          supplierName: "Verde Pantry & Grocer",
-        },
-        {
-          name: "Potato Shoestring",
-          unitAmount: 120,
-          unit: "g",
-          minimumStock: 800,
-          currentStock: 3000,
-          supplierName: "Verde Pantry & Grocer",
-        },
-        {
-          name: "Culinary Oil",
-          unitAmount: 15,
-          unit: "ml",
-          minimumStock: 400,
-          currentStock: 1800,
-          supplierName: "Verde Pantry & Grocer",
-        },
-        {
-          name: "Durum Spaghetti",
-          unitAmount: 140,
-          unit: "g",
-          minimumStock: 500,
-          currentStock: 2100,
-          supplierName: "Verde Pantry & Grocer",
-        },
-        {
-          name: "Culinary Cream",
-          unitAmount: 95,
-          unit: "ml",
-          minimumStock: 350,
-          currentStock: 1200,
-          supplierName: "Artisan Dairy & Deli",
-        },
-        {
-          name: "Smoked Beef Bacon",
-          unitAmount: 60,
-          unit: "g",
-          minimumStock: 200,
-          currentStock: 180,
-          supplierName: "Highland Poultry & Meats",
-        },
-        {
-          name: "Grated Parmesan",
-          unitAmount: 20,
-          unit: "g",
-          minimumStock: 100,
-          currentStock: 450,
-          supplierName: "Artisan Dairy & Deli",
-        },
-        {
-          name: "Ceylon Tea Leaves",
-          unitAmount: 12,
-          unit: "g",
-          minimumStock: 100,
-          currentStock: 500,
-          supplierName: "Ceylon & Citrus Beverage Co.",
-        },
-        {
-          name: "Fresh Lemon",
-          unitAmount: 1,
-          unit: "pcs",
-          minimumStock: 10,
-          currentStock: 32,
-          supplierName: "Ceylon & Citrus Beverage Co.",
-        },
-        {
-          name: "Cane Sugar Syrup",
-          unitAmount: 30,
-          unit: "ml",
-          minimumStock: 250,
-          currentStock: 1100,
-          supplierName: "Ceylon & Citrus Beverage Co.",
-        },
-        {
-          name: "Dark Chocolate",
-          unitAmount: 85,
-          unit: "g",
-          minimumStock: 200,
-          currentStock: 400,
-          supplierName: "Artisan Dairy & Deli",
-        },
-      ];
-      const ingIdByName = new Map<string, string>(
-        ingredients.map((i) => [i.name.toLowerCase(), i.id]),
-      );
-      for (const ing of starterIngredients) {
-        if (!ingIdByName.has(ing.name.toLowerCase())) {
-          const supplierId =
-            supIdByName.get(ing.supplierName.toLowerCase()) ??
-            Array.from(supIdByName.values())[0];
-          const res = await api<{ id: string }>("ingredients", {
-            name: ing.name,
-            unitAmount: ing.unitAmount,
-            unit: ing.unit,
-            minimumStock: ing.minimumStock,
-            currentStock: ing.currentStock,
-            supplierId,
-          });
-          ingIdByName.set(ing.name.toLowerCase(), res.id);
-        }
-      }
-      const starterDishes: {
-        name: string;
-        category: SavedMenu["category"];
-        priceCents: number;
-        items: { name: string; quantity: number }[];
-      }[] = [
-        {
-          name: "Chicken Chop",
-          category: "Main Course",
-          priceCents: 1890,
-          items: [
-            { name: "Boneless Chicken Thigh", quantity: 220 },
-            { name: "Black Pepper Sauce", quantity: 45 },
-            { name: "Potato Shoestring", quantity: 120 },
-            { name: "Culinary Oil", quantity: 15 },
-          ],
-        },
-        {
-          name: "Spaghetti Carbonara",
-          category: "Main Course",
-          priceCents: 1690,
-          items: [
-            { name: "Durum Spaghetti", quantity: 140 },
-            { name: "Culinary Cream", quantity: 95 },
-            { name: "Smoked Beef Bacon", quantity: 60 },
-            { name: "Grated Parmesan", quantity: 20 },
-          ],
-        },
-        {
-          name: "Iced Lemon Tea",
-          category: "Drinks",
-          priceCents: 650,
-          items: [
-            { name: "Ceylon Tea Leaves", quantity: 12 },
-            { name: "Fresh Lemon", quantity: 1 },
-            { name: "Cane Sugar Syrup", quantity: 30 },
-          ],
-        },
-        {
-          name: "Golden Fries",
-          category: "Snacks",
-          priceCents: 890,
-          items: [
-            { name: "Potato Shoestring", quantity: 180 },
-            { name: "Culinary Oil", quantity: 25 },
-          ],
-        },
-        {
-          name: "Chocolate Brownie",
-          category: "Dessert",
-          priceCents: 1190,
-          items: [{ name: "Dark Chocolate", quantity: 85 }],
-        },
-      ];
-      for (const dish of starterDishes) {
-        const recipes = dish.items
-          .map((item) => ({
-            ingredientId: ingIdByName.get(item.name.toLowerCase()) ?? "",
-            quantity: item.quantity,
-          }))
-          .filter((r) => r.ingredientId);
-        if (recipes.length > 0) {
-          await api("menu", {
-            name: dish.name,
-            description: "",
-            category: dish.category,
-            priceCents: dish.priceCents,
-            available: true,
-            image: defaultMenuImage,
-            recipes,
-          });
-        }
-      }
-      await refreshRecords();
-      showNotification("Starter kitchen recipes and ingredients saved.");
-    } catch (error) {
-      showNotification(
-        error instanceof Error
-          ? error.message
-          : "Could not load starter recipes.",
-        true,
-      );
-    } finally {
-      setSeedingRecipes(false);
     }
   }
 
@@ -945,6 +606,44 @@ export default function IngredientSetup() {
               <Boxes size={29} strokeWidth={1.4} />
             </div>
           </div>
+          {role === "owner" && (
+            <WorkflowHint
+              step="STEPS 1 & 2 OF 5 · SUPPLIERS & INGREDIENTS"
+              title={
+                suppliers.length === 0
+                  ? "First, add a supplier"
+                  : ingredients.length === 0
+                    ? "Next, add your ingredients"
+                    : "Your ingredients are ready for recipes"
+              }
+            >
+              <p>
+                Add suppliers first, then add ingredients and link each one to a
+                supplier. Choose units carefully: recipes use these same units.
+              </p>
+              <p>
+                <button
+                  type="button"
+                  className="inventory-secondary"
+                  onClick={() => {
+                    switchTab(
+                      suppliers.length === 0 ? "suppliers" : "ingredients",
+                    );
+                    openModal({
+                      kind: suppliers.length === 0 ? "supplier" : "ingredient",
+                    });
+                  }}
+                >
+                  {suppliers.length === 0
+                    ? "1. Add your first supplier"
+                    : "2. Add an ingredient"}
+                </button>
+              </p>
+              <p>
+                Next: <Link href="/menu">Create your menu and recipes →</Link>
+              </p>
+            </WorkflowHint>
+          )}
           <div className="inventory-storage-note">
             <Info size={17} />
             <span>
@@ -1211,10 +910,10 @@ export default function IngredientSetup() {
               <div className="recipe-impact-card">
                 <div className="recipe-impact-top">
                   <div>
-                    <h3>Order Recipe &amp; Stock Impact</h3>
+                    <h3>Record kitchen usage</h3>
                     <p>
-                      Adjust dish servings below to preview required recipe
-                      quantities and deduct directly from your ingredient stock.
+                      Used ingredients for staff meals or recipe testing? Choose
+                      dishes and servings below to see how much stock was used.
                     </p>
                   </div>
                   <div className="recipe-impact-top-actions">
@@ -1225,23 +924,27 @@ export default function IngredientSetup() {
                       {totalServingsCount === 1 ? "" : "s"} selected
                     </span>
                     {role === "owner" && (
-                      <button
-                        type="button"
-                        className="inventory-secondary"
-                        disabled={!ingredients.length}
-                        onClick={() => openModal({ kind: "recipe" })}
-                      >
-                        <Plus size={15} /> Add Dish Recipe
-                      </button>
+                      <Link className="inventory-secondary" href="/menu">
+                        Manage menu &amp; recipes
+                      </Link>
                     )}
                   </div>
                 </div>
 
+                <div className="kitchen-usage-notice">
+                  <Info size={18} aria-hidden="true" />
+                  <p>
+                    <strong>For kitchen use outside customer orders.</strong>{" "}
+                    Accepted orders already deduct stock automatically.
+                    Selecting servings here is only a preview until you confirm
+                    below.
+                  </p>
+                </div>
                 <div className="recipe-impact-body">
                   <div>
                     <div className="recipe-sub-header">
                       <span className="recipe-sub-label">
-                        Ordered Menu Items &amp; Servings
+                        1. Choose dishes and servings
                       </span>
                     </div>
                     {menu.length > 0 ? (
@@ -1272,11 +975,16 @@ export default function IngredientSetup() {
                                 >
                                   −
                                 </button>
-                                <strong>{servings}</strong>
+                                <div className="servings-value">
+                                  <strong aria-live="polite" aria-atomic="true">
+                                    {servings}
+                                  </strong>
+                                  <span>servings</span>
+                                </div>
                                 <button
                                   type="button"
                                   className="stepper-btn"
-                                  disabled={deducting}
+                                  disabled={deducting || servings >= 30}
                                   onClick={() => changeDishServings(dish.id, 1)}
                                   aria-label={`Increase ${dish.name} servings`}
                                 >
@@ -1294,34 +1002,14 @@ export default function IngredientSetup() {
                         </span>
                         <h3>No menu recipes configured yet</h3>
                         <p>
-                          Add a dish recipe using your ingredients or load the
-                          starter kitchen recipes to preview and deduct stock.
+                          {role === "owner"
+                            ? "Create menu items and recipes on the Menu & Recipes page to preview their stock impact here."
+                            : "Ask your owner to configure menu items and recipes in the dashboard."}
                         </p>
                         {role === "owner" && (
-                          <div
-                            className="recipe-impact-actions"
-                            style={{ marginTop: 14 }}
-                          >
-                            {ingredients.length > 0 && (
-                              <button
-                                type="button"
-                                className="inventory-secondary"
-                                onClick={() => openModal({ kind: "recipe" })}
-                              >
-                                <Plus size={15} /> Add Dish Recipe
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="inventory-primary"
-                              disabled={seedingRecipes}
-                              onClick={() => void loadStarterKitchenRecipes()}
-                            >
-                              {seedingRecipes
-                                ? "Loading Recipes…"
-                                : "Load Starter Kitchen Recipes"}
-                            </button>
-                          </div>
+                          <Link className="inventory-secondary" href="/menu">
+                            Go to Menu
+                          </Link>
                         )}
                       </div>
                     )}
@@ -1329,7 +1017,7 @@ export default function IngredientSetup() {
 
                   <div>
                     <span className="recipe-sub-label">
-                      Ingredient Deduction Summary
+                      2. Review stock changes
                     </span>
                     <div
                       className="inventory-table-scroll"
@@ -1342,15 +1030,31 @@ export default function IngredientSetup() {
                         <thead>
                           <tr>
                             <th scope="col">Ingredient Name</th>
-                            <th scope="col">Recipe × Servings</th>
+                            <th scope="col">Calculation</th>
                             <th scope="col">Current Stock</th>
-                            <th scope="col">Deduction</th>
-                            <th scope="col">Remaining Stock</th>
-                            <th scope="col">Projected Status</th>
+                            <th scope="col">To use</th>
+                            <th scope="col">Stock after usage</th>
+                            <th scope="col">After usage</th>
                             <th scope="col">Supplier</th>
                           </tr>
                         </thead>
                         <tbody id="impactTableBody">
+                          {impactRows.length === 0 && (
+                            <tr>
+                              <td colSpan={7}>
+                                <div className="usage-empty">
+                                  <Utensils size={24} aria-hidden="true" />
+                                  <strong>
+                                    Your stock preview will appear here
+                                  </strong>
+                                  <p>
+                                    Use + to choose how many servings were
+                                    prepared. No stock has been changed.
+                                  </p>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
                           {impactRows.map((row) => {
                             const projected = Number(
                               (row.currentStock - row.totalRequired).toFixed(4),
@@ -1391,9 +1095,13 @@ export default function IngredientSetup() {
                 </div>
 
                 <div className="recipe-impact-footer">
-                  <span className="recipe-impact-note" id="impactSummaryNote">
+                  <span
+                    className="recipe-impact-note"
+                    id="impactSummaryNote"
+                    role="status"
+                  >
                     {impactRows.length === 0 ? (
-                      "No dish servings selected."
+                      "Choose servings above to preview stock usage."
                     ) : shortage ? (
                       <span style={{ color: "#af5847", fontWeight: 600 }}>
                         Insufficient stock for {shortage.name} (short by{" "}
@@ -1422,16 +1130,20 @@ export default function IngredientSetup() {
                       disabled={deducting}
                       onClick={resetServings}
                     >
-                      Reset Servings
+                      Clear selection
                     </button>
                     <button
                       type="button"
                       className="inventory-primary"
                       id="confirmDeductBtn"
-                      disabled={impactRows.length === 0 || deducting}
+                      disabled={
+                        impactRows.length === 0 || !!shortage || deducting
+                      }
                       onClick={() => void executeRecipeDeduction()}
                     >
-                      {deducting ? "Deducting…" : "Confirm & Deduct Stock"}
+                      {deducting
+                        ? "Deducting…"
+                        : `Confirm usage · ${totalServingsCount} serving${totalServingsCount === 1 ? "" : "s"}`}
                     </button>
                   </div>
                 </div>
@@ -1628,8 +1340,6 @@ export default function IngredientSetup() {
                 {modal.kind === "ingredient" ||
                 modal.kind === "deleteIngredient" ? (
                   <Boxes size={21} />
-                ) : modal.kind === "recipe" ? (
-                  <Utensils size={21} />
                 ) : (
                   <Truck size={21} />
                 )}
@@ -1643,11 +1353,9 @@ export default function IngredientSetup() {
                     ? `${modal.item ? "Edit" : "Add"} Ingredient`
                     : modal.kind === "supplier"
                       ? `${modal.item ? "Edit" : "Add"} Supplier`
-                      : modal.kind === "recipe"
-                        ? `${modal.item ? "Edit" : "Add"} Dish Recipe`
-                        : modal.kind === "deleteIngredient"
-                          ? "Delete Ingredient?"
-                          : "Delete Supplier?"}
+                      : modal.kind === "deleteIngredient"
+                        ? "Delete Ingredient?"
+                        : "Delete Supplier?"}
                 </h2>
               </div>
               <button
@@ -1922,173 +1630,6 @@ export default function IngredientSetup() {
                   </button>
                   <button type="submit" className="inventory-primary">
                     {modal.item ? "Save Changes" : "Add Supplier"}
-                  </button>
-                </div>
-              </form>
-            )}
-            {modal.kind === "recipe" && (
-              <form onSubmit={submitRecipe} noValidate>
-                <div className="inventory-dialog-content">
-                  <p className="inventory-dialog-description">
-                    Define a menu dish and the ingredient quantities used per
-                    serving.
-                  </p>
-                  <div className="inventory-field">
-                    <label htmlFor="recipe-name">
-                      Dish Name <span aria-hidden="true">*</span>
-                    </label>
-                    <input
-                      id="recipe-name"
-                      type="text"
-                      value={recipeValues.name}
-                      onChange={(e) => {
-                        setRecipeValues((prev) => ({
-                          ...prev,
-                          name: e.target.value,
-                        }));
-                        setModalError("");
-                      }}
-                      placeholder="e.g. Chicken Chop"
-                      maxLength={120}
-                    />
-                  </div>
-                  <div className="inventory-field-grid">
-                    <div className="inventory-field">
-                      <label htmlFor="recipe-category">Category</label>
-                      <select
-                        id="recipe-category"
-                        value={recipeValues.category}
-                        onChange={(e) =>
-                          setRecipeValues((prev) => ({
-                            ...prev,
-                            category: e.target.value as SavedMenu["category"],
-                          }))
-                        }
-                      >
-                        {categories.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="inventory-field">
-                      <label htmlFor="recipe-price">Price (MYR)</label>
-                      <input
-                        id="recipe-price"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={recipeValues.price}
-                        onChange={(e) =>
-                          setRecipeValues((prev) => ({
-                            ...prev,
-                            price: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="inventory-field">
-                    <p className="inventory-field-title">
-                      Ingredients per Serving <span aria-hidden="true">*</span>
-                    </p>
-                    <div className="recipe-modal-rows">
-                      {recipeValues.rows.map((row, idx) => (
-                        <div className="recipe-modal-row" key={idx}>
-                          <select
-                            aria-label={`Recipe ingredient ${idx + 1}`}
-                            value={row.ingredientId}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setRecipeValues((prev) => ({
-                                ...prev,
-                                rows: prev.rows.map((r, i) =>
-                                  i === idx ? { ...r, ingredientId: val } : r,
-                                ),
-                              }));
-                              setModalError("");
-                            }}
-                          >
-                            <option value="">Select ingredient</option>
-                            {ingredients.map((ing) => (
-                              <option key={ing.id} value={ing.id}>
-                                {ing.name} ({ing.unit})
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="number"
-                            min="0.0001"
-                            step="any"
-                            aria-label={`Quantity for ingredient ${idx + 1}`}
-                            placeholder="Qty"
-                            value={row.quantity}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setRecipeValues((prev) => ({
-                                ...prev,
-                                rows: prev.rows.map((r, i) =>
-                                  i === idx ? { ...r, quantity: val } : r,
-                                ),
-                              }));
-                              setModalError("");
-                            }}
-                          />
-                          {recipeValues.rows.length > 1 && (
-                            <button
-                              type="button"
-                              className="inventory-secondary"
-                              onClick={() =>
-                                setRecipeValues((prev) => ({
-                                  ...prev,
-                                  rows: prev.rows.filter((_, i) => i !== idx),
-                                }))
-                              }
-                              aria-label={`Remove ingredient ${idx + 1}`}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      className="inventory-secondary"
-                      style={{ marginTop: 10 }}
-                      onClick={() =>
-                        setRecipeValues((prev) => ({
-                          ...prev,
-                          rows: [
-                            ...prev.rows,
-                            {
-                              ingredientId: ingredients[0]?.id ?? "",
-                              quantity: "1",
-                            },
-                          ],
-                        }))
-                      }
-                    >
-                      <Plus size={14} /> Add Recipe Ingredient
-                    </button>
-                  </div>
-                  {modalError && (
-                    <p className="inventory-modal-error" role="alert">
-                      {modalError}
-                    </p>
-                  )}
-                </div>
-                <div className="inventory-dialog-footer">
-                  <button
-                    type="button"
-                    className="inventory-secondary"
-                    onClick={closeModal}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="inventory-primary">
-                    {modal.item ? "Save Changes" : "Save Dish Recipe"}
                   </button>
                 </div>
               </form>

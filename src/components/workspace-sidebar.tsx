@@ -13,13 +13,21 @@ import {
   LogOut,
   ShieldCheck,
   Users,
+  Utensils,
+  ClipboardList,
+  QrCode,
+  Settings,
 } from "lucide-react";
 import "./workspace-sidebar.css";
+import "./workspace-modern.css";
 
 export default function WorkspaceSidebar({
   active,
+  section = "overview",
 }: {
-  active: "dashboard" | "team" | "inventory" | "ingredient" | "deduction";
+  section?: string;
+  active:
+    "dashboard" | "team" | "inventory" | "ingredient" | "deduction" | "menu";
 }) {
   const router = useRouter();
   const [isOwner, setIsOwner] = useState(false);
@@ -91,10 +99,59 @@ export default function WorkspaceSidebar({
       <nav aria-label="Workspace">
         <Link
           href="/dashboard"
-          aria-current={active === "dashboard" ? "page" : undefined}
+          aria-current={
+            active === "dashboard" && section === "overview"
+              ? "page"
+              : undefined
+          }
         >
           <House size={18} />
           Dashboard
+        </Link>
+        <Link
+          href="/dashboard?tab=orders"
+          aria-current={
+            active === "dashboard" && section === "orders" ? "page" : undefined
+          }
+        >
+          <ClipboardList size={18} />
+          Orders
+        </Link>
+        <Link
+          href="/dashboard?tab=expiry"
+          aria-current={
+            active === "dashboard" && section === "expiry" ? "page" : undefined
+          }
+        >
+          <Boxes size={18} />
+          Stock &amp; expiry
+        </Link>
+        <Link
+          href="/ingredient/setup"
+          aria-current={
+            active === "ingredient" || active === "deduction"
+              ? "page"
+              : undefined
+          }
+        >
+          <Boxes size={18} />
+          Suppliers &amp; ingredients
+        </Link>
+        {isOwner && (
+          <Link
+            href="/menu"
+            aria-current={active === "menu" ? "page" : undefined}
+          >
+            <Utensils size={18} />
+            Menu &amp; recipes
+          </Link>
+        )}
+        <Link
+          href="/inventory"
+          aria-current={active === "inventory" ? "page" : undefined}
+        >
+          <Leaf size={18} />
+          Receive stock
         </Link>
         {isOwner && (
           <Link
@@ -105,24 +162,32 @@ export default function WorkspaceSidebar({
             Team
           </Link>
         )}
-        <Link
-          href="/ingredient/setup"
-          aria-current={
-            active === "ingredient" || active === "deduction"
-              ? "page"
-              : undefined
-          }
-        >
-          <Boxes size={18} />
-          Ingredient &amp; Supplier
-        </Link>
-        <Link
-          href="/inventory"
-          aria-current={active === "inventory" ? "page" : undefined}
-        >
-          <Leaf size={18} />
-          Inventory
-        </Link>
+        {isOwner && (
+          <>
+            <Link
+              href="/dashboard?tab=tables"
+              aria-current={
+                active === "dashboard" && section === "tables"
+                  ? "page"
+                  : undefined
+              }
+            >
+              <QrCode size={18} />
+              Table QR codes
+            </Link>
+            <Link
+              href="/dashboard?tab=settings"
+              aria-current={
+                active === "dashboard" && section === "settings"
+                  ? "page"
+                  : undefined
+              }
+            >
+              <Settings size={18} />
+              Restaurant settings
+            </Link>
+          </>
+        )}
         {signedIn && (
           <button
             type="button"
@@ -142,17 +207,13 @@ export default function WorkspaceSidebar({
       )}
       <div className="workspace-sidebar-note">
         <Coffee size={27} strokeWidth={1.2} />
-        <p>
-          Good things
-          <br />
-          start in the kitchen.
-        </p>
-        <span>A little care. A lot more in sync.</span>
+        <p>A smoother shift starts here.</p>
+        <span>Suppliers → recipes → stock → orders</span>
       </div>
       <div className="workspace-person">
         <ShieldCheck size={19} />
         <span>
-          Kitchen workspace<small>Local prototype</small>
+          Kitchen workspace<small>KitchenSync</small>
         </span>
       </div>
     </aside>

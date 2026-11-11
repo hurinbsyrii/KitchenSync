@@ -8,7 +8,17 @@ export const metadata: Metadata = {
   title: "Ingredient and supplier setup | KitchenSync",
 };
 
-export default async function IngredientSetupPage() {
+export default async function IngredientSetupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   await protectPage();
-  return <IngredientSetup />;
+  const { tab } = await searchParams;
+  return (
+    <IngredientSetup
+      key={tab ?? "ingredients"}
+      initialTab={tab === "suppliers" ? "suppliers" : "ingredients"}
+    />
+  );
 }
