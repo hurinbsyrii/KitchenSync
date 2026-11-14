@@ -605,6 +605,47 @@ test(
           workspace.orders.find((order) => order.id === id)?.tableNumber,
           "Patio 2",
         );
+        await rpc("ks_confirm_receipt", [
+          randomUUID(),
+          receipt([
+            { quantity: "120", received_date: date, expiry_date: future },
+          ]),
+        ]);
+        const before = Number(
+          await scalar(
+            "select sum(quantity) from public.ingredient_batches where ingredient_id=$1 and (expiry_date is null or expiry_date >= (now() at time zone 'Asia/Kuala_Lumpur')::date)",
+            [ingredient],
+          ),
+        );
+        await assert.rejects(
+          rpc("ks_order_status", [id, "READY"]),
+          /transition/,
+        );
+        await rpc("ks_order_status", [id, "CONFIRMED"]);
+        await rpc("ks_order_status", [id, "PREPARING"]);
+        await rpc("ks_order_status", [id, "PREPARING"]);
+        await rpc("ks_order_status", [id, "READY"]);
+        await rpc("ks_order_status", [id, "COMPLETED"]);
+        assert.equal(
+          Number(
+            await scalar(
+              "select sum(quantity) from public.ingredient_batches where ingredient_id=$1 and (expiry_date is null or expiry_date >= (now() at time zone 'Asia/Kuala_Lumpur')::date)",
+              [ingredient],
+            ),
+          ),
+          before - 100,
+        );
+        assert.ok(
+          (await rpc("ks_workspace")).orders.find((row) => row.id === id)
+            .deductedAt,
+        );
+        assert.equal((await rpc("ks_forecast")).orders, 2);
+        await asUser();
+        assert.equal(
+          (await rpc("ks_customer_orders", [tableGuest]))[0].status,
+          "COMPLETED",
+        );
+        await asUser(ownerA);
         await rpc("ks_table_status", [table, false]);
         await asUser();
         assert.equal(await rpc("ks_public_table", [table]), null);

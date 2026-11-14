@@ -304,6 +304,7 @@ export default function WorkspaceDashboard({
                             <th>Ingredient</th>
                             <th>Quantity</th>
                             <th>Minimum</th>
+                            <th>Status</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -315,6 +316,11 @@ export default function WorkspaceDashboard({
                               </td>
                               <td>
                                 {i.minimumStock} {i.unit}
+                              </td>
+                              <td>
+                                {i.currentStock <= i.minimumStock
+                                  ? "Low stock — restock soon"
+                                  : "In stock"}
                               </td>
                             </tr>
                           ))}
@@ -376,6 +382,30 @@ export default function WorkspaceDashboard({
                       <p className="backend-caption">
                         {new Date(order.createdAt).toLocaleString()}
                       </p>
+                      {["CONFIRMED", "PREPARING", "READY"].includes(
+                        order.status,
+                      ) && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            action("orders/status", {
+                              id: order.id,
+                              status:
+                                order.status === "CONFIRMED"
+                                  ? "PREPARING"
+                                  : order.status === "PREPARING"
+                                    ? "READY"
+                                    : "COMPLETED",
+                            })
+                          }
+                        >
+                          {order.status === "CONFIRMED"
+                            ? "Start preparing"
+                            : order.status === "PREPARING"
+                              ? "Mark ready"
+                              : "Complete order"}
+                        </button>
+                      )}
                       {order.status === "PENDING_CONFIRMATION" && (
                         <div className="backend-actions">
                           <button
@@ -518,7 +548,24 @@ function WasteRow({
     <tr>
       <td>{name}</td>
       <td>{b.quantity}</td>
-      <td>{b.expiry_date || "Opening balance — date unknown"}</td>
+      <td>
+        {b.expiry_date || "Opening balance — date unknown"}
+        {b.expiry_date &&
+          Number(b.quantity) > 0 &&
+          (() => {
+            const today = new Intl.DateTimeFormat("en-CA", {
+              timeZone: "Asia/Kuala_Lumpur",
+            }).format(new Date());
+            const days = Math.round(
+              (Date.parse(b.expiry_date) - Date.parse(today)) / 86400000,
+            );
+            return days < 0
+              ? " — Expired"
+              : days <= 3
+                ? " — Expiring soon"
+                : "";
+          })()}
+      </td>
       <td>
         <form
           onSubmit={async (event) => {

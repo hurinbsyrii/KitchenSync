@@ -46,15 +46,15 @@ const features = [
     number: "02",
     title: "Less typing. More doing.",
     description:
-      "Upload a purchase receipt, review the AI-extracted details, and add verified ingredients to your stock.",
-    label: "AI RECEIPT & INVENTORY",
+      "Upload a purchase receipt, review the extracted details, and add verified ingredients to your stock.",
+    label: "RECEIPT & INVENTORY",
   },
   {
     icon: BarChart3,
     number: "03",
     title: "A plan for the next rush.",
     description:
-      "Turn sales and ingredient usage into demand forecasts and restocking suggestions you can review.",
+      "Review a daily-average estimate based on accepted orders to help plan ingredient use.",
     label: "INTELLIGENT STOCK PLANNING",
   },
   {
@@ -76,22 +76,22 @@ const faqs = [
   {
     question: "Will my business have its own workspace?",
     answer:
-      "The planned system gives each company its own workspace, staff access, menu offerings, prices, images, and stock records. A shared dish catalog can sit behind these offerings while each company manages its own version.",
+      "Each company has its own workspace, staff access, menu, recipes, and stock records.",
   },
   {
     question: "How does receipt scanning update my stock?",
     answer:
-      "The planned flow uses AI to extract purchase information from an uploaded receipt. An employee checks and corrects the results first. Only verified purchases should be added to inventory.",
+      "Receipt scanning extracts purchase details on your device. A staff member reviews and corrects the results before confirming the receipt and adding stock.",
   },
   {
-    question: "Does AI make purchasing decisions for me?",
+    question: "Does KitchenSync make purchasing decisions for me?",
     answer:
-      "No. Stock forecasts and restocking quantities are recommendations for the owner or authorised staff to review. They are designed to support purchasing decisions, with your team staying in control.",
+      "No. The demand estimate is based on a daily average of accepted orders. Your team decides what to purchase.",
   },
   {
     question: "Can I use the full system today?",
     answer:
-      "This is a preview of the KitchenSync concept. You can explore the homepage, company registration form, and a same-browser ordering flow. Account creation, shared live ordering, inventory, and AI services are still being developed and are not connected yet.",
+      "You can register a business, manage inventory and menus, and accept dine-in orders through table QR codes. Online payments and trained forecasting are not yet connected.",
   },
 ];
 
@@ -198,8 +198,8 @@ export default function Homepage() {
               </a>
             </div>
             <div className="ks-hero-note">
-              <span className="ks-preview-dot" /> A look at what we’re building.
-              Registration is a preview.
+              <span className="ks-preview-dot" /> Manage your restaurant in one
+              workspace.
             </div>
             <div className="ks-hero-promises">
               <span>
@@ -680,7 +680,7 @@ export default function Homepage() {
           <Link className="ks-button" href="/register">
             Register your business <ArrowUpRight size={17} />
           </Link>
-          <span>Explore the company registration preview.</span>
+          <span>Set up your restaurant workspace.</span>
         </section>
       </main>
 

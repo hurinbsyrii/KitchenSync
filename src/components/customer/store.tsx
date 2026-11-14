@@ -23,7 +23,13 @@ export type CustomerProfile = {
   address: string;
 };
 export type OrderStatus =
-  "PENDING_CONFIRMATION" | "CONFIRMED" | "REJECTED" | "CANCELLED";
+  | "PENDING_CONFIRMATION"
+  | "CONFIRMED"
+  | "PREPARING"
+  | "READY"
+  | "COMPLETED"
+  | "REJECTED"
+  | "CANCELLED";
 export type CartLine = {
   restaurantId: string;
   itemId: string;

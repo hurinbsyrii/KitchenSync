@@ -374,7 +374,16 @@ async function handle(request: NextRequest, context: Context) {
     } else if (method === "POST" && path === "orders/status") {
       await requireWorkspace();
       const data = z
-        .object({ id: z.uuid(), status: z.enum(["CONFIRMED", "REJECTED"]) })
+        .object({
+          id: z.uuid(),
+          status: z.enum([
+            "CONFIRMED",
+            "REJECTED",
+            "PREPARING",
+            "READY",
+            "COMPLETED",
+          ]),
+        })
         .parse(input);
       await rpc("ks_order_status", { p_id: data.id, p_status: data.status });
       result = { ok: true };
