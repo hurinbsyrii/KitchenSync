@@ -340,8 +340,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       0,
     );
     const serviceCents = Math.round(subtotalCents * serviceRate);
-    const deliveryCents =
-      input.fulfilment === "delivery" ? restaurant.deliveryFeeCents : 0;
+    const deliveryCents = 0;
     const order: CustomerOrder = {
       id: `KS${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`,
       restaurantId: restaurant.id,

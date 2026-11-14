@@ -605,7 +605,6 @@ function CompanySettings({
         description: f.get("description"),
         cuisine: f.get("cuisine"),
         image,
-        deliveryFeeCents: Math.round(Number(f.get("delivery")) * 100),
         published: f.get("published") === "on",
       });
       await reload();
@@ -708,17 +707,6 @@ function CompanySettings({
             <option key={v}>{v}</option>
           ))}
         </select>
-      </label>
-      <label>
-        Delivery fee (MYR)
-        <input
-          name="delivery"
-          type="number"
-          min="0"
-          max="1000"
-          step="0.01"
-          defaultValue={c.delivery_fee_cents / 100}
-        />
       </label>
       <label>
         <input name="published" type="checkbox" defaultChecked={c.published} />

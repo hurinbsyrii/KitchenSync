@@ -67,7 +67,6 @@ export const companySchema = z.object({
   description: z.string().max(1000),
   cuisine: z.enum(["Local", "Western", "Asian", "Drinks"]),
   image: image.default(defaultRestaurantImage),
-  deliveryFeeCents: z.number().int().min(0).max(100000),
   published: z.boolean(),
 });
 export const menuSchema = z.object({

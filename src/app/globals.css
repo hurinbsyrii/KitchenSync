@@ -998,3 +998,76 @@ input[type="checkbox"]:focus-visible {
     font-family: Arial, Helvetica, sans-serif;
   }
 }
+
+/* Restaurant table controls */
+.backend-main .table-ordering-scroll {
+  overflow-x: auto;
+  margin-top: 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+.backend-main .table-ordering-grid {
+  margin: 0;
+  min-width: 560px;
+}
+.backend-main .table-ordering-grid thead th {
+  padding: 14px 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #737b88;
+}
+.backend-main .table-ordering-grid tbody th {
+  background: transparent;
+  padding: 18px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #252a34;
+}
+.backend-main .table-ordering-grid td {
+  padding: 18px 20px;
+}
+.backend-main .table-ordering-grid tbody tr:last-child th {
+  border-bottom: 0;
+}
+.backend-main .table-ordering-grid :is(th, td):last-child {
+  text-align: right;
+}
+.backend-main .table-ordering-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+.backend-main .table-ordering-actions a {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.backend-main .table-ordering-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f1f2f4;
+  color: #626976;
+  font-size: 12px;
+  font-weight: 600;
+}
+.backend-main .table-ordering-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.backend-main .table-ordering-status.is-active {
+  background: #eaf7ef;
+  color: #237647;
+}
+
+.backend-main .table-ordering-grid tbody tr:hover {
+  background: transparent;
+}

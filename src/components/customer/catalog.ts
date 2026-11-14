@@ -24,7 +24,6 @@ export type Restaurant = {
   preparationMinutes: string;
   address: string;
   available: boolean;
-  deliveryFeeCents: number;
   halal: boolean;
   menu: MenuItem[];
 };
@@ -48,7 +47,6 @@ export const restaurants: Restaurant[] = [
     preparationMinutes: "20–30 min",
     address: "No. 12, Jalan Melati, 08000 Sungai Petani, Kedah",
     available: true,
-    deliveryFeeCents: 300,
     halal: true,
     menu: [
       {
@@ -110,7 +108,6 @@ export const restaurants: Restaurant[] = [
     preparationMinutes: "25–35 min",
     address: "18, Jalan Mawar, 08000 Sungai Petani, Kedah",
     available: true,
-    deliveryFeeCents: 400,
     halal: true,
     menu: [
       {
@@ -155,7 +152,6 @@ export const restaurants: Restaurant[] = [
     preparationMinutes: "15–25 min",
     address: "27, Jalan Kenanga, 08000 Sungai Petani, Kedah",
     available: true,
-    deliveryFeeCents: 300,
     halal: true,
     menu: [
       {
@@ -190,7 +186,6 @@ export const restaurants: Restaurant[] = [
     preparationMinutes: "20–30 min",
     address: "9, Jalan Cempaka, 08000 Sungai Petani, Kedah",
     available: false,
-    deliveryFeeCents: 300,
     halal: true,
     menu: [
       {
@@ -225,7 +220,6 @@ export const restaurants: Restaurant[] = [
     preparationMinutes: "10–15 min",
     address: "4, Jalan Anggerik, 08000 Sungai Petani, Kedah",
     available: true,
-    deliveryFeeCents: 250,
     halal: true,
     menu: [
       {

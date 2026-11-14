@@ -103,51 +103,64 @@ export function TableOrdering({ published }: { published: boolean }) {
       {!tables && !error && <p role="status">Loading tables…</p>}
       {tables?.length === 0 && <p>No tables yet.</p>}
       {!!tables?.length && (
-        <table>
-          <thead>
-            <tr>
-              <th>Table</th>
-              <th>Status</th>
-              <th>QR code</th>
-              <th>Ordering</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tables.map((table) => (
-              <tr key={table.id}>
-                <th scope="row">{table.label}</th>
-                <td>{table.active ? "Active" : "Disabled"}</td>
-                <td>
-                  <button type="button" onClick={() => void download(table)}>
-                    Download QR
-                  </button>
-                  {table.active && published && (
-                    <>
-                      {" "}
-                      <a href={table.url} target="_blank" rel="noreferrer">
-                        Open menu
-                      </a>
-                    </>
-                  )}
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void update("tables/status", {
-                        id: table.id,
-                        active: !table.active,
-                      })
-                    }
-                  >
-                    {table.active ? "Disable" : "Enable"}
-                  </button>
-                </td>
+        <div className="table-ordering-scroll">
+          <table className="table-ordering-grid">
+            <thead>
+              <tr>
+                <th>Table</th>
+                <th>Status</th>
+                <th>QR code</th>
+                <th>Ordering</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {tables.map((table) => (
+                <tr key={table.id}>
+                  <th scope="row">{table.label}</th>
+                  <td>
+                    <span
+                      className={`table-ordering-status ${table.active ? "is-active" : ""}`}
+                    >
+                      {table.active ? "Active" : "Disabled"}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="table-ordering-actions">
+                      <button
+                        type="button"
+                        onClick={() => void download(table)}
+                      >
+                        Download QR
+                      </button>
+                      {table.active && published && (
+                        <>
+                          {" "}
+                          <a href={table.url} target="_blank" rel="noreferrer">
+                            Open menu
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void update("tables/status", {
+                          id: table.id,
+                          active: !table.active,
+                        })
+                      }
+                    >
+                      {table.active ? "Disable" : "Enable"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
