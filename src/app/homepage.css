@@ -1,11 +1,11 @@
 .ks-home {
-  --cream: #fffaf3;
-  --coffee: #75472f;
-  --coffee-dark: #56321f;
-  --ink: #35251c;
-  --soft-ink: #887666;
+  --cream: #ffffff;
+  --coffee: #f45a36;
+  --coffee-dark: #d64120;
+  --ink: #202329;
+  --soft-ink: #737780;
   color: var(--ink);
-  background: #fbf7f0;
+  background: #f6f7fa;
   font-family: Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow: clip;
@@ -32,9 +32,9 @@
   top: 10px;
   left: 10px;
   padding: 12px 18px;
-  background: #fffaf3;
-  border: 1px solid #75472f;
-  color: #56321f;
+  background: #ffffff;
+  border: 1px solid #e9eaf0;
+  color: #d64120;
   transform: translateY(-180%);
 }
 .ks-skip:focus {
@@ -43,11 +43,11 @@
 .ks-topline {
   min-height: 34px;
   padding: 8px 6%;
-  background: #eadfd0;
+  background: #eef0f4;
   display: flex;
   justify-content: space-between;
   gap: 15px;
-  color: #826b56;
+  color: #737780;
   font-size: 10px;
   letter-spacing: 0.2px;
 }
@@ -84,13 +84,13 @@
   margin-right: 24px;
 }
 .ks-nav a {
-  color: #77624f;
+  color: #414956;
   font-size: 11px;
   padding: 12px 0;
   transition: color 0.2s;
 }
 .ks-nav a:hover {
-  color: #a6653d;
+  color: #737780;
 }
 .ks-header-actions {
   display: flex;
@@ -120,7 +120,7 @@
   background: var(--coffee);
   border: 1px solid var(--coffee);
   border-radius: 5px;
-  color: #fffaf3;
+  color: #ffffff;
   font-size: 12px;
   font-weight: 500;
   transition:
@@ -143,7 +143,7 @@
 }
 .ks-menu-button {
   display: none;
-  color: #75472f;
+  color: #f45a36;
 }
 .ks-hero {
   display: grid;
@@ -157,7 +157,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #987455;
+  color: #737780;
   font-size: 9px;
   line-height: 1.5;
   letter-spacing: 1.8px;
@@ -167,11 +167,11 @@
   display: inline-block;
   height: 1px;
   width: 23px;
-  background: #aa896c;
+  background: #202329;
 }
 .ks-hero h1 {
   margin: 25px 0 25px;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: clamp(48px, 4.7vw, 70px);
   font-weight: 400;
   line-height: 1.1;
@@ -179,11 +179,11 @@
 }
 .ks-home h1 em,
 .ks-home h2 em {
-  color: #916345;
+  color: #737780;
   font-weight: 400;
 }
 .ks-hero-copy > p {
-  color: #8c7968;
+  color: #737780;
   font-size: 13px;
   line-height: 1.95;
   max-width: 395px;
@@ -200,11 +200,11 @@
   align-items: center;
   gap: 10px;
   font-size: 11px;
-  color: #6e4f37;
+  color: #414956;
   padding-block: 13px;
 }
 .ks-text-link:hover {
-  color: #a6653d;
+  color: #737780;
 }
 .ks-hero-note {
   display: flex;
@@ -213,7 +213,7 @@
   margin-top: 15px;
   font-size: 9px;
   line-height: 1.5;
-  color: #9b8a77;
+  color: #737780;
 }
 .ks-preview-dot,
 .ks-photo-label > span,
@@ -222,7 +222,7 @@
   width: 5px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #a48b69;
+  background: #202329;
 }
 .ks-hero-promises {
   display: flex;
@@ -230,8 +230,8 @@
   gap: 23px;
   margin-top: 38px;
   padding-top: 21px;
-  border-top: 1px solid #e8dfd2;
-  color: #8f7c65;
+  border-top: 1px solid #e9eaf0;
+  color: #737780;
   font-size: 10px;
 }
 .ks-hero-promises > span {
@@ -253,7 +253,7 @@
   height: 527px;
   border-radius: 230px 230px 9px 9px;
   overflow: hidden;
-  background: #5f4633;
+  background: #202329;
 }
 .ks-hero-photo {
   object-fit: cover;
@@ -270,11 +270,11 @@
   justify-content: center;
   font-size: 7px;
   letter-spacing: 1.7px;
-  color: #ffead0;
+  color: #737780;
   text-shadow: 0 1px 6px #24150b;
 }
 .ks-photo-label > span {
-  background: #ead2ae;
+  background: #f0f2f6;
 }
 .ks-photo-stamp {
   position: absolute;
@@ -282,16 +282,16 @@
   top: 13px;
   height: 105px;
   width: 105px;
-  border: 1px solid #c4ad8e;
+  border: 1px solid #e9eaf0;
   border-radius: 50%;
-  background: #efe5d6;
+  background: #f0f2f6;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 8px;
-  color: #85674b;
-  box-shadow: 0 0 0 5px #fbf7f0;
+  color: #737780;
+  box-shadow: 0 0 0 5px #f6f7fa;
 }
 .ks-photo-stamp span {
   text-align: center;
@@ -308,34 +308,34 @@
   gap: 15px;
   width: 280px;
   padding: 21px 20px;
-  border: 1px solid #e7dccc;
+  border: 1px solid #e9eaf0;
   border-radius: 6px;
-  background: #fffaf3f5;
+  background: #fffffff5;
   box-shadow: 0 13px 40px #2e170b20;
 }
 .ks-floating-note > svg {
   margin-left: auto;
-  color: #a0896e;
+  color: #737780;
 }
 .ks-note-icon {
   height: 43px;
   width: 43px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #eee4d6;
-  color: #936e4e;
+  background: #f0f2f6;
+  color: #737780;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .ks-floating-note > div > span {
   display: block;
-  color: #a08a75;
+  color: #737780;
   font-size: 9px;
   margin-bottom: 7px;
 }
 .ks-floating-note strong {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-weight: 400;
   font-size: 17px;
   line-height: 1.4;
@@ -346,42 +346,42 @@
   font-size: 7px;
   letter-spacing: 1.8px;
   text-align: right;
-  color: #a28a73;
+  color: #737780;
 }
 .ks-businesses {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 22px;
-  border-top: 1px solid #e5d9c8;
-  border-bottom: 1px solid #e5d9c8;
+  border-top: 1px solid #e9eaf0;
+  border-bottom: 1px solid #e9eaf0;
   padding-block: 25px;
 }
 .ks-businesses > span {
   font-size: 8px;
   line-height: 1.6;
   letter-spacing: 1.4px;
-  color: #a38b72;
+  color: #737780;
   padding-right: 30px;
-  border-right: 1px solid #e5d9c8;
+  border-right: 1px solid #e9eaf0;
 }
 .ks-businesses > div {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 17px;
-  color: #8d7359;
+  color: #737780;
 }
 .ks-businesses svg {
-  color: #a68a6c;
+  color: #737780;
 }
 .ks-about {
   padding-block: 103px 94px;
   max-width: 1040px;
 }
 .ks-home h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-weight: 400;
   font-size: clamp(33px, 3.3vw, 46px);
   letter-spacing: -1.6px;
@@ -400,22 +400,22 @@
 .ks-about-bottom > p {
   font-size: 13px;
   line-height: 1.95;
-  color: #8c7866;
+  color: #737780;
   max-width: 640px;
 }
 .ks-about-signature {
   display: block;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 17px;
   line-height: 1.5;
-  color: #9b7c5f;
+  color: #737780;
   font-style: italic;
 }
 .ks-about-signature svg {
   margin-bottom: 7px;
 }
 .ks-features-section {
-  background: #f0e7db;
+  background: #f0f2f6;
   padding-block: 77px 37px;
 }
 .ks-section-heading {
@@ -431,19 +431,19 @@
 .ks-section-heading > p {
   font-size: 12px;
   line-height: 1.85;
-  color: #927b65;
+  color: #737780;
   margin-bottom: 3px;
 }
 .ks-feature-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  border: 1px solid #dccbb8;
+  border: 1px solid #e9eaf0;
 }
 .ks-feature {
   padding: 30px 24px 25px;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #dccbb8;
+  border-right: 1px solid #e9eaf0;
 }
 .ks-feature:last-child {
   border-right: 0;
@@ -452,16 +452,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #896747;
+  color: #737780;
   margin-bottom: 29px;
 }
 .ks-feature-top > span {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 19px;
-  color: #b99e82;
+  color: #737780;
 }
 .ks-feature h3 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 22px;
   line-height: 1.25;
   font-weight: 400;
@@ -470,14 +470,14 @@
   min-height: 55px;
 }
 .ks-feature > p {
-  color: #917a63;
+  color: #737780;
   font-size: 11px;
   line-height: 1.9;
   margin-bottom: 28px;
 }
 .ks-feature-label {
   margin-top: auto;
-  color: #a18a71;
+  color: #737780;
   font-size: 6.5px;
   letter-spacing: 1.1px;
   line-height: 1.8;
@@ -487,7 +487,7 @@
   align-items: center;
   gap: 12px;
   padding-top: 28px;
-  color: #8d7256;
+  color: #737780;
 }
 .ks-workspace-line > svg {
   flex: 0 0 auto;
@@ -497,7 +497,7 @@
   line-height: 1.8;
 }
 .ks-workspace-line strong {
-  color: #785638;
+  color: #414956;
   font-weight: 500;
 }
 .ks-workspace-line > a {
@@ -507,7 +507,7 @@
   margin-left: auto;
   white-space: nowrap;
   font-size: 10px;
-  color: #785638;
+  color: #414956;
 }
 .ks-workflow {
   padding-block: 94px;
@@ -531,7 +531,7 @@
   padding: 23px 19px;
   border-left: 2px solid transparent;
   border-radius: 0 4px 4px 0;
-  color: #ae9983;
+  color: #737780;
   transition:
     background 0.2s,
     color 0.2s,
@@ -548,7 +548,7 @@
 }
 .ks-workflow-option strong {
   display: block;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 21px;
   font-weight: 400;
   margin-bottom: 9px;
@@ -561,21 +561,21 @@
   max-width: 290px;
 }
 .ks-workflow-option:hover {
-  background: #f2ebe1;
-  color: #8e6f51;
+  background: #f0f2f6;
+  color: #737780;
 }
 .ks-workflow-option.is-active {
-  background: #f1e8dc;
-  color: #775338;
-  border-left-color: #94704e;
+  background: #f0f2f6;
+  color: #414956;
+  border-left-color: #737780;
 }
 .ks-workflow-option.is-active > span > span {
-  color: #947f68;
+  color: #737780;
 }
 .ks-demo-panel {
   min-width: 0;
-  background: #fffdf8;
-  border: 1px solid #e2d6c6;
+  background: #ffffff;
+  border: 1px solid #e9eaf0;
   border-radius: 8px;
   box-shadow: 0 15px 45px #61411f0a;
   overflow: hidden;
@@ -587,18 +587,18 @@
   gap: 15px;
   min-height: 59px;
   padding: 16px 24px;
-  border-bottom: 1px solid #e9e0d4;
+  border-bottom: 1px solid #e9eaf0;
 }
 .ks-demo-header > span:first-child {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #78583c;
-  font-family: Georgia, "Times New Roman", serif;
+  color: #414956;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 15px;
 }
 .ks-demo-badge {
-  color: #b19a7c;
+  color: #737780;
   font-size: 6px;
   letter-spacing: 1.1px;
 }
@@ -612,20 +612,20 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 23px;
-  color: #947455;
+  color: #737780;
 }
 .ks-demo-title > div > span {
   display: block;
   font-size: 7px;
   letter-spacing: 1.3px;
-  color: #a89379;
+  color: #737780;
   margin-bottom: 9px;
 }
 .ks-demo-title h3 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 23px;
   font-weight: 400;
-  color: #674b34;
+  color: #414956;
   line-height: 1.25;
   letter-spacing: -0.5px;
 }
@@ -637,8 +637,8 @@
   padding: 6px 9px;
   border-radius: 4px;
   font-size: 8px;
-  color: #7c7453;
-  background: #eeeadd;
+  color: #414956;
+  background: #f0f2f6;
 }
 .ks-status i {
   width: 4px;
@@ -647,8 +647,8 @@
   border-radius: 50%;
 }
 .ks-stage-1 {
-  color: #a3793f;
-  background: #f7edd9;
+  color: #737780;
+  background: #f0f2f6;
 }
 .ks-stage-2 {
   color: #667e52;
@@ -656,7 +656,7 @@
 }
 .ks-ticket {
   padding: 16px 18px;
-  border: 1px solid #e9dfd1;
+  border: 1px solid #e9eaf0;
   border-radius: 5px;
   background: #fcf8f1;
 }
@@ -671,11 +671,11 @@
 }
 .ks-ticket > div:first-child strong {
   font-size: 10px;
-  color: #71523a;
+  color: #414956;
 }
 .ks-ticket > div:first-child span {
   font-size: 8px;
-  color: #b09a7f;
+  color: #737780;
 }
 .ks-ticket-item {
   display: flex;
@@ -683,21 +683,21 @@
   margin-bottom: 13px;
   gap: 15px;
   font-size: 10px;
-  color: #90765c;
+  color: #737780;
 }
 .ks-ticket-item b {
   display: inline-block;
   margin-right: 10px;
   font-size: 9px;
   font-weight: 400;
-  color: #baa184;
+  color: #737780;
 }
 .ks-ticket-total {
-  border-top: 1px solid #e6d9c7;
+  border-top: 1px solid #e9eaf0;
   display: flex;
   justify-content: space-between;
   padding-top: 12px;
-  color: #715239;
+  color: #414956;
   font-size: 10px;
 }
 .ks-ticket-total strong {
@@ -723,13 +723,13 @@
   align-items: center;
   gap: 8px;
   padding: 7px 9px;
-  border: 1px solid #dfd1bf;
+  border: 1px solid #e9eaf0;
   border-radius: 4px;
   font-size: 8px;
-  color: #8e6845;
+  color: #737780;
 }
 .ks-demo-bottom button:hover {
-  background: #f0e5d6;
+  background: #f0f2f6;
 }
 .ks-demo-footer {
   padding: 13px 24px;
@@ -738,9 +738,9 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  background: #f6f0e6;
-  border-top: 1px solid #e9dfd0;
-  color: #ae977a;
+  background: #f0f2f6;
+  border-top: 1px solid #e9eaf0;
+  color: #737780;
   font-size: 7px;
 }
 .ks-demo-footer > span:first-child {
@@ -760,17 +760,17 @@
   gap: 15px;
   align-items: center;
   padding: 15px 0;
-  border-bottom: 1px solid #eee4d5;
+  border-bottom: 1px solid #e9eaf0;
   font-size: 10px;
-  color: #9a8166;
+  color: #737780;
 }
 .ks-stock-table strong {
   font-weight: 400;
-  color: #76543a;
+  color: #414956;
 }
 .ks-stock-table .ks-stock-table-head {
   font-size: 8px;
-  color: #b39c80;
+  color: #737780;
   padding: 0 0 11px;
 }
 .ks-stock-tag {
@@ -786,19 +786,19 @@
   background: #edf0e3;
 }
 .ks-stock-tag.low {
-  color: #a27646;
-  background: #f5e9d6;
+  color: #737780;
+  background: #f0f2f6;
 }
 .ks-stock-tag.soon {
-  color: #a1785a;
-  background: #f3e8de;
+  color: #737780;
+  background: #f0f2f6;
 }
 .ks-demo-message {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 15px 0 0;
-  color: #a58d71;
+  color: #737780;
   font-size: 9px;
   line-height: 1.8;
 }
@@ -810,7 +810,7 @@
   align-items: center;
   gap: 12px;
   padding-block: 17px;
-  border-bottom: 1px solid #ece0d0;
+  border-bottom: 1px solid #e9eaf0;
 }
 .ks-expiry-icon {
   display: flex;
@@ -819,8 +819,8 @@
   height: 42px;
   width: 42px;
   border-radius: 4px;
-  background: #f1e7da;
-  color: #ad8e6d;
+  background: #f0f2f6;
+  color: #737780;
   flex: 0 0 auto;
 }
 .ks-expiry-item > div:nth-child(2) {
@@ -831,15 +831,15 @@
   margin-bottom: 6px;
   font-size: 11px;
   font-weight: 500;
-  color: #775338;
+  color: #414956;
 }
 .ks-expiry-item > div > span {
   font-size: 8px;
-  color: #ae977e;
+  color: #737780;
 }
 .ks-steps-section {
   padding-block: 76px 84px;
-  background: #f1e9dd;
+  background: #f0f2f6;
 }
 .ks-centered-heading {
   text-align: center;
@@ -864,17 +864,17 @@
   position: absolute;
   right: 5px;
   top: -9px;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 65px;
   line-height: 1;
-  color: #dfd0bc;
+  color: #737780;
 }
 .ks-steps svg {
-  color: #92704c;
+  color: #737780;
   margin-bottom: 21px;
 }
 .ks-steps h3 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-weight: 400;
   font-size: 23px;
   letter-spacing: -0.4px;
@@ -883,7 +883,7 @@
 .ks-steps p {
   font-size: 11px;
   line-height: 1.95;
-  color: #987e63;
+  color: #737780;
   max-width: 300px;
 }
 .ks-faq {
@@ -897,15 +897,15 @@
   margin-bottom: 20px;
 }
 .ks-faq > div > p {
-  color: #9e8871;
+  color: #737780;
   font-size: 12px;
   line-height: 1.9;
 }
 .ks-faq-list details {
-  border-bottom: 1px solid #e4d8c7;
+  border-bottom: 1px solid #e9eaf0;
 }
 .ks-faq-list details:first-child {
-  border-top: 1px solid #e4d8c7;
+  border-top: 1px solid #e9eaf0;
 }
 .ks-faq-list summary {
   list-style: none;
@@ -914,7 +914,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  color: #795a3f;
+  color: #414956;
   font-size: 12px;
   line-height: 1.8;
   padding-block: 22px;
@@ -923,7 +923,7 @@
   display: none;
 }
 .ks-faq-list summary svg {
-  color: #ab8d6c;
+  color: #737780;
   flex: 0 0 auto;
   transition: transform 0.2s;
 }
@@ -931,7 +931,7 @@
   transform: rotate(180deg);
 }
 .ks-faq-list details > p {
-  color: #9b836a;
+  color: #737780;
   font-size: 11px;
   line-height: 1.9;
   padding-bottom: 24px;
@@ -939,8 +939,8 @@
 }
 .ks-final-cta {
   position: relative;
-  background: #68462f;
-  color: #fff7ea;
+  background: #202329;
+  color: #ffffff;
   text-align: center;
   padding: 57px 25px 45px;
   border-radius: 8px;
@@ -968,12 +968,12 @@
 .ks-cta-leaf {
   display: flex;
   justify-content: center;
-  color: #c7a781;
+  color: #737780;
   margin-bottom: 17px;
 }
 .ks-final-cta .ks-eyebrow {
   justify-content: center;
-  color: #c4a37c;
+  color: #737780;
   font-size: 8px;
 }
 .ks-final-cta h2 {
@@ -981,28 +981,28 @@
   font-size: 48px;
 }
 .ks-final-cta h2 em {
-  color: #dfc09c;
+  color: #737780;
 }
 .ks-final-cta > p {
-  color: #ceb294;
+  color: #737780;
   font-size: 11px;
   line-height: 1.8;
   margin-bottom: 24px;
 }
 .ks-final-cta .ks-button {
-  background: #f3e6d3;
-  border-color: #f3e6d3;
-  color: #765136;
+  background: #f0f2f6;
+  border-color: #737780;
+  color: #414956;
   min-height: 46px;
   font-size: 10px;
 }
 .ks-final-cta .ks-button:hover {
-  background: #fff4e4;
+  background: #ffffff;
 }
 .ks-final-cta > span {
   display: block;
   margin-top: 14px;
-  color: #b89977;
+  color: #737780;
   font-size: 8px;
 }
 .ks-footer {
@@ -1023,7 +1023,7 @@
 }
 .ks-footer > div:first-child > p {
   font-size: 9px;
-  color: #a58b70;
+  color: #737780;
   margin-top: 13px;
 }
 .ks-footer > nav {
@@ -1033,7 +1033,7 @@
   flex-wrap: wrap;
   gap: 23px;
   font-size: 10px;
-  color: #91765b;
+  color: #737780;
 }
 .ks-footer > nav > a:last-child {
   display: flex;
@@ -1048,8 +1048,8 @@
   gap: 15px;
   padding-block: 23px;
   margin-top: 0;
-  border-top: 1px solid #e4d7c4;
-  color: #aa9378;
+  border-top: 1px solid #e9eaf0;
+  color: #737780;
   font-size: 8px;
 }
 .ks-footer-bottom > a {
@@ -1213,7 +1213,7 @@
   .ks-signin-button {
     min-height: 36px;
     padding: 9px 11px;
-    border: 1px solid #d9c6b0;
+    border: 1px solid #e9eaf0;
     border-radius: 5px;
     font-size: 10px;
   }
@@ -1237,9 +1237,9 @@
     gap: 0;
     margin: 0;
     padding: 10px 20px;
-    border: 1px solid #e4d8c6;
+    border: 1px solid #e9eaf0;
     border-radius: 5px;
-    background: #fffaf3;
+    background: #ffffff;
     box-shadow: 0 12px 24px #5b381514;
   }
   .ks-nav-open > a {
@@ -1385,7 +1385,7 @@
     border-right: 0;
   }
   .ks-feature:nth-child(-n + 2) {
-    border-bottom: 1px solid #dccbb8;
+    border-bottom: 1px solid #e9eaf0;
   }
   .ks-feature-top {
     margin-bottom: 21px;
@@ -1571,7 +1571,7 @@
   }
   .ks-feature {
     border-right: 0;
-    border-bottom: 1px solid #dccbb8;
+    border-bottom: 1px solid #e9eaf0;
   }
   .ks-feature:last-child {
     border-bottom: 0;
@@ -1588,4 +1588,72 @@
   .ks-demo-header > span:first-child {
     font-size: 13px;
   }
+}
+
+/* Match the owner workspace's surfaces, typography and orange controls. */
+.ks-home .brand {
+  color: #202329;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.ks-home .brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #f45a36;
+  color: #fff;
+}
+.ks-home .brand-period {
+  color: #f45a36;
+}
+.ks-home .brand small {
+  color: #858994;
+}
+.ks-home :is(h1, h2, h3) {
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+.ks-home :is(h1, h2) em {
+  font-style: normal;
+  color: #f45a36;
+}
+.ks-home .ks-button {
+  border-radius: 9px;
+  background: #f45a36;
+  border-color: #f45a36;
+  color: #fff;
+  font-weight: 600;
+}
+.ks-home .ks-button:hover {
+  background: #d64120;
+  border-color: #d64120;
+}
+.ks-home .ks-photo-frame {
+  border-radius: 20px;
+}
+.ks-home :is(.ks-floating-note, .ks-demo-card) {
+  border: 1px solid #e9eaf0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 28px #20232908;
+}
+.ks-home .ks-feature {
+  background: #fff;
+  border: 1px solid #e9eaf0;
+  border-radius: 14px;
+  padding: 24px;
+}
+.ks-home .ks-final-cta {
+  background: #202329;
+  color: #fff;
+  border-radius: 20px;
+}
+.ks-home .ks-final-cta :is(p, > span, .ks-eyebrow) {
+  color: #c5c8d0;
+}
+.ks-home :is(a, button, summary):focus-visible {
+  outline: 2px solid #f45a36;
+  outline-offset: 4px;
 }
