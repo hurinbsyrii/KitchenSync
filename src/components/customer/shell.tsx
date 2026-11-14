@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
@@ -95,9 +96,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
             {tableError}
           </p>
         ) : tableCode && !table ? (
-          <p className="ks-loading" role="status">
-            Loading your table…
-          </p>
+          <LoadingIndicator />
         ) : (
           children
         )}

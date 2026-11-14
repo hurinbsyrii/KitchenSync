@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import { ArrowLeft, Mail, Save, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -175,7 +176,7 @@ export function AccountView() {
   if (!ready)
     return (
       <div className="ks-page">
-        <p className="ks-loading">Loading your profile...</p>
+        <LoadingIndicator />
       </div>
     );
 

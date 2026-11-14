@@ -1,4 +1,5 @@
 "use client";
+import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
   useEffect,
@@ -89,7 +90,7 @@ export default function MenuPage() {
                 Retry loading menu
               </button>
             ) : (
-              <p role="status">Loading menu…</p>
+              <LoadingIndicator />
             )
           ) : data.role === "owner" ? (
             <MenuEditor data={data} reload={reload} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -43,7 +44,7 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  if (!ready) return <p className="ks-loading">Loading the menu…</p>;
+  if (!ready) return <LoadingIndicator />;
   if (!restaurant || (table && table.restaurantId !== restaurantId))
     return (
       <EmptyState

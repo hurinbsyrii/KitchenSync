@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/backend/client";
 
@@ -14,6 +15,7 @@ export function TableOrdering({ published }: { published: boolean }) {
   const [tables, setTables] = useState<RestaurantTable[] | null>(null);
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -54,6 +56,8 @@ export function TableOrdering({ published }: { published: boolean }) {
   }
 
   async function download(table: RestaurantTable) {
+    if (downloading) return;
+    setDownloading(table.id);
     setError("");
     try {
       const { toDataURL } = await import("qrcode");
@@ -67,6 +71,8 @@ export function TableOrdering({ published }: { published: boolean }) {
       link.click();
     } catch {
       setError("Could not generate the QR code. Try downloading it again.");
+    } finally {
+      setDownloading(null);
     }
   }
 
@@ -92,15 +98,18 @@ export function TableOrdering({ published }: { published: boolean }) {
           />
         </label>
         <button type="submit" disabled={busy || !tables || !label.trim()}>
-          Add table
+          {busy ? "Loading…" : "Add table"}
         </button>
       </form>
+      {busy && <LoadingIndicator />}
       {error && (
         <p className="backend-message" role="alert">
           {error}
         </p>
       )}
-      {!tables && !error && <p role="status">Loading tables…</p>}
+      {!tables && !error && (
+        <LoadingIndicator />
+      )}
       {tables?.length === 0 && <p>No tables yet.</p>}
       {!!tables?.length && (
         <div className="table-ordering-scroll">
@@ -128,9 +137,12 @@ export function TableOrdering({ published }: { published: boolean }) {
                     <div className="table-ordering-actions">
                       <button
                         type="button"
+                        disabled={downloading !== null}
                         onClick={() => void download(table)}
                       >
-                        Download QR
+                        {downloading === table.id
+                          ? "Loading…"
+                          : "Download QR"}
                       </button>
                       {table.active && published && (
                         <>

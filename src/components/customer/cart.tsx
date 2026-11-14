@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -35,7 +36,7 @@ export function CartView() {
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
-        <p className="ks-loading">Loading your cart...</p>
+        <LoadingIndicator />
       </div>
     );
   if (!lines.length)

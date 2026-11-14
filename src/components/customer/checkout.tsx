@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -32,7 +33,7 @@ export function CheckoutView() {
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
-        <p className="ks-loading">Loading checkout...</p>
+        <LoadingIndicator />
       </div>
     );
   if (!lines.length)

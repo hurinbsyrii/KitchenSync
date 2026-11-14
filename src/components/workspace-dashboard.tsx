@@ -1,4 +1,5 @@
 "use client";
+import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
   useEffect,
@@ -139,6 +140,7 @@ export default function WorkspaceDashboard({
               <LayoutDashboard size={28} strokeWidth={1.3} />
             </span>
           </div>
+          {busy && <LoadingIndicator />}
           {error && (
             <p className="backend-message" role="alert">
               {error}
@@ -158,7 +160,7 @@ export default function WorkspaceDashboard({
                 </button>
               </div>
             ) : (
-              <p role="status">Loading workspace…</p>
+              <LoadingIndicator />
             )
           ) : (
             <>
@@ -717,7 +719,7 @@ function CompanySettings({
         cash; the service charge is 5%.
       </p>
       <button type="submit" disabled={busy}>
-        Save settings
+        {busy ? "Loading…" : "Save settings"}
       </button>
       <p role="status">{message}</p>
     </form>

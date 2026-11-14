@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -27,7 +28,7 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
   if (!ready)
     return (
       <div className="ks-page">
-        <p className="ks-loading">Loading order...</p>
+        <LoadingIndicator />
       </div>
     );
   const order = getOrder(orderId);
@@ -78,7 +79,7 @@ export function OrdersView() {
   if (!ready)
     return (
       <div className="ks-page">
-        <p className="ks-loading">Loading orders...</p>
+        <LoadingIndicator />
       </div>
     );
   return (
@@ -151,7 +152,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   if (!ready)
     return (
       <div className="ks-page">
-        <p className="ks-loading">Loading order status...</p>
+        <LoadingIndicator />
       </div>
     );
   const order = getOrder(orderId);
@@ -329,7 +330,7 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
   if (!ready)
     return (
       <div className="ks-page">
-        <p className="ks-loading">Loading confirmation...</p>
+        <LoadingIndicator />
       </div>
     );
   const order = getOrder(orderId);

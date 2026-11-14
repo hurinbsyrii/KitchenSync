@@ -1071,3 +1071,42 @@ input[type="checkbox"]:focus-visible {
 .backend-main .table-ordering-grid tbody tr:hover {
   background: transparent;
 }
+
+.app-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  color: #737780;
+  font:
+    14px/1.5 Arial,
+    Helvetica,
+    sans-serif;
+}
+.app-spinner {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #e9eaf0;
+  border-top-color: #f45a36;
+  border-radius: 50%;
+  animation: app-spin 0.8s linear infinite;
+}
+.app-page-loading {
+  min-height: 50vh;
+  display: grid;
+  place-items: center;
+  background: #f6f7fa;
+}
+@keyframes app-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-spinner {
+    animation: none;
+  }
+}
