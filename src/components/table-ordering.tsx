@@ -107,9 +107,7 @@ export function TableOrdering({ published }: { published: boolean }) {
           {error}
         </p>
       )}
-      {!tables && !error && (
-        <LoadingIndicator />
-      )}
+      {!tables && !error && <LoadingIndicator />}
       {tables?.length === 0 && <p>No tables yet.</p>}
       {!!tables?.length && (
         <div className="table-ordering-scroll">
@@ -140,9 +138,7 @@ export function TableOrdering({ published }: { published: boolean }) {
                         disabled={downloading !== null}
                         onClick={() => void download(table)}
                       >
-                        {downloading === table.id
-                          ? "Loading…"
-                          : "Download QR"}
+                        {downloading === table.id ? "Loading…" : "Download QR"}
                       </button>
                       {table.active && published && (
                         <>
