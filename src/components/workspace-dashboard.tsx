@@ -26,6 +26,8 @@ import {
   SlidersHorizontal,
   Users,
   Utensils,
+  BellRing,
+  X,
 } from "lucide-react";
 import { WorkspaceGuide, WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "./workspace-sidebar";
@@ -67,30 +69,55 @@ export default function WorkspaceDashboard({
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(initialTab);
   const [busy, setBusy] = useState(false);
+  const [newOrderCount, setNewOrderCount] = useState(0);
+  const knownPendingOrderIds = useRef<Set<string> | null>(null);
   const pendingOrders =
     data?.orders.filter((order) => order.status === pendingStatus) ?? [];
-  const reload = useCallback(async () => {
-    const next = await api<Workspace>("workspace");
+  const updateWorkspace = useCallback((next: Workspace) => {
+    const pendingIds = new Set(
+      next.orders
+        .filter((order) => order.status === pendingStatus)
+        .map((order) => order.id),
+    );
+    if (knownPendingOrderIds.current) {
+      const arrivals = [...pendingIds].filter(
+        (id) => !knownPendingOrderIds.current?.has(id),
+      ).length;
+      if (arrivals) setNewOrderCount((count) => count + arrivals);
+    }
+    knownPendingOrderIds.current = new Set([
+      ...(knownPendingOrderIds.current ?? []),
+      ...pendingIds,
+    ]);
     setData(next);
     setError("");
   }, []);
+  const reload = useCallback(async () => {
+    const next = await api<Workspace>("workspace");
+    updateWorkspace(next);
+  }, [updateWorkspace]);
   useEffect(() => {
     let active = true;
     void api<Workspace>("workspace")
       .then((next) => {
-        if (active) setData(next);
+        if (active) updateWorkspace(next);
       })
       .catch((error) => {
         if (active) setError(error.message);
       });
     const timer = setInterval(() => {
       void reload().catch((error) => setError(error.message));
-    }, 30000);
+    }, 10000);
+    const onFocus = () => {
+      void reload().catch((error) => setError(error.message));
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [reload]);
+  }, [reload, updateWorkspace]);
   async function action(path: string, body: unknown) {
     if (busy) return false;
     setBusy(true);
@@ -125,6 +152,35 @@ export default function WorkspaceDashboard({
           </span>
         </header>
         <main className="employee-main backend-main" id="dashboard-main">
+          {newOrderCount > 0 && (
+            <div className="backend-order-notice" role="alert">
+              <BellRing size={21} aria-hidden="true" />
+              <div>
+                <strong>
+                  {newOrderCount} new customer{" "}
+                  {newOrderCount === 1 ? "order" : "orders"}
+                </strong>
+                <span>Ready for your review.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("orders");
+                  setNewOrderCount(0);
+                }}
+              >
+                View orders
+              </button>
+              <button
+                type="button"
+                className="backend-order-notice-dismiss"
+                aria-label="Dismiss new order notification"
+                onClick={() => setNewOrderCount(0)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+          )}
           <div className="employee-heading backend-heading">
             <div>
               <p className="employee-eyebrow">YOUR KITCHEN AT A GLANCE</p>
@@ -344,6 +400,23 @@ export default function WorkspaceDashboard({
                     Review pending orders first. Accepting an order updates your
                     stock.
                   </p>
+                  {pendingOrders.length > 0 && (
+                    <div className="backend-pending-orders" role="status">
+                      <BellRing size={22} aria-hidden="true" />
+                      <div>
+                        <strong>
+                          {pendingOrders.length}{" "}
+                          {pendingOrders.length === 1
+                            ? "order needs"
+                            : "orders need"}{" "}
+                          your review
+                        </strong>
+                        <span>
+                          New customer orders appear below for acceptance.
+                        </span>
+                      </div>
+                    </div>
+                  )}
                   {!data.orders.length && (
                     <p>
                       No orders yet. Publish your restaurant and menu to start

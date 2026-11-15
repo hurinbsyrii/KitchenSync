@@ -80,7 +80,7 @@ export function CheckoutView() {
         <div>
           <span className="ks-customer-eyebrow">ONE LAST STEP</span>
           <h1>Checkout</h1>
-          <p>Review your table order before placing it.</p>
+          <p>Check your table and total before sending your order.</p>
         </div>
       </div>
       <div className="ks-checkout-grid">
@@ -98,11 +98,22 @@ export function CheckoutView() {
               <p>Table: {tableNumber || "Scan the QR code at your table"}</p>
             </div>
           </section>
-          <section className="ks-checkout-card">
+          <section className="ks-checkout-card ks-payment-card">
             <h2>Payment Method</h2>
-            <p>
-              <Banknote size={20} /> Pay at the restaurant
-            </p>
+            <div className="ks-payment-method">
+              <span className="ks-payment-method-icon" aria-hidden="true">
+                <Banknote size={22} />
+              </span>
+              <div className="ks-payment-method-copy">
+                <strong>Pay at the restaurant</strong>
+                <span>
+                  Settle your bill with the staff after placing your order.
+                </span>
+              </div>
+              <span className="ks-payment-method-check" aria-hidden="true">
+                <Check size={16} strokeWidth={3} />
+              </span>
+            </div>
           </section>
         </div>
         <aside className="ks-summary-card ks-checkout-summary">

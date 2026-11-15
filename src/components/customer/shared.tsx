@@ -121,6 +121,13 @@ export function OrderDetails({
   confirmed?: boolean;
 }) {
   const { restaurants } = useCustomer();
+  const preparationMinutes = restaurants.find(
+    (restaurant) => restaurant.id === order.restaurantId,
+  )?.preparationMinutes;
+  const showPreparation =
+    confirmed &&
+    preparationMinutes &&
+    preparationMinutes !== "Ask the restaurant";
   return (
     <div className="ks-order-details">
       <div>
@@ -150,13 +157,9 @@ export function OrderDetails({
         <strong>{order.tableNumber || "Not applicable"}</strong>
       </div>
       <div>
-        <span>{confirmed ? "Estimated Preparation" : "Order Time"}</span>
+        <span>{showPreparation ? "Estimated Preparation" : "Order Time"}</span>
         <strong>
-          {confirmed
-            ? (restaurants.find(
-                (restaurant) => restaurant.id === order.restaurantId,
-              )?.preparationMinutes ?? "—")
-            : dateTime(order.createdAt)}
+          {showPreparation ? preparationMinutes : dateTime(order.createdAt)}
         </strong>
       </div>
       <div className="ks-order-details-total">

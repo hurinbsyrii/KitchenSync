@@ -79,12 +79,20 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
           </span>
           <span className="ks-restaurant-meta">
             <span className="ks-rating">
-              <Star size={14} fill="currentColor" />{" "}
-              {restaurant.rating.toFixed(1)}
+              {restaurant.reviews ? (
+                <>
+                  <Star size={14} fill="currentColor" />{" "}
+                  {restaurant.rating.toFixed(1)}
+                </>
+              ) : (
+                "New"
+              )}
             </span>
-            <span>
-              <Clock3 size={14} /> {restaurant.preparationMinutes}
-            </span>
+            {restaurant.preparationMinutes !== "Ask the restaurant" && (
+              <span>
+                <Clock3 size={14} /> {restaurant.preparationMinutes}
+              </span>
+            )}
           </span>
         </span>
       </Link>

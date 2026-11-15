@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatMoney, type MenuCategory } from "./catalog";
+import { ReviewPreview } from "./review-preview";
 import { tableHref, useCustomer } from "./store-runtime";
 import { EmptyState, FoodImage, toast } from "./shared";
 
@@ -121,13 +122,21 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
         </div>
         <div className="ks-restaurant-facts">
           <span>
-            <Star size={17} fill="currentColor" />{" "}
-            <strong>{restaurant.rating.toFixed(1)}</strong>{" "}
-            <small>({restaurant.reviews} reviews)</small>
+            {restaurant.reviews ? (
+              <>
+                <Star size={17} fill="currentColor" />{" "}
+                <strong>{restaurant.rating.toFixed(1)}</strong>{" "}
+                <small>({restaurant.reviews} reviews)</small>
+              </>
+            ) : (
+              <strong>No reviews yet</strong>
+            )}
           </span>
-          <span>
-            <Clock3 size={18} /> {restaurant.preparationMinutes}
-          </span>
+          {restaurant.preparationMinutes !== "Ask the restaurant" && (
+            <span>
+              <Clock3 size={18} /> {restaurant.preparationMinutes}
+            </span>
+          )}
           {restaurant.halal && (
             <span>
               <CircleCheck size={18} /> Halal
@@ -138,7 +147,7 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
 
       {!table && (
         <p className="ks-info-card" role="status">
-          Scan the QR code at your table to order from this menu.
+          Scan the QR code at your table to start an order.
         </p>
       )}
 
@@ -146,10 +155,24 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
         <div className="ks-menu-main">
           <div className="ks-menu-heading">
             <div>
-              <span className="ks-customer-eyebrow">FIND SOMETHING GOOD</span>
-              <h2>Explore the menu</h2>
+              <span className="ks-customer-eyebrow">
+                {activeTab === "Reviews"
+                  ? "YOUR FEEDBACK"
+                  : activeTab === "Info"
+                    ? "ABOUT THE RESTAURANT"
+                    : "MADE FOR YOUR TABLE"}
+              </span>
+              <h2>
+                {activeTab === "Reviews"
+                  ? "Share your thoughts"
+                  : activeTab === "Info"
+                    ? "Restaurant details"
+                    : "Explore the menu"}
+              </h2>
             </div>
-            <span>{restaurant.menu.length} items to explore</span>
+            {activeTab === "Menu" && (
+              <span>{restaurant.menu.length} items to explore</span>
+            )}
           </div>
           <div
             className="ks-menu-tabs"
@@ -261,15 +284,23 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
             </section>
           )}
           {activeTab === "Reviews" && (
-            <div className="ks-info-card">
-              <Star size={24} fill="currentColor" />
-              <h2>Guest Reviews</h2>
-              <p>
-                {restaurant.name} is rated {restaurant.rating.toFixed(1)} out of
-                5 from {restaurant.reviews} guest reviews. Individual reviews
-                will appear when restaurant accounts are connected.
-              </p>
-            </div>
+            <section
+              className="ks-restaurant-reviews"
+              aria-label="Restaurant reviews"
+            >
+              <div className="ks-restaurant-reviews-heading">
+                <h2>Rate this restaurant</h2>
+                <p>
+                  Choose stars and write a comment. This preview stays in this
+                  browser and is not published.
+                </p>
+              </div>
+              <ReviewPreview
+                key={restaurant.id}
+                restaurantId={restaurant.id}
+                restaurantName={restaurant.name}
+              />
+            </section>
           )}
           {activeTab === "Info" && (
             <div className="ks-info-card">
@@ -279,9 +310,11 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               <p>
                 <strong>Address:</strong> {restaurant.address}
               </p>
-              <p>
-                <strong>Preparation:</strong> {restaurant.preparationMinutes}
-              </p>
+              {restaurant.preparationMinutes !== "Ask the restaurant" && (
+                <p>
+                  <strong>Preparation:</strong> {restaurant.preparationMinutes}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -290,15 +323,13 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
           <span className="ks-menu-bag-icon">
             <ShoppingBag size={23} />
           </span>
-          <h2>
-            {cartCount ? "Your bag is looking good" : "Your bag is waiting"}
-          </h2>
+          <h2>{cartCount ? "Ready when you are" : "Your cart is empty"}</h2>
           <p>
             {otherRestaurantCart
               ? "Your cart has items from another restaurant."
               : cartCount
                 ? `${cartCount} ${cartCount === 1 ? "item" : "items"} from ${restaurant.name}`
-                : "Add something delicious from this menu to get started."}
+                : "Choose something from the menu to get started."}
           </p>
           {bagItems.length > 0 && (
             <ul className="ks-menu-bag-items">

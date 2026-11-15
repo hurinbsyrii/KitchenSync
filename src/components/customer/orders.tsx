@@ -64,10 +64,10 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
         <Send size={38} />
       </div>
       <span className="ks-customer-eyebrow">ORDER RECEIVED</span>
-      <h1>Order Placed!</h1>
+      <h1>Order sent!</h1>
       <p className="ks-result-description">
-        Your order has been received and is pending confirmation from the
-        restaurant.
+        The restaurant has your order. Follow its status here while they review
+        it.
       </p>
       <span className="ks-pending-badge">Pending Confirmation</span>
       <OrderDetails order={order} />
@@ -87,7 +87,10 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
 }
 
 export function OrdersView() {
-  const { ready, orders, tableCode } = useCustomer();
+  const { ready, error, identity, orders, table, tableCode } = useCustomer();
+  const menuHref = table
+    ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
+    : "/customer";
   if (!ready)
     return (
       <div className="ks-page">
@@ -98,12 +101,35 @@ export function OrdersView() {
     <div className="ks-page ks-narrow">
       <div className="ks-page-title-row">
         <div>
-          <span className="ks-customer-eyebrow">YOUR ORDER JOURNEY</span>
-          <h1>Orders</h1>
-          <p>Follow your orders and see when the restaurant confirms them.</p>
+          <span className="ks-customer-eyebrow">ORDER HISTORY</span>
+          <h1>Your orders</h1>
+          <p>Follow your orders and see the latest restaurant updates.</p>
         </div>
       </div>
       <div className="ks-orders-list">
+        {!orders.length && !error && (
+          <section
+            className="ks-orders-empty"
+            aria-labelledby="ks-orders-empty-title"
+          >
+            <span className="ks-orders-empty-icon" aria-hidden="true">
+              <ReceiptText size={30} />
+            </span>
+            <h2 id="ks-orders-empty-title">No orders here yet</h2>
+            <p>
+              {identity?.mode === "email"
+                ? "Orders placed while signed in with this email will appear here."
+                : "Guest orders only appear in the browser used to place them. If you ordered on another device, check there."}
+            </p>
+            <Link
+              href={menuHref}
+              className="ks-customer-button ks-button-primary"
+            >
+              {table ? "Browse the menu" : "How to order"}
+              <ArrowRight size={17} />
+            </Link>
+          </section>
+        )}
         {orders.map((order) => (
           <article className="ks-order-list-card" key={order.id}>
             <div className="ks-order-list-icon">
@@ -236,16 +262,14 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           <span>
             <ChefHat size={38} />
           </span>
-          <h2>Waiting for Confirmation</h2>
-          <p>
-            The restaurant is reviewing your order and will confirm it shortly.
-          </p>
+          <h2>Awaiting confirmation</h2>
+          <p>The restaurant is reviewing your order.</p>
         </div>
       ) : order.status === "CONFIRMED" ? (
         <div className="ks-confirmation-inline">
           <CircleCheck size={35} />
-          <h2>Order Confirmed!</h2>
-          <p>Your order has been accepted by the restaurant.</p>
+          <h2>Order confirmed!</h2>
+          <p>The restaurant has accepted your order.</p>
           <Link
             href={tableHref(
               `/customer/orders/${order.id}/confirmed`,
@@ -305,8 +329,8 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       </section>
       {order.status === "PENDING_CONFIRMATION" && (
         <p className="ks-status-note">
-          <Info size={16} /> The restaurant has received your order and will
-          review it.
+          <Info size={16} /> This page updates as your order moves through the
+          kitchen.
         </p>
       )}
     </div>
@@ -350,9 +374,9 @@ export function OrderConfirmedView({ orderId }: { orderId: string }) {
         <Check size={44} strokeWidth={3} />
       </div>
       <span className="ks-customer-eyebrow">RESTAURANT ACCEPTED</span>
-      <h1>Order Confirmed!</h1>
+      <h1>Order confirmed!</h1>
       <p className="ks-result-description">
-        Your order has been accepted by the restaurant and is being prepared.
+        The restaurant has accepted your order. Track its progress here.
       </p>
       {order.sample && (
         <span className="ks-sample-label">Example accepted order</span>

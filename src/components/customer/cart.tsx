@@ -62,7 +62,7 @@ export function CartView() {
         <div>
           <span className="ks-customer-eyebrow">YOUR SELECTION</span>
           <h1>
-            <ShoppingCart size={31} /> Your Cart
+            <ShoppingCart size={31} /> Your cart
           </h1>
           <p>
             From <Link href={menuHref}>{restaurant?.name}</Link>
@@ -130,7 +130,7 @@ export function CartView() {
             href={tableHref("/customer/checkout", tableCode)}
             className="ks-customer-button ks-button-primary ks-button-wide"
           >
-            <ShoppingCart size={19} /> Proceed to Checkout{" "}
+            <ShoppingCart size={19} /> Continue to checkout{" "}
             <ArrowRight size={18} />
           </Link>
         </section>
