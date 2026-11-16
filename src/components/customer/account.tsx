@@ -2,176 +2,80 @@
 
 import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
-import { ArrowLeft, Mail, Save, UserRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { ArrowLeft, LogOut, Phone, Save } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  customerPhoneKey,
+  displayMalaysianMobile,
+  limitMalaysianMobileInput,
+  localMalaysianMobile,
+} from "./phone";
 import { tableHref, useCustomer } from "./store-runtime";
-import type { CustomerProfile } from "./store";
-
-function GuestLogin() {
-  const { continueWithEmail } = useCustomer();
-  const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage("");
-    try {
-      const result = await continueWithEmail(email);
-      setMessage(result.message);
-      setError("");
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Enter a valid email address.",
-      );
-    }
-  }
-
-  return (
-    <section className="ks-profile-card" aria-label="Email sign-in">
-      <span className="ks-profile-card-label">CONTINUE WITH EMAIL</span>
-      <h2>Sign in to your profile</h2>
-      <p>Enter your email to view or update your profile on this device.</p>
-      <form className="ks-profile-form" onSubmit={submit} noValidate>
-        <label htmlFor="ks-profile-login-email">Email address</label>
-        <input
-          id="ks-profile-login-email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setError("");
-          }}
-          maxLength={254}
-          aria-invalid={!!error}
-        />
-        {message && <p role="status">{message}</p>}
-        {error && (
-          <p className="ks-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="ks-customer-button ks-button-primary">
-          <Mail size={17} /> Continue with Email
-        </button>
-      </form>
-    </section>
-  );
-}
-
-function ProfileForm({
-  email,
-  savedProfile,
-}: {
-  email: string;
-  savedProfile: CustomerProfile | null;
-}) {
-  const { saveProfile, continueAsGuest } = useCustomer();
-  const matchingProfile = savedProfile?.email === email ? savedProfile : null;
-  const [name, setName] = useState(matchingProfile?.name ?? "");
-  const [currentEmail, setCurrentEmail] = useState(email);
-  const [phone, setPhone] = useState(matchingProfile?.phone ?? "");
-  const address = matchingProfile?.address ?? "";
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      await saveProfile({ name, email: currentEmail, phone, address });
-      setError("");
-      setSaved(true);
-    } catch (cause) {
-      setSaved(false);
-      setError(
-        cause instanceof Error ? cause.message : "Could not save your profile.",
-      );
-    }
-  }
-
-  return (
-    <section className="ks-profile-card" aria-label="Edit profile">
-      <span className="ks-profile-card-label">PROFILE DETAILS</span>
-      <h2>Update your profile</h2>
-      <form className="ks-profile-form" onSubmit={submit} noValidate>
-        <label htmlFor="ks-profile-name">Full name</label>
-        <input
-          id="ks-profile-name"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setSaved(false);
-          }}
-          autoComplete="name"
-          maxLength={100}
-          placeholder="Your name"
-          required
-        />
-        <label htmlFor="ks-profile-email">Email address</label>
-        <input
-          id="ks-profile-email"
-          type="email"
-          value={currentEmail}
-          onChange={(event) => {
-            setCurrentEmail(event.target.value);
-            setSaved(false);
-          }}
-          autoComplete="email"
-          maxLength={254}
-          required
-        />
-        <label htmlFor="ks-profile-phone">
-          Phone number <span>(optional)</span>
-        </label>
-        <input
-          id="ks-profile-phone"
-          type="tel"
-          value={phone}
-          onChange={(event) => {
-            setPhone(event.target.value);
-            setSaved(false);
-          }}
-          autoComplete="tel"
-          maxLength={20}
-          placeholder="+60 12 345 6789"
-        />
-        {error && (
-          <p className="ks-error" role="alert">
-            {error}
-          </p>
-        )}
-        {saved && (
-          <p className="ks-profile-success" role="status">
-            Profile updated successfully.
-          </p>
-        )}
-        <div className="ks-profile-actions">
-          <button
-            type="submit"
-            className="ks-customer-button ks-button-primary"
-          >
-            <Save size={17} /> Save profile
-          </button>
-          <button
-            type="button"
-            className="ks-customer-button ks-button-outline"
-            onClick={continueAsGuest}
-          >
-            Sign out
-          </button>
-        </div>
-      </form>
-    </section>
-  );
-}
 
 export function AccountView() {
-  const { ready, identity, profile, table, tableCode } = useCustomer();
+  const { ready, table, tableCode, clearIdentity } = useCustomer();
+  const [phone, setPhone] = useState("");
+  const [savedPhone, setSavedPhone] = useState("");
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const menuHref = table
     ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
     : "/customer";
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const stored = sessionStorage.getItem(customerPhoneKey) ?? "";
+        setSavedPhone(stored);
+        setPhone(displayMalaysianMobile(stored));
+      } catch {
+        setSavedPhone("");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function savePhone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const local = localMalaysianMobile(phone);
+    if (!local) {
+      setError("Enter a MY mobile number: 10 digits, or 11 digits for 011.");
+      setSaved(false);
+      return;
+    }
+    try {
+      sessionStorage.setItem(customerPhoneKey, local);
+      setSavedPhone(local);
+      setPhone(displayMalaysianMobile(local));
+      setError("");
+      setSaved(true);
+    } catch {
+      setError("This browser could not save your number for this visit.");
+      setSaved(false);
+    }
+  }
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError("");
+    try {
+      await clearIdentity();
+      try {
+        sessionStorage.removeItem(customerPhoneKey);
+        sessionStorage.removeItem("ks-customer-entry-v2");
+      } catch {}
+      window.location.assign(menuHref);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign out.");
+      setSigningOut(false);
+    }
+  }
 
   if (!ready)
     return (
@@ -186,28 +90,70 @@ export function AccountView() {
         <ArrowLeft size={17} /> Back to menu
       </Link>
       <span className="ks-account-icon">
-        {identity?.mode === "email" ? (
-          <Mail size={30} />
-        ) : (
-          <UserRound size={30} />
-        )}
+        <Phone size={30} />
       </span>
-      <span className="ks-customer-eyebrow">CUSTOMER PROFILE</span>
-      <h1>{identity?.mode === "email" ? "Your profile" : "Sign in"}</h1>
+      <span className="ks-customer-eyebrow">CUSTOMER ACCOUNT</span>
+      <h1>Your account</h1>
       <p className="ks-account-intro">
-        {identity?.mode === "email"
-          ? `Signed in as ${identity.email}`
-          : "Continue with your email to manage your profile, or order as a guest."}
+        Update your phone number for this visit or sign out.
       </p>
-      {identity?.mode === "email" ? (
-        <ProfileForm
-          key={identity.email}
-          email={identity.email}
-          savedProfile={profile}
-        />
-      ) : (
-        <GuestLogin />
-      )}
+
+      <section className="ks-profile-card" aria-label="Phone number settings">
+        <span className="ks-profile-card-label">PHONE NUMBER</span>
+        <h2>{savedPhone ? "Update phone number" : "Add phone number"}</h2>
+        <p>
+          This number is saved only in this browser tab. It is not linked to
+          your orders or used for messages yet.
+        </p>
+        <form className="ks-profile-form" onSubmit={savePhone} noValidate>
+          <label htmlFor="ks-account-phone">MY mobile number</label>
+          <input
+            id="ks-account-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="012-345 6789"
+            value={phone}
+            onChange={(event) => {
+              setPhone(limitMalaysianMobileInput(event.target.value));
+              setError("");
+              setSaved(false);
+            }}
+            onBlur={() =>
+              setPhone((current) => displayMalaysianMobile(current))
+            }
+            maxLength={16}
+            aria-invalid={!!error}
+            aria-describedby={error ? "ks-account-phone-error" : undefined}
+          />
+          {error && (
+            <p id="ks-account-phone-error" className="ks-error" role="alert">
+              {error}
+            </p>
+          )}
+          {saved && (
+            <p className="ks-profile-success" role="status">
+              Phone number updated for this visit.
+            </p>
+          )}
+          <div className="ks-profile-actions">
+            <button
+              type="submit"
+              className="ks-customer-button ks-button-primary"
+            >
+              <Save size={17} /> Save phone number
+            </button>
+            <button
+              type="button"
+              className="ks-customer-button ks-button-outline"
+              onClick={() => void signOut()}
+              disabled={signingOut}
+            >
+              <LogOut size={17} /> {signingOut ? "Signing out..." : "Sign out"}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

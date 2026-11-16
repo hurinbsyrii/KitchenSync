@@ -4,13 +4,39 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { IdentityGate } from "./identity-gate";
 import { useCustomer, tableHref } from "./store-runtime";
 
 export function CustomerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { cartCount, ready, identity, error, table, tableCode, tableError } =
+  const { cartCount, ready, error, table, tableCode, tableError } =
     useCustomer();
+  const [entryChecked, setEntryChecked] = useState(false);
+  const [entered, setEntered] = useState(false);
+  const welcomeRoute =
+    pathname === "/customer" || pathname.startsWith("/customer/restaurants/");
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        setEntered(sessionStorage.getItem("ks-customer-entry-v2") === "yes");
+      } catch {
+        setEntered(false);
+      }
+      setEntryChecked(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  function finishEntry() {
+    try {
+      sessionStorage.setItem("ks-customer-entry-v2", "yes");
+    } catch {}
+    setEntered(true);
+  }
   const menuHref = table
     ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
     : "/customer";
@@ -69,11 +95,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
               <Link
                 href={tableHref("/customer/account", tableCode)}
                 className="ks-header-icon ks-header-account"
-                aria-label={
-                  identity?.mode === "email"
-                    ? `Customer account: ${identity.email}`
-                    : "Customer account or guest access"
-                }
+                aria-label="Customer account"
                 aria-current={
                   pathname === "/customer/account" ? "page" : undefined
                 }
@@ -101,6 +123,14 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           children
         )}
       </main>
+      {ready &&
+        entryChecked &&
+        welcomeRoute &&
+        !tableError &&
+        (!tableCode || table) &&
+        !entered && (
+          <IdentityGate tableLabel={table?.label} onContinue={finishEntry} />
+        )}
       <footer className="ks-customer-footer">
         <span>KitchenSync · Good food, a little closer.</span>
         <span>Made for good food.</span>
