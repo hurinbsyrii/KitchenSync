@@ -371,6 +371,22 @@ async function handle(request: NextRequest, context: Context) {
         ...(tableCode ? { p_table: tableCode } : {}),
       });
       result = { id };
+    } else if (method === "POST" && path === "reviews") {
+      const { orderId, itemId, rating, comment } = z
+        .object({
+          orderId: z.uuid(),
+          itemId: z.uuid(),
+          rating: z.number().int().min(1).max(5),
+          comment: z.string().trim().min(1).max(1000),
+        })
+        .parse(input);
+      result = await rpc("ks_submit_review", {
+        p_order_id: orderId,
+        p_guest_key: await guestKey(),
+        p_menu_item_id: itemId,
+        p_rating: rating,
+        p_comment: comment,
+      });
     } else if (method === "POST" && path === "orders/status") {
       await requireWorkspace();
       const data = z
@@ -497,8 +513,9 @@ async function handle(request: NextRequest, context: Context) {
     } else if (error instanceof z.ZodError)
       message = error.issues[0]?.message || "Check the submitted details.";
     else if (code === "PGRST202" || code === "42P01" || code === "PGRST205") {
-      message =
-        "Database setup is pending. Apply the KitchenSync SQL migrations in Supabase.";
+      message = request.nextUrl.pathname.endsWith("/reviews")
+        ? "Reviews are not ready yet. Please try again later."
+        : "Database setup is pending. Apply the KitchenSync SQL migrations in Supabase.";
       status = 503;
     } else if (code === "23505") {
       message = "A record with these details already exists.";

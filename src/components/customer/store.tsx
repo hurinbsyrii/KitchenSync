@@ -9,7 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getRestaurant, serviceRate, type MenuItem } from "./catalog";
+import {
+  getRestaurant,
+  serviceRate,
+  type MenuItem,
+  type RestaurantReview,
+} from "./catalog";
 
 export type Fulfilment = "delivery" | "pickup" | "dine-in";
 export type Payment =
@@ -41,6 +46,7 @@ export type OrderLine = {
   image: string;
   priceCents: number;
   quantity: number;
+  review?: RestaurantReview | null;
 };
 export type CustomerOrder = {
   id: string;
@@ -58,6 +64,8 @@ export type CustomerOrder = {
   deliveryCents: number;
   totalCents: number;
   status: OrderStatus;
+  review?: RestaurantReview | null;
+  reviewable?: boolean;
   sample?: boolean;
 };
 

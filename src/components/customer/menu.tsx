@@ -126,7 +126,10 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               <>
                 <Star size={17} fill="currentColor" />{" "}
                 <strong>{restaurant.rating.toFixed(1)}</strong>{" "}
-                <small>({restaurant.reviews} reviews)</small>
+                <small>
+                  ({restaurant.reviews}{" "}
+                  {restaurant.reviews === 1 ? "review" : "reviews"})
+                </small>
               </>
             ) : (
               <strong>No reviews yet</strong>
@@ -157,14 +160,14 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
             <div>
               <span className="ks-customer-eyebrow">
                 {activeTab === "Reviews"
-                  ? "YOUR FEEDBACK"
+                  ? "CUSTOMER FEEDBACK"
                   : activeTab === "Info"
                     ? "ABOUT THE RESTAURANT"
                     : "MADE FOR YOUR TABLE"}
               </span>
               <h2>
                 {activeTab === "Reviews"
-                  ? "Share your thoughts"
+                  ? "What customers are saying"
                   : activeTab === "Info"
                     ? "Restaurant details"
                     : "Explore the menu"}
@@ -249,6 +252,20 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                         <span>{item.category}</span>
                         <h2>{item.name}</h2>
                         <p>{item.description}</p>
+                        <div className="ks-item-rating">
+                          {item.reviews ? (
+                            <>
+                              <Star size={16} fill="currentColor" />
+                              <strong>{(item.rating ?? 0).toFixed(1)}</strong>
+                              <span>
+                                ({item.reviews}{" "}
+                                {item.reviews === 1 ? "review" : "reviews"})
+                              </span>
+                            </>
+                          ) : (
+                            <span>No reviews yet</span>
+                          )}
+                        </div>
                         <div className="ks-menu-item-bottom">
                           <strong>{formatMoney(item.priceCents)}</strong>
                           <button
@@ -289,17 +306,14 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               aria-label="Restaurant reviews"
             >
               <div className="ks-restaurant-reviews-heading">
-                <h2>Rate this restaurant</h2>
+                <h2>Guest reviews</h2>
                 <p>
-                  Choose stars and write a comment. This preview stays in this
-                  browser and is not published.
+                  {restaurant.reviews
+                    ? `${restaurant.rating.toFixed(1)} out of 5 · ${restaurant.reviews} ${restaurant.reviews === 1 ? "review" : "reviews"}`
+                    : "No published reviews yet. Share your experience after a completed order."}
                 </p>
               </div>
-              <ReviewPreview
-                key={restaurant.id}
-                restaurantId={restaurant.id}
-                restaurantName={restaurant.name}
-              />
+              <ReviewPreview reviewEntries={restaurant.reviewEntries ?? []} />
             </section>
           )}
           {activeTab === "Info" && (

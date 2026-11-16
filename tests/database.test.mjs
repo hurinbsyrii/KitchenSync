@@ -645,6 +645,70 @@ test(
           (await rpc("ks_customer_orders", [tableGuest]))[0].status,
           "COMPLETED",
         );
+        await assert.rejects(
+          rpc("ks_submit_review", [id, "b".repeat(64), menu, 5, "Lovely food"]),
+          /Order not found/,
+        );
+        await assert.rejects(
+          rpc("ks_submit_review", [order, guest, menu, 5, "Too early"]),
+          /completed/,
+        );
+        await assert.rejects(
+          rpc("ks_submit_review", [id, tableGuest, menu, 0, "Lovely food"]),
+          /Choose 1 to 5 stars/,
+        );
+        await assert.rejects(
+          rpc("ks_submit_review", [id, tableGuest, menu, 5, "  "]),
+          /Choose 1 to 5 stars/,
+        );
+        await assert.rejects(
+          rpc("ks_submit_review", [
+            id,
+            tableGuest,
+            randomUUID(),
+            5,
+            "Not ordered",
+          ]),
+          /not in your order/,
+        );
+        const review = await rpc("ks_submit_review", [
+          id,
+          tableGuest,
+          menu,
+          5,
+          "  Lovely food  ",
+        ]);
+        assert.equal(review.rating, 5);
+        assert.equal(review.comment, "Lovely food");
+        assert.equal(
+          (await rpc("ks_customer_orders", [tableGuest]))[0].lines[0].review.id,
+          review.id,
+        );
+        const restaurant = (await rpc("ks_catalog")).find(
+          (entry) => entry.id === companyA,
+        );
+        assert.equal(restaurant.rating, 5);
+        assert.equal(restaurant.reviews, 1);
+        assert.equal(restaurant.reviewEntries[0].comment, "Lovely food");
+        const reviewedItem = restaurant.menu.find((item) => item.id === menu);
+        assert.equal(reviewedItem.rating, 5);
+        assert.equal(reviewedItem.reviews, 1);
+        assert.equal(reviewedItem.reviewEntries[0].comment, "Lovely food");
+        await assert.rejects(
+          rpc("ks_submit_review", [id, tableGuest, menu, 1, "Changed my mind"]),
+          /already reviewed/,
+        );
+        await assert.rejects(
+          db.query("select * from public.order_reviews"),
+          /permission denied/,
+        );
+        await assert.rejects(
+          db.query(
+            "insert into public.order_reviews(company_id,order_id,rating,comment) values($1,$2,5,'Bypass')",
+            [companyA, id],
+          ),
+          /permission denied/,
+        );
         await asUser(ownerA);
         await rpc("ks_table_status", [table, false]);
         await asUser();

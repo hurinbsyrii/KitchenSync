@@ -851,6 +851,68 @@
   padding-top: 24px;
   border-top: 1px solid #e9eaf0;
 }
+.ks-customer .ks-order-review-link {
+  color: #d9482b;
+  font-weight: 700;
+}
+.ks-customer .ks-order-reviews {
+  margin-top: 32px;
+  scroll-margin-top: 28px;
+}
+.ks-customer .ks-order-reviews > h2 {
+  margin: 7px 0;
+  font-size: 25px;
+}
+.ks-customer .ks-order-reviews > p {
+  margin: 0 0 18px;
+  color: #737780;
+  font-size: 14px;
+}
+.ks-customer .ks-order-review-items {
+  display: grid;
+  gap: 16px;
+}
+.ks-customer .ks-order-review-item {
+  padding: 22px;
+  border: 1px solid #e9eaf0;
+  border-radius: 14px;
+  background: #fff;
+}
+.ks-customer .ks-order-review-item-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.ks-customer .ks-order-review-item-heading h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.ks-customer .ks-order-review-item-heading span,
+.ks-customer .ks-order-review-item small {
+  color: #737780;
+  font-size: 12px;
+}
+.ks-customer .ks-order-review-item .ks-review-composer {
+  margin-top: 16px;
+  padding-top: 0;
+  border-top: 0;
+}
+.ks-customer .ks-order-review-item .ks-review-entry {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.ks-customer .ks-item-rating {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 12px 0;
+  color: #f45a36;
+  font-size: 13px;
+}
+.ks-customer .ks-item-rating span {
+  color: #737780;
+}
 .ks-customer .ks-review-field-label,
 .ks-customer .ks-review-composer label {
   display: block;
@@ -900,6 +962,26 @@
   outline: 2px solid #f45a36;
   outline-offset: 2px;
 }
+.ks-customer .ks-review-order-choice {
+  margin-top: 18px;
+}
+.ks-customer .ks-review-order-choice select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #dcdfe5;
+  border-radius: 10px;
+  background: #fff;
+  color: #202329;
+  font: inherit;
+}
+.ks-customer .ks-review-eligibility {
+  margin: 14px 0 0;
+  color: #737780;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .ks-customer .ks-review-form-footer {
   display: flex;
   align-items: center;
@@ -907,8 +989,14 @@
   gap: 16px;
   margin-top: 14px;
 }
+.ks-customer .ks-review-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .ks-customer .ks-review-form-footer small,
-.ks-customer .ks-review-preview-card small {
+.ks-customer .ks-review-preview-card small,
+.ks-customer .ks-review-entry time {
   color: #737780;
   font-size: 12px;
 }
@@ -919,6 +1007,11 @@
 .ks-customer .ks-review-composer .ks-review-error {
   margin: 12px 0 0;
   color: #b42318;
+  font-size: 13px;
+}
+.ks-customer .ks-review-composer .ks-review-notice {
+  margin: 12px 0 0;
+  color: #21804b;
   font-size: 13px;
 }
 .ks-customer .ks-review-preview-card {
@@ -941,12 +1034,52 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.ks-customer .ks-review-list {
+  margin-top: 30px;
+  border-top: 1px solid #e9eaf0;
+}
+.ks-customer .ks-review-list h3 {
+  margin: 24px 0 4px;
+  color: #202329;
+  font-size: 19px;
+}
+.ks-customer .ks-restaurant-reviews-heading p {
+  margin-bottom: 0;
+}
+.ks-customer .ks-restaurant-reviews .ks-review-list {
+  margin-top: 0;
+  border-top: 0;
+}
+.ks-customer .ks-restaurant-reviews .ks-review-list h3 {
+  margin-top: 8px;
+}
+.ks-customer .ks-review-entry {
+  padding: 20px 0;
+  border-bottom: 1px solid #e9eaf0;
+}
+.ks-customer .ks-review-entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ks-customer .ks-review-entry p {
+  margin: 12px 0 0;
+  color: #202329;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 600px) {
   .ks-customer .ks-restaurant-reviews {
     padding: 22px;
   }
   .ks-customer .ks-review-form-footer {
     align-items: stretch;
+    flex-direction: column;
+  }
+  .ks-customer .ks-review-form-actions {
     flex-direction: column;
   }
 }

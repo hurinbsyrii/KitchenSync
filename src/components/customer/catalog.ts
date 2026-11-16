@@ -9,6 +9,17 @@ export type MenuItem = {
   category: MenuCategory;
   image: string;
   available: boolean;
+  rating?: number;
+  reviews?: number;
+  reviewEntries?: RestaurantReview[];
+};
+
+export type RestaurantReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  itemName?: string | null;
 };
 
 export type Restaurant = {
@@ -21,6 +32,7 @@ export type Restaurant = {
   cardImage?: string;
   rating: number;
   reviews: number;
+  reviewEntries?: RestaurantReview[];
   preparationMinutes: string;
   address: string;
   available: boolean;

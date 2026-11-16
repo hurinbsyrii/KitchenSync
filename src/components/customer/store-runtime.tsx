@@ -11,7 +11,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/backend/client";
 import type { Account } from "@/lib/backend/types";
-import { serviceRate, type Restaurant } from "./catalog";
+import { serviceRate, type Restaurant, type RestaurantReview } from "./catalog";
 import type {
   CartLine,
   CustomerIdentity,
@@ -51,6 +51,12 @@ type Store = {
   clearCart: () => void;
   toggleFavourite: (id: string) => void;
   placeOrder: (input: OrderInput) => Promise<CustomerOrder>;
+  submitReview: (
+    orderId: string,
+    itemId: string,
+    rating: number,
+    comment: string,
+  ) => Promise<void>;
   getOrder: (id: string) => CustomerOrder | undefined;
 };
 const CustomerContext = createContext<Store | null>(null);
@@ -309,6 +315,74 @@ function CustomerSession({
       locked.current = false;
     }
   }
+  async function submitReview(
+    orderId: string,
+    itemId: string,
+    rating: number,
+    comment: string,
+  ) {
+    const review = await api<RestaurantReview>("reviews", {
+      orderId,
+      itemId,
+      rating,
+      comment: comment.trim(),
+    });
+    const restaurantId = orders.find(
+      (order) => order.id === orderId,
+    )?.restaurantId;
+    setOrders((current) =>
+      current.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              lines: order.lines.map((line) =>
+                line.itemId === itemId ? { ...line, review } : line,
+              ),
+            }
+          : order,
+      ),
+    );
+    if (restaurantId) {
+      setRestaurants((current) =>
+        current.map((restaurant) => {
+          if (restaurant.id !== restaurantId) return restaurant;
+          const count = restaurant.reviews + 1;
+          return {
+            ...restaurant,
+            reviews: count,
+            rating:
+              Math.round(
+                ((restaurant.rating * restaurant.reviews + rating) / count) *
+                  10,
+              ) / 10,
+            reviewEntries: [review, ...(restaurant.reviewEntries ?? [])].slice(
+              0,
+              10,
+            ),
+            menu: restaurant.menu.map((item) => {
+              if (item.id !== itemId) return item;
+              const itemCount = (item.reviews ?? 0) + 1;
+              return {
+                ...item,
+                reviews: itemCount,
+                rating:
+                  Math.round(
+                    (((item.rating ?? 0) * (item.reviews ?? 0) + rating) /
+                      itemCount) *
+                      10,
+                  ) / 10,
+                reviewEntries: [review, ...(item.reviewEntries ?? [])].slice(
+                  0,
+                  10,
+                ),
+              };
+            }),
+          };
+        }),
+      );
+    }
+    await refresh();
+  }
   const value: Store = {
     ready,
     error,
@@ -342,6 +416,7 @@ function CustomerSession({
           : [...current, id],
       ),
     placeOrder,
+    submitReview,
     getOrder: (id) => orders.find((o) => o.id === id),
   };
   return (

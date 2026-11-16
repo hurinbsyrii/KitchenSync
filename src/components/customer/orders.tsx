@@ -2,6 +2,7 @@
 
 import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
+import { useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,10 +14,12 @@ import {
   ReceiptText,
   Send,
   ShoppingCart,
+  Star,
   Truck,
   XCircle,
 } from "lucide-react";
 import { formatMoney } from "./catalog";
+import type { OrderLine } from "./store";
 import { tableHref, useCustomer } from "./store-runtime";
 import { dateTime, EmptyState, OrderDetails } from "./shared";
 
@@ -103,7 +106,10 @@ export function OrdersView() {
         <div>
           <span className="ks-customer-eyebrow">ORDER HISTORY</span>
           <h1>Your orders</h1>
-          <p>Follow your orders and see the latest restaurant updates.</p>
+          <p>
+            Follow your orders. Once completed, share what you thought of each
+            dish.
+          </p>
         </div>
       </div>
       <div className="ks-orders-list">
@@ -170,6 +176,19 @@ export function OrdersView() {
               >
                 View Order <ArrowRight size={16} />
               </Link>
+              {order.status === "COMPLETED" &&
+                order.reviewable !== false &&
+                order.lines.some((line) => !line.review) && (
+                  <Link
+                    href={
+                      tableHref(`/customer/orders/${order.id}`, tableCode) +
+                      "#reviews"
+                    }
+                    className="ks-order-review-link"
+                  >
+                    <Star size={16} /> Write a review
+                  </Link>
+                )}
             </div>
           </article>
         ))}
@@ -327,6 +346,25 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           ))}
         </div>
       </section>
+      {order.status === "COMPLETED" && order.reviewable !== false && (
+        <section
+          id="reviews"
+          className="ks-order-reviews"
+          aria-labelledby="ks-order-reviews-title"
+        >
+          <span className="ks-customer-eyebrow">YOUR EXPERIENCE</span>
+          <h2 id="ks-order-reviews-title">Review your food</h2>
+          <p>
+            Rate the dishes you received. Your review helps other customers
+            choose.
+          </p>
+          <div className="ks-order-review-items">
+            {order.lines.map((line) => (
+              <ItemReview key={line.itemId} orderId={order.id} line={line} />
+            ))}
+          </div>
+        </section>
+      )}
       {order.status === "PENDING_CONFIRMATION" && (
         <p className="ks-status-note">
           <Info size={16} /> This page updates as your order moves through the
@@ -334,6 +372,114 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+function ItemReview({ orderId, line }: { orderId: string; line: OrderLine }) {
+  const { submitReview } = useCustomer();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function postReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || !rating || !comment.trim()) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await submitReview(orderId, line.itemId, rating, comment);
+      setComment("");
+      setRating(0);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not post your review.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <article className="ks-order-review-item">
+      <div className="ks-order-review-item-heading">
+        <h3>{line.name}</h3>
+        <span>Ordered × {line.quantity}</span>
+      </div>
+      {line.review ? (
+        <div className="ks-review-entry">
+          <div
+            className="ks-review-stars"
+            aria-label={`${line.review.rating} out of 5 stars`}
+          >
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star
+                key={star}
+                size={18}
+                fill={star <= line.review!.rating ? "currentColor" : "none"}
+              />
+            ))}
+          </div>
+          <p>{line.review.comment}</p>
+          <small>Your review</small>
+        </div>
+      ) : (
+        <form
+          className="ks-review-composer"
+          onSubmit={postReview}
+          aria-label={`Review ${line.name}`}
+        >
+          <span className="ks-review-field-label">Your rating</span>
+          <div
+            className="ks-review-star-picker"
+            role="group"
+            aria-label={`Rate ${line.name}`}
+          >
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
+                aria-pressed={rating === star}
+                onClick={() => setRating(star)}
+              >
+                <Star
+                  size={29}
+                  fill={star <= rating ? "currentColor" : "none"}
+                />
+              </button>
+            ))}
+          </div>
+          <label htmlFor={`ks-review-${orderId}-${line.itemId}`}>
+            Your comment
+          </label>
+          <textarea
+            id={`ks-review-${orderId}-${line.itemId}`}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            maxLength={1000}
+            rows={3}
+            placeholder={`What did you think of ${line.name}?`}
+            required
+          />
+          <div className="ks-review-form-footer">
+            <small>{comment.length}/1000 characters</small>
+            <button
+              type="submit"
+              className="ks-customer-button ks-button-primary"
+              disabled={!rating || !comment.trim() || submitting}
+            >
+              {submitting ? "Posting..." : "Post review"}
+            </button>
+          </div>
+          {error && (
+            <p className="ks-review-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </article>
   );
 }
 
