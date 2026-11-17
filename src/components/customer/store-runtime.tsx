@@ -213,13 +213,13 @@ function CustomerSession({
   }, [favourites, ready]);
   async function continueAsGuest() {
     try {
-      if (identity?.mode === "email") await api("auth/logout", {});
+      // Opening the public menu shares the browser's existing staff/customer
+      // session. Only an explicit logout should clear that session.
       localStorage.setItem("ks-guest-choice", "yes");
-      setIdentity({ mode: "guest" });
-      setProfile(null);
       await refresh();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not sign out.");
+      setError(error instanceof Error ? error.message : "Could not continue.");
+      throw error;
     }
   }
   async function continueWithEmail(email: string) {

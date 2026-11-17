@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixtureDir, "page.tsx"),
-    'import Dashboard from "@/components/workspace-dashboard";\nexport default function Page() { return <Dashboard />; }\n',
+    'import Dashboard from "@/components/workspace-dashboard";\nexport default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) { const { tab } = await searchParams; return <Dashboard initialTab={tab === "tables" ? "tables" : "overview"} />; }\n',
   );
 });
 test.afterAll(async () => {
@@ -201,5 +201,137 @@ for (const width of [1280, 390]) {
     await expect(
       customer.getByRole("link", { name: "Cart, 1 items" }),
     ).toBeVisible();
+  });
+}
+
+for (const entry of ["guest", "phone"] as const) {
+  test(`Open menu keeps the staff session when continuing with ${entry}`, async ({
+    context,
+    page: staff,
+  }) => {
+    let signedIn = true;
+    let logoutRequests = 0;
+    const menuUrl = `${baseUrl}/customer/restaurants/${restaurantId}?table=${tableCode}`;
+    await context.route("**/api/backend/**", async (route) => {
+      const pathname = new URL(route.request().url()).pathname;
+      let json: unknown = {};
+      if (pathname.endsWith("/auth/logout")) {
+        signedIn = false;
+        logoutRequests++;
+        json = { ok: true };
+      } else if (pathname.endsWith("/account")) {
+        json = {
+          user: signedIn ? { id: "owner", email: "owner@example.test" } : null,
+          membership: signedIn
+            ? { company_id: restaurantId, role: "owner" }
+            : null,
+          profile: signedIn
+            ? { full_name: "Owner", phone: "", address: "" }
+            : null,
+        };
+      } else if (pathname.endsWith("/workspace")) {
+        if (!signedIn) {
+          await route.fulfill({
+            status: 401,
+            json: { error: "Please sign in to your workspace." },
+          });
+          return;
+        }
+        json = {
+          role: "owner",
+          company: {
+            id: restaurantId,
+            name: "Session test kitchen",
+            address: "Test address",
+            cuisine: "Local",
+            description: "",
+            published: true,
+            kitchen_open: true,
+          },
+          ingredients: [],
+          suppliers: [],
+          menu: [],
+          receipts: [],
+          orders: [],
+          batches: [],
+          employees: [],
+        };
+      } else if (pathname.endsWith("/tables")) {
+        json = [
+          { id: tableCode, label: "Table 1", active: true, url: menuUrl },
+        ];
+      } else if (pathname.endsWith("/table")) {
+        json = { restaurantId, label: "Table 1" };
+      } else if (pathname.endsWith("/catalog")) {
+        json = [
+          {
+            id: restaurantId,
+            name: "Session test kitchen",
+            cuisine: "Local",
+            cuisineLabel: "Local",
+            description: "",
+            address: "Test address",
+            image: "/images/customer/restaurant-interior.webp",
+            rating: 0,
+            reviews: 0,
+            preparationMinutes: "Ask the restaurant",
+            available: true,
+            halal: false,
+            menu: [
+              {
+                id: itemId,
+                name: "Test dish",
+                category: "Main Course",
+                description: "",
+                priceCents: 500,
+                available: true,
+                remainingQuantity: 5,
+                image: "/images/customer/chicken-chop.webp",
+              },
+            ],
+          },
+        ];
+      } else if (pathname.endsWith("/orders")) {
+        json = [];
+      }
+      await route.fulfill({ json });
+    });
+    await staff.goto(`${baseUrl}/codex-kitchen-status-test?tab=tables`);
+    await expect(
+      staff.getByRole("button", { name: "Log out", exact: true }),
+    ).toBeVisible();
+    const popup = staff.waitForEvent("popup");
+    await staff.getByRole("link", { name: "Open menu", exact: true }).click();
+    const customer = await popup;
+    const welcome = customer.getByRole("dialog");
+    await expect(welcome).toBeVisible();
+    if (entry === "guest") {
+      await welcome.getByRole("button", { name: "Continue as Guest" }).click();
+    } else {
+      await welcome
+        .getByRole("button", { name: "Continue with Phone Number" })
+        .click();
+      await welcome
+        .getByRole("textbox", { name: "Phone number" })
+        .fill("0123456789");
+      await welcome.getByRole("button", { name: "Continue to Menu" }).click();
+    }
+    await expect(welcome).not.toBeVisible();
+    expect(logoutRequests).toBe(0);
+    await expect(
+      customer.getByRole("button", { name: "Add", exact: true }),
+    ).toBeEnabled();
+    await staff.reload();
+    await expect(
+      staff.getByRole("heading", { name: "Table ordering", exact: true }),
+    ).toBeVisible();
+    await expect(
+      staff.getByRole("button", { name: "Log out", exact: true }),
+    ).toBeVisible();
+    expect(signedIn).toBe(true);
+    // Explicit logout must still end the staff session.
+    await staff.getByRole("button", { name: "Log out", exact: true }).click();
+    await expect.poll(() => logoutRequests).toBe(1);
+    expect(signedIn).toBe(false);
   });
 }
