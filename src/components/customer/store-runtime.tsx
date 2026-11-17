@@ -67,7 +67,6 @@ function stored<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-
 export function CustomerProvider({ children }: { children: ReactNode }) {
   const code = useSearchParams().get("table");
   const tableCode =
@@ -112,8 +111,8 @@ function CustomerSession({
       api<Account>("account"),
     ]);
     const [catalog, history, account] = results;
-    if (catalog.status === "fulfilled") setRestaurants(catalog.value);
     if (history.status === "fulfilled") setOrders(history.value);
+    if (catalog.status === "fulfilled") setRestaurants(catalog.value);
     if (account.status === "fulfilled") {
       const a = account.value;
       setIdentity(
@@ -241,7 +240,15 @@ function CustomerSession({
     if (locked.current || (tableCode && table?.restaurantId !== restaurantId))
       return "unavailable" as const;
     const r = restaurants.find((r) => r.id === restaurantId);
-    if (!r?.available || !r.menu.find((m) => m.id === itemId)?.available)
+    const item = r?.menu.find((m) => m.id === itemId);
+    const inCart = cart.find((line) => line.itemId === itemId)?.quantity ?? 0;
+    if (
+      !r?.available ||
+      !item?.available ||
+      (item.remainingQuantity !== undefined &&
+        inCart >= item.remainingQuantity) ||
+      inCart >= 99
+    )
       return "unavailable" as const;
     if (cart.some((l) => l.restaurantId !== restaurantId))
       return "different-restaurant" as const;
@@ -249,7 +256,14 @@ function CustomerSession({
       current.some((l) => l.itemId === itemId)
         ? current.map((l) =>
             l.itemId === itemId
-              ? { ...l, quantity: Math.min(99, l.quantity + 1) }
+              ? {
+                  ...l,
+                  quantity: Math.min(
+                    99,
+                    item.remainingQuantity ?? 99,
+                    l.quantity + 1,
+                  ),
+                }
               : l,
           )
         : [...current, { restaurantId, itemId, quantity: 1 }],
@@ -258,10 +272,19 @@ function CustomerSession({
   }
   function changeQuantity(itemId: string, delta: number) {
     if (locked.current) return;
+    const item = restaurants
+      .find((restaurant) => restaurant.id === cart[0]?.restaurantId)
+      ?.menu.find((menuItem) => menuItem.id === itemId);
     setCart((current) =>
       current.map((l) =>
         l.itemId === itemId
-          ? { ...l, quantity: Math.max(1, Math.min(99, l.quantity + delta)) }
+          ? {
+              ...l,
+              quantity: Math.max(
+                1,
+                Math.min(99, item?.remainingQuantity ?? 99, l.quantity + delta),
+              ),
+            }
           : l,
       ),
     );
@@ -277,6 +300,18 @@ function CustomerSession({
       throw new Error("Scan the QR code at your table again.");
     if (!identity && !tableCode)
       throw new Error("Choose guest access or sign in first.");
+    const restaurant = restaurants.find(
+      (entry) => entry.id === cart[0].restaurantId,
+    );
+    for (const line of cart) {
+      const remaining = restaurant?.menu.find(
+        (item) => item.id === line.itemId,
+      )?.remainingQuantity;
+      if (remaining !== undefined && line.quantity > remaining)
+        throw new Error(
+          "A menu item has fewer portions remaining than your cart requests. Please update your cart.",
+        );
+    }
     const data = {
       restaurantId: cart[0].restaurantId,
       fulfilment: input.fulfilment,
@@ -302,6 +337,9 @@ function CustomerSession({
           "Order saved, but status could not be loaded. Retry to recover it.",
         );
       setOrders(history);
+      void api<Restaurant[]>("catalog")
+        .then(setRestaurants)
+        .catch(() => {});
       if (tableCode && !identity) {
         setIdentity({ mode: "guest" });
         try {

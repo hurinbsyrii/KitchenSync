@@ -84,7 +84,7 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
         ? `${itemName} added to cart.`
         : result === "different-restaurant"
           ? "Your cart has food from another restaurant. Clear it before switching."
-          : "This item is currently unavailable.",
+          : "No more portions are available for this item.",
     );
   }
 
@@ -252,6 +252,9 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                         <span>{item.category}</span>
                         <h2>{item.name}</h2>
                         <p>{item.description}</p>
+                        {item.remainingQuantity === 0 && (
+                          <span className="ks-menu-sold-out">Sold Out</span>
+                        )}
                         <div className="ks-item-rating">
                           {item.reviews ? (
                             <>
@@ -272,11 +275,24 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                             type="button"
                             className="ks-customer-button ks-button-primary ks-add-button"
                             disabled={
-                              !table || !restaurant.available || !item.available
+                              !table ||
+                              !restaurant.available ||
+                              !item.available ||
+                              item.remainingQuantity === 0 ||
+                              (item.remainingQuantity !== undefined &&
+                                (restaurantCart.find(
+                                  (line) => line.itemId === item.id,
+                                )?.quantity ?? 0) >= item.remainingQuantity)
                             }
                             onClick={() => add(item.id, item.name)}
                           >
-                            <Plus size={16} /> Add
+                            {item.remainingQuantity === 0 ? (
+                              "Sold Out"
+                            ) : (
+                              <>
+                                <Plus size={16} /> Add
+                              </>
+                            )}
                           </button>
                         </div>
                       </div>

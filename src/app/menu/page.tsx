@@ -5,6 +5,6 @@ import { protectPage } from "@/lib/backend/server";
 export const metadata: Metadata = { title: "Menu & recipes | KitchenSync" };
 
 export default async function Menu() {
-  await protectPage(true);
+  await protectPage();
   return <MenuPage />;
 }

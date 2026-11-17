@@ -304,6 +304,19 @@ async function handle(request: NextRequest, context: Context) {
           throw err;
         }
       }
+    } else if (method === "POST" && path === "menu/quantity") {
+      await requireWorkspace();
+      const data = z
+        .object({
+          itemId: z.uuid(),
+          quantity: z.number().int().min(1).max(1000000),
+        })
+        .parse(input);
+      await rpc("ks_set_menu_quantity", {
+        p_item: data.itemId,
+        p_quantity: data.quantity,
+      });
+      result = { ok: true };
     } else if (
       method === "DELETE" &&
       ["suppliers", "ingredients"].includes(path)

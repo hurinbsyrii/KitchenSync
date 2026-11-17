@@ -47,9 +47,21 @@ export function CheckoutView() {
       />
     );
   const totalCents = subtotalCents + serviceCents;
+  const exceedsQuantity = lines.some(
+    ({ item, quantity }) =>
+      !item.available ||
+      (item.remainingQuantity !== undefined &&
+        quantity > item.remainingQuantity),
+  );
   async function submit() {
     if (submitted.current) return;
     setError("");
+    if (exceedsQuantity) {
+      setError(
+        "A dish is sold out or has fewer portions remaining. Update your cart.",
+      );
+      return;
+    }
     if (!tableCode || !table) {
       setError("Scan the QR code at your table to place an order.");
       return;
@@ -132,10 +144,18 @@ export function CheckoutView() {
               {error}
             </p>
           )}
+          {exceedsQuantity && !error && (
+            <p className="ks-error" role="alert">
+              A dish is sold out or has fewer portions remaining. Update your
+              cart.
+            </p>
+          )}
           <button
             type="button"
             className="ks-customer-button ks-button-primary ks-button-wide"
-            disabled={submitting || !restaurant?.available || !table}
+            disabled={
+              submitting || !restaurant?.available || !table || exceedsQuantity
+            }
             onClick={submit}
           >
             <Check size={18} />{" "}

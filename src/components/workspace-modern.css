@@ -12,11 +12,11 @@
 }
 :is(.employee-workspace, .inventory-workspace) .workspace-sidebar {
   width: 240px;
-  padding: 30px 18px 20px;
+  padding: 24px 18px 18px;
   background: #fff;
   border-right: 1px solid #e9eaf0;
   color: #30333a;
-  overflow-y: auto;
+  overflow: visible;
 }
 .workspace-sidebar .workspace-brand {
   color: #23262c;
@@ -44,15 +44,18 @@
   color: #f45a36;
 }
 .workspace-sidebar .workspace-label {
-  margin: 35px 12px 15px;
+  margin: 22px 12px 11px;
   color: #8a8e98;
   font-size: 10px;
+}
+.workspace-sidebar nav {
+  gap: 4px;
 }
 .workspace-sidebar nav a,
 .workspace-sidebar nav .workspace-logout {
   color: #5b606b;
   font-size: 13px;
-  padding: 13px 12px;
+  padding: 9px 12px;
   border-radius: 9px;
 }
 .workspace-sidebar nav a:hover,
@@ -73,15 +76,15 @@
   background: #f6f7fa;
   border: 0;
   border-radius: 14px;
-  padding: 20px 15px;
-  margin-top: 25px;
+  padding: 14px 15px;
+  margin: 16px 11px 12px;
 }
 .workspace-sidebar .workspace-sidebar-note p {
   font:
-    600 18px/1.5 Arial,
+    600 16px/1.4 Arial,
     sans-serif;
   color: #252a34;
-  margin: 10px 0;
+  margin: 7px 0;
 }
 .workspace-sidebar .workspace-sidebar-note > span {
   color: #667080;
@@ -91,7 +94,7 @@
 .workspace-sidebar .workspace-person {
   border-color: #eee;
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 12px;
   color: #444;
 }
 .workspace-sidebar .workspace-person small {
@@ -346,8 +349,14 @@
   border-radius: 14px;
 }
 .backend-main .menu-dish[aria-pressed="true"] {
-  border: 2px solid #f45a36;
+  border: 2px solid #d98a72;
   background: #ffffff;
+}
+.backend-main .menu-dish:hover,
+.backend-main .menu-dish[aria-pressed="true"]:hover {
+  border-color: #d98a72;
+  background: #fff8f5;
+  color: #414650;
 }
 .menu-dish img {
   width: 100%;
@@ -368,12 +377,31 @@
   font-size: 11px;
   color: #808691;
 }
+.menu-dish-copy .menu-quantity {
+  font-weight: 700;
+}
+.menu-dish-copy .menu-quantity-unset {
+  color: #697386;
+}
+.menu-dish-copy .menu-quantity-available {
+  color: #176b46;
+}
+.menu-dish-copy .menu-quantity-low {
+  color: #9a5700;
+}
+.menu-dish-copy .menu-quantity-sold-out {
+  color: #b33c32;
+}
 .menu-dish-copy > span {
   font-weight: 700;
   color: #e65332;
 }
 .menu-editor-panel > .backend-card {
   border-top: 3px solid #f45a36;
+}
+.backend-main .menu-ingredient-warning {
+  color: #b33c32;
+  font-weight: 600;
 }
 .menu-next-step {
   padding: 20px;
@@ -423,6 +451,18 @@
   .workspace-sidebar nav .workspace-logout {
     padding: 10px;
     font-size: 12px;
+  }
+}
+@media (min-width: 1001px) and (max-height: 750px) {
+  .workspace-sidebar .workspace-sidebar-note {
+    display: none;
+  }
+}
+@media (min-width: 1001px) and (max-height: 540px) {
+  :is(.employee-workspace, .inventory-workspace) .workspace-sidebar {
+    position: static;
+    height: auto;
+    min-height: 100svh;
   }
 }
 @media (max-width: 600px) {

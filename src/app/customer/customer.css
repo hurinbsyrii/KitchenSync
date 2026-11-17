@@ -2767,6 +2767,17 @@
   margin: 6px 0 15px;
   font-size: 12px;
 }
+.ks-customer .ks-menu-item-copy > .ks-menu-sold-out {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #fbe9e7;
+  color: #aa382e;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .ks-customer .ks-menu-item-bottom {
   display: flex;
   align-items: center;

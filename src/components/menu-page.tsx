@@ -16,6 +16,7 @@ import {
   prepareMenuImage,
 } from "@/lib/menu-image";
 import { api } from "@/lib/backend/client";
+import { menuIngredientCapacity } from "@/lib/menu-quantity";
 import type { Workspace, SavedMenu } from "@/lib/backend/types";
 import { formatMoney } from "./customer/catalog";
 import WorkspaceSidebar from "./workspace-sidebar";
@@ -23,6 +24,12 @@ import { WorkflowHint } from "./workspace-guide";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "@/components/workspace-modern.css";
+
+function quantityInputValue(value: string) {
+  if (!/^\d+$/.test(value)) return "1";
+  const normalized = value.replace(/^0+(?=\d)/, "");
+  return normalized === "0" ? "1" : normalized;
+}
 
 export default function MenuPage() {
   const [data, setData] = useState<Workspace | null>(null);
@@ -34,6 +41,10 @@ export default function MenuPage() {
   }, []);
   useEffect(() => {
     let active = true;
+    const update = () =>
+      void reload().catch((cause: Error) => {
+        if (active) setError(cause.message);
+      });
     void api<Workspace>("workspace")
       .then((next) => {
         if (active) setData(next);
@@ -44,10 +55,14 @@ export default function MenuPage() {
             cause instanceof Error ? cause.message : "Could not load menu.",
           );
       });
+    const timer = window.setInterval(update, 10000);
+    window.addEventListener("focus", update);
     return () => {
       active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", update);
     };
-  }, []);
+  }, [reload]);
   return (
     <div className="employee-workspace backend-workspace">
       <a className="employee-skip" href="#menu-main">
@@ -68,7 +83,9 @@ export default function MenuPage() {
               <p className="employee-eyebrow">STEP 3 · BUILD YOUR MENU</p>
               <h1>Menu &amp; recipes</h1>
               <p>
-                Create dishes, set prices, and define ingredients per serving.
+                {data?.role === "employee"
+                  ? "View dishes and update available quantities."
+                  : "Create dishes, set prices, and define ingredients per serving."}
               </p>
             </div>
             <span className="employee-heading-icon">
@@ -92,13 +109,8 @@ export default function MenuPage() {
             ) : (
               <LoadingIndicator />
             )
-          ) : data.role === "owner" ? (
-            <MenuEditor data={data} reload={reload} />
           ) : (
-            <p>
-              Only owners can manage menus.{" "}
-              <Link href="/dashboard">Return to dashboard</Link>
-            </p>
+            <MenuEditor data={data} reload={reload} />
           )}
         </main>
       </div>
@@ -116,6 +128,9 @@ function MenuEditor({
   const [version, setVersion] = useState(0);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const currentSelected = selected
+    ? (data.menu.find((item) => item.id === selected.id) ?? selected)
+    : null;
   const filtered = data.menu.filter(
     (item) =>
       (category === "All" || item.category === category) &&
@@ -145,14 +160,16 @@ function MenuEditor({
                 Menu items <small>({data.menu.length})</small>
               </h2>
             </div>
-            <button
-              onClick={() => {
-                setSelected(null);
-                setVersion((v) => v + 1);
-              }}
-            >
-              + New dish
-            </button>
+            {data.role === "owner" && (
+              <button
+                onClick={() => {
+                  setSelected(null);
+                  setVersion((v) => v + 1);
+                }}
+              >
+                + New dish
+              </button>
+            )}
           </div>
           <label className="menu-search">
             Find a dish
@@ -203,9 +220,33 @@ function MenuEditor({
                   <span>
                     {formatMoney(item.price_cents)}{" "}
                     <small>
-                      · {item.available ? "Available" : "Unavailable"}
+                      ·{" "}
+                      {!item.available
+                        ? "Unavailable"
+                        : item.remaining_quantity === 0
+                          ? "Sold Out"
+                          : "Available"}
                     </small>
                   </span>
+                  <small
+                    className={`menu-quantity menu-quantity-${
+                      item.remaining_quantity === null
+                        ? "unset"
+                        : item.remaining_quantity === 0
+                          ? "sold-out"
+                          : item.remaining_quantity <= 5
+                            ? "low"
+                            : "available"
+                    }`}
+                  >
+                    {item.remaining_quantity === null
+                      ? "Quantity not set"
+                      : item.remaining_quantity === 0
+                        ? "0 remaining"
+                        : item.remaining_quantity <= 5
+                          ? `Low stock · ${item.remaining_quantity} remaining`
+                          : `${item.remaining_quantity} remaining`}
+                  </small>
                   <small>{item.recipes.length} ingredients per serving</small>
                 </span>
               </button>
@@ -228,12 +269,21 @@ function MenuEditor({
           )}
         </section>
         <div className="menu-editor-panel">
-          <MenuForm
-            key={version}
-            selected={selected}
-            data={data}
-            reload={reload}
-          />
+          {data.role === "owner" ? (
+            <MenuForm
+              key={version}
+              selected={currentSelected}
+              data={data}
+              reload={reload}
+            />
+          ) : (
+            <MenuQuantityForm
+              key={version}
+              selected={currentSelected}
+              data={data}
+              reload={reload}
+            />
+          )}
           <div className="menu-next-step">
             <strong>What’s next?</strong>
             <p>Receive stock for your recipes, then publish your restaurant.</p>
@@ -242,6 +292,95 @@ function MenuEditor({
         </div>
       </div>
     </>
+  );
+}
+
+function MenuQuantityForm({
+  selected,
+  data,
+  reload,
+}: {
+  selected: SavedMenu | null;
+  data: Workspace;
+  reload: () => Promise<void>;
+}) {
+  const [quantity, setQuantity] = useState(
+    String(Math.max(1, selected?.remaining_quantity ?? 1)),
+  );
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const capacity = menuIngredientCapacity(
+    data,
+    selected?.recipes ?? [],
+    selected?.id,
+  );
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const value = Number(quantity);
+    if (!Number.isInteger(value) || value < 1 || value > 1_000_000) {
+      setMessage("Enter a whole-number quantity from 1 to 1,000,000.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await api("menu/quantity", { itemId: selected.id, quantity: value });
+      await reload();
+      setMessage("Quantity updated.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Could not update quantity.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!selected)
+    return (
+      <div className="backend-card">
+        <h2>Available quantity</h2>
+        <p>Select a menu item to update its quantity.</p>
+      </div>
+    );
+  return (
+    <form className="backend-card" onSubmit={submit}>
+      <h2>{selected.name}</h2>
+      <label>
+        Available quantity
+        <input
+          type="number"
+          required
+          min="1"
+          max="1000000"
+          step="1"
+          inputMode="numeric"
+          value={quantity}
+          onFocus={(event) => event.currentTarget.select()}
+          onKeyDown={(event) => {
+            if (["-", "+", "e", "E", ".", ","].includes(event.key))
+              event.preventDefault();
+          }}
+          onChange={(event) =>
+            setQuantity(quantityInputValue(event.currentTarget.value))
+          }
+        />
+      </label>
+      <p
+        className={
+          capacity.max <= 5 || Number(quantity) > capacity.max
+            ? "menu-ingredient-warning"
+            : undefined
+        }
+      >
+        Based on unexpired ingredient stock and pending orders, up to{" "}
+        {capacity.max} portions can be set
+        {capacity.ingredient ? ` (${capacity.ingredient} is limiting)` : ""}.
+      </p>
+      <button type="submit" disabled={busy}>
+        {busy ? "Saving..." : "Update quantity"}
+      </button>
+      <p role="status">{message}</p>
+    </form>
   );
 }
 
@@ -264,6 +403,10 @@ function MenuForm({
   const photoInput = useRef<HTMLInputElement>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [quantity, setQuantity] = useState(
+    String(Math.max(1, selected?.remaining_quantity ?? 1)),
+  );
+  const capacity = menuIngredientCapacity(data, recipes, id);
 
   async function choosePhoto(file: File) {
     setPreparingPhoto(true);
@@ -283,6 +426,16 @@ function MenuForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || preparingPhoto) return;
+    const parsedQuantity = Number(quantity);
+    if (
+      quantity === "" ||
+      !Number.isInteger(parsedQuantity) ||
+      parsedQuantity < 1 ||
+      parsedQuantity > 1_000_000
+    ) {
+      setMessage("Enter a whole-number quantity from 1 to 1,000,000.");
+      return;
+    }
     setBusy(true);
     const f = new FormData(event.currentTarget);
     try {
@@ -293,12 +446,13 @@ function MenuForm({
         category: f.get("category"),
         priceCents: Math.round(Number(f.get("price")) * 100),
         available: f.get("available") === "on",
+        remainingQuantity: parsedQuantity,
         image,
         recipes,
       });
       setId(result.id);
       await reload();
-      setMessage("Menu item and recipe saved.");
+      setMessage("Menu item and quantity saved.");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Could not save menu.",
@@ -376,6 +530,27 @@ function MenuForm({
           />
         </label>
         <label>
+          Available quantity
+          <input
+            name="remainingQuantity"
+            type="number"
+            required
+            min="1"
+            max="1000000"
+            step="1"
+            inputMode="numeric"
+            value={quantity}
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              if (["-", "+", "e", "E", ".", ","].includes(event.key))
+                event.preventDefault();
+            }}
+            onChange={(event) =>
+              setQuantity(quantityInputValue(event.currentTarget.value))
+            }
+          />
+        </label>
+        <label>
           Category
           <select name="category" defaultValue={selected?.category}>
             {["Main Course", "Snacks", "Drinks", "Dessert"].map((v) => (
@@ -384,6 +559,17 @@ function MenuForm({
           </select>
         </label>
       </div>
+      <p
+        className={
+          capacity.max <= 5 || Number(quantity) > capacity.max
+            ? "menu-ingredient-warning"
+            : undefined
+        }
+      >
+        Based on unexpired ingredient stock and pending orders, up to{" "}
+        {capacity.max} portions can be set
+        {capacity.ingredient ? ` (${capacity.ingredient} is limiting)` : ""}.
+      </p>
       <h2>Ingredients per serving</h2>
       <p>
         Missing an ingredient?{" "}

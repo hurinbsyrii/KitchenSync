@@ -137,15 +137,13 @@ export default function WorkspaceSidebar({
           <Boxes size={18} />
           Suppliers &amp; ingredients
         </Link>
-        {isOwner && (
-          <Link
-            href="/menu"
-            aria-current={active === "menu" ? "page" : undefined}
-          >
-            <Utensils size={18} />
-            Menu &amp; recipes
-          </Link>
-        )}
+        <Link
+          href="/menu"
+          aria-current={active === "menu" ? "page" : undefined}
+        >
+          <Utensils size={18} />
+          Menu &amp; recipes
+        </Link>
         <Link
           href="/inventory"
           aria-current={active === "inventory" ? "page" : undefined}

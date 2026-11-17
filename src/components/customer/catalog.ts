@@ -9,6 +9,7 @@ export type MenuItem = {
   category: MenuCategory;
   image: string;
   available: boolean;
+  remainingQuantity?: number;
   rating?: number;
   reviews?: number;
   reviewEntries?: RestaurantReview[];

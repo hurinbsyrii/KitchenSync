@@ -33,6 +33,12 @@ export function CartView() {
     `/customer/restaurants/${table?.restaurantId ?? restaurant?.id ?? ""}`,
     tableCode,
   );
+  const hasUnavailableItems = lines.some(
+    ({ item, quantity }) =>
+      !item.available ||
+      (item.remainingQuantity !== undefined &&
+        quantity > item.remainingQuantity),
+  );
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
@@ -85,6 +91,9 @@ export function CartView() {
               <div className="ks-cart-item-main">
                 <h2>{item.name}</h2>
                 <p>{formatMoney(item.priceCents)} each</p>
+                {item.remainingQuantity === 0 && (
+                  <p className="ks-cart-remaining">Sold Out</p>
+                )}
                 <div className="ks-quantity">
                   <button
                     type="button"
@@ -98,7 +107,11 @@ export function CartView() {
                   <button
                     type="button"
                     aria-label={`Increase ${item.name} quantity`}
-                    disabled={quantity >= 99}
+                    disabled={
+                      quantity >= 99 ||
+                      (item.remainingQuantity !== undefined &&
+                        quantity >= item.remainingQuantity)
+                    }
                     onClick={() => changeQuantity(item.id, 1)}
                   >
                     <Plus size={15} />
@@ -126,9 +139,19 @@ export function CartView() {
             service={serviceCents}
             total={subtotalCents + serviceCents}
           />
+          {hasUnavailableItems && (
+            <p className="ks-error" role="alert">
+              An item in your cart is sold out or has fewer portions remaining.
+              Update your cart before checkout.
+            </p>
+          )}
           <Link
             href={tableHref("/customer/checkout", tableCode)}
-            className="ks-customer-button ks-button-primary ks-button-wide"
+            className={`ks-customer-button ks-button-primary ks-button-wide ${hasUnavailableItems ? "ks-button-disabled" : ""}`}
+            aria-disabled={hasUnavailableItems}
+            onClick={(event) => {
+              if (hasUnavailableItems) event.preventDefault();
+            }}
           >
             <ShoppingCart size={19} /> Continue to checkout{" "}
             <ArrowRight size={18} />

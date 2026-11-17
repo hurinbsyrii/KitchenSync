@@ -40,6 +40,7 @@ export type SavedMenu = {
   category: "Main Course" | "Snacks" | "Drinks" | "Dessert";
   price_cents: number;
   available: boolean;
+  remaining_quantity: number | null;
   image: string;
   recipes: { ingredientId: string; quantity: number }[];
 };
