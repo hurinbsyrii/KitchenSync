@@ -1,0 +1,247 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { CustomerOrder } from "../src/components/customer/store";
+
+const baseUrl = process.env.KITCHENSYNC_TEST_BASE_URL;
+const restaurantId = "11111111-1111-4111-8111-111111111111";
+const tableCode = "22222222-2222-4222-8222-222222222222";
+const itemId = "33333333-3333-4333-8333-333333333333";
+const menuUrl = `${baseUrl}/customer/restaurants/${restaurantId}?table=${tableCode}`;
+const href = (page: string) => `${baseUrl}/customer/${page}?table=${tableCode}`;
+test.use({ channel: "chrome", actionTimeout: 15000, navigationTimeout: 30000 });
+test.skip(!baseUrl, "Set KITCHENSYNC_TEST_BASE_URL for customer visit checks.");
+
+async function enter(page: Page, phone?: string) {
+  const welcome = page.getByRole("dialog");
+  await expect(welcome).toBeVisible();
+  if (phone) {
+    await welcome
+      .getByRole("button", { name: "Continue with Phone Number" })
+      .click();
+    await welcome.getByRole("textbox", { name: "Phone number" }).fill(phone);
+    await welcome.getByRole("button", { name: "Continue to Menu" }).click();
+  } else {
+    await welcome.getByRole("button", { name: "Continue as Guest" }).click();
+  }
+  await expect(welcome).not.toBeVisible();
+}
+async function leave(page: Page) {
+  await page.goto(href("account"));
+  await page.getByRole("button", { name: "Leave this visit" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
+async function expectCart(page: Page, count: number) {
+  await expect(
+    page.getByRole("link", { name: `Cart, ${count} items`, exact: true }),
+  ).toBeVisible();
+}
+async function expectHistory(page: Page, ids: string[]) {
+  await page.goto(href("orders"));
+  if (!ids.length) {
+    await expect(
+      page.getByRole("heading", { name: "No orders here yet" }),
+    ).toBeVisible();
+  } else {
+    await expect(page.getByRole("article")).toHaveCount(ids.length);
+    for (const id of ids)
+      await expect(
+        page.getByRole("article").filter({ hasText: id }),
+      ).toBeVisible();
+  }
+}
+async function token(page: Page) {
+  return page.evaluate(
+    () =>
+      JSON.parse(sessionStorage.getItem("ks-customer-visit-v1")!)
+        .token as string,
+  );
+}
+
+test("guest visits reset while phone profiles restore their own cart and history", async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const histories = new Map<string, CustomerOrder[]>();
+  const placed: string[] = [];
+  let logoutRequests = 0;
+  let unscopedOrders = 0;
+  async function installApi(target: BrowserContext) {
+    await target.route("**/api/backend/**", async (route) => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      let json: unknown = {};
+      if (pathname.endsWith("/catalog")) {
+        json = [
+          {
+            id: restaurantId,
+            name: "Visit test kitchen",
+            cuisine: "Local",
+            cuisineLabel: "Local",
+            description: "Fresh meals",
+            address: "Test address",
+            image: "/images/customer/restaurant-interior.webp",
+            rating: 0,
+            reviews: 0,
+            preparationMinutes: "Ask the restaurant",
+            available: true,
+            halal: false,
+            menu: [
+              {
+                id: itemId,
+                name: "Test dish",
+                category: "Main Course",
+                description: "Fresh meal",
+                priceCents: 500,
+                available: true,
+                remainingQuantity: 10,
+                image: "/images/customer/chicken-chop.webp",
+              },
+            ],
+          },
+        ];
+      } else if (pathname.endsWith("/table")) {
+        json = { restaurantId, label: "Table 1" };
+      } else if (pathname.endsWith("/account")) {
+        // An existing staff identity must not make previous guest orders visible.
+        json = {
+          user: { id: "owner", email: "owner@example.test" },
+          membership: { company_id: restaurantId, role: "owner" },
+          profile: null,
+        };
+      } else if (pathname.endsWith("/auth/logout")) {
+        logoutRequests++;
+      } else if (pathname.endsWith("/orders")) {
+        const visit = request.headers()["x-kitchensync-visit"];
+        if (!visit) unscopedOrders++;
+        expect(visit).toMatch(/^[0-9a-f]{64}$/);
+        if (request.method() === "POST") {
+          const data = request.postDataJSON();
+          const order: CustomerOrder = {
+            id: data.id,
+            restaurantId,
+            restaurantName: "Visit test kitchen",
+            status: "PENDING_CONFIRMATION",
+            createdAt: new Date().toISOString(),
+            fulfilment: "dine-in",
+            payment: "cash-dine-in",
+            address: "Test address",
+            tableNumber: "Table 1",
+            subtotalCents: 500,
+            serviceCents: 25,
+            deliveryCents: 0,
+            totalCents: 525,
+            reviewable: true,
+            lines: [
+              {
+                itemId,
+                name: "Test dish",
+                image: "/images/customer/chicken-chop.webp",
+                priceCents: 500,
+                quantity: 1,
+              },
+            ],
+          };
+          histories.set(visit, [...(histories.get(visit) ?? []), order]);
+          placed.push(data.id);
+          json = { id: data.id };
+        } else {
+          json = histories.get(visit) ?? [];
+        }
+      }
+      await route.fulfill({ json });
+    });
+  }
+  async function orderAndStartAnotherCart() {
+    await page.goto(menuUrl);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.goto(href("checkout"));
+    await page
+      .getByRole("button", { name: "Place Order", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Order sent!" }),
+    ).toBeVisible();
+    await expectCart(page, 0);
+    const id = placed.at(-1)!;
+    await page.goto(menuUrl);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expectCart(page, 1);
+    return id;
+  }
+  await installApi(context);
+  // Old shared carts and an old welcome marker must not leak into a new visit.
+  await page.addInitScript(
+    ({ restaurantId, tableCode, itemId }) => {
+      localStorage.setItem(
+        `kitchensync-cart-table-${tableCode}`,
+        JSON.stringify([{ restaurantId, itemId, quantity: 4 }]),
+      );
+      sessionStorage.setItem("ks-customer-entry-v2", "yes");
+    },
+    { restaurantId, tableCode, itemId },
+  );
+  await page.goto(menuUrl);
+  await enter(page);
+  await expectCart(page, 0);
+  await expectHistory(page, []);
+  const guestToken = await token(page);
+  const guestOrder = await orderAndStartAnotherCart();
+  await expectHistory(page, [guestOrder]);
+  await leave(page);
+  await enter(page);
+  expect(await token(page)).not.toBe(guestToken);
+  await expectCart(page, 0);
+  await expectHistory(page, []);
+
+  await leave(page);
+  await enter(page, "0123456789");
+  const phoneToken = await token(page);
+  await expectCart(page, 0);
+  await expectHistory(page, []);
+  const phoneOrder = await orderAndStartAnotherCart();
+  await leave(page);
+  await enter(page);
+  await expectCart(page, 0);
+  await expectHistory(page, []);
+
+  await leave(page);
+  await enter(page, "0198765432");
+  await expectCart(page, 0);
+  await expectHistory(page, []);
+  await leave(page);
+  await enter(page, "+60123456789");
+  expect(await token(page)).toBe(phoneToken);
+  await expectCart(page, 1);
+  await page.reload();
+  await expectCart(page, 1);
+  await expectHistory(page, [phoneOrder]);
+
+  // Phone profiles persist across tabs in this browser.
+  const anotherTab = await context.newPage();
+  await anotherTab.goto(menuUrl);
+  await enter(anotherTab, "0123456789");
+  await expectCart(anotherTab, 1);
+  await expectHistory(anotherTab, [phoneOrder]);
+  await anotherTab.goto(href("cart"));
+  await anotherTab
+    .getByRole("button", { name: "Increase Test dish quantity" })
+    .click();
+  await expectCart(page, 2);
+
+  // Typing the number on another browser cannot retrieve that order capability.
+  const otherBrowser = await browser.newContext();
+  try {
+    await installApi(otherBrowser);
+    const stranger = await otherBrowser.newPage();
+    await stranger.goto(menuUrl);
+    await enter(stranger, "0123456789");
+    expect(await token(stranger)).not.toBe(phoneToken);
+    await expectCart(stranger, 0);
+    await expectHistory(stranger, []);
+  } finally {
+    await otherBrowser.close();
+  }
+  expect(logoutRequests).toBe(0);
+  expect(unscopedOrders).toBe(0);
+});

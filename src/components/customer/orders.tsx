@@ -125,7 +125,9 @@ export function OrdersView() {
             <p>
               {identity?.mode === "email"
                 ? "Orders placed while signed in with this email will appear here."
-                : "Guest orders only appear in the browser used to place them. If you ordered on another device, check there."}
+                : identity?.mode === "phone"
+                  ? "Orders for this phone profile appear here on this browser."
+                  : "Orders placed during this guest visit will appear here. A new guest visit starts empty."}
             </p>
             <Link
               href={menuHref}

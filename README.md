@@ -41,6 +41,22 @@ databases need migration `202611170005_kitchen_availability.sql`; see
 
 The order backend calculates prices and service charges. Accepting a database order in the workspace consumes its saved ingredient requirements from unexpired batches, earliest expiry first, in one transaction. Request IDs prevent duplicate receipts, orders, and waste submissions. The deduction simulator remains a preview.
 
+## Customer visits
+
+**Continue as Guest** starts a new visit with an empty cart and order history.
+Refreshing or navigating within that visit keeps its current cart and orders.
+Guest order records remain available to the kitchen after the customer leaves.
+
+**Continue with Phone Number** restores that number's cart and order history
+on the same browser. Each number has a separate browser profile; changing
+between Guest and phone profiles does not merge their carts or orders.
+The phone flow does not send an OTP and cannot restore data on a different
+browser/device. Clearing browser storage removes access to these profiles.
+Customer visits do not sign out the owner's or employee's workspace session.
+
+Run `npm.cmd run test:customer` with `KITCHENSYNC_TEST_BASE_URL` set to a running
+development server to verify these flows with mocked API data.
+
 ## Local receipt scanning
 
 The scanner uses Tesseract.js and PDF.js on the device, with no cloud OCR key or per-scan charge. Images/PDFs stay in the browser. After review, confirmation sends the entered receipt fields to the database and creates stock batches.

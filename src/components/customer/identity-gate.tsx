@@ -3,7 +3,6 @@
 import { ArrowRight, ChefHat, Phone, QrCode, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  customerPhoneKey,
   displayMalaysianMobile,
   limitMalaysianMobileInput,
   localMalaysianMobile,
@@ -17,7 +16,7 @@ export function IdentityGate({
   tableLabel?: string;
   onContinue: () => void;
 }) {
-  const { continueAsGuest } = useCustomer();
+  const { continueAsGuest, continueWithPhone } = useCustomer();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [showPhone, setShowPhone] = useState(false);
   const [phone, setPhone] = useState("");
@@ -41,9 +40,8 @@ export function IdentityGate({
     setBusy(true);
     setError("");
     try {
-      if (phoneNumber) sessionStorage.setItem(customerPhoneKey, phoneNumber);
-      else sessionStorage.removeItem(customerPhoneKey);
-      await continueAsGuest();
+      if (phoneNumber) await continueWithPhone(phoneNumber);
+      else await continueAsGuest();
       onContinue();
     } catch {
       setError("Could not continue right now. Please try again.");
@@ -104,8 +102,9 @@ export function IdentityGate({
             autoFocus
           />
           <small id="ks-welcome-note">
-            MY mobile: 012-345 6789 or 011-1234 5678. +60 is accepted. This is a
-            preview; no code is sent. Your number stays in this browser tab.
+            MY mobile: 012-345 6789 or 011-1234 5678. +60 is accepted. Use the
+            same number in this browser to restore your cart and orders. No SMS
+            verification is used.
           </small>
           {error && (
             <p id="ks-welcome-error" className="ks-welcome-error" role="alert">

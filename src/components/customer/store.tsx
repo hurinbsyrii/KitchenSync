@@ -20,7 +20,9 @@ export type Fulfilment = "delivery" | "pickup" | "dine-in";
 export type Payment =
   "cash-delivery" | "cash-pickup" | "cash-dine-in" | "fpx" | "card";
 export type CustomerIdentity =
-  { mode: "guest" } | { mode: "email"; email: string };
+  | { mode: "guest" }
+  | { mode: "phone"; phone: string }
+  | { mode: "email"; email: string };
 export type CustomerProfile = {
   email: string;
   name: string;

@@ -84,6 +84,14 @@ try {
   assert.equal(account.status, 200);
   assert.equal((await account.json()).user, null);
   assert.equal((await fetch(`${base}/api/backend/workspace`)).status, 401);
+  assert.equal(
+    (
+      await fetch(`${base}/api/backend/orders`, {
+        headers: { "X-KitchenSync-Visit": "0123456789" },
+      })
+    ).status,
+    400,
+  );
   const post = (path, body, requestOrigin = origin) =>
     fetch(`${base}/api/backend/${path}`, {
       method: "POST",

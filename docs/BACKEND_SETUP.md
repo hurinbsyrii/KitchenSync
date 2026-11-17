@@ -61,7 +61,18 @@ API responses and do not change hosted data.
 - Receipt, order, and waste request IDs make retrying a submission safe. Recipe and price snapshots protect already-placed orders from later menu edits.
 - A daily-average ingredient demand baseline from accepted orders over up to 28 calendar days, including days without orders. It is not a trained machine-learning forecast.
 
-The order API uses a random HttpOnly cookie and a hashed capability for guest access. A scanned table link is validated against the published restaurant, and the database supplies the table label on the order.
+Customer visits use a random 256-bit capability sent in `X-KitchenSync-Visit`;
+only its SHA-256 hash is saved with orders. These requests use an anonymous
+Supabase client so an existing workspace login cannot expose previous customer
+visits. Legacy clients still use the random HttpOnly guest cookie.
+A scanned table link is validated against the published restaurant, and the
+database supplies the table label on the order.
+
+Each **Continue as Guest** action starts a new empty visit. Phone entry restores
+an opaque capability and cart saved for that normalized number on the current
+browser, without OTP or cross-device lookup. Clearing browser storage loses that
+capability. Leaving a customer visit preserves phone profiles and does not sign
+out staff. No database migration is required for customer visit separation.
 
 ## Security and implementation
 

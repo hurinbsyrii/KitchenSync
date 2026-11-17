@@ -10,7 +10,18 @@ import {
 } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/backend/client";
-import type { Account } from "@/lib/backend/types";
+import {
+  customerVisitHeader,
+  customerVisitKey,
+  newGuestVisit,
+  phoneVisit,
+  readCustomerVisit,
+  readVisitCart,
+  saveVisitCart,
+  visitCartKey,
+  type CustomerVisit,
+} from "@/lib/customer-visit";
+import { customerPhoneKey } from "./phone";
 import { serviceRate, type Restaurant, type RestaurantReview } from "./catalog";
 import type {
   CartLine,
@@ -39,6 +50,7 @@ type Store = {
   profile: CustomerProfile | null;
   cartCount: number;
   continueAsGuest: () => Promise<void>;
+  continueWithPhone: (phone: string) => Promise<void>;
   continueWithEmail: (email: string) => Promise<{ message: string }>;
   clearIdentity: () => Promise<void>;
   saveProfile: (profile: CustomerProfile) => Promise<void>;
@@ -89,9 +101,8 @@ function CustomerSession({
   children: ReactNode;
   tableCode: string | null;
 }) {
-  const cartKey = tableCode
-    ? `kitchensync-cart-table-${tableCode}`
-    : "kitchensync-cart-v2";
+  const [visit, setVisit] = useState<CustomerVisit | null>(null);
+  const visitRef = useRef<CustomerVisit | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [table, setTable] = useState<Store["table"]>(null);
@@ -105,34 +116,20 @@ function CustomerSession({
   const locked = useRef(false);
   const request = useRef<{ id: string; payload: string } | null>(null);
   const refresh = useCallback(async () => {
+    const current = visitRef.current;
     const results = await Promise.allSettled([
       api<Restaurant[]>("catalog"),
-      api<CustomerOrder[]>("orders"),
-      api<Account>("account"),
+      current
+        ? api<CustomerOrder[]>("orders", undefined, undefined, {
+            [customerVisitHeader]: current.token,
+          })
+        : Promise.resolve([] as CustomerOrder[]),
     ]);
-    const [catalog, history, account] = results;
+    // Discard responses from a visit that was replaced while loading.
+    if (current?.token !== visitRef.current?.token) return;
+    const [catalog, history] = results;
     if (history.status === "fulfilled") setOrders(history.value);
     if (catalog.status === "fulfilled") setRestaurants(catalog.value);
-    if (account.status === "fulfilled") {
-      const a = account.value;
-      setIdentity(
-        a.user
-          ? { mode: "email", email: a.user.email }
-          : localStorage.getItem("ks-guest-choice") === "yes"
-            ? { mode: "guest" }
-            : null,
-      );
-      setProfile(
-        a.user
-          ? {
-              email: a.user.email,
-              name: a.profile?.full_name || "",
-              phone: a.profile?.phone || "",
-              address: a.profile?.address || "",
-            }
-          : null,
-      );
-    }
     const failed = results.find((r) => r.status === "rejected");
     setError(
       failed?.status === "rejected"
@@ -145,20 +142,17 @@ function CustomerSession({
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      const saved = stored<CartLine[]>(cartKey, []);
-      setCart(
-        Array.isArray(saved)
-          ? saved.filter(
-              (l) =>
-                l &&
-                typeof l.restaurantId === "string" &&
-                typeof l.itemId === "string" &&
-                Number.isInteger(l.quantity) &&
-                l.quantity > 0 &&
-                l.quantity <= 99,
-            )
-          : [],
+      const saved = readCustomerVisit();
+      visitRef.current = saved;
+      setVisit(saved);
+      setIdentity(
+        saved?.mode === "phone"
+          ? { mode: "phone", phone: saved.phone }
+          : saved
+            ? { mode: "guest" }
+            : null,
       );
+      setCart(saved ? readVisitCart(saved) : []);
       const favourites = stored<string[]>("ks-favourites-v2", []);
       setFavourites(
         Array.isArray(favourites)
@@ -184,7 +178,7 @@ function CustomerSession({
       clearInterval(catalogTimer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [refresh, cartKey]);
+  }, [refresh]);
   useEffect(() => {
     if (!tableCode) return;
     let active = true;
@@ -200,36 +194,77 @@ function CustomerSession({
     };
   }, [tableCode]);
   useEffect(() => {
-    if (ready)
+    if (ready && visit)
       try {
-        localStorage.setItem(cartKey, JSON.stringify(cart));
+        saveVisitCart(visit, cart);
       } catch {}
-  }, [cart, ready, cartKey]);
+  }, [cart, ready, visit]);
+  useEffect(() => {
+    if (visit?.mode !== "phone") return;
+    const current = visit;
+    const onStorage = (event: StorageEvent) => {
+      if (
+        event.storageArea === localStorage &&
+        event.key === visitCartKey(current)
+      )
+        setCart(readVisitCart(current));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [visit]);
   useEffect(() => {
     if (ready)
       try {
         localStorage.setItem("ks-favourites-v2", JSON.stringify(favourites));
       } catch {}
   }, [favourites, ready]);
+  async function activateVisit(next: CustomerVisit) {
+    if (locked.current) throw new Error("Wait until your order is submitted.");
+    const previous = visitRef.current;
+    if (previous?.mode === "phone") saveVisitCart(previous, cart);
+    else if (previous) sessionStorage.removeItem(visitCartKey(previous));
+    sessionStorage.setItem(customerVisitKey, JSON.stringify(next));
+    if (next.mode === "phone")
+      sessionStorage.setItem(customerPhoneKey, next.phone);
+    else sessionStorage.removeItem(customerPhoneKey);
+    visitRef.current = next;
+    request.current = null;
+    setVisit(next);
+    setIdentity(
+      next.mode === "phone"
+        ? { mode: "phone", phone: next.phone }
+        : { mode: "guest" },
+    );
+    setProfile(null);
+    setCart(readVisitCart(next));
+    setOrders([]);
+    setError("");
+    await refresh();
+  }
   async function continueAsGuest() {
-    try {
-      // Opening the public menu shares the browser's existing staff/customer
-      // session. Only an explicit logout should clear that session.
-      localStorage.setItem("ks-guest-choice", "yes");
-      await refresh();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not continue.");
-      throw error;
-    }
+    // Each explicit guest entry gets an entirely new cart and order capability.
+    await activateVisit(newGuestVisit());
+  }
+  async function continueWithPhone(phone: string) {
+    await activateVisit(phoneVisit(phone));
   }
   async function continueWithEmail(email: string) {
     return api<{ message: string }>("auth/email", { email: email.trim() });
   }
   async function clearIdentity() {
-    await api("auth/logout", {});
-    localStorage.removeItem("ks-guest-choice");
+    if (locked.current) throw new Error("Wait until your order is submitted.");
+    const current = visitRef.current;
+    if (current?.mode === "phone") saveVisitCart(current, cart);
+    else if (current) sessionStorage.removeItem(visitCartKey(current));
+    sessionStorage.removeItem(customerVisitKey);
+    sessionStorage.removeItem(customerPhoneKey);
+    sessionStorage.removeItem("ks-customer-entry-v2");
+    visitRef.current = null;
+    request.current = null;
+    setVisit(null);
     setIdentity(null);
     setProfile(null);
+    setCart([]);
     setOrders([]);
   }
   async function saveProfile(input: CustomerProfile) {
@@ -305,6 +340,10 @@ function CustomerSession({
   async function placeOrder(input: OrderInput) {
     if (locked.current) throw new Error("Your order is being submitted.");
     if (!cart.length) throw new Error("Your cart is empty.");
+    const current = visitRef.current;
+    if (!current)
+      throw new Error("Choose guest access or a phone number first.");
+    const headers = { [customerVisitHeader]: current.token };
     if (tableCode && table?.restaurantId !== cart[0].restaurantId)
       throw new Error("Scan the QR code at your table again.");
     if (!identity && !tableCode)
@@ -337,11 +376,21 @@ function CustomerSession({
       request.current = { id: crypto.randomUUID(), payload };
     locked.current = true;
     try {
-      const { id } = await api<{ id: string }>("orders", {
-        id: request.current.id,
-        ...data,
-      });
-      const history = await api<CustomerOrder[]>("orders");
+      const { id } = await api<{ id: string }>(
+        "orders",
+        {
+          id: request.current.id,
+          ...data,
+        },
+        undefined,
+        headers,
+      );
+      const history = await api<CustomerOrder[]>(
+        "orders",
+        undefined,
+        undefined,
+        headers,
+      );
       const order = history.find((o) => o.id === id);
       if (!order)
         throw new Error(
@@ -351,12 +400,9 @@ function CustomerSession({
       void api<Restaurant[]>("catalog")
         .then(setRestaurants)
         .catch(() => {});
-      if (tableCode && !identity) {
-        setIdentity({ mode: "guest" });
-        try {
-          localStorage.setItem("ks-guest-choice", "yes");
-        } catch {}
-      }
+      try {
+        saveVisitCart(current, []);
+      } catch {}
       setCart([]);
       request.current = null;
       return order;
@@ -376,12 +422,20 @@ function CustomerSession({
     rating: number,
     comment: string,
   ) {
-    const review = await api<RestaurantReview>("reviews", {
-      orderId,
-      itemId,
-      rating,
-      comment: comment.trim(),
-    });
+    const current = visitRef.current;
+    if (!current)
+      throw new Error("Choose guest access or a phone number first.");
+    const review = await api<RestaurantReview>(
+      "reviews",
+      {
+        orderId,
+        itemId,
+        rating,
+        comment: comment.trim(),
+      },
+      undefined,
+      { [customerVisitHeader]: current.token },
+    );
     const restaurantId = orders.find(
       (order) => order.id === orderId,
     )?.restaurantId;
@@ -452,6 +506,7 @@ function CustomerSession({
     profile,
     cartCount: cart.reduce((sum, l) => sum + l.quantity, 0),
     continueAsGuest,
+    continueWithPhone,
     continueWithEmail,
     clearIdentity,
     saveProfile,

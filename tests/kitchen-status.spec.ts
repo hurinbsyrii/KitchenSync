@@ -26,6 +26,18 @@ test.beforeAll(async () => {
     path.join(fixtureDir, "page.tsx"),
     'import Dashboard from "@/components/workspace-dashboard";\nexport default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) { const { tab } = await searchParams; return <Dashboard initialTab={tab === "tables" ? "tables" : "overview"} />; }\n',
   );
+  await expect
+    .poll(
+      async () => {
+        try {
+          return (await fetch(`${baseUrl}/codex-kitchen-status-test`)).status;
+        } catch {
+          return 0;
+        }
+      },
+      { timeout: 20000 },
+    )
+    .toBe(200);
 });
 test.afterAll(async () => {
   if (!created) return;
@@ -119,7 +131,10 @@ for (const width of [1280, 390]) {
     });
     await context.addInitScript(() => {
       sessionStorage.setItem("ks-customer-entry-v2", "yes");
-      localStorage.setItem("ks-guest-choice", "yes");
+      sessionStorage.setItem(
+        "ks-customer-visit-v1",
+        JSON.stringify({ mode: "guest", token: "a".repeat(64) }),
+      );
     });
     await staff.setViewportSize({ width, height: 900 });
     await staff.goto(`${baseUrl}/codex-kitchen-status-test`);

@@ -13,12 +13,14 @@ import {
 import { tableHref, useCustomer } from "./store-runtime";
 
 export function AccountView() {
-  const { ready, table, tableCode, clearIdentity } = useCustomer();
+  const { ready, table, tableCode, clearIdentity, continueWithPhone } =
+    useCustomer();
   const [phone, setPhone] = useState("");
   const [savedPhone, setSavedPhone] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [saving, setSaving] = useState(false);
   const menuHref = table
     ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
     : "/customer";
@@ -40,16 +42,18 @@ export function AccountView() {
     };
   }, []);
 
-  function savePhone(event: FormEvent<HTMLFormElement>) {
+  async function savePhone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || signingOut) return;
     const local = localMalaysianMobile(phone);
     if (!local) {
       setError("Enter a MY mobile number: 10 digits, or 11 digits for 011.");
       setSaved(false);
       return;
     }
+    setSaving(true);
     try {
-      sessionStorage.setItem(customerPhoneKey, local);
+      await continueWithPhone(local);
       setSavedPhone(local);
       setPhone(displayMalaysianMobile(local));
       setError("");
@@ -57,6 +61,8 @@ export function AccountView() {
     } catch {
       setError("This browser could not save your number for this visit.");
       setSaved(false);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -95,15 +101,17 @@ export function AccountView() {
       <span className="ks-customer-eyebrow">CUSTOMER ACCOUNT</span>
       <h1>Your account</h1>
       <p className="ks-account-intro">
-        Update your phone number for this visit or sign out.
+        Choose a saved phone profile or leave this customer visit.
       </p>
 
       <section className="ks-profile-card" aria-label="Phone number settings">
         <span className="ks-profile-card-label">PHONE NUMBER</span>
-        <h2>{savedPhone ? "Update phone number" : "Add phone number"}</h2>
+        <h2>
+          {savedPhone ? "Switch phone number" : "Continue with a phone number"}
+        </h2>
         <p>
-          This number is saved only in this browser tab. It is not linked to
-          your orders or used for messages yet.
+          Use the same number in this browser to restore its cart and order
+          history. Switching numbers loads a separate profile. No SMS is sent.
         </p>
         <form className="ks-profile-form" onSubmit={savePhone} noValidate>
           <label htmlFor="ks-account-phone">MY mobile number</label>
@@ -133,23 +141,25 @@ export function AccountView() {
           )}
           {saved && (
             <p className="ks-profile-success" role="status">
-              Phone number updated for this visit.
+              Phone profile loaded for this visit.
             </p>
           )}
           <div className="ks-profile-actions">
             <button
               type="submit"
               className="ks-customer-button ks-button-primary"
+              disabled={saving || signingOut}
             >
-              <Save size={17} /> Save phone number
+              <Save size={17} /> {saving ? "Loading..." : "Load phone profile"}
             </button>
             <button
               type="button"
               className="ks-customer-button ks-button-outline"
               onClick={() => void signOut()}
-              disabled={signingOut}
+              disabled={signingOut || saving}
             >
-              <LogOut size={17} /> {signingOut ? "Signing out..." : "Sign out"}
+              <LogOut size={17} />{" "}
+              {signingOut ? "Leaving..." : "Leave this visit"}
             </button>
           </div>
         </form>

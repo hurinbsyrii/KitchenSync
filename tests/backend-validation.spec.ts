@@ -8,10 +8,48 @@ import {
   kitchenStatusSchema,
 } from "../src/lib/backend/validation";
 import { createEmployee } from "../src/lib/backend/create-employee";
+import { createCustomerVisitClient } from "../src/lib/backend/customer-visit";
+import { isVisitToken } from "../src/lib/customer-visit";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const item = "22222222-2222-4222-8222-222222222222";
+
+test("customer visits require random opaque tokens, not phone numbers", () => {
+  expect(isVisitToken("a".repeat(64))).toBe(true);
+  for (const value of ["0123456789", "a".repeat(63), "g".repeat(64), "", null])
+    expect(isVisitToken(value)).toBe(false);
+});
+
+test("customer history RPCs run without the workspace identity", async () => {
+  const calls: { authorization: string | null; body: unknown }[] = [];
+  const client = createCustomerVisitClient(
+    "http://localhost:54321",
+    "publishable-test-key",
+    async (input, init) => {
+      expect(String(input)).toContain("/rest/v1/rpc/ks_customer_orders");
+      calls.push({
+        authorization: new Headers(init?.headers).get("authorization"),
+        body: JSON.parse(String(init?.body)),
+      });
+      return new Response("[]", {
+        headers: { "content-type": "application/json" },
+      });
+    },
+  );
+  const { data, error } = await client.rpc("ks_customer_orders", {
+    p_guest_key: "b".repeat(64),
+  });
+  expect(error).toBeNull();
+  expect(data).toEqual([]);
+  expect(calls).toEqual([
+    {
+      authorization: "Bearer publishable-test-key",
+      body: { p_guest_key: "b".repeat(64) },
+    },
+  ]);
+  expect((await client.auth.getSession()).data.session).toBeNull();
+});
 test("kitchen availability requires an explicit boolean", () => {
   expect(kitchenStatusSchema.parse({ open: false })).toEqual({ open: false });
   expect(kitchenStatusSchema.parse({ open: true })).toEqual({ open: true });

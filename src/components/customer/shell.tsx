@@ -10,7 +10,7 @@ import { useCustomer, tableHref } from "./store-runtime";
 
 export function CustomerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { cartCount, ready, error, table, tableCode, tableError } =
+  const { cartCount, ready, error, table, tableCode, tableError, identity } =
     useCustomer();
   const [entryChecked, setEntryChecked] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -128,7 +128,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
         welcomeRoute &&
         !tableError &&
         (!tableCode || table) &&
-        !entered && (
+        (!entered || !identity) && (
           <IdentityGate tableLabel={table?.label} onContinue={finishEntry} />
         )}
       <footer className="ks-customer-footer">

@@ -5,10 +5,12 @@ import { z } from "zod";
 import { createClient as createStandaloneClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createEmployee } from "@/lib/backend/create-employee";
+import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
 import type { Workspace } from "@/lib/backend/types";
 import * as v from "@/lib/backend/validation";
 import { validateInventory } from "@/lib/inventory";
+import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
@@ -19,7 +21,12 @@ function deterministicUuid(seed: string, suffix: string) {
 function appOrigin(request: Request) {
   return new URL(process.env.NEXT_PUBLIC_APP_URL || request.url).origin;
 }
-async function guestKey() {
+async function guestKey(request: Request) {
+  const visit = request.headers.get(customerVisitHeader);
+  if (visit !== null) {
+    if (!isVisitToken(visit)) throw new ApiError("Invalid customer visit.");
+    return createHash("sha256").update(visit).digest("hex");
+  }
   const jar = await cookies();
   let token = jar.get("ks_guest")?.value;
   if (!token || !/^[0-9a-f]{64}$/.test(token)) {
@@ -33,6 +40,23 @@ async function guestKey() {
     });
   }
   return createHash("sha256").update(token).digest("hex");
+}
+async function customerRpc(
+  request: Request,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  if (!request.headers.has(customerVisitHeader)) return rpc(name, args);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key)
+    throw new ApiError("Customer ordering is unavailable.", 503);
+  // Customer visits use their own capability, even while staff are signed in.
+  // Forwarding the staff JWT would return orders from previous guest visits.
+  const db = createCustomerVisitClient(url, key);
+  const { data, error } = await db.rpc(name, args);
+  if (error) throw error;
+  return data;
 }
 async function handle(request: NextRequest, context: Context) {
   try {
@@ -376,17 +400,21 @@ async function handle(request: NextRequest, context: Context) {
           404,
         );
     } else if (method === "GET" && path === "orders") {
-      result = await rpc("ks_customer_orders", {
-        p_guest_key: await guestKey(),
+      result = await customerRpc(request, "ks_customer_orders", {
+        p_guest_key: await guestKey(request),
       });
     } else if (method === "POST" && path === "orders") {
       const { id, tableCode, ...data } = v.orderSchema.parse(input);
-      await rpc(tableCode ? "ks_place_table_order" : "ks_place_order", {
-        p_id: id,
-        p_guest_key: await guestKey(),
-        p_data: data,
-        ...(tableCode ? { p_table: tableCode } : {}),
-      });
+      await customerRpc(
+        request,
+        tableCode ? "ks_place_table_order" : "ks_place_order",
+        {
+          p_id: id,
+          p_guest_key: await guestKey(request),
+          p_data: data,
+          ...(tableCode ? { p_table: tableCode } : {}),
+        },
+      );
       result = { id };
     } else if (method === "POST" && path === "reviews") {
       const { orderId, itemId, rating, comment } = z
@@ -397,9 +425,9 @@ async function handle(request: NextRequest, context: Context) {
           comment: z.string().trim().min(1).max(1000),
         })
         .parse(input);
-      result = await rpc("ks_submit_review", {
+      result = await customerRpc(request, "ks_submit_review", {
         p_order_id: orderId,
-        p_guest_key: await guestKey(),
+        p_guest_key: await guestKey(request),
         p_menu_item_id: itemId,
         p_rating: rating,
         p_comment: comment,

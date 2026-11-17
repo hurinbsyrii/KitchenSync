@@ -20,6 +20,7 @@
     "test:database": "node --test tests/database.test.mjs",
     "test:backend": "playwright test tests/backend-validation.spec.ts --workers=1",
     "test:kitchen": "playwright test tests/kitchen-status.spec.ts --workers=1",
+    "test:customer": "playwright test tests/customer-visits.spec.ts --workers=1",
     "check:supabase": "node scripts/check-supabase.mjs",
     "db:bundle": "node scripts/build-database-setup.mjs",
     "check": "npm run lint && npm run typecheck",
