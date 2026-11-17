@@ -68,8 +68,17 @@ try {
     "/employees/invite",
   ]) {
     const r = await fetch(base + route, { redirect: "manual" });
-    assert.equal(r.status, 307, route);
-    assert.equal(r.headers.get("location"), "/login", route);
+    if (r.status === 307) {
+      assert.equal(r.headers.get("location"), "/login", route);
+    } else {
+      // Next.js can emit a redirect in streamed HTML after sending HTTP 200.
+      assert.equal(r.status, 200, route);
+      assert.match(
+        await r.text(),
+        /<meta id="__next-page-redirect" http-equiv="refresh" content="[01];url=\/login"\s*\/?>/,
+        route,
+      );
+    }
   }
   const account = await fetch(`${base}/api/backend/account`);
   assert.equal(account.status, 200);
@@ -86,6 +95,7 @@ try {
     403,
   );
   assert.equal((await post("company", {})).status, 401);
+  assert.equal((await post("kitchen/status", { open: false })).status, 401);
   assert.equal(
     (
       await post("employees/create", {

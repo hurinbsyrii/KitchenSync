@@ -32,6 +32,7 @@ export type Company = {
   cuisine: "Local" | "Western" | "Asian" | "Drinks";
   image: string;
   published: boolean;
+  kitchen_open: boolean;
 };
 export type SavedMenu = {
   id: string;

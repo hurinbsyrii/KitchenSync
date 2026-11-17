@@ -5,12 +5,19 @@ import {
   menuSchema,
   registerSchema,
   employeeCreationSchema,
+  kitchenStatusSchema,
 } from "../src/lib/backend/validation";
 import { createEmployee } from "../src/lib/backend/create-employee";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const item = "22222222-2222-4222-8222-222222222222";
+test("kitchen availability requires an explicit boolean", () => {
+  expect(kitchenStatusSchema.parse({ open: false })).toEqual({ open: false });
+  expect(kitchenStatusSchema.parse({ open: true })).toEqual({ open: true });
+  for (const open of [undefined, null, "false", "true", 0, 1])
+    expect(kitchenStatusSchema.safeParse({ open }).success).toBe(false);
+});
 test("checkout discards client prices and rejects invalid quantities", () => {
   const input = {
     id,

@@ -20,6 +20,27 @@ For an existing KitchenSync database, apply any pending migrations in filename o
 
 ## First complete workflow
 
+### Kitchen open/closed toggle
+
+For an existing database, apply pending migrations in order through
+`supabase/migrations/202611170005_kitchen_availability.sql` in Supabase SQL Editor.
+Use `supabase/setup.sql` only for a new database.
+
+Owners and active employees can use **Dashboard > Accept customer orders** to
+switch the kitchen ON or OFF. Closing keeps the restaurant published and its
+menu visible, disables customer Add/checkout controls, and rejects new orders
+in the database, including requests from an older cart or table QR code.
+Customer pages refresh kitchen availability every five seconds and on focus.
+Existing orders can still be processed and saved-order retries remain safe.
+Reopening restores ordering without changing individual menu availability or
+remaining portions. Existing kitchens default to open after migration.
+
+Run `npm.cmd run test:database` for the database enforcement checks. For the
+desktop/mobile browser checks, start `npm.cmd run dev`, set
+`$env:KITCHENSYNC_TEST_BASE_URL = 'http://localhost:3000'` in another PowerShell
+terminal, and run `npm.cmd run test:kitchen`. These browser checks use mocked
+API responses and do not change hosted data.
+
 1. Register an owner at `/register`, verify the email, and sign in. Workspace creation happens after verification. `/onboarding` retries setup if confirmation happened before the schema was installed.
 2. In `/ingredient/setup`, add a supplier and an ingredient. All quantities use the ingredient's selected unit. Changing an existing ingredient's measurement is blocked; create a new ingredient instead.
 3. At `/inventory`, scan a receipt locally or enter it manually. Check the supplier and choose an existing ingredient, create a new one, or skip each line. Fill in missing details such as expiry dates and confirm. The app adds stock to the chosen ingredients and remembers scanned names for that company's supplier. Receipt images and PDFs stay on the device.

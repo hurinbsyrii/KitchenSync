@@ -168,11 +168,20 @@ function CustomerSession({
       void refresh();
     });
     const timer = setInterval(() => void refresh(), 20000);
+    // Refresh kitchen availability promptly on an already-open menu or cart.
+    const catalogTimer = setInterval(() => {
+      void api<Restaurant[]>("catalog")
+        .then((catalog) => {
+          if (active) setRestaurants(catalog);
+        })
+        .catch(() => {});
+    }, 5000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       clearInterval(timer);
+      clearInterval(catalogTimer);
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh, cartKey]);
@@ -303,6 +312,8 @@ function CustomerSession({
     const restaurant = restaurants.find(
       (entry) => entry.id === cart[0].restaurantId,
     );
+    if (!restaurant?.available)
+      throw new Error("Kitchen closed. Please wait until the kitchen reopens.");
     for (const line of cart) {
       const remaining = restaurant?.menu.find(
         (item) => item.id === line.itemId,
@@ -349,6 +360,12 @@ function CustomerSession({
       setCart([]);
       request.current = null;
       return order;
+    } catch (error) {
+      // A kitchen may have closed after the last catalog refresh.
+      void api<Restaurant[]>("catalog")
+        .then(setRestaurants)
+        .catch(() => {});
+      throw error;
     } finally {
       locked.current = false;
     }

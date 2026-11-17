@@ -39,6 +39,7 @@ export function CartView() {
       (item.remainingQuantity !== undefined &&
         quantity > item.remainingQuantity),
   );
+  const kitchenClosed = !restaurant?.available;
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
@@ -108,6 +109,8 @@ export function CartView() {
                     type="button"
                     aria-label={`Increase ${item.name} quantity`}
                     disabled={
+                      kitchenClosed ||
+                      !item.available ||
                       quantity >= 99 ||
                       (item.remainingQuantity !== undefined &&
                         quantity >= item.remainingQuantity)
@@ -139,18 +142,25 @@ export function CartView() {
             service={serviceCents}
             total={subtotalCents + serviceCents}
           />
-          {hasUnavailableItems && (
-            <p className="ks-error" role="alert">
-              An item in your cart is sold out or has fewer portions remaining.
-              Update your cart before checkout.
+          {kitchenClosed ? (
+            <p className="ks-error" role="status">
+              Kitchen closed. Your cart is saved, but checkout is paused until
+              the kitchen reopens.
             </p>
+          ) : (
+            hasUnavailableItems && (
+              <p className="ks-error" role="alert">
+                An item in your cart is sold out or has fewer portions
+                remaining. Update your cart before checkout.
+              </p>
+            )
           )}
           <Link
             href={tableHref("/customer/checkout", tableCode)}
-            className={`ks-customer-button ks-button-primary ks-button-wide ${hasUnavailableItems ? "ks-button-disabled" : ""}`}
-            aria-disabled={hasUnavailableItems}
+            className={`ks-customer-button ks-button-primary ks-button-wide ${kitchenClosed || hasUnavailableItems ? "ks-button-disabled" : ""}`}
+            aria-disabled={kitchenClosed || hasUnavailableItems}
             onClick={(event) => {
-              if (hasUnavailableItems) event.preventDefault();
+              if (kitchenClosed || hasUnavailableItems) event.preventDefault();
             }}
           >
             <ShoppingCart size={19} /> Continue to checkout{" "}

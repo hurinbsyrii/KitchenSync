@@ -441,6 +441,9 @@ test(
         const employeeWorkspace = await rpc("ks_workspace");
         assert.equal(employeeWorkspace.role, "employee");
         assert.equal(employeeWorkspace.company.id, companyA);
+        await rpc("ks_set_kitchen_open", [false]);
+        assert.equal((await rpc("ks_workspace")).company.kitchen_open, false);
+        await rpc("ks_set_kitchen_open", [true]);
         assert.ok(
           employeeWorkspace.suppliers.some((row) => row.id === supplier),
         );
@@ -468,6 +471,10 @@ test(
         await rpc("ks_employee_status", [employee, false]);
         await asUser(employee);
         await assert.rejects(rpc("ks_workspace"), /access denied/);
+        await assert.rejects(
+          rpc("ks_set_kitchen_open", [false]),
+          /access denied/,
+        );
         assert.equal(
           await scalar("select count(*)::int from public.ingredients"),
           0,
@@ -722,6 +729,138 @@ test(
           ]),
           /table is unavailable/,
         );
+      },
+    );
+    await t.test(
+      "kitchen status persists, isolates tenants, and blocks new orders without losing existing orders",
+      async () => {
+        await asUser(ownerA);
+        assert.equal((await rpc("ks_workspace")).company.kitchen_open, true);
+        await assert.rejects(
+          rpc("ks_set_kitchen_open", [null]),
+          /Choose whether/,
+        );
+        await rpc("ks_confirm_receipt", [
+          randomUUID(),
+          receipt([
+            {
+              ingredient_id: ingredient,
+              quantity: "1000",
+              expiry_date: future,
+            },
+          ]),
+        ]);
+        const dish = await rpc("ks_save_menu", [
+          {
+            name: "Kitchen status test dish",
+            category: "Main Course",
+            priceCents: 500,
+            available: true,
+            remainingQuantity: 5,
+            recipes: [{ ingredientId: ingredient, quantity: 1 }],
+          },
+        ]);
+        const table = await rpc("ks_create_table", ["Kitchen test"]);
+        const payload = {
+          restaurantId: companyA,
+          fulfilment: "pickup",
+          address: "",
+          tableNumber: "",
+          lines: [{ itemId: dish, quantity: 1 }],
+        };
+        const key = "f".repeat(64);
+        const saved = randomUUID();
+        await asUser();
+        await assert.rejects(
+          rpc("ks_set_kitchen_open", [false]),
+          /permission denied/,
+        );
+        await rpc("ks_place_order", [saved, key, payload]);
+        await asUser(ownerB);
+        await rpc("ks_set_kitchen_open", [false]);
+        assert.equal((await rpc("ks_workspace")).company.kitchen_open, false);
+        await asUser(ownerA);
+        assert.equal((await rpc("ks_workspace")).company.kitchen_open, true);
+        await assert.rejects(
+          db.query(
+            "update public.companies set kitchen_open=false where id=$1",
+            [companyB],
+          ),
+          /permission denied/,
+        );
+        await rpc("ks_set_kitchen_open", [false]);
+        await rpc("ks_set_kitchen_open", [false]);
+        let workspace = await rpc("ks_workspace");
+        assert.equal(workspace.company.kitchen_open, false);
+        assert.equal(workspace.company.published, true);
+        const before = workspace.menu.find(
+          (item) => item.id === dish,
+        ).remaining_quantity;
+        assert.equal(before, 4);
+        await rpc("ks_save_company", [
+          { ...workspace.company, kitchen_open: true },
+        ]);
+        assert.equal((await rpc("ks_workspace")).company.kitchen_open, false);
+        await asUser();
+        const closed = (await rpc("ks_catalog")).find(
+          (entry) => entry.id === companyA,
+        );
+        assert.equal(closed.available, false);
+        assert.ok(closed.menu.some((item) => item.id === dish));
+        assert.deepEqual(await rpc("ks_public_table", [table]), {
+          restaurantId: companyA,
+          label: "Kitchen test",
+        });
+        await assert.rejects(
+          rpc("ks_place_order", [randomUUID(), key, payload]),
+          /Kitchen closed/,
+        );
+        await assert.rejects(
+          rpc("ks_place_table_order", [
+            randomUUID(),
+            key,
+            {
+              ...payload,
+              fulfilment: "dine-in",
+              tableNumber: "Kitchen test",
+            },
+            table,
+          ]),
+          /Kitchen closed/,
+        );
+        assert.equal(await rpc("ks_place_order", [saved, key, payload]), saved);
+        assert.equal((await rpc("ks_customer_orders", [key])).length, 1);
+        const outsider = await addUser("kitchen-outsider@example.test");
+        await asUser(outsider);
+        await assert.rejects(
+          rpc("ks_set_kitchen_open", [true]),
+          /access denied/,
+        );
+        await asUser(ownerA);
+        workspace = await rpc("ks_workspace");
+        assert.equal(
+          workspace.menu.find((item) => item.id === dish).remaining_quantity,
+          before,
+        );
+        await rpc("ks_order_status", [saved, "CONFIRMED"]);
+        assert.equal(
+          (await rpc("ks_workspace")).orders.find((o) => o.id === saved).status,
+          "CONFIRMED",
+        );
+        await rpc("ks_set_kitchen_open", [true]);
+        await asUser();
+        const reopened = (await rpc("ks_catalog")).find(
+          (entry) => entry.id === companyA,
+        );
+        assert.equal(reopened.available, true);
+        assert.equal(
+          reopened.menu.find((item) => item.id === dish).remainingQuantity,
+          before,
+        );
+        await rpc("ks_place_order", [randomUUID(), key, payload]);
+        assert.equal((await rpc("ks_customer_orders", [key])).length, 2);
+        await asUser(ownerB);
+        assert.equal((await rpc("ks_workspace")).company.kitchen_open, false);
       },
     );
   },

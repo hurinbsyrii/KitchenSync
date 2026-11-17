@@ -56,6 +56,10 @@ export function CheckoutView() {
   async function submit() {
     if (submitted.current) return;
     setError("");
+    if (!restaurant?.available) {
+      setError("Kitchen closed. Please wait until the kitchen reopens.");
+      return;
+    }
     if (exceedsQuantity) {
       setError(
         "A dish is sold out or has fewer portions remaining. Update your cart.",
@@ -144,7 +148,13 @@ export function CheckoutView() {
               {error}
             </p>
           )}
-          {exceedsQuantity && !error && (
+          {!restaurant?.available && !error && (
+            <p className="ks-error" role="status">
+              Kitchen closed. Your cart is saved, but new orders are paused
+              until the kitchen reopens.
+            </p>
+          )}
+          {restaurant?.available && exceedsQuantity && !error && (
             <p className="ks-error" role="alert">
               A dish is sold out or has fewer portions remaining. Update your
               cart.

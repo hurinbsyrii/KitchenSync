@@ -69,6 +69,7 @@ export const companySchema = z.object({
   image: image.default(defaultRestaurantImage),
   published: z.boolean(),
 });
+export const kitchenStatusSchema = z.object({ open: z.boolean() });
 export const menuSchema = z.object({
   id: id.optional(),
   name,

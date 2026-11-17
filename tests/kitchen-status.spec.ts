@@ -1,0 +1,205 @@
+import { expect, test } from "@playwright/test";
+import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+// Exercise the real dashboard/customer components with local API fixtures.
+const baseUrl = process.env.KITCHENSYNC_TEST_BASE_URL;
+const fixtureDir = path.join(
+  process.cwd(),
+  "src/app/codex-kitchen-status-test",
+);
+const restaurantId = "11111111-1111-4111-8111-111111111111";
+const tableCode = "22222222-2222-4222-8222-222222222222";
+const itemId = "33333333-3333-4333-8333-333333333333";
+let created = false;
+
+test.use({ channel: "chrome", actionTimeout: 15000, navigationTimeout: 30000 });
+test.skip(
+  !baseUrl,
+  "Set KITCHENSYNC_TEST_BASE_URL to run kitchen browser checks.",
+);
+
+test.beforeAll(async () => {
+  await mkdir(fixtureDir);
+  created = true;
+  await writeFile(
+    path.join(fixtureDir, "page.tsx"),
+    'import Dashboard from "@/components/workspace-dashboard";\nexport default function Page() { return <Dashboard />; }\n',
+  );
+});
+test.afterAll(async () => {
+  if (!created) return;
+  await unlink(path.join(fixtureDir, "page.tsx"));
+  await rmdir(fixtureDir);
+});
+
+for (const width of [1280, 390]) {
+  test(`kitchen toggle pauses a live menu and saved checkout at ${width}px`, async ({
+    context,
+    page: staff,
+  }) => {
+    test.setTimeout(90000);
+    let open = true;
+    let failSave = false;
+    let orderRequests = 0;
+    await context.route("**/api/backend/**", async (route) => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      let json: unknown = {};
+      if (pathname.endsWith("/kitchen/status")) {
+        if (failSave) {
+          await route.fulfill({
+            status: 503,
+            json: { error: "Try again later." },
+          });
+          return;
+        }
+        open = request.postDataJSON().open;
+        json = { open };
+      } else if (pathname.endsWith("/workspace")) {
+        json = {
+          role: "owner",
+          company: {
+            id: restaurantId,
+            name: "Kitchen test",
+            address: "Test address",
+            cuisine: "Local",
+            description: "Fresh food",
+            published: true,
+            kitchen_open: open,
+          },
+          ingredients: [],
+          suppliers: [],
+          menu: [],
+          receipts: [],
+          orders: [],
+          batches: [],
+          employees: [],
+        };
+      } else if (pathname.endsWith("/catalog")) {
+        json = [
+          {
+            id: restaurantId,
+            name: "Kitchen test",
+            cuisine: "Local",
+            cuisineLabel: "Local",
+            description: "Fresh food",
+            address: "Test address",
+            image: "/images/customer/restaurant-interior.webp",
+            rating: 0,
+            reviews: 0,
+            preparationMinutes: "Ask the restaurant",
+            available: open,
+            halal: false,
+            menu: [
+              {
+                id: itemId,
+                name: "Test dish",
+                category: "Main Course",
+                description: "A fresh meal",
+                priceCents: 500,
+                available: true,
+                remainingQuantity: 5,
+                image: "/images/customer/chicken-chop.webp",
+              },
+            ],
+          },
+        ];
+      } else if (pathname.endsWith("/table")) {
+        json = { restaurantId, label: "Table 1" };
+      } else if (pathname.endsWith("/account")) {
+        json = { user: null, membership: null, profile: null };
+      } else if (pathname.endsWith("/orders")) {
+        if (request.method() === "POST") orderRequests++;
+        json = [];
+      } else if (pathname.endsWith("/forecast")) {
+        json = { days: 28, orders: 0, items: [] };
+      }
+      await route.fulfill({ json });
+    });
+    await context.addInitScript(() => {
+      sessionStorage.setItem("ks-customer-entry-v2", "yes");
+      localStorage.setItem("ks-guest-choice", "yes");
+    });
+    await staff.setViewportSize({ width, height: 900 });
+    await staff.goto(`${baseUrl}/codex-kitchen-status-test`);
+    const toggle = staff.getByRole("switch", {
+      name: "Accept customer orders",
+    });
+    await expect(toggle).toBeChecked();
+    const customer = await context.newPage();
+    await customer.setViewportSize({ width, height: 900 });
+    const menuUrl = `${baseUrl}/customer/restaurants/${restaurantId}?table=${tableCode}`;
+    await customer.goto(menuUrl);
+    await expect(
+      customer.getByRole("button", { name: "Add", exact: true }),
+    ).toBeEnabled();
+    await customer.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(
+      customer.getByRole("link", { name: "Cart, 1 items" }),
+    ).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    // Leave the menu open: its catalog polling must pick up the new status.
+    await expect(
+      customer.getByRole("button", { name: "Kitchen closed", exact: true }),
+    ).toBeDisabled({ timeout: 12000 });
+    await expect(
+      customer.getByRole("status").filter({ hasText: "Kitchen closed." }),
+    ).toBeVisible();
+    await staff.reload();
+    await expect(toggle).not.toBeChecked();
+    await staff
+      .locator(".backend-kitchen-status")
+      .screenshot({ path: `.next/kitchen-toggle-${width}.png` });
+    await customer.screenshot({
+      path: `.next/kitchen-closed-${width}.png`,
+      fullPage: true,
+    });
+    expect(
+      await staff.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect(
+      await customer.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+
+    await customer.goto(`${baseUrl}/customer/cart?table=${tableCode}`);
+    const checkout = customer.getByRole("link", {
+      name: /Continue to checkout/,
+    });
+    await expect(checkout).toHaveAttribute("aria-disabled", "true");
+    await checkout.click({ force: true });
+    await expect(customer).toHaveURL(/\/customer\/cart\?/);
+    await customer.goto(`${baseUrl}/customer/checkout?table=${tableCode}`);
+    const placeOrder = customer.getByRole("button", {
+      name: "Place Order",
+      exact: true,
+    });
+    await expect(placeOrder).toBeDisabled();
+    expect(orderRequests).toBe(0);
+
+    // A failed save must keep the persisted OFF state and report the error.
+    failSave = true;
+    await toggle.click();
+    await expect(
+      staff.getByRole("alert").filter({ hasText: "Try again later." }),
+    ).toBeVisible();
+    await expect(toggle).not.toBeChecked();
+    failSave = false;
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(placeOrder).toBeEnabled({ timeout: 12000 });
+    await customer.goto(menuUrl);
+    await expect(
+      customer.getByRole("button", { name: "Add", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      customer.getByRole("link", { name: "Cart, 1 items" }),
+    ).toBeVisible();
+  });
+}

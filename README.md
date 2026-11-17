@@ -33,6 +33,12 @@ Set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE
 
 Database-backed business pages require a verified account and an active company membership. Owner-only writes are enforced by both the API and the database. Customers can order from any published restaurant. Owners can download one dine-in QR code per table from Dashboard > Tables.
 
+Owners and active employees can toggle **Accept customer orders** ON/OFF in the
+dashboard. OFF keeps the menu visible but disables new customer orders, including
+orders from existing carts. Existing orders can still be processed. Existing
+databases need migration `202611170005_kitchen_availability.sql`; see
+[Kitchen open/closed setup](docs/BACKEND_SETUP.md#kitchen-openclosed-toggle).
+
 The order backend calculates prices and service charges. Accepting a database order in the workspace consumes its saved ingredient requirements from unexpired batches, earliest expiry first, in one transaction. Request IDs prevent duplicate receipts, orders, and waste submissions. The deduction simulator remains a preview.
 
 ## Local receipt scanning

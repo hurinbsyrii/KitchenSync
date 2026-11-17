@@ -148,6 +148,12 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
         </div>
       </section>
 
+      {!restaurant.available && (
+        <p className="ks-info-card" role="status">
+          <strong>Kitchen closed.</strong> You can browse the menu, but new
+          orders are paused until the kitchen reopens.
+        </p>
+      )}
       {!table && (
         <p className="ks-info-card" role="status">
           Scan the QR code at your table to start an order.
@@ -220,7 +226,11 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               {menu.length ? (
                 <div className="ks-menu-list">
                   {menu.map((item) => (
-                    <article key={item.id} className="ks-menu-item">
+                    <article
+                      key={item.id}
+                      className="ks-menu-item"
+                      data-kitchen-closed={!restaurant.available}
+                    >
                       <FoodImage
                         src={item.image}
                         alt={item.name}
@@ -286,7 +296,9 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                             }
                             onClick={() => add(item.id, item.name)}
                           >
-                            {item.remainingQuantity === 0 ? (
+                            {!restaurant.available ? (
+                              "Kitchen closed"
+                            ) : item.remainingQuantity === 0 ? (
                               "Sold Out"
                             ) : (
                               <>
@@ -353,7 +365,13 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
           <span className="ks-menu-bag-icon">
             <ShoppingBag size={23} />
           </span>
-          <h2>{cartCount ? "Ready when you are" : "Your cart is empty"}</h2>
+          <h2>
+            {!restaurant.available
+              ? "Ordering paused"
+              : cartCount
+                ? "Ready when you are"
+                : "Your cart is empty"}
+          </h2>
           <p>
             {otherRestaurantCart
               ? "Your cart has items from another restaurant."
@@ -392,7 +410,11 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
               Browse menu <ArrowRight size={17} />
             </a>
           )}
-          <small>Review your order at checkout.</small>
+          <small>
+            {restaurant.available
+              ? "Review your order at checkout."
+              : "Ordering resumes when the kitchen reopens."}
+          </small>
         </aside>
       </div>
       {cartCount > 0 && (

@@ -27,6 +27,7 @@ import {
   Users,
   Utensils,
   BellRing,
+  Power,
   X,
 } from "lucide-react";
 import { WorkspaceGuide, WorkflowHint } from "./workspace-guide";
@@ -71,6 +72,7 @@ export default function WorkspaceDashboard({
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
+  const kitchenTogglePending = useRef(false);
   const pendingOrders =
     data?.orders.filter((order) => order.status === pendingStatus) ?? [];
   const updateWorkspace = useCallback((next: Workspace) => {
@@ -196,6 +198,53 @@ export default function WorkspaceDashboard({
               <LayoutDashboard size={28} strokeWidth={1.3} />
             </span>
           </div>
+          {data && (
+            <section
+              className="backend-kitchen-status"
+              data-open={data.company.kitchen_open}
+              aria-label="Kitchen availability"
+            >
+              <span className="backend-kitchen-icon" aria-hidden="true">
+                <Power size={22} />
+              </span>
+              <div className="backend-kitchen-copy" aria-live="polite">
+                <strong>
+                  {data.company.kitchen_open
+                    ? "Kitchen open"
+                    : "Kitchen closed"}
+                </strong>
+                <p>
+                  {data.company.kitchen_open
+                    ? "Accepting new customer orders."
+                    : "New orders are paused. You can still process existing orders."}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Accept customer orders"
+                aria-checked={data.company.kitchen_open}
+                className="backend-kitchen-toggle"
+                disabled={busy}
+                onClick={async () => {
+                  if (kitchenTogglePending.current) return;
+                  kitchenTogglePending.current = true;
+                  try {
+                    await action("kitchen/status", {
+                      open: !data.company.kitchen_open,
+                    });
+                  } finally {
+                    kitchenTogglePending.current = false;
+                  }
+                }}
+              >
+                <span className="backend-kitchen-track" aria-hidden="true">
+                  <span />
+                </span>
+                {data.company.kitchen_open ? "ON" : "OFF"}
+              </button>
+            </section>
+          )}
           {busy && <LoadingIndicator />}
           {error && (
             <p className="backend-message" role="alert">
