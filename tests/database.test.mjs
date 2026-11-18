@@ -383,22 +383,21 @@ test(
       async () => {
         await asUser();
         const id = randomUUID();
-        await rpc("ks_place_order", [
-          id,
-          guest,
-          {
-            restaurantId: companyA,
-            fulfilment: "pickup",
-            address: "",
-            tableNumber: "",
-            lines: [{ itemId: menu, quantity: 1 }],
-          },
-        ]);
-        await asUser(ownerA);
         await assert.rejects(
-          rpc("ks_order_status", [id, "CONFIRMED"]),
+          rpc("ks_place_order", [
+            id,
+            guest,
+            {
+              restaurantId: companyA,
+              fulfilment: "pickup",
+              address: "",
+              tableNumber: "",
+              lines: [{ itemId: menu, quantity: 1 }],
+            },
+          ]),
           /Insufficient/,
         );
+        await asUser(ownerA);
         assert.equal(
           Number(
             await scalar("select sum(quantity) from public.ingredient_batches"),
@@ -407,8 +406,8 @@ test(
         );
         const workspace = await rpc("ks_workspace");
         assert.equal(
-          workspace.orders.find((o) => o.id === id).status,
-          "PENDING_CONFIRMATION",
+          workspace.orders.find((o) => o.id === id),
+          undefined,
         );
         await asUser(ownerB);
         await assert.rejects(
@@ -495,22 +494,21 @@ test(
         await rpc("ks_confirm_receipt", [randomUUID(), expired]);
         await asUser();
         const id = randomUUID();
-        await rpc("ks_place_order", [
-          id,
-          guest,
-          {
-            restaurantId: companyA,
-            fulfilment: "pickup",
-            address: "",
-            tableNumber: "",
-            lines: [{ itemId: menu, quantity: 1 }],
-          },
-        ]);
-        await asUser(ownerA);
         await assert.rejects(
-          rpc("ks_order_status", [id, "CONFIRMED"]),
+          rpc("ks_place_order", [
+            id,
+            guest,
+            {
+              restaurantId: companyA,
+              fulfilment: "pickup",
+              address: "",
+              tableNumber: "",
+              lines: [{ itemId: menu, quantity: 1 }],
+            },
+          ]),
           /Insufficient/,
         );
+        await asUser(ownerA);
         const batch = await scalar(
           "select id from public.ingredient_batches where expiry_date=$1",
           [yesterday],
@@ -564,7 +562,13 @@ test(
           /Table not found/,
         );
         const unpublished = await rpc("ks_create_table", ["Patio 2"]);
-
+        await asUser(ownerA);
+        await rpc("ks_confirm_receipt", [
+          randomUUID(),
+          receipt([
+            { quantity: "120", received_date: date, expiry_date: future },
+          ]),
+        ]);
         await asUser();
         assert.equal(await rpc("ks_public_table", [unpublished]), null);
         assert.deepEqual(await rpc("ks_public_table", [table]), {

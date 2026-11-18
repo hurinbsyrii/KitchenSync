@@ -27,7 +27,13 @@ export default function WorkspaceSidebar({
 }: {
   section?: string;
   active:
-    "dashboard" | "team" | "inventory" | "ingredient" | "deduction" | "menu";
+    | "dashboard"
+    | "team"
+    | "inventory"
+    | "ingredient"
+    | "deduction"
+    | "menu"
+    | "preparation";
 }) {
   const router = useRouter();
   const [isOwner, setIsOwner] = useState(false);
@@ -136,6 +142,12 @@ export default function WorkspaceSidebar({
         >
           <Boxes size={18} />
           Suppliers &amp; ingredients
+        </Link>
+        <Link
+          href="/preparation"
+          aria-current={active === "preparation" ? "page" : undefined}
+        >
+          <Utensils size={18} /> Kitchen preparation
         </Link>
         <Link
           href="/menu"

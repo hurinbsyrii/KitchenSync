@@ -77,7 +77,7 @@ export const menuSchema = z.object({
   category: z.enum(["Main Course", "Snacks", "Drinks", "Dessert"]),
   image: image.default(defaultMenuImage),
   priceCents: z.number().int().min(0).max(10000000),
-  remainingQuantity: z.number().int().min(1).max(1000000),
+  remainingQuantity: z.number().int().min(0).max(1000000).nullable(),
   available: z.boolean(),
   recipes: z
     .array(z.object({ ingredientId: id, quantity: quantity.positive() }))
@@ -181,3 +181,32 @@ export const recipeDeductionSchema = z
         path: ["lines"],
       });
   });
+
+const recipeLines = z
+  .array(z.object({ ingredientId: id, quantity: quantity.positive() }))
+  .min(1)
+  .max(100)
+  .refine(
+    (rows) => new Set(rows.map((r) => r.ingredientId)).size === rows.length,
+    "Combine duplicate ingredients",
+  );
+export const componentSchema = z.object({
+  id: id.optional(),
+  name,
+  recipes: recipeLines,
+});
+export const preparationSchema = z.object({
+  requestId: id,
+  componentId: id,
+  portions: quantity.positive(),
+  expectedPortions: quantity.positive(),
+  useBy: z.iso.datetime({ offset: true }),
+  ingredients: recipeLines,
+});
+export const preparedAdjustmentSchema = z.object({
+  requestId: id,
+  batchId: id,
+  quantity,
+  reason: z.enum(["waste", "correction"]),
+  note: z.string().trim().min(1).max(500),
+});

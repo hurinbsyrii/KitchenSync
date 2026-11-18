@@ -178,7 +178,9 @@ export default function IngredientSetup({
   }, [toast]);
 
   function applyWorkspaceData(data: Workspace) {
-    setIngredients(data.ingredients ?? []);
+    setIngredients(
+      (data.ingredients ?? []).filter((i) => i.kind !== "prepared"),
+    );
     setSuppliers(data.suppliers ?? []);
     const nextMenu = (data.menu ?? [])
       .slice()

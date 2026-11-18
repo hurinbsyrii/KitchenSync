@@ -417,7 +417,12 @@ export default function WorkspaceDashboard({
                             <tr key={i.id}>
                               <td>{i.name}</td>
                               <td>
-                                {i.currentStock} {i.unit}
+                                {i.kind === "prepared"
+                                  ? (i.availableStock ?? i.currentStock)
+                                  : i.currentStock}{" "}
+                                {i.kind === "prepared"
+                                  ? "portions available"
+                                  : i.unit}
                               </td>
                               <td>
                                 {i.minimumStock} {i.unit}
@@ -664,6 +669,11 @@ function WasteRow({
   busy: boolean;
   action: (path: string, body: unknown) => Promise<boolean>;
 }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
   const request = useRef<string | null>(null);
   const locked = useRef(false);
   return (
@@ -671,7 +681,9 @@ function WasteRow({
       <td>{name}</td>
       <td>{b.quantity}</td>
       <td>
-        {b.expiry_date || "Opening balance — date unknown"}
+        {b.use_by
+          ? `${new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(b.use_by))} MYT${Date.parse(b.use_by) <= now ? " — Expired" : ""}`
+          : b.expiry_date || "Opening balance — date unknown"}
         {b.expiry_date &&
           Number(b.quantity) > 0 &&
           (() => {
@@ -689,47 +701,51 @@ function WasteRow({
           })()}
       </td>
       <td>
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (locked.current || busy) return;
-            const form = event.currentTarget;
-            const values = new FormData(form);
-            if (!window.confirm("Record this quantity as discarded stock?"))
-              return;
-            locked.current = true;
-            request.current ??= crypto.randomUUID();
-            try {
-              if (
-                await action("waste", {
-                  id: b.id,
-                  quantity: Number(values.get("quantity")),
-                  requestId: request.current,
-                })
-              ) {
-                request.current = null;
-                form.reset();
+        {b.use_by ? (
+          <Link href="/preparation">Manage prepared stock</Link>
+        ) : (
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (locked.current || busy) return;
+              const form = event.currentTarget;
+              const values = new FormData(form);
+              if (!window.confirm("Record this quantity as discarded stock?"))
+                return;
+              locked.current = true;
+              request.current ??= crypto.randomUUID();
+              try {
+                if (
+                  await action("waste", {
+                    id: b.id,
+                    quantity: Number(values.get("quantity")),
+                    requestId: request.current,
+                  })
+                ) {
+                  request.current = null;
+                  form.reset();
+                }
+              } finally {
+                locked.current = false;
               }
-            } finally {
-              locked.current = false;
-            }
-          }}
-        >
-          <input
-            aria-label="Discard quantity"
-            name="quantity"
-            type="number"
-            step="0.0001"
-            min="0.0001"
-            max={b.quantity}
-            required
-            disabled={busy}
-            onChange={() => {
-              request.current = null;
             }}
-          />
-          <button disabled={busy}>Record waste</button>
-        </form>
+          >
+            <input
+              aria-label="Discard quantity"
+              name="quantity"
+              type="number"
+              step="0.0001"
+              min="0.0001"
+              max={b.quantity}
+              required
+              disabled={busy}
+              onChange={() => {
+                request.current = null;
+              }}
+            />
+            <button disabled={busy}>Record waste</button>
+          </form>
+        )}
       </td>
     </tr>
   );

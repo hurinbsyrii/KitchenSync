@@ -27,6 +27,7 @@ Set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE
 | `/employees/new`                | Owner creates employee accounts with temporary passwords                                                                    |
 | `/employees/invite`, `/invite`  | Employee invitations and acceptance                                                                                         |
 | `/ingredient/setup`             | Shared supplier and ingredient page; owner-managed                                                                          |
+| `/preparation`                  | Prepare rice, sauces, and soup in batches; track prepared portions, expiry, waste, and corrections                          |
 | `/inventory`                    | Receipt OCR, reviewed stock receipt confirmation, and saved history                                                         |
 | `/inventory/deduction`          | Original sample deduction simulation; live order processing is under `/dashboard`                                           |
 | `/customer`                     | Published restaurant menus, guest ordering, and order history                                                               |
@@ -92,3 +93,13 @@ npm.cmd run check:supabase
 | `services/forecasting/`                       | Python FastAPI health service; future trained forecasting            |
 
 The workspace demand estimate currently uses a daily-average baseline from actual accepted orders. Online payments, scheduled emails, cloud receipt-file storage, public reviews, and trained forecasting are not connected. Deployment configuration and remaining integrations are documented in [Backend setup](docs/BACKEND_SETUP.md).
+
+## Cook ahead and cook on demand
+
+Use **Kitchen preparation** to turn raw ingredients into prepared portions.
+Menu recipes can combine prepared rice with raw chicken cooked on demand.
+Preparation deducts raw ingredients; order acceptance deducts the prepared
+portions and remaining raw ingredients once. Availability accounts for shared
+stock, expiry, and pending orders. Menu quantities are optional sales limits.
+Existing databases need `202611180001_kitchen_preparation.sql` before using this
+feature. See [Kitchen preparation setup](docs/BACKEND_SETUP.md#kitchen-preparation-and-mixed-recipes).

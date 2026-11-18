@@ -17,7 +17,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test:receipts": "playwright test tests/receipts.spec.ts --workers=1",
-    "test:database": "node --test tests/database.test.mjs",
+    "test:database": "node --test tests/database.test.mjs tests/preparation.test.mjs",
     "test:backend": "playwright test tests/backend-validation.spec.ts --workers=1",
     "test:kitchen": "playwright test tests/kitchen-status.spec.ts --workers=1",
     "test:customer": "playwright test tests/customer-visits.spec.ts --workers=1",
@@ -26,7 +26,8 @@
     "check": "npm run lint && npm run typecheck",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
-    "dev:forecasting": ".tools\\uv.exe run --directory services/forecasting uvicorn kitchensync_forecasting.main:app --reload --port 8000"
+    "dev:forecasting": ".tools\\uv.exe run --directory services/forecasting uvicorn kitchensync_forecasting.main:app --reload --port 8000",
+    "test:preparation": "playwright test tests/preparation-ui.spec.ts --workers=1"
   },
   "dependencies": {
     "@google/genai": "2.30.0",

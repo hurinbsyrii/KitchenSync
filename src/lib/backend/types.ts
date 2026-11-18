@@ -16,6 +16,8 @@ export type Ingredient = {
   unit: "kg" | "g" | "litre" | "ml" | "pcs" | "pack";
   minimumStock: number;
   currentStock: number;
+  kind?: "raw" | "prepared";
+  availableStock?: number;
   supplierId: string;
 };
 export type ReceiptAlias = {
@@ -42,6 +44,7 @@ export type SavedMenu = {
   price_cents: number;
   available: boolean;
   remaining_quantity: number | null;
+  available_quantity?: number;
   image: string;
   recipes: { ingredientId: string; quantity: number }[];
 };
@@ -51,8 +54,39 @@ export type Batch = {
   quantity: number;
   received_date: string;
   expiry_date: string | null;
+  use_by?: string | null;
+  preparation_id?: string | null;
+};
+export type PreparationRecipe = {
+  componentId: string;
+  ingredientId: string;
+  quantity: number;
+};
+export type PreparationRun = {
+  id: string;
+  component_id: string;
+  portions: number;
+  expected_portions: number;
+  use_by: string;
+  created_at: string;
+  staff_name: string;
+};
+export type PreparationMovement = {
+  id: string;
+  ingredient_id: string;
+  batch_id: string;
+  quantity: number;
+  reason: string;
+  note: string;
+  created_at: string;
+  staff_name: string;
+  preparation_id: string | null;
 };
 export type Workspace = {
+  preparationRecipes?: PreparationRecipe[];
+  preparations?: PreparationRun[];
+  preparedBatches?: Batch[];
+  preparationMovements?: PreparationMovement[];
   company: Company;
   role: "owner" | "employee";
   suppliers: Supplier[];

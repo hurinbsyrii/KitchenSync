@@ -1,0 +1,490 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+test(
+  "Mixed preparation and order stock lifecycle",
+  { timeout: 120000 },
+  async (t) => {
+    const db = new PGlite();
+    t.after(() => db.close());
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+    grant usage on schema public,auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`);
+    const directory = new URL("../supabase/migrations/", import.meta.url);
+    for (const file of (await readdir(directory))
+      .filter((f) => f.endsWith(".sql"))
+      .sort())
+      await db.exec(await readFile(new URL(file, directory), "utf8"));
+    async function user(id) {
+      await db.exec("reset role");
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+        id ?? "",
+      ]);
+      await db.exec(id ? "set role authenticated" : "set role anon");
+    }
+    async function scalar(sql, args = []) {
+      return Object.values((await db.query(sql, args)).rows[0])[0];
+    }
+    async function rpc(name, args = []) {
+      return scalar(
+        `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(",")})`,
+        args,
+      );
+    }
+    async function owner(name) {
+      await db.exec("reset role");
+      const id = randomUUID();
+      await db.query(
+        "insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,$2,now(),$3)",
+        [
+          id,
+          `${name}@test.example`,
+          {
+            signup_kind: "business",
+            company_name: name,
+            registration_number: name,
+            full_name: name,
+          },
+        ],
+      );
+      await user(id);
+      const company = await rpc("ks_bootstrap");
+      return { id, company };
+    }
+    const a = await owner("Prep A");
+    const b = await owner("Prep B");
+    await user(a.id);
+    const supplier = await rpc("ks_save_supplier", [{ name: "Supplier" }]);
+    const ingredient = (name, currentStock) =>
+      rpc("ks_save_ingredient", [
+        {
+          name,
+          supplierId: supplier,
+          unit: "kg",
+          unitAmount: 1,
+          minimumStock: 0,
+          currentStock,
+        },
+      ]);
+    const rice = await ingredient("Raw rice", 10);
+    const chicken = await ingredient("Raw chicken", 6);
+    const componentData = {
+      name: "Cooked rice",
+      recipes: [{ ingredientId: rice, quantity: 0.1 }],
+    };
+    const component = await rpc("ks_save_component", [componentData]);
+    const total = async (id) =>
+      Number(
+        await scalar(
+          "select coalesce(sum(quantity),0) from public.ingredient_batches where ingredient_id=$1",
+          [id],
+        ),
+      );
+    const workspace = () => rpc("ks_workspace");
+    const availability = async (id) =>
+      (await workspace()).menu.find((m) => m.id === id).available_quantity;
+    const future = new Date(Date.now() + 6 * 3600000).toISOString();
+    const prepare = {
+      componentId: component,
+      portions: 50,
+      expectedPortions: 50,
+      useBy: future,
+      ingredients: [{ ingredientId: rice, quantity: 5 }],
+    };
+    await t.test(
+      "raw-only, tenant-safe component definitions and protected prepared balances",
+      async () => {
+        await user(b.id);
+        await assert.rejects(
+          rpc("ks_save_component", [{ ...componentData, id: component }]),
+          /not found/,
+        );
+        await assert.rejects(
+          rpc("ks_save_component", [componentData]),
+          /raw ingredients/,
+        );
+        assert.deepEqual((await workspace()).preparationRecipes, []);
+        await user(a.id);
+        await assert.rejects(
+          rpc("ks_save_component", [
+            {
+              name: "Nested rice",
+              recipes: [{ ingredientId: component, quantity: 1 }],
+            },
+          ]),
+          /raw ingredients/,
+        );
+        await assert.rejects(
+          rpc("ks_save_ingredient", [{ id: component, currentStock: 10 }]),
+          /Kitchen preparation/,
+        );
+        await assert.rejects(
+          db.query("update public.ingredients set name=$1 where id=$2", [
+            "Bypass",
+            component,
+          ]),
+          /permission denied/,
+        );
+      },
+    );
+    let prepId = randomUUID();
+    await t.test(
+      "prepare a measured batch once, with atomic shortage rollback",
+      async () => {
+        await assert.rejects(
+          rpc("ks_prepare_batch", [
+            randomUUID(),
+            {
+              ...prepare,
+              ingredients: [{ ingredientId: rice, quantity: 100 }],
+            },
+          ]),
+          /Insufficient/,
+        );
+        assert.equal(await total(rice), 10);
+        assert.equal(await total(component), 0);
+        assert.equal((await workspace()).preparations.length, 0);
+        await rpc("ks_prepare_batch", [prepId, prepare]);
+        await rpc("ks_prepare_batch", [prepId, prepare]);
+        assert.equal(await total(rice), 5);
+        assert.equal(await total(component), 50);
+        await assert.rejects(
+          rpc("ks_prepare_batch", [prepId, { ...prepare, portions: 51 }]),
+          /already used/,
+        );
+        assert.equal((await workspace()).preparations.length, 1);
+        assert.equal((await workspace()).preparationMovements.length, 2);
+        await assert.rejects(
+          rpc("ks_prepare_batch", [
+            randomUUID(),
+            { ...prepare, ingredients: [] },
+          ]),
+          /Review ingredients/,
+        );
+        await assert.rejects(
+          rpc("ks_prepare_batch", [
+            randomUUID(),
+            {
+              ...prepare,
+              ingredients: [{ ingredientId: chicken, quantity: 1 }],
+            },
+          ]),
+          /recipe changed/,
+        );
+      },
+    );
+    const dishData = {
+      name: "Chicken rice",
+      category: "Main Course",
+      priceCents: 1000,
+      available: true,
+      remainingQuantity: null,
+      recipes: [
+        { ingredientId: component, quantity: 1 },
+        { ingredientId: chicken, quantity: 0.2 },
+      ],
+    };
+    const dish = await rpc("ks_save_menu", [dishData]);
+    const other = await rpc("ks_save_menu", [
+      { ...dishData, name: "Another rice dish" },
+    ]);
+    await rpc("ks_save_company", [
+      {
+        name: "Prep A",
+        address: "Kitchen",
+        description: "",
+        cuisine: "Local",
+        published: true,
+      },
+    ]);
+    const key = "a".repeat(64);
+    const payload = (quantity, item = dish) => ({
+      restaurantId: a.company,
+      fulfilment: "pickup",
+      address: "",
+      tableNumber: "",
+      lines: [{ itemId: item, quantity }],
+    });
+    const order = randomUUID();
+    await t.test(
+      "shared stock determines availability; pending orders reserve both component and raw stock",
+      async () => {
+        assert.equal(await availability(dish), 30);
+        assert.equal(await availability(other), 30);
+        await rpc("ks_save_menu", [
+          { ...dishData, id: dish, name: "Chicken rice edited" },
+        ]);
+        assert.equal(await total(rice), 5);
+        assert.equal(await total(chicken), 6);
+        await user();
+        await rpc("ks_place_order", [order, key, payload(2)]);
+        await rpc("ks_place_order", [order, key, payload(2)]);
+        await user(a.id);
+        assert.equal(await availability(dish), 28);
+        assert.equal(await availability(other), 28);
+        assert.equal(await total(component), 50);
+        assert.equal(await total(chicken), 6);
+        await user();
+        await assert.rejects(
+          rpc("ks_place_order", [randomUUID(), key, payload(29, other)]),
+          /Insufficient/,
+        );
+        const catalog = await rpc("ks_catalog");
+        assert.equal(
+          catalog[0].menu.find((m) => m.id === dish).remainingQuantity,
+          28,
+        );
+        await user(a.id);
+      },
+    );
+    await t.test(
+      "acceptance deducts cooked rice and raw chicken once, leaving raw rice unchanged",
+      async () => {
+        await rpc("ks_order_status", [order, "CONFIRMED"]);
+        await rpc("ks_order_status", [order, "CONFIRMED"]);
+        assert.equal(await total(component), 48);
+        assert.equal(await total(chicken), 5.6);
+        assert.equal(await total(rice), 5);
+        assert.equal(await availability(dish), 28);
+      },
+    );
+    await t.test(
+      "rejection releases reservations and daily limits remain optional",
+      async () => {
+        const id = randomUUID();
+        await user();
+        await rpc("ks_place_order", [id, key, payload(3)]);
+        await user(a.id);
+        assert.equal(await availability(dish), 25);
+        await rpc("ks_order_status", [id, "REJECTED"]);
+        assert.equal(await availability(dish), 28);
+        await assert.rejects(
+          rpc("ks_set_menu_quantity", [dish, 29]),
+          /cannot exceed 28/,
+        );
+        await assert.rejects(
+          rpc("ks_save_menu", [
+            {
+              ...dishData,
+              id: dish,
+              name: "Should roll back",
+              remainingQuantity: 29,
+            },
+          ]),
+          /cannot exceed 28/,
+        );
+        assert.equal(
+          (await workspace()).menu.find((m) => m.id === dish).name,
+          "Chicken rice edited",
+        );
+        assert.equal(
+          (await workspace()).menu.find((m) => m.id === dish)
+            .remaining_quantity,
+          null,
+        );
+        await rpc("ks_set_menu_quantity", [dish, 28]);
+        assert.equal(await availability(dish), 28);
+        await rpc("ks_set_menu_quantity", [dish, 0]);
+        assert.equal(await availability(dish), 0);
+        await rpc("ks_set_menu_quantity", [dish, 4]);
+        assert.equal(await availability(dish), 4);
+        await rpc("ks_set_menu_quantity", [dish, null]);
+        assert.equal(await availability(dish), 28);
+        assert.equal(await total(component), 48);
+      },
+    );
+    await t.test(
+      "waste and count corrections are auditable, idempotent, and do not consume raw rice again",
+      async () => {
+        const batch = (await workspace()).preparedBatches[0];
+        const id = randomUUID();
+        await assert.rejects(
+          rpc("ks_record_waste", [batch.id, 1, randomUUID()]),
+          /with a reason/,
+        );
+        const adjustment = {
+          batchId: batch.id,
+          quantity: 45,
+          reason: "waste",
+          note: "Unsold portions",
+        };
+        await rpc("ks_adjust_prepared_batch", [id, adjustment]);
+        await rpc("ks_adjust_prepared_batch", [id, adjustment]);
+        assert.equal(await total(component), 45);
+        assert.equal(await total(rice), 5);
+        await assert.rejects(
+          rpc("ks_adjust_prepared_batch", [
+            id,
+            { ...adjustment, quantity: 44 },
+          ]),
+          /already used/,
+        );
+        await assert.rejects(
+          rpc("ks_adjust_prepared_batch", [
+            randomUUID(),
+            { ...adjustment, note: "" },
+          ]),
+          /reason/,
+        );
+        await rpc("ks_adjust_prepared_batch", [
+          randomUUID(),
+          {
+            ...adjustment,
+            quantity: 44,
+            reason: "correction",
+            note: "Recount",
+          },
+        ]);
+        assert.equal(await total(component), 44);
+        assert.ok(
+          (await workspace()).preparationMovements.some(
+            (m) => m.note === "Recount" && m.quantity === -1,
+          ),
+        );
+        await user(b.id);
+        await assert.rejects(
+          rpc("ks_adjust_prepared_batch", [randomUUID(), adjustment]),
+          /Choose a batch/,
+        );
+        await user(a.id);
+      },
+    );
+    await t.test(
+      "prepared expiry blocks sales and acceptance without partial deduction; expired waste remains possible",
+      async () => {
+        const pending = randomUUID();
+        await user();
+        await rpc("ks_place_order", [pending, key, payload(1)]);
+        await user(a.id);
+        const beforeChicken = await total(chicken);
+        await db.exec("reset role");
+        await db.query(
+          "update public.ingredient_batches set use_by=now()-interval '1 second' where ingredient_id=$1",
+          [component],
+        );
+        await user(a.id);
+        assert.equal(await availability(dish), 0);
+        await assert.rejects(
+          rpc("ks_order_status", [pending, "CONFIRMED"]),
+          /Insufficient/,
+        );
+        assert.equal(await total(chicken), beforeChicken);
+        assert.equal(
+          (await workspace()).orders.find((o) => o.id === pending).status,
+          "PENDING_CONFIRMATION",
+        );
+        await user();
+        await assert.rejects(
+          rpc("ks_place_order", [randomUUID(), key, payload(1)]),
+          /Insufficient/,
+        );
+        await user(a.id);
+        const batch = (await workspace()).preparedBatches[0];
+        await assert.rejects(
+          rpc("ks_adjust_prepared_batch", [
+            randomUUID(),
+            {
+              batchId: batch.id,
+              quantity: 50,
+              reason: "correction",
+              note: "Cannot revive expired food",
+            },
+          ]),
+          /expired/,
+        );
+        await rpc("ks_adjust_prepared_batch", [
+          randomUUID(),
+          {
+            batchId: batch.id,
+            quantity: 0,
+            reason: "waste",
+            note: "Expired at closing",
+          },
+        ]);
+        assert.equal(await total(component), 0);
+        assert.equal(await total(rice), 5);
+        await rpc("ks_order_status", [pending, "REJECTED"]);
+      },
+    );
+    await t.test(
+      "preparation respects pending raw ingredient reservations",
+      async () => {
+        const rawDish = await rpc("ks_save_menu", [
+          {
+            ...dishData,
+            name: "Rice only",
+            recipes: [{ ingredientId: rice, quantity: 1 }],
+          },
+        ]);
+        const pending = randomUUID();
+        await user();
+        await rpc("ks_place_order", [pending, key, payload(4, rawDish)]);
+        await user(a.id);
+        await assert.rejects(
+          rpc("ks_prepare_batch", [
+            randomUUID(),
+            {
+              ...prepare,
+              portions: 20,
+              expectedPortions: 20,
+              ingredients: [{ ingredientId: rice, quantity: 2 }],
+            },
+          ]),
+          /Insufficient/,
+        );
+        assert.equal(await total(rice), 5);
+        await rpc("ks_order_status", [pending, "REJECTED"]);
+        await rpc("ks_prepare_batch", [
+          randomUUID(),
+          {
+            ...prepare,
+            portions: 17,
+            expectedPortions: 20,
+            ingredients: [{ ingredientId: rice, quantity: 2 }],
+          },
+        ]);
+        assert.equal(await total(rice), 3);
+        assert.equal(await total(component), 17);
+      },
+    );
+    await t.test(
+      "employees can prepare but cannot edit component recipes; guests cannot mutate",
+      async () => {
+        await db.exec("reset role");
+        const employee = randomUUID();
+        await db.query(
+          "insert into auth.users(id,email,email_confirmed_at) values($1,'staff@test.example',now())",
+          [employee],
+        );
+        await db.query(
+          "insert into public.company_memberships(user_id,company_id,role) values($1,$2,'employee')",
+          [employee, a.company],
+        );
+        await user(employee);
+        await assert.rejects(
+          rpc("ks_save_component", [componentData]),
+          /access denied/,
+        );
+        await rpc("ks_prepare_batch", [
+          randomUUID(),
+          {
+            ...prepare,
+            portions: 1,
+            expectedPortions: 1,
+            ingredients: [{ ingredientId: rice, quantity: 0.1 }],
+          },
+        ]);
+        await user();
+        await assert.rejects(
+          rpc("ks_prepare_batch", [randomUUID(), prepare]),
+          /permission denied/,
+        );
+        await assert.rejects(rpc("ks_workspace"), /permission denied/);
+      },
+    );
+  },
+);

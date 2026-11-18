@@ -106,3 +106,84 @@ Edit SQL under `supabase/migrations/`; regenerate the fresh-install bundle with 
 - Public launch also needs production terms/privacy information, backup policy, and request/abuse limits beyond the database's per-guest order throttle.
 
 Reference: [Supabase Next.js authentication](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+
+## Kitchen preparation and mixed recipes
+
+For an existing database, run **only**
+[`202611180001_kitchen_preparation.sql`](../supabase/migrations/202611180001_kitchen_preparation.sql)
+in the Supabase SQL Editor. It is one transaction and preserves existing raw
+ingredients, stock, recipes, orders, and menu sales limits. Fresh installations
+use the regenerated `supabase/setup.sql` instead. Do not run the fresh-install
+bundle against an existing database.
+
+Open **Kitchen preparation** in the workspace sidebar:
+
+1. An owner creates a component such as **Cooked rice**, with the raw ingredients
+   needed for one portion. For 5 kg rice yielding 50 portions, enter 0.1 kg rice
+   per portion. Prepared components cannot contain other prepared components.
+2. Staff choose the component and planned portions. The form calculates the
+   recipe amounts; staff can enter actual measured ingredient usage and actual
+   yield. Select a future use-by time in **Malaysia time**, review, and confirm.
+3. Confirmation consumes unexpired raw batches, earliest expiry first, and adds
+   the actual prepared portions to a new batch. It records who prepared it,
+   ingredient usage, planned/actual yield, and use-by time. It does not assume a
+   safe shelf life: staff choose the appropriate time for their food and handling.
+4. In **Menu & recipes**, mix raw ingredients and prepared components: chicken rice
+   can require 1 prepared rice portion plus 0.2 kg raw chicken. Prepared component
+   stock is measured in portions (`pcs` internally).
+5. Leave **Calculate availability from stock automatically** enabled, or disable
+   it to set a sales limit. Existing menu quantities become optional sales limits
+   and continue counting down with orders; they no longer reserve unused stock.
+   A limit does not create prepared portions or consume raw ingredients.
+
+Availability is the smallest whole-number serving count supported by unexpired
+stock, minus pending order recipe snapshots, capped by the optional remaining
+sales limit. Different dishes share the same component balance. Catalog counts
+are informative snapshots; placing an order rechecks the combined ingredient
+requirements atomically under the company lock, so competing orders cannot
+reserve the same portions. Pending orders reserve raw and prepared stock together.
+Rejecting a pending order releases its reservation and restores its sales limit.
+Accepting consumes the saved recipe requirements exactly once. Accepting chicken
+rice consumes cooked rice and raw chicken, without deducting raw rice again.
+Existing raw-only dishes use the same reservation checks.
+
+Expired prepared batches remain in the ledger but cannot be ordered or consumed.
+If a pending order's stock expires or is wasted, accepting the order fails without
+partial deductions; staff must replenish stock or reject the order. There is no
+post-acceptance cancellation transition: consumed food is not automatically
+returned to stock. Prepared food does not automatically carry forward past its
+use-by time.
+
+**Prepared stock** supports **Record waste** (portions discarded) and **Correct
+count** (actual remaining portions). Both require a reason and create ledger
+entries. A correction changes the physical count only; it does not re-run the
+preparation recipe or change expiry. Expired batches cannot be increased. Waste
+may reduce stock reserved by a pending order because spoiled food must still be
+recorded. **History** shows preparation runs and recent waste/corrections.
+Raw receipts and raw-ingredient editing cannot create prepared stock. The dashboard
+shows prepared batch use-by times and links to Kitchen preparation for waste
+recording with a reason.
+
+Owner-only component recipes, staff preparation/corrections, tenant foreign keys,
+RLS, and narrow RPC grants protect these workflows. Preparation and adjustment
+requests use stable UUIDs, so retrying an identical request cannot duplicate a
+batch or correction. Changed payloads cannot reuse a saved request ID.
+
+Validate with `npm run test:database`, `npm run check`, and, against a running dev
+server, `KITCHENSYNC_TEST_BASE_URL=http://localhost:3000 npm run test:preparation`.
+Browser tests use mocked API fixtures and temporary test pages, without creating
+hosted stock or orders. PostgreSQL tests use isolated PGlite databases.
+
+### Sales-limit prevention
+
+After the kitchen preparation migration, existing databases must also run
+[`202611180002_sales_limit_capacity.sql`](../supabase/migrations/202611180002_sales_limit_capacity.sql).
+Owner menu forms and employee quantity forms reject a manual sales limit above
+current unexpired, unreserved recipe capacity. The API refreshes workspace stock
+before checking, and the database repeats the check under the company lock to
+handle orders or preparation occurring while a form is open. Automatic mode
+remains available without a manual limit. Zero is allowed to pause a dish.
+Limits do not reserve ingredients; orders still recheck shared stock atomically.
+If stock later decreases, actual availability decreases accordingly even if an
+older stored limit is higher. The limit must be reduced, or automatic mode enabled,
+when next saving that menu item.

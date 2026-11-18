@@ -130,7 +130,9 @@ export default function InventoryPage() {
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
   const suppliers = workspace?.suppliers ?? [];
-  const ingredients = workspace?.ingredients ?? [];
+  const ingredients = (workspace?.ingredients ?? []).filter(
+    (i) => i.kind !== "prepared",
+  );
   const stock = ingredients.map((item) => ({
     name: item.name,
     unit: item.unit,

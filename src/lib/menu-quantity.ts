@@ -15,12 +15,17 @@ function todayInMalaysia() {
 export function menuIngredientCapacity(
   workspace: Workspace,
   recipes: SavedMenu["recipes"],
-  editingItemId?: string,
+  _editingItemId?: string,
 ) {
+  void _editingItemId;
   const today = todayInMalaysia();
   const stock = new Map<string, number>();
   for (const batch of workspace.batches) {
-    if (batch.quantity <= 0 || (batch.expiry_date && batch.expiry_date < today))
+    if (
+      batch.quantity <= 0 ||
+      (batch.expiry_date && batch.expiry_date < today) ||
+      (batch.use_by && Date.parse(batch.use_by) <= Date.now())
+    )
       continue;
     stock.set(
       batch.ingredient_id,
@@ -36,10 +41,8 @@ export function menuIngredientCapacity(
       );
   };
   const menuById = new Map(workspace.menu.map((item) => [item.id, item]));
-  for (const item of workspace.menu) {
-    if (item.id !== editingItemId)
-      addCommitment(item, item.remaining_quantity ?? 0);
-  }
+  // The server uses immutable order snapshots; use its ingredient availability
+  // when supplied. Legacy fixtures can still derive pending usage locally.
   for (const order of workspace.orders) {
     if (order.status !== "PENDING_CONFIRMATION") continue;
     for (const line of order.lines) {
@@ -65,6 +68,8 @@ export function menuIngredientCapacity(
   let ingredient = "";
   for (const [ingredientId, perServing] of needed) {
     const remaining =
+      workspace.ingredients.find((i) => i.id === ingredientId)
+        ?.availableStock ??
       (stock.get(ingredientId) ?? 0) - (committed.get(ingredientId) ?? 0);
     const possible = Math.max(
       0,
@@ -78,4 +83,16 @@ export function menuIngredientCapacity(
     }
   }
   return { max, ingredient };
+}
+
+export function menuSalesLimitError(
+  workspace: Workspace,
+  recipes: SavedMenu["recipes"],
+  limit: number | null,
+) {
+  if (limit === null) return "";
+  const { max } = menuIngredientCapacity(workspace, recipes);
+  return limit > max
+    ? `Sales limit cannot exceed ${max} portions supported by available stock.`
+    : "";
 }

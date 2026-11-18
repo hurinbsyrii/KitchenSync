@@ -9,6 +9,7 @@ import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
 import type { Workspace } from "@/lib/backend/types";
 import * as v from "@/lib/backend/validation";
+import { menuSalesLimitError } from "@/lib/menu-quantity";
 import { validateInventory } from "@/lib/inventory";
 import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
 
@@ -241,6 +242,15 @@ async function handle(request: NextRequest, context: Context) {
       };
       const key = path as keyof typeof schemas;
       const data = schemas[key].parse(input);
+      if ("recipes" in data && data.remainingQuantity !== null) {
+        const ws = (await rpc("ks_workspace")) as Workspace;
+        const error = menuSalesLimitError(
+          ws,
+          data.recipes,
+          data.remainingQuantity,
+        );
+        if (error) throw new ApiError(error);
+      }
       try {
         result = { id: await rpc(names[key], { p_data: data }) };
       } catch (err) {
@@ -332,14 +342,39 @@ async function handle(request: NextRequest, context: Context) {
           throw err;
         }
       }
+    } else if (method === "POST" && path === "preparation/components") {
+      await requireWorkspace(true);
+      result = {
+        id: await rpc("ks_save_component", {
+          p_data: v.componentSchema.parse(input),
+        }),
+      };
+    } else if (method === "POST" && path === "preparation/batches") {
+      await requireWorkspace();
+      const { requestId, ...data } = v.preparationSchema.parse(input);
+      result = {
+        id: await rpc("ks_prepare_batch", { p_id: requestId, p_data: data }),
+      };
+    } else if (method === "POST" && path === "preparation/adjustments") {
+      await requireWorkspace();
+      const { requestId, ...data } = v.preparedAdjustmentSchema.parse(input);
+      await rpc("ks_adjust_prepared_batch", { p_id: requestId, p_data: data });
+      result = { ok: true };
     } else if (method === "POST" && path === "menu/quantity") {
       await requireWorkspace();
       const data = z
         .object({
           itemId: z.uuid(),
-          quantity: z.number().int().min(1).max(1000000),
+          quantity: z.number().int().min(0).max(1000000).nullable(),
         })
         .parse(input);
+      if (data.quantity !== null) {
+        const ws = (await rpc("ks_workspace")) as Workspace;
+        const menu = ws.menu.find((item) => item.id === data.itemId);
+        if (!menu) throw new ApiError("Menu item not found.");
+        const error = menuSalesLimitError(ws, menu.recipes, data.quantity);
+        if (error) throw new ApiError(error);
+      }
       await rpc("ks_set_menu_quantity", {
         p_item: data.itemId,
         p_quantity: data.quantity,

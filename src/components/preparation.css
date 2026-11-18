@@ -1,0 +1,110 @@
+.preparation-main .prep-tabs,
+.preparation-main .prep-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+  align-items: center;
+}
+.preparation-main .prep-tabs button[aria-pressed="true"] {
+  background: #237647;
+  color: white;
+  border-color: #237647;
+}
+.preparation-main .prep-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.preparation-main fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.preparation-main fieldset:disabled {
+  opacity: 0.75;
+}
+.preparation-main .prep-recipe {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.preparation-main .prep-component {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  text-align: left;
+}
+.preparation-main .prep-component span {
+  font-size: 12px;
+}
+.preparation-main .prep-review {
+  padding: 16px;
+  background: #eaf7ef;
+  border: 1px solid #c4e4ce;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.preparation-main .prep-history,
+.preparation-main .prep-batch {
+  padding: 20px 0;
+  border-top: 1px solid #e5e7eb;
+}
+.preparation-main h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.preparation-main label {
+  margin-bottom: 16px;
+}
+.preparation-main small {
+  color: #626976;
+}
+.preparation-main .prep-history ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+@media (max-width: 700px) {
+  .preparation-main .prep-layout,
+  .preparation-main .prep-recipe {
+    grid-template-columns: 1fr;
+  }
+  .preparation-main .prep-tabs button {
+    flex: 1 1 40%;
+  }
+  .preparation-main .prep-component {
+    flex-direction: column;
+  }
+}
+
+body .prep-workspace > .employee-skip {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 12px;
+  background: white;
+}
+body .prep-workspace > .employee-skip:focus {
+  top: 12px;
+}
+body .prep-workspace .prep-component[aria-pressed="true"] {
+  background: #fff1ed;
+  color: #94321c;
+  border-color: #f1bcad;
+}
+body .prep-workspace .prep-component[aria-pressed="true"] span {
+  color: #94321c;
+}
+body .prep-workspace .prep-tabs button[aria-pressed="true"] {
+  background: #b6381b;
+  color: white;
+  border-color: #b6381b;
+}
