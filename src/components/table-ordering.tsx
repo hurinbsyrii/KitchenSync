@@ -1,7 +1,9 @@
 "use client";
 
 import { LoadingIndicator } from "@/components/loading-indicator";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Download, QrCode, X } from "lucide-react";
+import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import { api } from "@/lib/backend/client";
 
 type RestaurantTable = {
@@ -11,12 +13,53 @@ type RestaurantTable = {
   url: string;
 };
 
+function TableQrPreview({ table }: { table: RestaurantTable }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void import("qrcode")
+      .then(({ toCanvas }) => {
+        if (active && canvas.current) {
+          return toCanvas(canvas.current, table.url, {
+            width: 336,
+            margin: 4,
+            errorCorrectionLevel: "M",
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [table.url]);
+
+  return failed ? (
+    <span role="status">QR preview unavailable. Try downloading it.</span>
+  ) : (
+    <canvas
+      ref={canvas}
+      className="table-ordering-qr"
+      role="img"
+      aria-label={`Ordering QR code for table ${table.label}`}
+    />
+  );
+}
+
 export function TableOrdering({ published }: { published: boolean }) {
   const [tables, setTables] = useState<RestaurantTable[] | null>(null);
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [previewTable, setPreviewTable] = useState<RestaurantTable | null>(
+    null,
+  );
+  const dialog = useRef<HTMLDialogElement>(null);
+  const backdrop = useDialogBackdrop(() => dialog.current?.close());
 
   useEffect(() => {
     let active = true;
@@ -80,8 +123,8 @@ export function TableOrdering({ published }: { published: boolean }) {
     <section className="backend-card">
       <h2>Table ordering</h2>
       <p>
-        Add a label for each table, then download and print its QR code. Guests
-        can scan it to open your menu and order from that table.
+        Add a label for each table, then view or download its QR code to print.
+        Guests can scan it to open your menu and order from that table.
       </p>
       {!published && (
         <p>Publish your restaurant in Settings to activate table links.</p>
@@ -135,10 +178,15 @@ export function TableOrdering({ published }: { published: boolean }) {
                     <div className="table-ordering-actions">
                       <button
                         type="button"
-                        disabled={downloading !== null}
-                        onClick={() => void download(table)}
+                        className="table-ordering-download"
+                        aria-label={`View QR code for table ${table.label}`}
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setPreviewTable(table);
+                          dialog.current?.showModal();
+                        }}
                       >
-                        {downloading === table.id ? "Loading…" : "Download QR"}
+                        <QrCode size={14} aria-hidden="true" /> View QR
                       </button>
                       {table.active && published && (
                         <>
@@ -170,6 +218,45 @@ export function TableOrdering({ published }: { published: boolean }) {
           </table>
         </div>
       )}
+      <dialog
+        ref={dialog}
+        className="table-ordering-dialog"
+        aria-labelledby="table-qr-heading"
+        onClose={() => setPreviewTable(null)}
+        {...backdrop}
+      >
+        <button
+          type="button"
+          className="table-ordering-dialog-close"
+          aria-label="Close QR preview"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+        {previewTable && (
+          <>
+            <h2 id="table-qr-heading">Table {previewTable.label}</h2>
+            <p>Scan this QR code to view the menu and order.</p>
+            <TableQrPreview key={previewTable.url} table={previewTable} />
+            {(!published || !previewTable.active) && (
+              <p>
+                This link is inactive. Publish your restaurant and enable the
+                table to accept orders.
+              </p>
+            )}
+            <button
+              type="button"
+              className="table-ordering-download"
+              disabled={downloading !== null}
+              onClick={() => void download(previewTable)}
+            >
+              <Download size={14} aria-hidden="true" />
+              {downloading === previewTable.id ? "Loading…" : "Download QR"}
+            </button>
+            {error && <p role="alert">{error}</p>}
+          </>
+        )}
+      </dialog>
     </section>
   );
 }
