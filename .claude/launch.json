@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "kitchensync-dev",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": ["-c", "export PATH=\"$HOME/Library/Application Support/Codex/artifact-sessions/runtime-generations/generation-62KJ6v/runtime/bin:$PATH\"; node scripts/prepare-receipt-ocr.mjs && exec node node_modules/next/dist/bin/next dev"],
+      "port": 3000
+    },
+    {
+      "name": "kitchensync-attach",
+      "url": "http://localhost:3001",
+      "port": 3001
+    }
+  ]
+}
