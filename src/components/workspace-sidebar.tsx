@@ -17,6 +17,7 @@ import {
   ClipboardList,
   QrCode,
   Settings,
+  ListChecks,
 } from "lucide-react";
 import "./workspace-sidebar.css";
 import "./workspace-modern.css";
@@ -33,10 +34,12 @@ export default function WorkspaceSidebar({
     | "ingredient"
     | "deduction"
     | "menu"
-    | "preparation";
+    | "preparation"
+    | "trace-orders";
 }) {
   const router = useRouter();
   const [isOwner, setIsOwner] = useState(false);
+  const [isEmployee, setIsEmployee] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -52,12 +55,14 @@ export default function WorkspaceSidebar({
           if (active && currentRequest === requestNumber) {
             setSignedIn(!!user);
             setIsOwner(membership?.role === "owner");
+            setIsEmployee(!!user && membership?.role === "employee");
           }
         })
         .catch(() => {
           if (active && currentRequest === requestNumber) {
             setSignedIn(false);
             setIsOwner(false);
+            setIsEmployee(false);
           }
         });
     }
@@ -78,6 +83,7 @@ export default function WorkspaceSidebar({
       await api("auth/logout", {});
       setSignedIn(false);
       setIsOwner(false);
+      setIsEmployee(false);
       router.replace("/");
       router.refresh();
     } catch (error) {
@@ -123,6 +129,15 @@ export default function WorkspaceSidebar({
           <ClipboardList size={18} />
           Orders
         </Link>
+        {isEmployee && (
+          <Link
+            href="/trace-orders"
+            aria-current={active === "trace-orders" ? "page" : undefined}
+          >
+            <ListChecks size={18} />
+            Trace Orders
+          </Link>
+        )}
         <Link
           href="/dashboard?tab=expiry"
           aria-current={

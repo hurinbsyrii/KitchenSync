@@ -53,6 +53,7 @@ export async function protectPage(ownerOnly = false) {
   if (!user) redirect("/login");
   if (!membership) redirect("/onboarding");
   if (ownerOnly && membership.role !== "owner") redirect("/dashboard");
+  return { user, membership };
 }
 export async function redirectSignedIn() {
   if (

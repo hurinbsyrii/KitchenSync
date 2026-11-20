@@ -103,3 +103,74 @@ portions and remaining raw ingredients once. Availability accounts for shared
 stock, expiry, and pending orders. Menu quantities are optional sales limits.
 Existing databases need `202611180001_kitchen_preparation.sql` before using this
 feature. See [Kitchen preparation setup](docs/BACKEND_SETUP.md#kitchen-preparation-and-mixed-recipes).
+
+## Trace Orders database
+
+For an existing database, apply
+`supabase/migrations/202611200001_trace_orders.sql` after the preceding
+migrations. Use `supabase/setup.sql` only for a new database. The employee-only
+`/trace-orders` page reads accepted orders through `GET /api/backend/trace-orders`
+and saves progress through `POST /api/backend/trace-orders/actions`. The page
+refreshes every five seconds and on window focus; progress survives a refresh.
+There is no sample-order fallback. Network retries reuse the original request
+ID so an interrupted response cannot accidentally complete another portion.
+In **Ready to serve**, employees press **Order served** once all food reaches
+the table. This uses the existing `orders/status` completion endpoint and moves
+the order to history without returning to Orders or applying another migration.
+
+### Employee functions
+
+Both functions require an active **employee** membership. Owners, customers,
+deactivated employees, and employees from another company cannot use them to
+read or change this company's kitchen orders.
+
+- `ks_trace_orders()` returns accepted customer orders in oldest-first order,
+  including table, saved item names/prices, quantities, completion counts, and
+  original totals. Pending, rejected, served, and internal recipe deductions are
+  excluded. Reads do not enroll orders in tracking or change their status.
+- `ks_trace_order_action(p_request_id, p_order_id, p_action, p_item_id, p_expected_completed)`
+  changes one order and returns its current kitchen data. Create a UUID for each
+  intended action and reuse it when retrying that action.
+
+Actions:
+
+1. `complete_portion`: send the line's **id** from `ks_trace_orders()` and its
+   currently displayed `completedQuantity`. Exactly one portion is completed.
+   A stale count is rejected, preventing two employees from unintentionally
+   completing two portions from the same displayed count. The order becomes
+   `PREPARING`, with kitchen stage `progress`.
+2. `complete_order`: omit item/count arguments. Every portion must already be
+   complete. Records completion time and employee, changes kitchen stage to
+   `completed`, and keeps the public order `PREPARING` until the final check.
+3. `ready`: omit item/count arguments. Requires the saved kitchen-completed
+   milestone, changes the existing order status to `READY`, and returns stage
+   `ready`. Existing customer order tracking sees the same status.
+
+The existing `ks_order_status(..., 'COMPLETED')` closes a served/collected order.
+This is separate from the kitchen's `complete_order` action. History retains the
+portion counts, completion employee/time, and action audit records.
+
+### Compatibility and stock
+
+The first successful kitchen action enrolls an order by setting
+`kitchen_started_at`. Once enrolled, the existing status RPC also rejects an
+attempt to mark it Ready before all portions and the kitchen-completed milestone
+are saved. Untracked orders retain the existing Orders workflow during this
+database-only rollout. Historical Ready orders display fully completed portions
+without inventing a completion employee/time or rewriting their stored history.
+
+Portion completion, kitchen completion, and readiness never deduct or return
+stock. Ingredients remain deducted by the existing order acceptance transaction.
+This migration does not introduce cancellation or automatic stock refunds.
+
+Direct client writes are not granted. Actions use the existing company/order
+lock ordering, validate company membership, record request payloads, and reject
+reuse of request IDs for another action or employee. A failed action rolls back
+without changing counts, milestones, or stock.
+
+### Trace Orders verification
+
+`node --test tests/trace-orders.test.mjs` runs against disposable PGlite
+databases, including migration upgrades, employee permissions, retry/stale count
+checks, progress transitions, legacy compatibility, and inventory preservation.
+`npm.cmd run test:database` runs all database suites, including Trace Orders.

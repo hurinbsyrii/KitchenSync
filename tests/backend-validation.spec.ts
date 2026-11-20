@@ -6,6 +6,7 @@ import {
   registerSchema,
   employeeCreationSchema,
   kitchenStatusSchema,
+  traceOrderActionSchema,
 } from "../src/lib/backend/validation";
 import { createEmployee } from "../src/lib/backend/create-employee";
 import { createCustomerVisitClient } from "../src/lib/backend/customer-visit";
@@ -14,6 +15,40 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const item = "22222222-2222-4222-8222-222222222222";
+
+test("trace actions validate request IDs, item snapshots, and distinct milestones", () => {
+  const portion = {
+    requestId: id,
+    orderId: item,
+    action: "complete_portion",
+    itemId: id,
+    expectedCompleted: 0,
+  };
+  expect(traceOrderActionSchema.safeParse(portion).success).toBe(true);
+  for (const expectedCompleted of [-1, 0.5, 100, null, "0"])
+    expect(
+      traceOrderActionSchema.safeParse({ ...portion, expectedCompleted })
+        .success,
+    ).toBe(false);
+  expect(
+    traceOrderActionSchema.safeParse({ ...portion, requestId: "bad" }).success,
+  ).toBe(false);
+  expect(
+    traceOrderActionSchema.safeParse({ ...portion, itemId: undefined }).success,
+  ).toBe(false);
+  for (const action of ["complete_order", "ready"]) {
+    expect(
+      traceOrderActionSchema.safeParse({ requestId: id, orderId: item, action })
+        .success,
+    ).toBe(true);
+    expect(
+      traceOrderActionSchema.safeParse({ ...portion, action }).success,
+    ).toBe(false);
+  }
+  expect(
+    traceOrderActionSchema.safeParse({ ...portion, companyId: id }).success,
+  ).toBe(false);
+});
 
 test("customer visits require random opaque tokens, not phone numbers", () => {
   expect(isVisitToken("a".repeat(64))).toBe(true);

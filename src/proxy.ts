@@ -34,6 +34,7 @@ export const config = {
     "/workspace/:path*",
     "/inventory/:path*",
     "/preparation/:path*",
+    "/trace-orders/:path*",
     "/menu/:path*",
     "/ingredient/:path*",
     "/employees/:path*",

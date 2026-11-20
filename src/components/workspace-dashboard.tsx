@@ -509,29 +509,38 @@ export default function WorkspaceDashboard({
                       <p className="backend-caption">
                         {new Date(order.createdAt).toLocaleString()}
                       </p>
-                      {["CONFIRMED", "PREPARING", "READY"].includes(
+                      {data.role === "employee" &&
+                      ["CONFIRMED", "PREPARING", "READY"].includes(
                         order.status,
-                      ) && (
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            action("orders/status", {
-                              id: order.id,
-                              status:
-                                order.status === "CONFIRMED"
-                                  ? "PREPARING"
-                                  : order.status === "PREPARING"
-                                    ? "READY"
-                                    : "COMPLETED",
-                            })
-                          }
-                        >
-                          {order.status === "CONFIRMED"
-                            ? "Start preparing"
-                            : order.status === "PREPARING"
-                              ? "Mark ready"
-                              : "Complete order"}
-                        </button>
+                      ) ? (
+                        <div className="backend-actions">
+                          <Link href="/trace-orders">Trace order</Link>
+                        </div>
+                      ) : (
+                        ["CONFIRMED", "PREPARING", "READY"].includes(
+                          order.status,
+                        ) && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              action("orders/status", {
+                                id: order.id,
+                                status:
+                                  order.status === "CONFIRMED"
+                                    ? "PREPARING"
+                                    : order.status === "PREPARING"
+                                      ? "READY"
+                                      : "COMPLETED",
+                              })
+                            }
+                          >
+                            {order.status === "CONFIRMED"
+                              ? "Start preparing"
+                              : order.status === "PREPARING"
+                                ? "Mark ready"
+                                : "Complete order"}
+                          </button>
+                        )
                       )}
                       {order.status === "PENDING_CONFIRMATION" && (
                         <div className="backend-actions">

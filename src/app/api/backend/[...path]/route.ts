@@ -467,6 +467,25 @@ async function handle(request: NextRequest, context: Context) {
         p_rating: rating,
         p_comment: comment,
       });
+    } else if (
+      (method === "GET" && path === "trace-orders") ||
+      (method === "POST" && path === "trace-orders/actions")
+    ) {
+      const { membership } = await requireWorkspace();
+      if (membership.role !== "employee")
+        throw new ApiError("Trace Orders is available to employees only.", 403);
+      if (method === "GET") result = await rpc("ks_trace_orders");
+      else {
+        const data = v.traceOrderActionSchema.parse(input);
+        result = await rpc("ks_trace_order_action", {
+          p_request_id: data.requestId,
+          p_order_id: data.orderId,
+          p_action: data.action,
+          p_item_id: data.action === "complete_portion" ? data.itemId : null,
+          p_expected_completed:
+            data.action === "complete_portion" ? data.expectedCompleted : null,
+        });
+      }
     } else if (method === "POST" && path === "orders/status") {
       await requireWorkspace();
       const data = z

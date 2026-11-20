@@ -1,3 +1,13 @@
+export class BackendRequestError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+    this.name = "BackendRequestError";
+  }
+}
+
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -15,6 +25,9 @@ export async function api<T>(
   });
   const data = await response.json();
   if (!response.ok)
-    throw new Error(data.error || "The request failed. Please try again.");
+    throw new BackendRequestError(
+      data.error || "The request failed. Please try again.",
+      response.status,
+    );
   return data as T;
 }

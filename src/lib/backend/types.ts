@@ -108,3 +108,34 @@ export type Account = {
   membership: { company_id: string; role: string } | null;
   profile: { full_name: string; phone: string; address: string } | null;
 };
+
+export type TraceOrder = {
+  id: string;
+  createdAt: string;
+  tableNumber: string;
+  fulfilment: "dine-in" | "pickup" | "delivery";
+  status: string;
+  stage: "progress" | "completed" | "ready";
+  startedAt: string | null;
+  completedAt: string | null;
+  completedBy: string | null;
+  subtotalCents: number;
+  serviceCents: number;
+  totalCents: number;
+  lines: {
+    id: string;
+    itemId: string;
+    name: string;
+    quantity: number;
+    priceCents: number;
+    completedQuantity: number;
+  }[];
+};
+
+export type TraceOrderAction = {
+  requestId: string;
+  orderId: string;
+} & (
+  | { action: "complete_portion"; itemId: string; expectedCompleted: number }
+  | { action: "complete_order" | "ready" }
+);

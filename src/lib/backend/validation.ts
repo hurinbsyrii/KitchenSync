@@ -70,6 +70,21 @@ export const companySchema = z.object({
   published: z.boolean(),
 });
 export const kitchenStatusSchema = z.object({ open: z.boolean() });
+export const traceOrderActionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    requestId: id,
+    orderId: id,
+    action: z.literal("complete_portion"),
+    itemId: id,
+    expectedCompleted: z.number().int().min(0).max(99),
+  }),
+  z.strictObject({
+    requestId: id,
+    orderId: id,
+    action: z.literal("complete_order"),
+  }),
+  z.strictObject({ requestId: id, orderId: id, action: z.literal("ready") }),
+]);
 export const menuSchema = z.object({
   id: id.optional(),
   name,
