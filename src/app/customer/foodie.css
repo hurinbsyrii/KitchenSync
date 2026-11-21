@@ -1,8 +1,8 @@
 /* Customer storefront inspired by the food shop reference. */
 .ks-customer {
-  --ks-brown: #f45a36;
-  --ks-brown-dark: #d64120;
-  --ks-brown-mid: #f45a36;
+  --ks-brown: #426b47;
+  --ks-brown-dark: #243b27;
+  --ks-brown-mid: #426b47;
   --ks-ink: #202329;
   --ks-muted: #737780;
   --ks-border: #e9eaf0;
@@ -15,28 +15,28 @@
   box-shadow: none;
 }
 .ks-customer .ks-logo-mark {
-  color: #f45a36;
-  background: #fff0eb;
+  color: #426b47;
+  background: #e7eee4;
 }
 .ks-customer .ks-logo-wordmark,
 .ks-customer .ks-logo-period {
-  color: #f45a36;
+  color: #426b47;
 }
 .ks-customer .ks-main-nav a[aria-current="page"] {
-  color: #f45a36;
-  border-color: #f45a36;
+  color: #426b47;
+  border-color: #426b47;
 }
 .ks-customer .ks-button-primary {
-  background: #f45a36;
+  background: #426b47;
   box-shadow: none;
-  border-color: #f45a36;
+  border-color: #426b47;
   color: white;
 }
 .ks-customer .ks-button-primary:hover {
-  background: #d64120;
+  background: #243b27;
 }
 .ks-customer .ks-cart-badge {
-  background: #f45a36;
+  background: #426b47;
   color: white;
 }
 .ks-customer .ks-main {
@@ -60,7 +60,7 @@
   padding: 60px 0 55px 42px;
 }
 .foodie-kicker {
-  color: #f45a36;
+  color: #426b47;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.6px;
@@ -75,7 +75,7 @@
   margin: 22px 0;
 }
 .foodie-hero h1 em {
-  color: #f45a36;
+  color: #426b47;
   font-style: normal;
 }
 .foodie-hero-copy > p {
@@ -107,7 +107,7 @@
   gap: 7px;
 }
 .foodie-benefits svg {
-  color: #f45a36;
+  color: #426b47;
 }
 .foodie-hero-note {
   position: absolute;
@@ -123,7 +123,7 @@
   box-shadow: 0 8px 30px #25293815;
 }
 .foodie-hero-note > svg {
-  color: #f45a36;
+  color: #426b47;
   flex-shrink: 0;
 }
 .foodie-hero-note strong {
@@ -184,8 +184,8 @@
   border: 3px solid transparent;
 }
 .foodie-category-list button[aria-pressed="true"] .ks-food-image {
-  border-color: #f45a36;
-  box-shadow: 0 0 0 5px #fff0eb;
+  border-color: #426b47;
+  box-shadow: 0 0 0 5px #e7eee4;
 }
 .foodie-category-list strong {
   font-size: 12px;
@@ -209,7 +209,7 @@
   color: #202329;
 }
 .foodie-search:focus-within {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
 }
 .foodie-restaurant-grid {
   display: grid;
@@ -262,7 +262,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #f45a36;
+  color: #426b47;
 }
 .foodie-no-results {
   padding: 35px;
@@ -271,7 +271,7 @@
 }
 .foodie-no-results svg {
   margin: auto;
-  color: #f45a36;
+  color: #426b47;
 }
 .foodie-how {
   padding: 40px 30px;
@@ -283,7 +283,7 @@
   margin-top: 25px;
 }
 .foodie-how article > span {
-  color: #f45a36;
+  color: #426b47;
   font:
     700 24px Arial,
     Helvetica,
@@ -335,7 +335,7 @@
   line-height: 1.7;
 }
 .ks-customer .ks-menu-item-copy strong {
-  color: #f45a36;
+  color: #426b47;
 }
 .ks-customer .ks-menu-heart {
   position: absolute;
@@ -432,10 +432,10 @@
 .ks-customer .ks-header-cart,
 .ks-customer .ks-header-cart:hover,
 .ks-customer .ks-header-cart[aria-current="page"] {
-  background: #f45a36;
+  background: #426b47;
   color: white;
   box-shadow: none;
-  border-color: #f45a36;
+  border-color: #426b47;
 }
 .foodie-restaurant-card p {
   display: -webkit-box;
@@ -463,12 +463,12 @@
   height: 86px;
   margin: 0 auto 25px;
   border-radius: 24px;
-  background: #fff0eb;
-  color: #f45a36;
+  background: #e7eee4;
+  color: #426b47;
 }
 .qr-welcome-kicker {
   display: block;
-  color: #f45a36;
+  color: #426b47;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.6px;
@@ -482,7 +482,7 @@
 }
 .qr-welcome h1 em {
   font-style: normal;
-  color: #f45a36;
+  color: #426b47;
 }
 .qr-welcome p {
   max-width: 480px;
@@ -506,7 +506,7 @@
   gap: 12px;
 }
 .qr-welcome-steps svg {
-  color: #f45a36;
+  color: #426b47;
 }
 .qr-welcome-steps strong {
   font-size: 13px;
@@ -556,13 +556,13 @@
   height: 58px;
   margin: 0 auto 20px;
   border-radius: 17px;
-  color: #f45a36;
-  background: #fff0eb;
+  color: #426b47;
+  background: #e7eee4;
 }
 .ks-customer .ks-welcome-table {
   display: block;
   margin-bottom: 10px;
-  color: #e34f2d;
+  color: #426b47;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -604,7 +604,7 @@
 .ks-customer .ks-welcome-button:focus-visible,
 .ks-customer .ks-welcome-back:focus-visible,
 .ks-customer .ks-welcome-form input:focus-visible {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
   outline-offset: 3px;
 }
 .ks-customer .ks-welcome-button:disabled {
@@ -613,10 +613,10 @@
 }
 .ks-customer .ks-welcome-primary {
   color: #fff;
-  background: #f45a36;
+  background: #426b47;
 }
 .ks-customer .ks-welcome-primary:hover:not(:disabled) {
-  background: #d64120;
+  background: #243b27;
 }
 .ks-customer .ks-welcome-secondary {
   border-color: #e2e3e8;
@@ -624,7 +624,7 @@
   background: #fff;
 }
 .ks-customer .ks-welcome-secondary:hover:not(:disabled) {
-  border-color: #f45a36;
+  border-color: #426b47;
   background: #fff8f5;
 }
 .ks-customer .ks-welcome-divider {
@@ -694,7 +694,7 @@
 }
 .ks-customer .ks-welcome-qr-note svg {
   flex: none;
-  color: #f45a36;
+  color: #426b47;
 }
 @media (max-width: 600px) {
   .ks-customer .ks-welcome-dialog {
@@ -714,10 +714,10 @@
   border-color: #e9eaf0;
 }
 .ks-customer .ks-customer-header::before {
-  background: #f45a36;
+  background: #426b47;
 }
 .ks-customer .ks-logo-mark {
-  background: #f45a36;
+  background: #426b47;
   color: #fff;
   border-radius: 12px;
 }
@@ -741,18 +741,18 @@
   border-radius: 16px;
 }
 .ks-customer :is(.ks-button-primary, .ks-add-button) {
-  background: #f45a36;
-  border-color: #f45a36;
+  background: #426b47;
+  border-color: #426b47;
   color: #fff;
   border-radius: 9px;
   box-shadow: none;
 }
 .ks-customer :is(.ks-button-primary, .ks-add-button):hover {
-  background: #d64120;
-  border-color: #d64120;
+  background: #243b27;
+  border-color: #243b27;
 }
 .ks-customer :focus-visible {
-  outline-color: #f45a36;
+  outline-color: #426b47;
 }
 
 .ks-customer .ks-payment-card h2 {
@@ -773,8 +773,8 @@
   place-items: center;
   height: 46px;
   border-radius: 12px;
-  background: #fff0eb;
-  color: #e65331;
+  background: #e7eee4;
+  color: #426b47;
 }
 .ks-customer .ks-payment-method-copy {
   display: grid;
@@ -797,7 +797,7 @@
   place-items: center;
   height: 24px;
   border-radius: 50%;
-  background: #f45a36;
+  background: #426b47;
   color: #fff;
 }
 
@@ -830,7 +830,7 @@
   font-size: 14px;
 }
 .ks-customer .ks-order-details-total strong {
-  color: #f45a36;
+  color: #426b47;
   font-size: 18px;
 }
 .ks-customer .ks-status-page .ks-status-summary {
@@ -978,8 +978,8 @@
   width: 64px;
   height: 64px;
   border-radius: 16px;
-  background: #fff0eb;
-  color: #f45a36;
+  background: #e7eee4;
+  color: #426b47;
 }
 .ks-customer .ks-orders-empty h2 {
   margin: 5px 0 0;
@@ -1025,7 +1025,7 @@
   border-top: 1px solid #e9eaf0;
 }
 .ks-customer .ks-order-review-link {
-  color: #d9482b;
+  color: #426b47;
   font-weight: 700;
 }
 .ks-customer .ks-order-reviews {
@@ -1080,7 +1080,7 @@
   align-items: center;
   gap: 5px;
   margin: 12px 0;
-  color: #f45a36;
+  color: #426b47;
   font-size: 13px;
 }
 .ks-customer .ks-item-rating span {
@@ -1101,7 +1101,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #f45a36;
+  color: #426b47;
 }
 .ks-customer .ks-review-star-picker {
   margin: 10px 0 22px;
@@ -1114,12 +1114,12 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #f45a36;
+  color: #426b47;
   cursor: pointer;
 }
 .ks-customer .ks-review-star-picker button:hover,
 .ks-customer .ks-review-star-picker button:focus-visible {
-  background: #fff0eb;
+  background: #e7eee4;
 }
 .ks-customer .ks-review-composer textarea {
   display: block;
@@ -1132,7 +1132,7 @@
   resize: vertical;
 }
 .ks-customer .ks-review-composer textarea:focus-visible {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
   outline-offset: 2px;
 }
 .ks-customer .ks-review-order-choice {

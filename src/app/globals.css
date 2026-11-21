@@ -29,9 +29,16 @@
 }
 
 :root {
+  /* KitchenSync palette: alabaster, dark green, hunter green, platinum, jet. */
+  --ks-alabaster: #e8e6da;
+  --ks-dark-green: #243b27;
+  --ks-hunter: #426b47;
+  --ks-platinum: #e3e4df;
+  --ks-jet: #2a2a2a;
+  --ks-sage: #b5d0ae;
   --radius: 0.625rem;
-  --background: #eee5da;
-  --foreground: #35251c;
+  --background: #e8e6da;
+  --foreground: #2a2a2a;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -52,11 +59,11 @@
 
 /* Café-inspired registration: warm paper, espresso ink, and a torn-paper split. */
 .registration-scene {
-  --cream: #fffaf3;
-  --coffee: #75472f;
-  --coffee-dark: #56321f;
-  --ink: #35251c;
-  --soft-ink: #887666;
+  --cream: #f7f6f0;
+  --coffee: #426b47;
+  --coffee-dark: #243b27;
+  --ink: #2a2a2a;
+  --soft-ink: #6b6f68;
   position: relative;
   isolation: isolate;
   min-height: 100svh;
@@ -64,9 +71,9 @@
   overflow: hidden;
   background: radial-gradient(
     ellipse at 45% 0%,
-    #f6efe6 0%,
-    #eee3d6 63%,
-    #e6d8c9 100%
+    #f1f0e8 0%,
+    #e8e6da 63%,
+    #dcdacd 100%
   );
   font-family: Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -105,7 +112,7 @@
   line-height: 1.05;
 }
 .brand-period {
-  color: #a4724b;
+  color: #426b47;
 }
 .brand small {
   display: block;
@@ -146,10 +153,10 @@
   align-items: center;
   gap: 8px;
   padding: 9px 13px;
-  border: 1px solid #d9c6b0;
+  border: 1px solid #cfd1c6;
   border-radius: 5px;
   color: var(--coffee);
-  background: #fffaf366;
+  background: #f7f6f066;
   text-decoration: none;
   font-size: 11px;
   line-height: 1.4;
@@ -159,7 +166,7 @@
 }
 .registration-back-link:hover {
   background: var(--cream);
-  border-color: #ac8967;
+  border-color: #8fa58c;
 }
 
 .registration-card {
@@ -171,8 +178,8 @@
   border-radius: 7px;
   background: var(--cream);
   box-shadow:
-    0 22px 70px -24px #51301938,
-    0 3px 10px #4d30120a;
+    0 22px 70px -24px #1a281d38,
+    0 3px 10px #1a281d0a;
   overflow: hidden;
 }
 
@@ -199,7 +206,7 @@
 .eyebrow > span {
   width: 19px;
   height: 1px;
-  background: #a57c5d;
+  background: #5d7f5f;
 }
 .form-panel h1 {
   margin: 18px 0 15px;
@@ -211,7 +218,7 @@
 }
 .form-panel h1 em {
   font-weight: 400;
-  color: #8d5b3c;
+  color: #426b47;
 }
 .form-intro {
   margin: 0 0 27px;
@@ -242,9 +249,9 @@
   width: 100%;
   height: 46px;
   padding: 0 14px;
-  border: 1px solid #e5dbcf;
+  border: 1px solid #dcdcd3;
   border-radius: 5px;
-  background: #f8f3ec;
+  background: #f4f3ec;
   color: #a48b75;
   transition:
     border-color 0.2s,
@@ -252,9 +259,9 @@
     background 0.2s;
 }
 .input-wrap:focus-within {
-  border-color: #aa8161;
+  border-color: #6f8f70;
   background: #fffdf9;
-  box-shadow: 0 0 0 3px #a57c5d12;
+  box-shadow: 0 0 0 3px #5d7f5f12;
 }
 .input-wrap > svg {
   flex: 0 0 auto;
@@ -269,7 +276,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: #493629;
+  color: #2f3a30;
   font-family: inherit;
   font-size: 11px;
   line-height: normal;
@@ -287,8 +294,8 @@
   color: #a39180;
 }
 .input-wrap select option {
-  background: #fffaf3;
-  color: #493629;
+  background: #f7f6f0;
+  color: #2f3a30;
 }
 .hash-icon {
   width: 17px;
@@ -326,7 +333,7 @@
 .form-divider > span:last-child {
   height: 1px;
   width: 100%;
-  background: #e9dfd3;
+  background: #e1e1d8;
 }
 .password-toggle {
   display: flex;
@@ -341,7 +348,7 @@
 }
 .password-toggle:hover {
   color: var(--coffee);
-  background: #ede3d6;
+  background: #e6e6dc;
 }
 .password-help {
   display: flex;
@@ -382,14 +389,14 @@
   width: 13px;
   height: 13px;
   margin: 0 5px 0 0;
-  accent-color: #795135;
+  accent-color: #426b47;
   cursor: pointer;
 }
 .terms-row label {
   cursor: pointer;
 }
 .terms-row button {
-  color: #76513a;
+  color: #355a3a;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: #b9a18c;
@@ -417,7 +424,7 @@
 .create-button:hover {
   background: var(--coffee-dark);
   border-color: var(--coffee-dark);
-  box-shadow: 0 4px 14px #75472f22;
+  box-shadow: 0 4px 14px #426b4722;
   transform: translateY(-1px);
 }
 .create-button:active {
@@ -465,10 +472,10 @@
   align-items: flex-start;
   gap: 9px;
   padding: 12px;
-  background: #f0e7db;
-  border: 1px solid #dfceb9;
+  background: #eceee6;
+  border: 1px solid #d3d8cc;
   border-radius: 5px;
-  color: #71513a;
+  color: #355a3a;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -484,8 +491,8 @@
   position: relative;
   isolation: isolate;
   min-height: 100%;
-  color: #fff9ef;
-  background: #493526;
+  color: #f4f3ec;
+  background: #243b27;
 }
 .cafe-image {
   object-fit: cover;
@@ -498,11 +505,11 @@
   z-index: -1;
   background: linear-gradient(
     180deg,
-    #21160844 0%,
-    #21160900 25%,
-    #28170b30 42%,
-    #24170dc9 76%,
-    #1f160fe3 100%
+    #14201944 0%,
+    #14201900 25%,
+    #14201930 42%,
+    #142019c9 76%,
+    #142019e3 100%
   );
 }
 .story-top {
@@ -514,7 +521,7 @@
   gap: 9px;
   font-size: 8px;
   letter-spacing: 1.9px;
-  color: #f7ebdc;
+  color: #ecebe1;
 }
 .story-monogram {
   display: flex;
@@ -522,7 +529,7 @@
   justify-content: center;
   height: 31px;
   width: 31px;
-  border: 1px solid #f9e4c766;
+  border: 1px solid #e3e8dc66;
   border-radius: 50%;
 }
 .story-copy {
@@ -537,12 +544,12 @@
   gap: 10px;
   font-size: 8px;
   letter-spacing: 1.65px;
-  color: #ddc6a9;
+  color: #c9d6c3;
 }
 .story-kicker > span {
   height: 1px;
   width: 23px;
-  background: #d7bc9a;
+  background: #b5d0ae;
 }
 .story-copy h2 {
   margin: 20px 0 19px;
@@ -553,11 +560,11 @@
   letter-spacing: -1.3px;
 }
 .story-copy h2 em {
-  color: #eacdb0;
+  color: #b5d0ae;
 }
 .story-copy p {
   margin: 0;
-  color: #e4d4c2;
+  color: #dcded4;
   font-size: 11px;
   line-height: 1.9;
 }
@@ -566,7 +573,7 @@
   flex-wrap: wrap;
   gap: 14px;
   margin-top: 25px;
-  color: #eadcc9;
+  color: #e1e3d8;
   font-size: 8px;
 }
 .story-features > span {
@@ -575,7 +582,7 @@
   gap: 4px;
 }
 .story-features svg {
-  stroke: #d5bb98;
+  stroke: #b5d0ae;
   stroke-width: 1.5;
 }
 .story-bottom {
@@ -587,15 +594,15 @@
   align-items: center;
   justify-content: space-between;
   padding-top: 20px;
-  border-top: 1px solid #e1cbb72e;
-  color: #c8b49c;
+  border-top: 1px solid #d6dccf2e;
+  color: #bfc8b8;
   font-size: 7px;
   letter-spacing: 1.7px;
 }
 .story-down {
   height: 29px;
   width: 29px;
-  border: 1px solid #cbb59a4a;
+  border: 1px solid #bfc8b84a;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -623,7 +630,7 @@
 }
 .site-footer button:hover,
 .header-signin button:hover {
-  color: #452c1c;
+  color: #243b27;
 }
 button {
   cursor: pointer;
@@ -632,7 +639,7 @@ button {
 button:focus-visible,
 a:focus-visible,
 input[type="checkbox"]:focus-visible {
-  outline: 2px solid #a4724b;
+  outline: 2px solid #426b47;
   outline-offset: 5px;
 }
 
@@ -643,14 +650,14 @@ input[type="checkbox"]:focus-visible {
   width: min(460px, calc(100% - 32px));
   max-height: calc(100svh - 40px);
   padding: 40px;
-  border: 1px solid #dfd0bf;
+  border: 1px solid #d6d7cd;
   border-radius: 9px;
-  background: #fffaf3;
-  color: #493629;
-  box-shadow: 0 25px 100px #1f15064d;
+  background: #f7f6f0;
+  color: #2f3a30;
+  box-shadow: 0 25px 100px #1420194d;
 }
 .account-dialog::backdrop {
-  background: #20180e80;
+  background: #14201980;
   backdrop-filter: blur(5px);
 }
 .account-dialog h2 {
@@ -669,7 +676,7 @@ input[type="checkbox"]:focus-visible {
   color: #8b7058;
 }
 .dialog-coffee {
-  color: #926c49;
+  color: #426b47;
   margin-bottom: 16px;
   stroke-width: 1.3;
 }
@@ -692,9 +699,9 @@ input[type="checkbox"]:focus-visible {
 }
 .signin-form input {
   height: 44px;
-  border: 1px solid #dfd0bf;
+  border: 1px solid #d6d7cd;
   border-radius: 5px;
-  background: #f8f3ec;
+  background: #f4f3ec;
   padding: 0 13px;
   font-size: 12px;
 }
@@ -702,7 +709,7 @@ input[type="checkbox"]:focus-visible {
   display: block;
   margin: 23px auto 0;
   font-size: 11px;
-  color: #795135;
+  color: #426b47;
   text-align: center;
   text-decoration: none;
 }
@@ -911,9 +918,9 @@ input[type="checkbox"]:focus-visible {
   .photo-shade {
     background: linear-gradient(
       180deg,
-      #21160811 0%,
-      #24170d99 40%,
-      #1f160fe6 100%
+      #14201911 0%,
+      #14201999 40%,
+      #142019e6 100%
     );
   }
   .story-top {
@@ -1140,7 +1147,7 @@ input[type="checkbox"]:focus-visible {
   width: 20px;
   height: 20px;
   border: 2px solid #e9eaf0;
-  border-top-color: #f45a36;
+  border-top-color: #426b47;
   border-radius: 50%;
   animation: app-spin 0.8s linear infinite;
 }

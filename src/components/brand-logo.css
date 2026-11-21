@@ -1,0 +1,42 @@
+/* KitchenSync logo. Colour follows `color`; size via --brand-size. */
+.ks-brand {
+  --brand-size: 23px;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--brand-size) * 0.48);
+  color: var(--ks-dark-green, #243b27);
+  line-height: 1;
+  letter-spacing: normal;
+}
+.ks-brand .ks-brand-mark {
+  flex: none;
+  width: calc(var(--brand-size) * 1.8);
+  height: auto;
+}
+.ks-brand .ks-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+.ks-brand .ks-brand-name,
+.ks-brand .ks-brand-tagline {
+  font-family: var(--font-brand), "Inter", Arial, sans-serif;
+  line-height: 1;
+}
+.ks-brand .ks-brand-name {
+  font-size: var(--brand-size);
+  font-weight: 600;
+  letter-spacing: calc(var(--brand-size) * -0.035);
+}
+.ks-brand .ks-brand-tagline {
+  margin-top: calc(var(--brand-size) * 0.18);
+  font-size: calc(var(--brand-size) * 0.5);
+  font-weight: 500;
+  letter-spacing: -0.1px;
+  opacity: 0.75;
+}
+@media (max-width: 760px) {
+  .ks-brand {
+    --brand-size: 20px;
+  }
+}

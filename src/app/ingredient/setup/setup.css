@@ -25,7 +25,7 @@
 }
 .inventory-workspace :focus-visible,
 .inventory-dialog :focus-visible {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
   outline-offset: 3px;
 }
 .inventory-sr-only {
@@ -258,7 +258,7 @@
   height: 40px;
   border-radius: 9px;
   background: #e5e7eb;
-  color: #f45a36;
+  color: #426b47;
 }
 .inventory-stat-alert {
   background: #f6f7fa;
@@ -306,7 +306,7 @@
 }
 .inventory-search:focus-within,
 .inventory-filter:focus-within {
-  border-color: #f45a36;
+  border-color: #426b47;
   background: #ffffff;
 }
 .inventory-search input {
@@ -657,9 +657,9 @@
 .inventory-field input:focus,
 .inventory-field select:focus,
 .inventory-field textarea:focus {
-  border-color: #f45a36;
+  border-color: #426b47;
   background: #ffffff;
-  box-shadow: 0 0 0 3px #f45a360c;
+  box-shadow: 0 0 0 3px #426b470c;
 }
 .inventory-field input:disabled,
 .inventory-field select:disabled {
@@ -817,7 +817,7 @@
 .recipe-sub-label {
   display: block;
   margin: 0 0 10px;
-  color: #f45a36;
+  color: #426b47;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 1.4px;

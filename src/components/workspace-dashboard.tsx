@@ -17,7 +17,6 @@ import {
 } from "@/lib/menu-image";
 import {
   Boxes,
-  ChevronRight,
   ClipboardList,
   Coffee,
   ImagePlus,
@@ -33,6 +32,7 @@ import {
 } from "lucide-react";
 import { WorkspaceGuide, WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "./workspace-sidebar";
+import WorkspaceSearch from "./workspace-search";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import type { Workspace, Batch } from "@/lib/backend/types";
@@ -144,11 +144,7 @@ export default function WorkspaceDashboard({
       <WorkspaceSidebar active="dashboard" section={tab} />
       <div className="employee-body">
         <header className="employee-topbar">
-          <nav aria-label="Breadcrumb">
-            <span>Workspace</span>
-            <ChevronRight size={13} />
-            <strong>Dashboard</strong>
-          </nav>
+          <WorkspaceSearch role={data?.role} />
           <span className="employee-owner-badge">
             <ShieldCheck size={14} />
             {data?.company.name || "Kitchen workspace"}

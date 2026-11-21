@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadingIndicator } from "@/components/loading-indicator";
+import BrandLogo from "@/components/brand-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
@@ -57,13 +58,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       <header className="ks-customer-header">
         <div className="ks-header-inner">
           <Link href={menuHref} className="ks-logo">
-            <span className="ks-logo-mark">
-              <Coffee size={24} strokeWidth={1.8} aria-hidden="true" />
-            </span>
-            <span className="ks-logo-wordmark">
-              KitchenSync<span className="ks-logo-period">.</span>
-              <small>GOOD FOOD, A LITTLE CLOSER</small>
-            </span>
+            <BrandLogo tagline="Good food, a little closer." />
           </Link>
           <nav className="ks-main-nav" aria-label="Customer navigation">
             <Link

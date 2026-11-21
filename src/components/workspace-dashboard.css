@@ -115,7 +115,7 @@
   color: #414956;
 }
 .backend-main :focus-visible {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
   outline-offset: 4px;
 }
 .backend-main svg {
@@ -194,11 +194,11 @@
   gap: 13px;
   width: min(430px, calc(100vw - 32px));
   padding: 15px;
-  border: 1px solid #f7c3b3;
+  border: 1px solid #c3d4bf;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 14px 42px #25293824;
-  color: #e65331;
+  color: #426b47;
 }
 .backend-order-notice > div {
   display: grid;
@@ -218,8 +218,8 @@
   flex-shrink: 0;
   min-height: 36px;
   padding: 7px 11px;
-  border-color: #f45a36;
-  background: #f45a36;
+  border-color: #426b47;
+  background: #426b47;
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -240,10 +240,10 @@
   gap: 12px;
   margin: 20px 0;
   padding: 16px 18px;
-  border: 1px solid #f7c3b3;
+  border: 1px solid #c3d4bf;
   border-radius: 12px;
   background: #fff5f0;
-  color: #e65331;
+  color: #426b47;
 }
 .backend-pending-orders > div {
   display: grid;
@@ -289,13 +289,13 @@
 }
 .backend-main button[aria-pressed="true"],
 .backend-main button[type="submit"] {
-  background: #f45a36;
+  background: #426b47;
   color: #ffffff;
-  border-color: #f45a36;
+  border-color: #426b47;
 }
 .backend-main button[aria-pressed="true"]:hover,
 .backend-main button[type="submit"]:hover {
-  background: #f45a36;
+  background: #426b47;
 }
 .backend-main button:disabled {
   opacity: 0.5;
@@ -354,8 +354,8 @@
 .backend-main input:focus,
 .backend-main select:focus,
 .backend-main textarea:focus {
-  border-color: #f45a36;
-  box-shadow: 0 0 0 3px #f45a360c;
+  border-color: #426b47;
+  box-shadow: 0 0 0 3px #426b470c;
   background: #ffffff;
 }
 .backend-main input::placeholder,
@@ -366,7 +366,7 @@
   width: 14px;
   min-height: 14px;
   margin: 0 8px 0 0;
-  accent-color: #f45a36;
+  accent-color: #426b47;
   vertical-align: middle;
 }
 .backend-main label:has(input[type="checkbox"]) {

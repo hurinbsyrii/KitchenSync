@@ -24,7 +24,7 @@
   text-decoration: none;
 }
 .employee-workspace :focus-visible {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
   outline-offset: 4px;
 }
 .employee-workspace svg {
@@ -299,7 +299,7 @@
   height: 36px;
   border: 1px solid #e5e7eb;
   border-radius: 9px;
-  color: #f45a36;
+  color: #426b47;
 }
 .employee-form-card h2 {
   font-size: 13px;
@@ -334,7 +334,7 @@
   font-weight: 500;
 }
 .employee-field label > span {
-  color: #f45a36;
+  color: #426b47;
   padding-left: 2px;
 }
 .employee-input {
@@ -349,8 +349,8 @@
   color: #89909d;
 }
 .employee-input:focus-within {
-  border-color: #f45a36;
-  box-shadow: 0 0 0 3px #f45a360c;
+  border-color: #426b47;
+  box-shadow: 0 0 0 3px #426b470c;
   background: #ffffff;
 }
 .employee-input input {

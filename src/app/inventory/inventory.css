@@ -22,7 +22,7 @@
   text-decoration: none;
 }
 .inventory-workspace :focus-visible {
-  outline: 2px solid #f45a36;
+  outline: 2px solid #426b47;
   outline-offset: 3px;
 }
 .inventory-workspace svg {
@@ -496,7 +496,7 @@
 }
 .inventory-section-label {
   font-size: 9px;
-  color: #f45a36;
+  color: #426b47;
   font-weight: 600;
   letter-spacing: 1.5px;
 }

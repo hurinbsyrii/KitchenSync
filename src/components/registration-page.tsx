@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import BrandLogo from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/backend/client";
 import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
@@ -14,7 +15,6 @@ import {
   Building2,
   Check,
   ChefHat,
-  Coffee,
   Eye,
   EyeOff,
   Leaf,
@@ -132,13 +132,7 @@ export default function RegistrationPage() {
       <div className="scene-texture" aria-hidden="true" />
       <header className="site-header">
         <Link className="brand" href="/" aria-label="KitchenSync home">
-          <span className="brand-icon">
-            <Coffee size={28} strokeWidth={1.5} />
-          </span>
-          <span>
-            KitchenSync<span className="brand-period">.</span>
-            <small>A LITTLE MORE IN SYNC.</small>
-          </span>
+          <BrandLogo />
         </Link>
         <div className="header-signin">
           <span>Already have an account?</span>

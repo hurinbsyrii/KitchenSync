@@ -96,15 +96,15 @@ body .prep-workspace > .employee-skip:focus {
   top: 12px;
 }
 body .prep-workspace .prep-component[aria-pressed="true"] {
-  background: #fff1ed;
-  color: #94321c;
-  border-color: #f1bcad;
+  background: #e7eee4;
+  color: #243b27;
+  border-color: #c3d4bf;
 }
 body .prep-workspace .prep-component[aria-pressed="true"] span {
-  color: #94321c;
+  color: #243b27;
 }
 body .prep-workspace .prep-tabs button[aria-pressed="true"] {
-  background: #b6381b;
+  background: #243b27;
   color: white;
-  border-color: #b6381b;
+  border-color: #243b27;
 }

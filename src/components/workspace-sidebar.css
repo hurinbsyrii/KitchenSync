@@ -1,216 +1,280 @@
+/* Workspace sidebar: sits on the soft frame; the page lives in a white panel. */
 .workspace-sidebar {
-  width: 230px;
+  --side-ink: var(--ks-jet, #2a2a2a);
+  --side-muted: #85897f;
+  --side-text: #3a3e38;
+  width: 252px;
   flex-shrink: 0;
   position: sticky;
   top: 0;
   height: 100svh;
   display: flex;
   flex-direction: column;
-  padding: 35px 20px 23px;
-  background: #fff;
-  color: #252a34;
-  font-family: Arial, Helvetica, sans-serif;
+  gap: 6px;
+  padding: 22px 14px 14px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: transparent;
+  color: var(--side-ink);
+  font-family: var(--font-brand), Arial, Helvetica, sans-serif;
+}
+.workspace-sidebar::-webkit-scrollbar {
+  display: none;
 }
 .workspace-sidebar a {
   text-decoration: none;
 }
-.workspace-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 9px;
-  color: #252a34;
-}
-.workspace-brand > span {
-  font:
-    26px Arial,
-    Helvetica,
-    sans-serif;
-  letter-spacing: -1px;
-}
-.workspace-dot {
-  color: #89909d;
-}
-.workspace-brand small {
-  display: block;
-  margin-top: 8px;
-  font:
-    7px Arial,
-    sans-serif;
-  letter-spacing: 1.8px;
-  color: #89909d;
-}
-.workspace-label {
-  margin: 61px 13px 17px;
-  color: #89909d;
-  font-size: 9px;
-  letter-spacing: 1.8px;
-}
-.workspace-sidebar nav {
-  display: grid;
-  gap: 7px;
-}
-.workspace-sidebar nav a,
-.workspace-sidebar nav .workspace-logout {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 10px;
-  color: #5b606b;
-  font-size: 12px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-}
-.workspace-sidebar nav .workspace-logout {
-  width: 100%;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.workspace-sidebar nav .workspace-logout:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-.workspace-logout-error {
-  color: #e5e7eb;
-  font-size: 11px;
-  line-height: 1.4;
-  margin: 8px 10px 0;
-}
-.workspace-sidebar nav a:hover,
-.workspace-sidebar nav .workspace-logout:hover {
-  background: #f6f7fa;
-  color: #202329;
-}
-.workspace-sidebar nav a[aria-current] {
-  background: #fff0e9;
-  border-color: transparent;
-  color: #d64120;
-  font-weight: 700;
-}
-.workspace-sidebar nav a[aria-current]::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #f45a36;
-  margin-left: auto;
-  flex-shrink: 0;
-}
 .workspace-sidebar svg {
   flex-shrink: 0;
 }
-.workspace-nav-group {
+.workspace-sidebar :focus-visible {
+  outline: 2px solid var(--ks-hunter, #426b47);
+  outline-offset: 2px;
+}
+
+.workspace-brand {
+  display: flex;
+  align-items: center;
+  padding: 4px 10px 14px;
+}
+.workspace-brand .ks-brand {
+  --brand-size: 21px;
+}
+
+.workspace-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.workspace-nav-section > ul {
   display: grid;
-  gap: 5px;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.workspace-subnav {
-  margin-left: 16px;
-  padding-left: 10px;
-  border-left: 1px solid #ffffff1c;
-  display: grid;
-  gap: 4px;
+.workspace-nav-label {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  color: var(--side-muted);
+  font-size: 12px;
+  font-weight: 500;
 }
-.workspace-sidebar nav a.workspace-sublink {
-  padding: 10px 10px;
-  font-size: 11px;
-  gap: 9px;
-  color: #89909d;
-  line-height: 1.3;
-}
-.workspace-sidebar-note {
-  margin: auto 11px 36px;
-  padding-top: 50px;
-  color: #89909d;
-}
-.workspace-sidebar-note p {
-  font:
-    italic 25px/1.35 Arial,
-    Helvetica,
-    sans-serif;
-  color: #5b606b;
-  margin: 17px 0 12px;
-}
-.workspace-sidebar-note > span {
-  font-size: 10px;
-  color: #89909d;
-}
-.workspace-person {
-  border-top: 1px solid #ffffff16;
-  padding: 22px 8px 0;
+.workspace-nav a {
   display: flex;
   align-items: center;
   gap: 11px;
-  font-size: 11px;
+  padding: 9px 12px;
+  border-radius: 4px;
+  color: var(--side-text);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -0.1px;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
 }
-.workspace-person > svg {
-  color: #5b606b;
+.workspace-nav a svg {
+  color: #6b7067;
+  transition: color 0.2s ease;
 }
-.workspace-person small {
-  display: block;
-  margin-top: 6px;
-  color: #89909d;
-  font-size: 9px;
+.workspace-nav a:hover {
+  background: #f5f5f5;
+  color: var(--side-ink);
 }
-.workspace-sidebar :focus-visible {
-  outline: 2px solid #89909d;
-  outline-offset: 3px;
+.workspace-nav a[aria-current] {
+  background: #fff;
+  color: var(--side-ink);
+  font-weight: 500;
+  box-shadow:
+    0 0 0 1px #0000000d,
+    0 1px 2px #0000000f,
+    0 6px 16px #0000000d;
 }
+.workspace-nav a[aria-current] svg {
+  color: var(--ks-hunter, #426b47);
+}
+
+.workspace-logout-error {
+  margin: 8px 12px 0;
+  color: #a33c2d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Account card at the bottom, with a small menu above it. */
+.workspace-account {
+  position: relative;
+  margin-top: auto;
+  padding-top: 14px;
+}
+.workspace-account-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid #ebebeb;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--side-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.workspace-account-button:hover,
+.workspace-account-button[aria-expanded="true"] {
+  background: #f5f5f5;
+}
+.workspace-account-button > svg {
+  margin-left: auto;
+  color: var(--side-muted);
+}
+.workspace-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ks-dark-green, #243b27);
+  color: var(--ks-sage, #b5d0ae);
+  font-size: 13px;
+  font-weight: 600;
+}
+.workspace-account-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.workspace-account-text strong,
+.workspace-account-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-account-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.workspace-account-text small {
+  color: var(--side-muted);
+  font-size: 12px;
+}
+.workspace-account-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 6px);
+  left: 0;
+  z-index: 20;
+  padding: 8px;
+  border: 1px solid #ebebeb;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 14px 40px #0000001f;
+}
+.workspace-account-menu > p {
+  margin: 4px 8px 8px;
+  color: var(--side-muted);
+  font-size: 12px;
+}
+.workspace-logout {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--side-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.workspace-logout:hover {
+  background: #f5f5f5;
+}
+.workspace-logout:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.workspace-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow screens: brand + account on top, links scroll sideways. */
 @media (max-width: 1000px) {
-  .employee-workspace {
-    flex-direction: column;
-  }
   .workspace-sidebar {
+    position: static;
     width: 100%;
     height: auto;
-    position: static;
-    padding: 22px 4%;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 20px;
+    gap: 10px;
+    padding: 14px 16px 6px;
+    overflow: visible;
   }
-  .workspace-label,
-  .workspace-sidebar-note,
-  .workspace-person {
-    display: none;
+  .workspace-brand {
+    padding: 0 4px;
   }
-  .workspace-sidebar nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+  .workspace-brand .ks-brand {
+    --brand-size: 19px;
   }
-  .workspace-sidebar nav a,
-  .workspace-sidebar nav .workspace-logout {
-    padding: 11px 9px;
-    font-size: 11px;
-    gap: 7px;
+  .workspace-account {
+    order: 2;
+    margin: 0 0 0 auto;
+    padding: 0;
   }
-  .workspace-sidebar nav .workspace-logout {
+  .workspace-account-button {
     width: auto;
+    padding: 4px;
+    border-radius: 999px;
   }
-}
-@media (max-width: 550px) {
-  .workspace-sidebar {
-    padding: 22px 5% 14px;
-    gap: 18px;
-  }
-  .workspace-sidebar nav {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .workspace-sidebar nav a,
-  .workspace-sidebar nav .workspace-logout {
-    font-size: 10px;
-    gap: 6px;
-    padding: 10px 6px;
-  }
-  .workspace-sidebar nav a svg {
-    width: 15px;
-  }
-  .workspace-sidebar nav a[aria-current]::after {
+  .workspace-account-text,
+  .workspace-account-button > svg {
     display: none;
+  }
+  .workspace-account-menu {
+    top: calc(100% + 8px);
+    bottom: auto;
+    left: auto;
+    width: 200px;
+  }
+  .workspace-nav {
+    order: 3;
+    width: 100%;
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+  .workspace-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .workspace-nav-section,
+  .workspace-nav-section > ul,
+  .workspace-nav-section li {
+    display: contents;
+  }
+  .workspace-nav-label {
+    display: none;
+  }
+  .workspace-nav a {
+    flex: none;
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 }
