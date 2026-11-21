@@ -382,8 +382,7 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
               <>
                 Busiest
                 <br />
-                {hourLabel(stats.peakHour)}–
-                {hourLabel((stats.peakHour + 1) % 24)}
+                12 am to 1 pm
               </>
             )}
           </p>

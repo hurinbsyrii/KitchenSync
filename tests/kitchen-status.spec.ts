@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { CustomerOrder } from "../src/components/customer/store";
 
 // Exercise the real dashboard/customer components with local API fixtures.
 const baseUrl = process.env.KITCHENSYNC_TEST_BASE_URL;
@@ -44,6 +45,146 @@ test.afterAll(async () => {
   await unlink(path.join(fixtureDir, "page.tsx"));
   await rmdir(fixtureDir);
 });
+
+for (const [width, audioAvailable] of [
+  [1280, true],
+  [390, true],
+  [1280, false],
+] as const) {
+  test(`new orders chime once and respect mute at ${width}px (audio ${audioAvailable})`, async ({
+    page,
+  }) => {
+    const makeOrder = (id: string): CustomerOrder => ({
+      id,
+      restaurantId,
+      restaurantName: "Sound test kitchen",
+      status: "PENDING_CONFIRMATION",
+      fulfilment: "pickup",
+      payment: "cash-pickup",
+      address: "",
+      createdAt: new Date().toISOString(),
+      lines: [],
+      subtotalCents: 500,
+      serviceCents: 25,
+      deliveryCents: 0,
+      totalCents: 525,
+    });
+    const orders = [makeOrder("existing-order")];
+    await page.route("**/api/backend/**", async (route) => {
+      const pathname = new URL(route.request().url()).pathname;
+      const json = pathname.endsWith("/workspace")
+        ? {
+            role: "owner",
+            company: {
+              id: restaurantId,
+              name: "Sound test kitchen",
+              published: true,
+              kitchen_open: true,
+            },
+            orders,
+            ingredients: [],
+            suppliers: [],
+            menu: [],
+            receipts: [],
+            batches: [],
+            employees: [],
+          }
+        : pathname.endsWith("/forecast")
+          ? { items: [] }
+          : {};
+      await route.fulfill({ json });
+    });
+    await page.addInitScript((available) => {
+      const soundWindow = window as typeof window & {
+        orderSoundStarts: number;
+      };
+      soundWindow.orderSoundStarts = 0;
+      if (!available) {
+        Object.defineProperty(window, "AudioContext", { value: undefined });
+        return;
+      }
+      // Observe actual Web Audio playback without replacing the browser's audio engine.
+      const originalStart = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (when) {
+        soundWindow.orderSoundStarts++;
+        originalStart.call(this, when);
+      };
+    }, audioAvailable);
+    const starts = () =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { orderSoundStarts: number })
+            .orderSoundStarts,
+      );
+    await page.clock.install();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${baseUrl}/codex-kitchen-status-test`);
+    const soundButton = page.getByRole("button", {
+      name: "Enable order sound",
+    });
+    await expect(soundButton).toBeVisible();
+    await expect(page.locator(".backend-order-notice")).toHaveCount(0);
+    // Existing orders do not make a sound on load or when audio is unlocked.
+    expect(await starts()).toBe(0);
+    if (width === 390) {
+      // Ordinary dashboard interaction also unlocks sound automatically.
+      await page.getByRole("heading", { level: 1 }).click();
+    } else {
+      await soundButton.click();
+    }
+    if (!audioAvailable) {
+      await expect(
+        page.getByRole("button", { name: "Enable order sound" }),
+      ).toBeDisabled();
+      orders.push(makeOrder("new-without-audio"));
+      await page.clock.runFor(10000);
+      await expect(page.locator(".backend-order-notice")).toContainText(
+        "1 new customer order",
+      );
+      expect(await starts()).toBe(0);
+      return;
+    }
+    const mute = page.getByRole("button", { name: "Mute order sound" });
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    expect(await starts()).toBe(0);
+    orders.push(makeOrder("new-order"));
+    await page.clock.runFor(10000);
+    await expect(page.locator(".backend-order-notice")).toContainText(
+      "1 new customer order",
+    );
+    await expect.poll(starts).toBe(2);
+    await page.clock.runFor(10000);
+    expect(await starts()).toBe(2);
+    await page
+      .getByRole("button", { name: "Dismiss new order notification" })
+      .click();
+    await page.clock.runFor(10000);
+    await expect(page.locator(".backend-order-notice")).toHaveCount(0);
+    expect(await starts()).toBe(2);
+
+    await mute.click();
+    orders.push(makeOrder("muted-order"));
+    await page.clock.runFor(10000);
+    await expect(page.locator(".backend-order-notice")).toContainText(
+      "1 new customer order",
+    );
+    expect(await starts()).toBe(2);
+    await soundButton.click();
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    expect(await starts()).toBe(2);
+    orders.push(makeOrder("next-order"), makeOrder("another-order"));
+    await page.clock.runFor(10000);
+    await expect(page.locator(".backend-order-notice")).toContainText(
+      "3 new customer orders",
+    );
+    await expect.poll(starts).toBe(4);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+}
 
 for (const width of [1280, 390]) {
   test(`kitchen toggle pauses a live menu and saved checkout at ${width}px`, async ({

@@ -25,6 +25,8 @@ import {
   SlidersHorizontal,
   Users,
   BellRing,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { WorkflowHint } from "./workspace-guide";
@@ -33,6 +35,7 @@ import WorkspaceSearch from "./workspace-search";
 import DashboardAnalytics from "./dashboard-analytics";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
+import { useOrderSound } from "@/lib/use-order-sound";
 import type { Workspace, Batch } from "@/lib/backend/types";
 import WorkspaceOrders, {
   pendingOrderStatus,
@@ -80,6 +83,7 @@ export default function WorkspaceDashboard({
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
+  const { soundState, playOrderSound, toggleOrderSound } = useOrderSound();
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
   const kitchenTogglePending = useRef(false);
   const pendingOrders =
@@ -89,25 +93,31 @@ export default function WorkspaceDashboard({
     setTab("orders");
   }
 
-  const updateWorkspace = useCallback((next: Workspace) => {
-    const pendingIds = new Set(
-      next.orders
-        .filter((order) => order.status === pendingOrderStatus)
-        .map((order) => order.id),
-    );
-    if (knownPendingOrderIds.current) {
-      const arrivals = [...pendingIds].filter(
-        (id) => !knownPendingOrderIds.current?.has(id),
-      ).length;
-      if (arrivals) setNewOrderCount((count) => count + arrivals);
-    }
-    knownPendingOrderIds.current = new Set([
-      ...(knownPendingOrderIds.current ?? []),
-      ...pendingIds,
-    ]);
-    setData(next);
-    setError("");
-  }, []);
+  const updateWorkspace = useCallback(
+    (next: Workspace) => {
+      const pendingIds = new Set(
+        next.orders
+          .filter((order) => order.status === pendingOrderStatus)
+          .map((order) => order.id),
+      );
+      if (knownPendingOrderIds.current) {
+        const arrivals = [...pendingIds].filter(
+          (id) => !knownPendingOrderIds.current?.has(id),
+        ).length;
+        if (arrivals) {
+          setNewOrderCount((count) => count + arrivals);
+          playOrderSound();
+        }
+      }
+      knownPendingOrderIds.current = new Set([
+        ...(knownPendingOrderIds.current ?? []),
+        ...pendingIds,
+      ]);
+      setData(next);
+      setError("");
+    },
+    [playOrderSound],
+  );
   const reload = useCallback(async () => {
     const next = await api<Workspace>("workspace");
     updateWorkspace(next);
@@ -216,6 +226,32 @@ export default function WorkspaceDashboard({
             </div>
             {data && (
               <div className="dash-header-actions">
+                <button
+                  type="button"
+                  className="dash-order-sound"
+                  data-order-sound
+                  aria-label={
+                    soundState === "on"
+                      ? "Mute order sound"
+                      : "Enable order sound"
+                  }
+                  aria-pressed={soundState === "on"}
+                  disabled={soundState === "unavailable"}
+                  onClick={toggleOrderSound}
+                >
+                  {soundState === "on" ? (
+                    <Volume2 size={16} aria-hidden="true" />
+                  ) : (
+                    <VolumeX size={16} aria-hidden="true" />
+                  )}
+                  {soundState === "on"
+                    ? "Order sound on"
+                    : soundState === "off"
+                      ? "Order sound off"
+                      : soundState === "unavailable"
+                        ? "Sound unavailable"
+                        : "Enable order sound"}
+                </button>
                 {data.role === "owner" && (
                   <button
                     type="button"
