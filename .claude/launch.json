@@ -6,7 +6,7 @@
       "runtimeExecutable": "/bin/sh",
       "runtimeArgs": [
         "-c",
-        "export PATH=\"$HOME/Library/Application Support/Codex/artifact-sessions/runtime-generations/generation-62KJ6v/runtime/bin:$PATH\"; node scripts/prepare-receipt-ocr.mjs && exec node node_modules/next/dist/bin/next dev"
+        "export PATH=\"/opt/homebrew/opt/node@22/bin:$PATH\"; node scripts/prepare-receipt-ocr.mjs && exec node node_modules/next/dist/bin/next dev"
       ],
       "port": 3000
     },
