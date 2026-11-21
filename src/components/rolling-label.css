@@ -43,7 +43,9 @@
   .ks-roll-letter > span {
     transition: none;
   }
-  .ks-roll-trigger:is(:hover, :focus-visible) .ks-roll-letter > span:first-child {
+  .ks-roll-trigger:is(:hover, :focus-visible)
+    .ks-roll-letter
+    > span:first-child {
     transform: none;
   }
   .ks-roll-letter > span:last-child {

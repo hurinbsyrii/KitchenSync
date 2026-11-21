@@ -1701,7 +1701,13 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, #0000008c 0%, #00000059 30%, #00000059 60%, #0000007a 100%),
+    linear-gradient(
+      180deg,
+      #0000008c 0%,
+      #00000059 30%,
+      #00000059 60%,
+      #0000007a 100%
+    ),
     radial-gradient(ellipse at center, #00000000 40%, #00000033 100%);
 }
 .ks-home .ks-hero-copy {
@@ -2141,8 +2147,20 @@
 .ks-kinds-marquee {
   display: flex;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
 }
 .ks-kinds-track {
   display: flex;

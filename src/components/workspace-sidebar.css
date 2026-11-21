@@ -370,7 +370,8 @@
     white-space: nowrap;
     transition: opacity 0.22s ease 0.14s;
   }
-  .is-collapsed :is(
+  .is-collapsed
+    :is(
       .workspace-brand .ks-brand-text,
       .workspace-nav-text,
       .workspace-account-text,
