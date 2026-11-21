@@ -12,6 +12,8 @@ import * as v from "@/lib/backend/validation";
 import { menuSalesLimitError } from "@/lib/menu-quantity";
 import { validateInventory } from "@/lib/inventory";
 import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
+import { generateInvoicePdf } from "@/lib/backend/invoice-pdf";
+import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
@@ -434,6 +436,34 @@ async function handle(request: NextRequest, context: Context) {
           "This table is unavailable. Scan the QR code at your table again.",
           404,
         );
+    } else if (
+      method === "GET" &&
+      /^(orders|workspace\/orders)\/[^/]+\/invoice$/.test(path)
+    ) {
+      const workspace = path.startsWith("workspace/");
+      const id = z.uuid().parse(path.split("/").at(-2));
+      let invoice: OrderInvoice;
+      if (workspace) {
+        await requireWorkspace();
+        invoice = await rpc("ks_order_invoice", {
+          p_order_id: id,
+          p_workspace: true,
+        });
+      } else {
+        invoice = await customerRpc(request, "ks_order_invoice", {
+          p_order_id: id,
+          p_guest_key: await guestKey(request),
+        });
+      }
+      const bytes = await generateInvoicePdf(invoice);
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${invoiceFilename(invoice)}"`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
     } else if (method === "GET" && path === "orders") {
       result = await customerRpc(request, "ks_customer_orders", {
         p_guest_key: await guestKey(request),

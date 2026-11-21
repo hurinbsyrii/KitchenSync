@@ -45,6 +45,8 @@ type Store = {
   tableError: string;
   cart: CartLine[];
   orders: CustomerOrder[];
+  completedVisitOrders: CustomerOrder[];
+  finishVisit: () => void;
   favourites: string[];
   identity: CustomerIdentity | null;
   profile: CustomerProfile | null;
@@ -112,6 +114,9 @@ function CustomerSession({
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [completedVisitOrders, setCompletedVisitOrders] = useState<
+    CustomerOrder[]
+  >([]);
   const [favourites, setFavourites] = useState<string[]>([]);
   const [identity, setIdentity] = useState<CustomerIdentity | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
@@ -134,6 +139,7 @@ function CustomerSession({
       setProfile(null);
       setCart([]);
       setOrders([]);
+      setCompletedVisitOrders([]);
       const currentTable = tableRef.current;
       if (currentTable)
         router.replace(
@@ -185,9 +191,13 @@ function CustomerSession({
             (current.mode === "guest" ||
               !current.completedOrderIds?.includes(order.id)),
         )
-      )
-        endTableVisit(current);
-      else setOrders(history.value);
+      ) {
+        // Keep the visit capability alive until invoices have been downloaded.
+        setCompletedVisitOrders(
+          tableOrders.filter((order) => order.status === "COMPLETED"),
+        );
+      } else setCompletedVisitOrders([]);
+      setOrders(history.value);
     }
     if (catalog.status === "fulfilled") setRestaurants(catalog.value);
     const failed = results.find((r) => r.status === "rejected");
@@ -197,7 +207,7 @@ function CustomerSession({
         : "",
     );
     setReady(true);
-  }, [endTableVisit]);
+  }, []);
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -294,6 +304,7 @@ function CustomerSession({
     setProfile(null);
     setCart(readVisitCart(next));
     setOrders([]);
+    setCompletedVisitOrders([]);
     setError("");
     await refresh();
   }
@@ -333,6 +344,7 @@ function CustomerSession({
     setProfile(null);
     setCart([]);
     setOrders([]);
+    setCompletedVisitOrders([]);
   }
   async function saveProfile(input: CustomerProfile) {
     if (identity?.mode !== "email") throw new Error("Sign in first.");
@@ -569,6 +581,10 @@ function CustomerSession({
     tableError,
     cart,
     orders,
+    completedVisitOrders,
+    finishVisit: () => {
+      if (visitRef.current) endTableVisit(visitRef.current);
+    },
     favourites,
     identity,
     profile,

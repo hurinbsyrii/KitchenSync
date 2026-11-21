@@ -1,0 +1,108 @@
+.ks-invoice-download {
+  min-width: 0;
+  margin-block: 12px;
+  text-align: left;
+}
+
+.ks-invoice-download > button,
+.ks-invoice-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ks-invoice-download > p[role="alert"] {
+  margin-top: 8px;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.ks-invoice-preview {
+  width: 100%;
+  max-width: 360px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f8f9fb;
+  color: #202329;
+}
+
+.ks-invoice-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.ks-invoice-preview-heading > button,
+.ks-invoice-pages > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #454b54;
+  cursor: pointer;
+}
+
+.ks-invoice-paper {
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.ks-invoice-paper[aria-busy="true"] {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+}
+
+.ks-invoice-paper > canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ks-invoice-paper > p,
+.ks-invoice-paper > div[role="alert"] {
+  padding: 18px;
+  color: #667080;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ks-invoice-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-block: 10px;
+  color: #667080;
+  font-size: 12px;
+}
+
+.ks-invoice-download .ks-invoice-preview a.ks-invoice-save {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: #f45a36;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ks-invoice-pages > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

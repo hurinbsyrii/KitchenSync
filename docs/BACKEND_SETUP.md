@@ -187,3 +187,16 @@ Limits do not reserve ingredients; orders still recheck shared stock atomically.
 If stock later decreases, actual availability decreases accordingly even if an
 older stored limit is higher. The limit must be reduced, or automatic mode enabled,
 when next saving that menu item.
+
+### Completed-order PDF invoices
+
+Apply [`202611210001_order_invoices.sql`](../supabase/migrations/202611210001_order_invoices.sql)
+to an existing database after the preceding migrations. Use `supabase/setup.sql`
+only for a new database. No additional environment variables are required.
+
+The completion trigger issues one immutable invoice snapshot per order, in the
+same transaction as the status update. Historical completed orders are backfilled
+with the migration's issue date. The PDF download uses this saved snapshot and
+does not create another invoice. The customer endpoint keeps the existing visit
+capability/authentication rules; the workspace endpoint requires an active
+membership in the order's company. Direct table reads and writes are denied.

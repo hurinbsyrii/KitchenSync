@@ -58,6 +58,27 @@ Customer visits do not sign out the owner's or employee's workspace session.
 Run `npm.cmd run test:customer` with `KITCHENSYNC_TEST_BASE_URL` set to a running
 development server to verify these flows with mocked API data.
 
+## Downloadable e-Invoices
+
+Completed customer orders have a **View e-Invoice** button in order history,
+below order details, and on the staff Orders screen. It opens a compact preview
+of the generated PDF with a separate **Download PDF** button. Table visits show a completion dialog
+with an invoice preview for each completed order; **Finish visit** then clears guest access
+and starts the next customer entry. Phone profiles can restore their invoices in
+the same browser.
+
+Existing databases must apply
+[`202611210001_order_invoices.sql`](supabase/migrations/202611210001_order_invoices.sql)
+after the earlier migrations. It snapshots seller/buyer details, order items,
+stored charges, MYR totals, an issue date, and a unique invoice number when the
+order becomes `COMPLETED`. Existing completed orders receive an invoice issued
+when this migration runs. Later menu/company edits do not change issued invoices.
+Only the order's customer/visit or active staff from its company can download it.
+These are KitchenSync PDF invoices; there is no LHDN MyInvois submission.
+
+Run `npm.cmd run test:invoices` for PDF totals, text, pagination, and rendered
+previews; `npm.cmd run test:database` covers invoice ownership and snapshots.
+
 ## Local receipt scanning
 
 The scanner uses Tesseract.js and PDF.js on the device, with no cloud OCR key or per-scan charge. Images/PDFs stay in the browser. After review, confirmation sends the entered receipt fields to the database and creates stock batches.

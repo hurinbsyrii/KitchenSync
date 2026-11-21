@@ -1,5 +1,6 @@
 "use client";
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { InvoiceDownload } from "@/components/invoice-download";
 import {
   useCallback,
   useEffect,
@@ -509,6 +510,9 @@ export default function WorkspaceDashboard({
                       <p className="backend-caption">
                         {new Date(order.createdAt).toLocaleString()}
                       </p>
+                      {order.status === "COMPLETED" && (
+                        <InvoiceDownload orderId={order.id} workspace />
+                      )}
                       {data.role === "employee" &&
                       ["CONFIRMED", "PREPARING", "READY"].includes(
                         order.status,

@@ -3060,3 +3060,29 @@
     padding-inline: 8px;
   }
 }
+.ks-completed-visit {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.ks-completed-invoices {
+  display: grid;
+  gap: 12px;
+  margin-block: 20px;
+}
+
+.ks-completed-invoices > section {
+  border: 1px solid #e4e8e5;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.ks-completed-invoices > section > strong,
+.ks-completed-invoices > section > span {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.ks-completed-visit-note {
+  font-size: 12px;
+}

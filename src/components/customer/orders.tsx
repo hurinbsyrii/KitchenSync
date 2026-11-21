@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { InvoiceDownload } from "@/components/invoice-download";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
@@ -178,6 +179,9 @@ export function OrdersView() {
               >
                 View Order <ArrowRight size={16} />
               </Link>
+              {order.status === "COMPLETED" && !order.sample && (
+                <InvoiceDownload orderId={order.id} />
+              )}
               {order.status === "COMPLETED" &&
                 order.reviewable !== false &&
                 order.lines.some((line) => !line.review) && (
@@ -348,6 +352,9 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           ))}
         </div>
       </section>
+      {order.status === "COMPLETED" && !order.sample && (
+        <InvoiceDownload orderId={order.id} />
+      )}
       {order.status === "COMPLETED" && order.reviewable !== false && (
         <section
           id="reviews"

@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { CustomerOrder } from "../src/components/customer/store";
+import { readFile } from "node:fs/promises";
+import { generateInvoicePdf } from "../src/lib/backend/invoice-pdf";
 
 const baseUrl = process.env.KITCHENSYNC_TEST_BASE_URL;
 const restaurantId = "11111111-1111-4111-8111-111111111111";
@@ -66,6 +68,9 @@ test("table visits end on completion and phone profiles restore their saved cart
   const placed: string[] = [];
   let logoutRequests = 0;
   let unscopedOrders = 0;
+  let invoiceFailures = 1;
+  let downloads = 0;
+  page.on("download", () => downloads++);
   async function installApi(target: BrowserContext) {
     await target.route("**/api/backend/**", async (route) => {
       const request = route.request();
@@ -111,6 +116,46 @@ test("table visits end on completion and phone profiles restore their saved cart
         };
       } else if (pathname.endsWith("/auth/logout")) {
         logoutRequests++;
+      } else if (pathname.endsWith("/invoice")) {
+        const visit = request.headers()["x-kitchensync-visit"];
+        const id = pathname.split("/").at(-2);
+        const order = histories.get(visit)?.find((order) => order.id === id);
+        expect(order?.status).toBe("COMPLETED");
+        if (invoiceFailures-- > 0) {
+          await route.fulfill({
+            status: 503,
+            json: { error: "Invoice service is temporarily unavailable." },
+          });
+          return;
+        }
+        const body = await generateInvoicePdf({
+          number: `INV-TEST-${order!.id}`,
+          issuedAt: order!.createdAt,
+          orderedAt: order!.createdAt,
+          orderId: order!.id,
+          currency: "MYR",
+          seller: {
+            name: order!.restaurantName,
+            registrationNumber: "TEST-123",
+            address: "Test address",
+          },
+          buyer: { name: "Guest", email: "", address: "" },
+          fulfilment: order!.fulfilment,
+          tableNumber: order!.tableNumber || "",
+          lines: order!.lines,
+          subtotalCents: order!.subtotalCents,
+          serviceCents: order!.serviceCents,
+          deliveryCents: order!.deliveryCents,
+          totalCents: order!.totalCents,
+        });
+        await route.fulfill({
+          body: Buffer.from(body),
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="KitchenSync-${order!.id}.pdf"`,
+          },
+        });
+        return;
       } else if (pathname.endsWith("/orders")) {
         const visit = request.headers()["x-kitchensync-visit"];
         if (!visit) unscopedOrders++;
@@ -205,8 +250,47 @@ test("table visits end on completion and phone profiles restore their saved cart
   expect(await token(page)).toBe(guestToken);
   await expectCart(page, 1);
 
-  // The last completed order ends the shared table visit, including a new cart.
+  // Download invoices before explicitly ending the shared table visit.
   histories.get(guestToken)![1].status = "COMPLETED";
+  const completion = page.getByRole("dialog", {
+    name: "Your orders are complete",
+  });
+  await expect(completion).toBeVisible({ timeout: 10000 });
+  await expect(
+    completion.getByRole("button", { name: "View e-Invoice" }),
+  ).toHaveCount(2);
+  expect(await token(page)).toBe(guestToken);
+  await completion
+    .getByRole("button", { name: "View e-Invoice" })
+    .first()
+    .click();
+  await expect(completion.getByRole("alert")).toHaveText(
+    "Invoice service is temporarily unavailable.",
+  );
+  await completion
+    .getByRole("button", { name: "View e-Invoice" })
+    .first()
+    .click();
+  await expect(
+    completion.getByRole("img", { name: "e-Invoice page 1" }),
+  ).toBeVisible();
+  expect(downloads).toBe(0);
+  const downloaded = page.waitForEvent("download");
+  await completion.getByRole("link", { name: "Download PDF" }).click();
+  const download = await downloaded;
+  expect(download.suggestedFilename()).toBe(`KitchenSync-${guestOrder}.pdf`);
+  expect(
+    (await readFile((await download.path())!)).subarray(0, 8).toString(),
+  ).toBe("%PDF-1.7");
+  await page.screenshot({
+    path: test.info().outputPath("completed-visit-desktop.png"),
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: test.info().outputPath("completed-visit-mobile.png"),
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await completion.getByRole("button", { name: "Finish visit" }).click();
   await expect(page).toHaveURL(menuUrl, { timeout: 10000 });
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectCart(page, 0);
@@ -229,6 +313,8 @@ test("table visits end on completion and phone profiles restore their saved cart
   await orderAndStartAnotherCart();
   histories.get(returningGuestToken)![0].status = "COMPLETED";
   await page.reload();
+  await expect(completion).toBeVisible();
+  await completion.getByRole("button", { name: "Finish visit" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectCart(page, 0);
   await enter(page);
@@ -246,8 +332,10 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expectCart(page, 0);
   await expectHistory(page, []);
   const phoneOrder = await orderAndStartAnotherCart();
-  // Phone visits also end automatically, but keep their saved cart and history.
+  // Phone visits keep their saved cart and history after finishing.
   histories.get(phoneToken)![0].status = "COMPLETED";
+  await expect(completion).toBeVisible({ timeout: 10000 });
+  await completion.getByRole("button", { name: "Finish visit" }).click();
   await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10000 });
   await expectCart(page, 0);
   expect(
@@ -282,6 +370,8 @@ test("table visits end on completion and phone profiles restore their saved cart
   const secondPhoneOrder = await orderAndStartAnotherCart();
   histories.get(phoneToken)![1].status = "COMPLETED";
   await page.reload();
+  await expect(completion).toBeVisible();
+  await completion.getByRole("button", { name: "Finish visit" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectCart(page, 0);
   await enter(page, "0123456789");
@@ -316,4 +406,48 @@ test("table visits end on completion and phone profiles restore their saved cart
   }
   expect(logoutRequests).toBe(0);
   expect(unscopedOrders).toBe(0);
+
+  // Restored order details show the same PDF inline before a separate download.
+  await page.goto(href(`orders/${phoneOrder}`));
+  await expect(
+    page.getByRole("heading", { name: "Order Details" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "View e-Invoice" }).click();
+  const preview = page.getByRole("region", { name: "e-Invoice preview" });
+  await expect(
+    preview.getByRole("img", { name: "e-Invoice page 1" }),
+  ).toBeVisible();
+  const detailsBounds = await page.locator(".ks-status-summary").boundingBox();
+  const previewBounds = await preview.boundingBox();
+  expect(previewBounds!.y).toBeGreaterThan(
+    detailsBounds!.y + detailsBounds!.height,
+  );
+  expect(previewBounds!.width).toBeLessThanOrEqual(360);
+  expect(downloads).toBe(1);
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: test.info().outputPath("invoice-preview-details-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: test.info().outputPath("invoice-preview-details-mobile.png"),
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const detailDownload = page.waitForEvent("download");
+  await preview.getByRole("link", { name: "Download PDF" }).click();
+  expect((await detailDownload).suggestedFilename()).toBe(
+    `KitchenSync-${phoneOrder}.pdf`,
+  );
+  await preview.getByRole("button", { name: "Close invoice preview" }).click();
+  await expect(preview).not.toBeVisible();
+  await page.getByRole("button", { name: "View e-Invoice" }).click();
+  await expect(
+    preview.getByRole("img", { name: "e-Invoice page 1" }),
+  ).toBeVisible();
 });

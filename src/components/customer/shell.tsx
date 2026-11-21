@@ -6,12 +6,21 @@ import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { IdentityGate } from "./identity-gate";
+import { CompletedVisit } from "./completed-visit";
 import { useCustomer, tableHref } from "./store-runtime";
 
 export function CustomerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { cartCount, ready, error, table, tableCode, tableError, identity } =
-    useCustomer();
+  const {
+    cartCount,
+    ready,
+    error,
+    table,
+    tableCode,
+    tableError,
+    identity,
+    completedVisitOrders,
+  } = useCustomer();
   const [entryChecked, setEntryChecked] = useState(false);
   const [entered, setEntered] = useState(false);
   const welcomeRoute =
@@ -123,6 +132,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           children
         )}
       </main>
+      {completedVisitOrders.length > 0 && <CompletedVisit />}
       {ready &&
         entryChecked &&
         welcomeRoute &&
