@@ -25,6 +25,7 @@ import {
   Upload,
 } from "lucide-react";
 import { WorkflowHint } from "./workspace-guide";
+import CurrencySelect from "./currency-select";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { ReceiptAlias, Workspace } from "@/lib/backend/types";
@@ -984,17 +985,15 @@ export default function InventoryPage() {
                         changeDetails("purchase_date", e.target.value)
                       }
                     />
-                    <Field
+                    <CurrencySelect
                       id="receipt-currency"
                       label="Currency *"
                       value={details.currency}
-                      maxLength={3}
                       placeholder="e.g. MYR"
                       error={errors.currency}
                       required
-                      onChange={(e) =>
-                        changeDetails("currency", e.target.value)
-                      }
+                      disabled={locked}
+                      onChange={(code) => changeDetails("currency", code)}
                     />
                     <Field
                       id="receipt-total"

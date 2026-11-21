@@ -14,6 +14,7 @@ import {
   validateInventory,
 } from "../src/lib/inventory";
 import { parseReceiptText } from "../src/lib/receipt-text";
+import { guessCurrencyCode, rankCurrencies } from "../src/lib/currencies";
 import { createWorker, PSM } from "tesseract.js";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -343,4 +344,14 @@ test("stock aggregates only compatible names, units, and suppliers from confirme
   expect(stock).toHaveLength(3);
   expect(stock[0].quantity).toBe(5);
   expect(stock[1].quantity).toBe(500);
+});
+
+test("currency dropdown guesses 3-letter codes and ranks best match as top pick", () => {
+  expect(rankCurrencies("MYR")[0]?.code).toBe("MYR");
+  expect(rankCurrencies("mry")[0]?.code).toBe("MYR");
+  expect(rankCurrencies("myt")[0]?.code).toBe("MYR");
+  expect(rankCurrencies("rm")[0]?.code).toBe("MYR");
+  expect(guessCurrencyCode("usf")).toBe("USD");
+  expect(guessCurrencyCode("sgf")).toBe("SGD");
+  expect(guessCurrencyCode("eur")).toBe("EUR");
 });
