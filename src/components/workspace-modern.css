@@ -345,7 +345,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 640px) {
   :is(.employee-workspace, .inventory-workspace) {
     flex-direction: column;
   }
@@ -689,6 +689,12 @@ body .backend-main input[type="checkbox"] {
 body :is(.employee-workspace, .inventory-workspace) {
   background: #ffffff;
 }
+:is(.employee-body, .inventory-body) > * {
+  min-width: 0;
+}
+:is(.employee-body, .inventory-body) > :is(.employee-main, .inventory-main) {
+  width: 100%;
+}
 :is(.employee-body, .inventory-body) {
   display: flex;
   flex-direction: column;
@@ -724,7 +730,7 @@ body :is(.employee-workspace, .inventory-workspace) {
 :is(.employee-topbar, .inventory-topbar) .employee-owner-badge svg {
   color: var(--ks-hunter, #426b47);
 }
-@media (max-width: 1000px) {
+@media (max-width: 640px) {
   :is(.employee-body, .inventory-body) {
     min-height: auto;
     margin: 0 8px 8px;

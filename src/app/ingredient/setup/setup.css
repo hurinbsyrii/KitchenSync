@@ -924,10 +924,12 @@
   gap: 10px;
   align-items: center;
 }
-@media (max-width: 850px) {
+@media (max-width: 640px) {
   .inventory-workspace {
     display: block;
   }
+}
+@media (max-width: 850px) {
   .inventory-main {
     padding-top: 35px;
   }

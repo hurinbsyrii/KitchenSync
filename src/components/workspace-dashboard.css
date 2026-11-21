@@ -484,10 +484,12 @@
 .backend-main .employee-page-footer {
   margin-top: 36px;
 }
-@media (max-width: 1000px) {
+@media (max-width: 640px) {
   .backend-workspace {
     flex-direction: column;
   }
+}
+@media (max-width: 1000px) {
   .backend-main {
     padding: 26px 4% 0;
   }

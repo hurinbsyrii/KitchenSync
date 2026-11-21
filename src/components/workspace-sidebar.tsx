@@ -49,6 +49,19 @@ function subscribeCollapsed(onChange: () => void) {
   };
 }
 
+/* Between phone and full desktop widths the sidebar is always the rail. */
+const RAIL_ONLY_QUERY = "(min-width: 641px) and (max-width: 1000px)";
+
+function subscribeRailOnly(onChange: () => void) {
+  const query = window.matchMedia(RAIL_ONLY_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function readRailOnly() {
+  return window.matchMedia(RAIL_ONLY_QUERY).matches;
+}
+
 function writeCollapsed(value: boolean) {
   try {
     window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
@@ -95,7 +108,12 @@ export default function WorkspaceSidebar({
   const [sessionCollapsed, setSessionCollapsed] = useState<boolean | null>(
     null,
   );
-  const collapsed = sessionCollapsed ?? storedCollapsed;
+  const railOnly = useSyncExternalStore(
+    subscribeRailOnly,
+    readRailOnly,
+    () => false,
+  );
+  const collapsed = railOnly || (sessionCollapsed ?? storedCollapsed);
 
   function toggleCollapsed() {
     const next = !collapsed;

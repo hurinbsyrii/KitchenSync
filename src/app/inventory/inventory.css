@@ -988,10 +988,12 @@
     display: none;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 640px) {
   .inventory-workspace {
     flex-direction: column;
   }
+}
+@media (max-width: 1000px) {
   .inventory-main {
     padding-top: 28px;
   }

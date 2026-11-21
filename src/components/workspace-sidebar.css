@@ -246,7 +246,7 @@
 }
 
 /* Narrow screens: brand + account on top, links scroll sideways. */
-@media (max-width: 1000px) {
+@media (max-width: 640px) {
   .workspace-sidebar {
     position: static;
     width: 100%;
@@ -314,7 +314,7 @@
 }
 
 /* Collapsible rail (desktop only): everything morphs between states. */
-@media (min-width: 1001px) {
+@media (min-width: 641px) {
   .workspace-sidebar {
     --morph: 0.38s cubic-bezier(0.32, 0.72, 0, 1);
     overflow-x: hidden;
@@ -441,17 +441,27 @@
     width: 200px;
   }
 }
-@media (min-width: 1001px) and (prefers-reduced-motion: reduce) {
+@media (min-width: 641px) and (prefers-reduced-motion: reduce) {
   .workspace-sidebar,
   .workspace-sidebar * {
     transition: none !important;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 640px) {
   .workspace-collapse {
     display: none;
   }
   .workspace-sidebar-head {
     padding: 0 4px;
+  }
+}
+
+/* Small desktops and tablets: always the icon rail, no toggle. */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .workspace-collapse {
+    display: none;
+  }
+  .is-collapsed .workspace-sidebar-head {
+    height: 52px;
   }
 }
