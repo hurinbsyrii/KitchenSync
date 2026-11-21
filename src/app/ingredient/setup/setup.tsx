@@ -23,7 +23,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WorkflowHint } from "@/components/workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
-import type { SavedMenu, Workspace } from "@/lib/backend/types";
+import type { IngredientUnit, SavedMenu, Workspace } from "@/lib/backend/types";
+import {
+  PREDEFINED_UNITS,
+  buildMeasurementUnit,
+  formatUnitDisplay,
+  parseMeasurementUnit,
+} from "@/lib/units";
 import "@/components/workspace-modern.css";
 
 type Supplier = {
@@ -39,7 +45,7 @@ type Ingredient = {
   id: string;
   name: string;
   unitAmount: number;
-  unit: "kg" | "g" | "litre" | "ml" | "pcs" | "pack";
+  unit: IngredientUnit;
   minimumStock: number;
   currentStock: number;
   supplierId: string;
@@ -55,6 +61,7 @@ type IngredientValues = {
   name: string;
   unitAmount: string;
   unit: string;
+  unitPart: string;
   minimumStock: string;
   currentStock: string;
   supplierId: string;
@@ -69,11 +76,12 @@ type SupplierValues = {
 type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
 const pageSize = 8;
-const units = ["kg", "g", "litre", "ml", "pcs", "pack"] as const;
+const units = PREDEFINED_UNITS;
 const emptyIngredient: IngredientValues = {
   name: "",
   unitAmount: "",
   unit: "",
+  unitPart: "",
   minimumStock: "",
   currentStock: "",
   supplierId: "",
@@ -222,12 +230,16 @@ export default function IngredientSetup({
     setIngredientErrors({});
     setSupplierErrors({});
     if (next.kind === "ingredient") {
+      const parsedUnit = next.item
+        ? parseMeasurementUnit(next.item.unit)
+        : { baseUnit: "" as const, partName: "" };
       setIngredientValues(
         next.item
           ? {
               name: next.item.name,
               unitAmount: String(next.item.unitAmount),
-              unit: next.item.unit,
+              unit: parsedUnit.baseUnit,
+              unitPart: parsedUnit.partName,
               minimumStock: String(next.item.minimumStock),
               currentStock: String(next.item.currentStock),
               supplierId: next.item.supplierId,
@@ -269,8 +281,14 @@ export default function IngredientSetup({
       Number(ingredientValues.unitAmount) === 0
     )
       errors.unitAmount = "Enter an amount greater than 0.";
-    if (!units.includes(ingredientValues.unit as Ingredient["unit"]))
+    if (!units.includes(ingredientValues.unit as (typeof units)[number]))
       errors.unit = "Select a unit of measurement.";
+    else if (
+      ingredientValues.unit === "part" &&
+      !ingredientValues.unitPart.replace(/[()]/g, "").trim()
+    )
+      errors.unitPart =
+        "Enter a part name (e.g. drumstick, leg, thigh, breast, whole).";
     if (!validStock(ingredientValues.minimumStock))
       errors.minimumStock = "Enter a valid non-negative number.";
     if (
@@ -291,11 +309,15 @@ export default function IngredientSetup({
       return;
     }
     submittingRef.current = true;
+    const formattedUnit = buildMeasurementUnit(
+      ingredientValues.unit,
+      ingredientValues.unitPart,
+    ) as Ingredient["unit"];
     const ingredient: Ingredient = {
       id: modal.item?.id ?? crypto.randomUUID(),
       name: ingredientValues.name.trim(),
       unitAmount: Number(ingredientValues.unitAmount),
-      unit: ingredientValues.unit as Ingredient["unit"],
+      unit: formattedUnit,
       minimumStock: Number(ingredientValues.minimumStock),
       currentStock: Number(ingredientValues.currentStock || 0),
       supplierId: ingredientValues.supplierId,
@@ -466,7 +488,7 @@ export default function IngredientSetup({
         (existing.totalRequired + lineRequired).toFixed(4),
       );
       existing.formulas.push(
-        `${req.quantity}${ing.unit} × ${servings} (${dish.name})`,
+        `${req.quantity}${formatUnitDisplay(ing.unit)} × ${servings} (${dish.name})`,
       );
       impactMap.set(ing.id, existing);
     }
@@ -484,7 +506,7 @@ export default function IngredientSetup({
     }
     if (shortage) {
       showNotification(
-        `Insufficient stock for ${shortage.name} (needs ${shortage.totalRequired} ${shortage.unit}, available ${shortage.currentStock} ${shortage.unit}).`,
+        `Insufficient stock for ${shortage.name} (needs ${shortage.totalRequired} ${formatUnitDisplay(shortage.unit)}, available ${shortage.currentStock} ${formatUnitDisplay(shortage.unit)}).`,
         true,
       );
       return;
@@ -791,14 +813,17 @@ export default function IngredientSetup({
                                 <strong>{ingredient.name}</strong>
                               </td>
                               <td>
-                                {ingredient.unitAmount} {ingredient.unit}
+                                {ingredient.unitAmount}{" "}
+                                {formatUnitDisplay(ingredient.unit)}
                               </td>
                               <td>
-                                {ingredient.minimumStock} {ingredient.unit}
+                                {ingredient.minimumStock}{" "}
+                                {formatUnitDisplay(ingredient.unit)}
                               </td>
                               <td>
                                 <strong>
-                                  {ingredient.currentStock} {ingredient.unit}
+                                  {ingredient.currentStock}{" "}
+                                  {formatUnitDisplay(ingredient.unit)}
                                 </strong>
                               </td>
                               <td>
@@ -1064,16 +1089,18 @@ export default function IngredientSetup({
                                 </td>
                                 <td>{row.formulas.join(" + ")}</td>
                                 <td>
-                                  {row.currentStock} {row.unit}
+                                  {row.currentStock}{" "}
+                                  {formatUnitDisplay(row.unit)}
                                 </td>
                                 <td>
                                   <span className="deduction-pill">
-                                    −{row.totalRequired} {row.unit}
+                                    −{row.totalRequired}{" "}
+                                    {formatUnitDisplay(row.unit)}
                                   </span>
                                 </td>
                                 <td>
                                   <strong>
-                                    {projected} {row.unit}
+                                    {projected} {formatUnitDisplay(row.unit)}
                                   </strong>
                                 </td>
                                 <td>
@@ -1108,7 +1135,7 @@ export default function IngredientSetup({
                             shortage.totalRequired - shortage.currentStock
                           ).toFixed(4),
                         )}{" "}
-                        {shortage.unit}).
+                        {formatUnitDisplay(shortage.unit)}).
                       </span>
                     ) : (
                       <>
@@ -1379,7 +1406,9 @@ export default function IngredientSetup({
                     <p className="inventory-field-title">
                       Unit of Measurement <span aria-hidden="true">*</span>
                     </p>
-                    <div className="inventory-unit-controls">
+                    <div
+                      className={`inventory-unit-controls ${ingredientValues.unit === "part" ? "inventory-unit-controls-with-part" : ""}`}
+                    >
                       <div className="inventory-field">
                         <label htmlFor="inventory-unitAmount">Amount</label>
                         <input
@@ -1434,7 +1463,13 @@ export default function IngredientSetup({
                           <option value="">Select unit</option>
                           {units.map((unit) => (
                             <option key={unit} value={unit}>
-                              {unit}
+                              {unit === "part" &&
+                              ingredientValues.unitPart.trim()
+                                ? buildMeasurementUnit(
+                                    "part",
+                                    ingredientValues.unitPart,
+                                  )
+                                : unit}
                             </option>
                           ))}
                         </select>
@@ -1447,6 +1482,41 @@ export default function IngredientSetup({
                           </p>
                         )}
                       </div>
+                      {ingredientValues.unit === "part" && (
+                        <div className="inventory-field">
+                          <label htmlFor="inventory-unitPart">
+                            Part (e.g. leg, thigh, breast)
+                          </label>
+                          <input
+                            id="inventory-unitPart"
+                            name="unitPart"
+                            type="text"
+                            maxLength={60}
+                            placeholder="e.g. drumstick"
+                            value={ingredientValues.unitPart}
+                            disabled={!!modal.item}
+                            onChange={(event) =>
+                              updateIngredient("unitPart", event.target.value)
+                            }
+                            aria-invalid={!!ingredientErrors.unitPart}
+                            aria-describedby={
+                              ingredientErrors.unitPart
+                                ? "inventory-unitPart-error"
+                                : modal.item
+                                  ? "inventory-measurement-help"
+                                  : undefined
+                            }
+                          />
+                          {ingredientErrors.unitPart && (
+                            <p
+                              id="inventory-unitPart-error"
+                              className="inventory-field-error"
+                            >
+                              {ingredientErrors.unitPart}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                     {modal.item && (
                       <p

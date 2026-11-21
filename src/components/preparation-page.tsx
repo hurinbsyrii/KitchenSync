@@ -13,6 +13,7 @@ import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { api } from "@/lib/backend/client";
 import type { Batch, Ingredient, Workspace } from "@/lib/backend/types";
+import { formatUnitDisplay } from "@/lib/units";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "./workspace-modern.css";
@@ -322,11 +323,11 @@ export default function PreparationPage() {
                                     )?.name
                                   }
                                   : {Math.abs(m.quantity)}{" "}
-                                  {
+                                  {formatUnitDisplay(
                                     data.ingredients.find(
                                       (i) => i.id === m.ingredient_id,
-                                    )?.unit
-                                  }{" "}
+                                    )?.unit,
+                                  )}{" "}
                                   used
                                 </li>
                               ))}
@@ -450,7 +451,7 @@ function ComponentForm({
                   .filter((i) => i.kind !== "prepared")
                   .map((i) => (
                     <option key={i.id} value={i.id}>
-                      {i.name} ({i.unit})
+                      {i.name} ({formatUnitDisplay(i.unit)})
                     </option>
                   ))}
               </select>
@@ -618,7 +619,7 @@ function PrepareForm({
           );
           return (
             <label key={r.ingredientId}>
-              {ingredient?.name} ({ingredient?.unit})
+              {ingredient?.name} ({formatUnitDisplay(ingredient?.unit)})
               <input
                 required
                 type="number"
@@ -635,8 +636,9 @@ function PrepareForm({
                 }
               />
               <small>
-                {ingredient?.availableStock ?? 0} {ingredient?.unit} available
-                after pending orders
+                {ingredient?.availableStock ?? 0}{" "}
+                {formatUnitDisplay(ingredient?.unit)} available after pending
+                orders
               </small>
             </label>
           );

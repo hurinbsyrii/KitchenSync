@@ -17,6 +17,52 @@ import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
+const LEGACY_PART_SUFFIX = /^(.*?)\s+\[(part(?:\s*\([^()]+\))?)\]$/i;
+
+function encodeLegacyUnit(name: string, unit: string) {
+  if (unit === "l") return { name, unit: "litre" as const };
+  if (/^part(?:\s*\([^()]+\))?$/i.test(unit)) {
+    const cleanName = name.replace(LEGACY_PART_SUFFIX, "$1").trim();
+    return {
+      name: `${cleanName} [${unit}]`.slice(0, 120),
+      unit: "pcs" as const,
+    };
+  }
+  return { name, unit: unit as Workspace["ingredients"][number]["unit"] };
+}
+
+function decodeWorkspaceUnits(ws: Workspace): Workspace {
+  return {
+    ...ws,
+    ingredients: (ws.ingredients ?? []).map((ing) => {
+      if (ing.unit === "pcs") {
+        const match = ing.name.match(LEGACY_PART_SUFFIX);
+        if (match) {
+          return {
+            ...ing,
+            name: match[1].trim(),
+            unit: match[2].trim() as Workspace["ingredients"][number]["unit"],
+          };
+        }
+      }
+      return ing;
+    }),
+    receipts: (ws.receipts ?? []).map((tx) => ({
+      ...tx,
+      items: (tx.items ?? []).map((item) => {
+        const match = item.ingredient_name.match(LEGACY_PART_SUFFIX);
+        if (match) {
+          return {
+            ...item,
+            ingredient_name: match[1].trim(),
+            unit: match[2].trim(),
+          };
+        }
+        return item;
+      }),
+    })),
+  };
+}
 function deterministicUuid(seed: string, suffix: string) {
   const hex = createHash("sha256").update(`${seed}:${suffix}`).digest("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
@@ -174,7 +220,7 @@ async function handle(request: NextRequest, context: Context) {
       result = { ok: true };
     } else if (method === "GET" && path === "workspace") {
       await requireWorkspace();
-      result = await rpc("ks_workspace");
+      result = decodeWorkspaceUnits((await rpc("ks_workspace")) as Workspace);
     } else if (method === "POST" && path === "kitchen/status") {
       await requireWorkspace();
       const { open } = v.kitchenStatusSchema.parse(input);
@@ -263,6 +309,17 @@ async function handle(request: NextRequest, context: Context) {
               ? String((err as { message: string }).message)
               : "";
         if (
+          key === "ingredients" &&
+          "unit" in data &&
+          msg.includes("ingredients_unit_check")
+        ) {
+          const encoded = encodeLegacyUnit(data.name, data.unit);
+          result = {
+            id: await rpc(names[key], {
+              p_data: { ...data, name: encoded.name, unit: encoded.unit },
+            }),
+          };
+        } else if (
           key === "ingredients" &&
           "currentStock" in data &&
           data.id &&
@@ -396,9 +453,39 @@ async function handle(request: NextRequest, context: Context) {
       const errors = validateInventory(data.receipt, data.items);
       if (Object.keys(errors).length)
         throw new ApiError(Object.values(errors)[0]);
-      result = {
-        id: await rpc("ks_confirm_receipt", { p_id: id, p_data: data }),
-      };
+      try {
+        result = {
+          id: await rpc("ks_confirm_receipt", { p_id: id, p_data: data }),
+        };
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : typeof err === "object" && err && "message" in err
+              ? String((err as { message: string }).message)
+              : "";
+        if (
+          msg.includes("ingredients_unit_check") ||
+          msg.includes("name or unit has changed")
+        ) {
+          const fallbackItems = data.items.map((item) => {
+            const encoded = encodeLegacyUnit(item.ingredient_name, item.unit);
+            return {
+              ...item,
+              ingredient_name: encoded.name,
+              unit: encoded.unit,
+            };
+          });
+          result = {
+            id: await rpc("ks_confirm_receipt", {
+              p_id: id,
+              p_data: { ...data, items: fallbackItems },
+            }),
+          };
+        } else {
+          throw err;
+        }
+      }
     } else if (method === "GET" && path === "catalog") {
       result = await rpc("ks_catalog");
     } else if (method === "GET" && path === "tables") {

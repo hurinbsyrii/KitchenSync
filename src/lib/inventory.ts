@@ -109,6 +109,9 @@ export function validateInventory(
       if (!item[field].trim())
         errors[`${item.id}.${field}`] = "This field is required.";
     }
+    if (item.unit.trim().toLowerCase() === "part")
+      errors[`${item.id}.unit`] =
+        "Enter the part name (e.g. drumstick, leg, thigh, breast, whole).";
     if (!validNumber(item.quantity, true))
       errors[`${item.id}.quantity`] = "Enter a quantity greater than zero.";
     if (!validNumber(item.unit_price))

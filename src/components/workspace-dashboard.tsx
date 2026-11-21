@@ -37,6 +37,7 @@ import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import { useOrderSound } from "@/lib/use-order-sound";
 import type { Workspace, Batch } from "@/lib/backend/types";
+import { formatUnitDisplay } from "@/lib/units";
 import WorkspaceOrders, {
   pendingOrderStatus,
   type OrderFilter,
@@ -380,19 +381,21 @@ export default function WorkspaceDashboard({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.batches.map((b) => (
-                        <WasteRow
-                          key={b.id}
-                          batch={b}
-                          name={
-                            data.ingredients.find(
-                              (i) => i.id === b.ingredient_id,
-                            )?.name || "Ingredient"
-                          }
-                          busy={busy}
-                          action={action}
-                        />
-                      ))}
+                      {data.batches.map((b) => {
+                        const ing = data.ingredients.find(
+                          (i) => i.id === b.ingredient_id,
+                        );
+                        return (
+                          <WasteRow
+                            key={b.id}
+                            batch={b}
+                            name={ing?.name || "Ingredient"}
+                            unit={ing?.unit}
+                            busy={busy}
+                            action={action}
+                          />
+                        );
+                      })}
                     </tbody>
                   </table>
                 </section>
@@ -461,11 +464,13 @@ export default function WorkspaceDashboard({
 function WasteRow({
   batch: b,
   name,
+  unit,
   busy,
   action,
 }: {
   batch: Batch;
   name: string;
+  unit?: string;
   busy: boolean;
   action: (path: string, body: unknown) => Promise<boolean>;
 }) {
@@ -479,7 +484,9 @@ function WasteRow({
   return (
     <tr>
       <td>{name}</td>
-      <td>{b.quantity}</td>
+      <td>
+        {b.quantity} {b.use_by ? "portions" : formatUnitDisplay(unit)}
+      </td>
       <td>
         {b.use_by
           ? `${new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(b.use_by))} MYT${Date.parse(b.use_by) <= now ? " — Expired" : ""}`

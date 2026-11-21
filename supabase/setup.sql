@@ -2239,4 +2239,14 @@ revoke all on function public.ks_order_invoice(uuid,text,boolean) from public, a
 grant execute on function public.ks_order_invoice(uuid,text,boolean) to anon, authenticated;
 
 
+
+-- 202611210002_part_units.sql
+alter table public.ingredients drop constraint ingredients_unit_check;
+alter table public.ingredients add constraint ingredients_unit_check
+  check (
+    unit in ('kg','g','litre','l','ml','pcs','pack','part')
+    or unit ~ '^part \([^()]{1,60}\)$'
+  );
+
+
 commit;

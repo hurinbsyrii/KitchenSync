@@ -636,6 +636,9 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 15px;
 }
+.inventory-unit-controls-with-part {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
+}
 .inventory-field input,
 .inventory-field select,
 .inventory-field textarea {

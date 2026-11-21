@@ -140,6 +140,24 @@ test("stock and recipes reject invalid measurements", () => {
     currentStock: 1,
   };
   expect(ingredientSchema.safeParse(input).success).toBe(true);
+  expect(ingredientSchema.safeParse({ ...input, unit: "l" }).success).toBe(
+    true,
+  );
+  expect(
+    ingredientSchema.safeParse({ ...input, unit: "part (drumstick)" }).success,
+  ).toBe(true);
+  expect(ingredientSchema.safeParse({ ...input, unit: "part" }).success).toBe(
+    false,
+  );
+  expect(ingredientSchema.safeParse({ ...input, unit: "l" }).success).toBe(
+    true,
+  );
+  expect(
+    ingredientSchema.safeParse({ ...input, unit: "part (drumstick)" }).success,
+  ).toBe(true);
+  expect(ingredientSchema.safeParse({ ...input, unit: "part" }).success).toBe(
+    false,
+  );
   for (const currentStock of [-1, NaN, Infinity])
     expect(ingredientSchema.safeParse({ ...input, currentStock }).success).toBe(
       false,

@@ -37,6 +37,14 @@ import {
   receiptFileError,
 } from "@/lib/receipt";
 import {
+  PREDEFINED_UNITS,
+  buildMeasurementUnit,
+  formatUnitDisplay,
+  isValidMeasurementUnit,
+  parseMeasurementUnit,
+  unitsMatch,
+} from "@/lib/units";
+import {
   receiptNameKey,
   suggestReceiptIngredient,
 } from "@/lib/receipt-matching";
@@ -164,6 +172,7 @@ export default function InventoryPage() {
         ?.id ??
       "";
     const ingredient = ingredients.find((entry) => entry.id === choice);
+    const normalizedUnit = normalizeUnit(item.unit) ?? "";
     return {
       choice,
       ingredient,
@@ -172,7 +181,10 @@ export default function InventoryPage() {
         ingredient_name: ingredient?.name ?? item.ingredient_name,
         ingredient_id: ingredient?.id,
         supplier: reviewedDetails.supplier,
-        unit: normalizeUnit(item.unit) ?? "",
+        unit:
+          ingredient && unitsMatch(normalizedUnit, ingredient.unit)
+            ? ingredient.unit
+            : normalizedUnit,
       },
     };
   });
@@ -398,11 +410,18 @@ export default function InventoryPage() {
       if (!ingredient && choice !== "new")
         next[`${item.id}.choice`] =
           "Choose an existing ingredient, create one, or skip this line.";
-      if (ingredient && item.unit !== ingredient.unit)
+      if (ingredient && !unitsMatch(item.unit, ingredient.unit))
         next[`${item.id}.unit`] =
-          `Enter the quantity and unit price in ${ingredient.unit} and set the unit to ${ingredient.unit}.`;
-      else if (!["kg", "g", "litre", "ml", "pcs", "pack"].includes(item.unit))
-        next[`${item.id}.unit`] = "Use kg, g, litre, ml, pcs, or pack.";
+          `Enter the quantity and unit price in ${formatUnitDisplay(ingredient.unit)} and set the unit to ${formatUnitDisplay(ingredient.unit)}.`;
+      else if (
+        parseMeasurementUnit(item.unit).baseUnit === "part" &&
+        !parseMeasurementUnit(item.unit).partName
+      )
+        next[`${item.id}.unit`] =
+          "Enter the part name (e.g. drumstick, leg, thigh, breast, whole).";
+      else if (!isValidMeasurementUnit(item.unit))
+        next[`${item.id}.unit`] =
+          "Use kg, g, ml, l, pcs, pack, or part with a part name.";
       if (item.ingredient_name.trim().length > 120)
         next[`${item.id}.ingredient_name`] =
           "Use an ingredient name of 120 characters or fewer.";
@@ -1095,20 +1114,24 @@ export default function InventoryPage() {
                                   ? `item-${item.id}-choice-error`
                                   : undefined
                               }
-                              onChange={(event) =>
-                                changeItem(
-                                  item.id,
-                                  "choice",
-                                  event.target.value,
-                                )
-                              }
+                              onChange={(event) => {
+                                const nextChoice = event.target.value;
+                                changeItem(item.id, "choice", nextChoice);
+                                const matched = ingredients.find(
+                                  (entry) => entry.id === nextChoice,
+                                );
+                                if (matched && !items[index].unit) {
+                                  changeItem(item.id, "unit", matched.unit);
+                                }
+                              }}
                             >
                               <option value="">Choose an ingredient</option>
                               <option value="new">Create ingredient</option>
                               <option value="skip">Skip this line</option>
                               {ingredients.map((entry) => (
                                 <option key={entry.id} value={entry.id}>
-                                  {entry.name} ({entry.unit}) ·{" "}
+                                  {entry.name} ({formatUnitDisplay(entry.unit)})
+                                  ·{" "}
                                   {
                                     suppliers.find(
                                       (s) => s.id === entry.supplierId,
@@ -1144,18 +1167,88 @@ export default function InventoryPage() {
                                 step: "any",
                                 placeholder: "0",
                               })}
-                              {field("unit", "Unit *", {
-                                list: "inventory-units",
-                                placeholder: "kg, pcs…",
-                                onBlur: () => {
-                                  const normalized = normalizeUnit(item.unit);
-                                  if (
-                                    normalized &&
-                                    normalized !== items[index].unit
-                                  )
-                                    changeItem(item.id, "unit", normalized);
-                                },
-                              })}
+                              {(() => {
+                                const parsedUnit = parseMeasurementUnit(
+                                  items[index].unit,
+                                );
+                                const unitErr = error("unit");
+                                return (
+                                  <>
+                                    <div className="inventory-field">
+                                      <label htmlFor={`item-${item.id}-unit`}>
+                                        Unit *
+                                      </label>
+                                      <select
+                                        id={`item-${item.id}-unit`}
+                                        value={parsedUnit.baseUnit}
+                                        required
+                                        aria-invalid={!!unitErr}
+                                        aria-describedby={
+                                          unitErr
+                                            ? `item-${item.id}-unit-error`
+                                            : undefined
+                                        }
+                                        onChange={(e) => {
+                                          const nextBase = e.target.value;
+                                          changeItem(
+                                            item.id,
+                                            "unit",
+                                            nextBase === "part"
+                                              ? buildMeasurementUnit(
+                                                  "part",
+                                                  parsedUnit.partName,
+                                                )
+                                              : nextBase,
+                                          );
+                                        }}
+                                      >
+                                        <option value="">Select unit</option>
+                                        {PREDEFINED_UNITS.map((unitOption) => (
+                                          <option
+                                            key={unitOption}
+                                            value={unitOption}
+                                          >
+                                            {unitOption === "part" &&
+                                            parsedUnit.partName
+                                              ? `part (${parsedUnit.partName})`
+                                              : unitOption}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      {unitErr &&
+                                        parsedUnit.baseUnit !== "part" && (
+                                          <small
+                                            id={`item-${item.id}-unit-error`}
+                                            className="inventory-field-error"
+                                          >
+                                            {unitErr}
+                                          </small>
+                                        )}
+                                    </div>
+                                    {parsedUnit.baseUnit === "part" && (
+                                      <Field
+                                        id={`item-${item.id}-unit-part`}
+                                        label="Part (e.g. leg, thigh, breast, whole) *"
+                                        value={parsedUnit.partName}
+                                        maxLength={60}
+                                        placeholder="e.g. drumstick"
+                                        error={unitErr}
+                                        required
+                                        onChange={(e) =>
+                                          changeItem(
+                                            item.id,
+                                            "unit",
+                                            buildMeasurementUnit(
+                                              "part",
+                                              e.target.value,
+                                            ),
+                                          )
+                                        }
+                                      />
+                                    )}
+                                  </>
+                                );
+                              })()}
                               {field(
                                 "unit_price",
                                 `Unit price (${details.currency || "currency"}) *`,
@@ -1205,11 +1298,6 @@ export default function InventoryPage() {
                       );
                     })}
                   </div>
-                  <datalist id="inventory-units">
-                    {["kg", "g", "litre", "ml", "pcs", "pack"].map((unit) => (
-                      <option value={unit} key={unit} />
-                    ))}
-                  </datalist>
                   <button
                     type="button"
                     className="inventory-add"
@@ -1281,7 +1369,8 @@ export default function InventoryPage() {
                       {activeItems.map((item) => (
                         <li key={item.id}>
                           <strong>{item.ingredient_name}</strong> ·{" "}
-                          {item.quantity} {item.unit} · {item.supplier}
+                          {item.quantity} {formatUnitDisplay(item.unit)} ·{" "}
+                          {item.supplier}
                           <small>
                             Received {item.received_date} · Expires{" "}
                             {item.expiry_date}
@@ -1390,7 +1479,7 @@ export default function InventoryPage() {
                           {row.quantity.toLocaleString(undefined, {
                             maximumFractionDigits: 6,
                           })}{" "}
-                          {row.unit}
+                          {formatUnitDisplay(row.unit)}
                         </span>
                       </div>
                     ))}
@@ -1429,7 +1518,7 @@ export default function InventoryPage() {
                           {transaction.items.map((item) => (
                             <p key={item.id}>
                               <strong>{item.ingredient_name}</strong> ·{" "}
-                              {item.quantity} {item.unit} at{" "}
+                              {item.quantity} {formatUnitDisplay(item.unit)} at{" "}
                               {money(
                                 Number(item.unit_price),
                                 transaction.receipt.currency,

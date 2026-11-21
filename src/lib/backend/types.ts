@@ -9,11 +9,22 @@ export type Supplier = {
   email: string;
   address: string;
 };
+export type IngredientUnit =
+  | "kg"
+  | "g"
+  | "litre"
+  | "l"
+  | "ml"
+  | "pcs"
+  | "pack"
+  | "part"
+  | `part (${string})`;
+
 export type Ingredient = {
   id: string;
   name: string;
   unitAmount: number;
-  unit: "kg" | "g" | "litre" | "ml" | "pcs" | "pack";
+  unit: IngredientUnit;
   minimumStock: number;
   currentStock: number;
   kind?: "raw" | "prepared";

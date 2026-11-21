@@ -15,6 +15,12 @@ import {
 } from "../src/lib/inventory";
 import { parseReceiptText } from "../src/lib/receipt-text";
 import { guessCurrencyCode, rankCurrencies } from "../src/lib/currencies";
+import {
+  buildMeasurementUnit,
+  formatUnitDisplay,
+  isValidMeasurementUnit,
+  parseMeasurementUnit,
+} from "../src/lib/units";
 import { createWorker, PSM } from "tesseract.js";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -354,4 +360,17 @@ test("currency dropdown guesses 3-letter codes and ranks best match as top pick"
   expect(guessCurrencyCode("usf")).toBe("USD");
   expect(guessCurrencyCode("sgf")).toBe("SGD");
   expect(guessCurrencyCode("eur")).toBe("EUR");
+});
+
+test("predefined units support part sub-labels like part (drumstick)", () => {
+  expect(buildMeasurementUnit("part", "drumstick")).toBe("part (drumstick)");
+  expect(parseMeasurementUnit("part (drumstick)")).toEqual({
+    baseUnit: "part",
+    partName: "drumstick",
+  });
+  expect(formatUnitDisplay("part (drumstick)")).toBe("part (drumstick)");
+  expect(formatUnitDisplay("litre")).toBe("l");
+  expect(isValidMeasurementUnit("part (drumstick)")).toBe(true);
+  expect(isValidMeasurementUnit("l")).toBe(true);
+  expect(isValidMeasurementUnit("part")).toBe(false);
 });

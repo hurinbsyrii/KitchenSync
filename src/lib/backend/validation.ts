@@ -52,10 +52,19 @@ export const supplierSchema = z.object({
   email: z.union([email, z.literal("")]),
   address: z.string().max(500),
 });
+export const unitSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) =>
+      ["kg", "g", "litre", "l", "ml", "pcs", "pack"].includes(val) ||
+      /^part \([^()]{1,60}\)$/.test(val),
+    "Use kg, g, ml, l, pcs, pack, or part with a part name.",
+  );
 export const ingredientSchema = z.object({
   id: id.optional(),
   name,
-  unit: z.enum(["kg", "g", "litre", "ml", "pcs", "pack"]),
+  unit: unitSchema,
   unitAmount: quantity.positive(),
   minimumStock: quantity,
   currentStock: quantity,
@@ -161,7 +170,7 @@ export const receiptInputSchema = z.object({
         receipt_item_name: z.string().trim().min(1).max(300).optional(),
         supplier: name,
         quantity: z.string().max(30),
-        unit: z.enum(["kg", "g", "litre", "ml", "pcs", "pack"]),
+        unit: unitSchema,
         unit_price: z.string().max(30),
         total_price: z.number().nullable(),
         received_date: z.string().max(10),

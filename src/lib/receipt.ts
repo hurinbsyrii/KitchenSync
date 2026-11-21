@@ -47,7 +47,13 @@ export function isValidDate(value: string) {
 
 export function normalizeUnit(value: string | null) {
   if (!value?.trim()) return null;
-  const unit = value.trim().toLowerCase().replace(/\.$/, "");
+  const trimmed = value.trim().replace(/\.$/, "");
+  const partMatch = trimmed.match(/^part\s*\(([^()]*)\)$/i);
+  if (partMatch) {
+    const cleanPart = partMatch[1].replace(/\s+/g, " ").trim();
+    return cleanPart ? `part (${cleanPart})` : "part";
+  }
+  const unit = trimmed.toLowerCase();
   const aliases: Record<string, string> = {
     kilogram: "kg",
     kilograms: "kg",
@@ -56,12 +62,13 @@ export function normalizeUnit(value: string | null) {
     grams: "g",
     gm: "g",
     gms: "g",
-    l: "litre",
-    liter: "litre",
-    liters: "litre",
-    litres: "litre",
-    ltr: "litre",
-    ltrs: "litre",
+    l: "l",
+    liter: "l",
+    liters: "l",
+    litre: "l",
+    litres: "l",
+    ltr: "l",
+    ltrs: "l",
     milliliter: "ml",
     milliliters: "ml",
     millilitre: "ml",
@@ -73,6 +80,7 @@ export function normalizeUnit(value: string | null) {
     each: "pcs",
     packs: "pack",
     pkt: "pack",
+    parts: "part",
   };
   return aliases[unit] ?? unit;
 }

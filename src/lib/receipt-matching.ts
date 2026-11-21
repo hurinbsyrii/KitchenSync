@@ -1,6 +1,7 @@
 import type { Ingredient, ReceiptAlias } from "./backend/types";
 import type { InventoryItem } from "./inventory";
 import { normalizeUnit } from "./receipt";
+import { unitsMatch } from "./units";
 
 export function receiptNameKey(name: string) {
   return name
@@ -30,7 +31,8 @@ export function suggestReceiptIngredient(
 
   const unit = normalizeUnit(item.unit);
   const matches = ingredients.filter(
-    (entry) => receiptNameKey(entry.name) === name && entry.unit === unit,
+    (entry) =>
+      receiptNameKey(entry.name) === name && unitsMatch(entry.unit, unit),
   );
   const fromSupplier = matches.filter(
     (entry) => entry.supplierId === supplierId,

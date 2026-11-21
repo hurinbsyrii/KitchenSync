@@ -21,6 +21,7 @@ import {
   menuSalesLimitError,
 } from "@/lib/menu-quantity";
 import type { Workspace, SavedMenu } from "@/lib/backend/types";
+import { formatUnitDisplay } from "@/lib/units";
 import { formatMoney } from "./customer/catalog";
 import WorkspaceSidebar from "./workspace-sidebar";
 import { WorkflowHint } from "./workspace-guide";
@@ -685,7 +686,11 @@ function MenuForm({
                   .filter((i) => (i.kind ?? "raw") === kind)
                   .map((i) => (
                     <option key={i.id} value={i.id}>
-                      {i.name} ({kind === "prepared" ? "portions" : i.unit})
+                      {i.name} (
+                      {kind === "prepared"
+                        ? "portions"
+                        : formatUnitDisplay(i.unit)}
+                      )
                     </option>
                   ))}
               </optgroup>
