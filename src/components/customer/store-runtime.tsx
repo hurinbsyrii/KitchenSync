@@ -234,11 +234,16 @@ function CustomerSession({
     // Refresh both kitchen availability and table completion on open screens.
     const timer = setInterval(() => void refresh(), 5000);
     const onFocus = () => void refresh();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "ks-catalog-sync") void refresh();
+    };
     window.addEventListener("focus", onFocus);
+    window.addEventListener("storage", onStorage);
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("storage", onStorage);
     };
   }, [refresh]);
   useEffect(() => {

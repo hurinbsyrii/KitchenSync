@@ -16,12 +16,15 @@ export function FoodImage({
   alt: string;
   className?: string;
 }) {
+  const resolvedSrc = src || "/images/customer/chicken-chop.webp";
   return (
     <span className={`ks-food-image ${className}`}>
       <Image
-        src={src || "/images/customer/chicken-chop.webp"}
+        key={resolvedSrc}
+        src={resolvedSrc}
         alt={alt}
         fill
+        unoptimized={resolvedSrc.startsWith("data:")}
         sizes="(max-width: 640px) 100vw, 500px"
       />
     </span>

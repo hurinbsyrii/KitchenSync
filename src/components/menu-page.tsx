@@ -518,6 +518,9 @@ function MenuForm({
       });
       setId(result.id);
       await reload();
+      try {
+        localStorage.setItem("ks-catalog-sync", crypto.randomUUID());
+      } catch {}
       setMessage("Menu item saved.");
     } catch (error) {
       setMessage(
@@ -541,7 +544,11 @@ function MenuForm({
         )}
         <div>
           <strong>Menu photo</strong>
-          <p>Optional. JPG, PNG, or WebP up to 10 MB.</p>
+          <p>
+            Optional. JPG, PNG, or WebP up to 10 MB.{" "}
+            <strong>Recommended size:</strong> 800 × 600 px (4:3 landscape
+            ratio) for customer menu cards.
+          </p>
           <input
             ref={photoInput}
             type="file"

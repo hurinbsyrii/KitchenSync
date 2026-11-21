@@ -368,9 +368,11 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
         {/* Peak hour, tall photo tile */}
         <article className="bento-tile bento-peak">
           <Image
-            src="/images/cafe-morning.webp"
+            key={data.company.image || "/images/cafe-morning.webp"}
+            src={data.company.image || "/images/cafe-morning.webp"}
             alt=""
             fill
+            unoptimized={Boolean(data.company.image?.startsWith("data:"))}
             sizes="(max-width: 1100px) 50vw, 25vw"
             className="bento-peak-photo"
           />

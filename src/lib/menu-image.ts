@@ -16,15 +16,17 @@ export async function prepareMenuImage(file: File) {
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("This browser could not prepare the photo.");
 
-    for (const size of [480, 320]) {
+    for (const size of [640, 480, 380, 300, 240]) {
       const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       context.fillStyle = "#fff";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const image = canvas.toDataURL("image/jpeg", 0.72);
-      if (image.length <= maxMenuImageLength) return image;
+      for (const quality of [0.76, 0.66, 0.55]) {
+        const image = canvas.toDataURL("image/jpeg", quality);
+        if (image.length <= maxMenuImageLength) return image;
+      }
     }
     throw new Error(
       "This photo is too large after compression. Choose another photo.",

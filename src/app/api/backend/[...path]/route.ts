@@ -299,8 +299,10 @@ async function handle(request: NextRequest, context: Context) {
         );
         if (error) throw new ApiError(error);
       }
+      const payload =
+        key === "company" ? { deliveryFeeCents: 0, ...data } : data;
       try {
-        result = { id: await rpc(names[key], { p_data: data }) };
+        result = { id: await rpc(names[key], { p_data: payload }) };
       } catch (err) {
         const msg =
           err instanceof Error

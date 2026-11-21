@@ -567,17 +567,51 @@ function CompanySettings({
   const c = data.company;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [image, setImage] = useState(c.image || defaultRestaurantImage);
+  const [customImage, setCustomImage] = useState<string | null>(null);
+  const image = customImage ?? (c.image || defaultRestaurantImage);
+  const formRef = useRef<HTMLFormElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
+
+  function notifyCatalogSync() {
+    try {
+      localStorage.setItem("ks-catalog-sync", crypto.randomUUID());
+    } catch {}
+  }
+
+  async function persistCompanySettings(nextImage: string, notice: string) {
+    const form = formRef.current;
+    const f = form ? new FormData(form) : null;
+    setBusy(true);
+    try {
+      await api("company", {
+        name: (f?.get("name") as string) ?? c.name,
+        address: (f?.get("address") as string) ?? c.address,
+        description: (f?.get("description") as string) ?? c.description,
+        cuisine: (f?.get("cuisine") as string) ?? c.cuisine,
+        image: nextImage,
+        published: f ? f.get("published") === "on" : c.published,
+      });
+      await reload();
+      setCustomImage(null);
+      notifyCatalogSync();
+      setMessage(notice);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function choosePhoto(file: File) {
     setPreparingPhoto(true);
     setPhotoError("");
     setMessage("");
     try {
-      setImage(await prepareMenuImage(file));
+      const prepared = await prepareMenuImage(file);
+      setCustomImage(prepared);
+      await persistCompanySettings(prepared, "Restaurant photo updated.");
     } catch (error) {
       setPhotoError(
         error instanceof Error ? error.message : "Could not open this photo.",
@@ -590,27 +624,10 @@ function CompanySettings({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || preparingPhoto) return;
-    const f = new FormData(event.currentTarget);
-    setBusy(true);
-    try {
-      await api("company", {
-        name: f.get("name"),
-        address: f.get("address"),
-        description: f.get("description"),
-        cuisine: f.get("cuisine"),
-        image,
-        published: f.get("published") === "on",
-      });
-      await reload();
-      setMessage("Restaurant settings saved.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not save.");
-    } finally {
-      setBusy(false);
-    }
+    await persistCompanySettings(image, "Restaurant settings saved.");
   }
   return (
-    <form className="backend-card" onSubmit={submit}>
+    <form ref={formRef} className="backend-card" onSubmit={submit}>
       <WorkflowHint
         step="STEP 5 OF 5 · PUBLISH"
         title="Make your restaurant ready for customers"
@@ -629,9 +646,11 @@ function CompanySettings({
       <h2>Restaurant settings</h2>
       <div className="backend-menu-photo">
         <Image
+          key={image}
           src={image}
           width={160}
           height={120}
+          unoptimized={image.startsWith("data:")}
           alt="Restaurant photo preview"
         />
         <div>
@@ -639,6 +658,10 @@ function CompanySettings({
           <p>
             Shown on your restaurant card and banner in the customer catalog.
             JPG, PNG, or WebP up to 10 MB.
+          </p>
+          <p>
+            <strong>Recommended size:</strong> 1280 × 720 px (16:9 landscape
+            ratio; center-cropped to 1030 × 285 px on the customer menu banner).
           </p>
           <input
             ref={photoInput}
@@ -665,9 +688,13 @@ function CompanySettings({
                 type="button"
                 disabled={busy || preparingPhoto}
                 onClick={() => {
-                  setImage(defaultRestaurantImage);
+                  setCustomImage(defaultRestaurantImage);
                   setPhotoError("");
                   setMessage("");
+                  void persistCompanySettings(
+                    defaultRestaurantImage,
+                    "Default restaurant photo restored.",
+                  );
                 }}
               >
                 Use default photo
