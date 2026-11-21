@@ -71,6 +71,10 @@
   font-size: 13px;
   font-weight: 700;
 }
+.workspace-guide-steps li[data-state="next"] .workspace-guide-number {
+  background: var(--ks-orange);
+  color: var(--ks-jet);
+}
 .workspace-guide-steps li[data-state="done"] .workspace-guide-number {
   background: #e2ecd8;
   color: #38512a;

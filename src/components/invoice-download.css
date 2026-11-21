@@ -106,3 +106,191 @@
   opacity: 0.4;
   cursor: default;
 }
+
+html:has(.ks-invoice-modal[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.ks-invoice-modal {
+  --invoice-motion: 300ms;
+  --invoice-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  --invoice-closed-transform: translateY(14px) scale(0.96);
+  --invoice-closed-radius: 8px;
+  --invoice-line: #e5e7eb;
+  position: fixed;
+  inset: 0;
+  width: min(510px, calc(100% - 32px));
+  height: min(660px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--invoice-line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ks-jet);
+  box-shadow: 0 16px 44px #192b2040;
+  font-family: var(--font-brand), Arial, sans-serif;
+  transition:
+    transform var(--invoice-motion) var(--invoice-easing),
+    opacity var(--invoice-motion) ease,
+    border-radius var(--invoice-motion) var(--invoice-easing);
+}
+
+.ks-invoice-modal[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.ks-invoice-modal::backdrop {
+  background-color: #17251c80;
+  transition: background-color var(--invoice-motion) ease;
+}
+
+.ks-invoice-modal[data-closing] {
+  transform: var(--invoice-closed-transform);
+  border-radius: var(--invoice-closed-radius);
+  opacity: 0;
+}
+
+.ks-invoice-modal[data-closing]::backdrop {
+  background-color: transparent;
+}
+
+@starting-style {
+  .ks-invoice-modal[open] {
+    transform: var(--invoice-closed-transform);
+    border-radius: var(--invoice-closed-radius);
+    opacity: 0;
+  }
+
+  .ks-invoice-modal[open]::backdrop {
+    background-color: transparent;
+  }
+}
+
+.ks-invoice-modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--invoice-line);
+}
+
+.ks-invoice-modal .ks-invoice-modal-heading h2 {
+  margin: 0;
+  color: var(--ks-dark-green);
+  font:
+    600 20px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+}
+
+.ks-invoice-modal .ks-invoice-modal-heading p {
+  margin: 4px 0 0;
+  color: #595c57;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ks-invoice-modal .ks-invoice-modal-heading > button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--invoice-line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ks-dark-green);
+}
+
+.ks-invoice-modal .ks-invoice-modal-heading > button:hover {
+  border-color: var(--ks-hunter);
+  background: #fff;
+}
+
+.ks-invoice-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+}
+
+.ks-invoice-modal-body:has(> .ks-invoice-paper) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.ks-invoice-modal-body > p[role="status"],
+.ks-invoice-modal-error {
+  display: grid;
+  min-height: 100%;
+  margin: 0;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.ks-invoice-modal-error p {
+  margin: 0;
+}
+
+.ks-invoice-modal .ks-invoice-paper {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 0;
+}
+
+.ks-invoice-modal .ks-invoice-pages {
+  margin-block: 12px 0;
+}
+
+.ks-invoice-modal .ks-invoice-pages > button {
+  border-radius: 4px;
+}
+
+.ks-invoice-modal-footer {
+  padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--invoice-line);
+}
+
+.ks-invoice-modal .ks-invoice-save {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  background: var(--ks-dark-green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ks-invoice-modal .ks-invoice-save:hover {
+  background: var(--ks-hunter);
+}
+
+@media (min-width: 900px) {
+  .ks-invoice-modal {
+    --invoice-motion: 380ms;
+    --invoice-closed-transform: translateX(100%) scale(0.98);
+    --invoice-closed-radius: 4px 0 0 4px;
+    inset: 0 0 0 auto;
+    width: min(560px, 100%);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    transform-origin: right center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-invoice-modal {
+    --invoice-motion: 0ms;
+  }
+}

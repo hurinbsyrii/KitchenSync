@@ -299,6 +299,16 @@
 .menu-dish-copy .menu-quantity-low {
   color: #9a5700;
 }
+.menu-dish-copy .menu-quantity-low::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: var(--ks-orange);
+  vertical-align: 1px;
+  content: "";
+}
 .menu-dish-copy .menu-quantity-sold-out {
   color: #b33c32;
 }

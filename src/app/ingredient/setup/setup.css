@@ -406,6 +406,9 @@
   background: #f6f7fa;
   color: #af5847;
 }
+.inventory-stock-low > span {
+  background: var(--ks-orange);
+}
 .inventory-stock-out {
   background: #fce8e6;
   color: #a52a21;

@@ -41,6 +41,7 @@ export function BrandMark({ size = 40, className }: BrandMarkProps) {
         strokeLinecap="round"
       />
       <path
+        className="ks-brand-leaf"
         d="M44 22C43 11.5 50 3.5 61 2.5C61 13.5 54.5 21.5 44 22Z"
         fill="currentColor"
       />

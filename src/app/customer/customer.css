@@ -1215,8 +1215,9 @@
   white-space: nowrap;
 }
 .ks-customer .ks-pending-badge {
-  background: #e7eee4;
-  color: #426b47;
+  border: 1px solid var(--ks-orange);
+  background: color-mix(in srgb, var(--ks-orange) 16%, white);
+  color: var(--ks-jet);
 }
 .ks-customer .ks-confirmed-badge {
   background: #e4f4e1;

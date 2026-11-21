@@ -1,0 +1,383 @@
+.orders {
+  --order-surface: #f3f3f2;
+  --order-sage: #eef3ec;
+  --order-line: #dedfda;
+  --order-muted: #595c57;
+  color: var(--ks-jet);
+  font-family: var(--font-brand), Arial, sans-serif;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.orders .filters > .filter {
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 102px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--order-surface);
+  color: var(--ks-jet);
+  font: inherit;
+  text-align: left;
+}
+
+.orders .filters > .filter[data-filter="pending"] {
+  background: var(--order-sage);
+}
+
+.orders .filters > .filter:hover {
+  border-color: var(--ks-hunter);
+}
+
+.orders .filters > .filter[aria-pressed="true"] {
+  background: var(--ks-dark-green);
+  color: #fff;
+}
+
+.filterLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.filterLabel svg {
+  color: var(--ks-hunter);
+}
+
+.filter[aria-pressed="true"] svg {
+  color: var(--ks-sage);
+}
+
+.group + .group {
+  margin-top: 26px;
+}
+
+.orders :is(.group, .empty) h2 {
+  margin: 0;
+  color: var(--ks-jet);
+  font:
+    600 19px/1.35 var(--font-brand),
+    Arial,
+    sans-serif;
+}
+
+.orders :is(.group, .empty) p {
+  margin: 3px 0 0;
+  color: var(--order-muted);
+  line-height: 1.5;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.card {
+  --card-surface: #f0f1ed;
+  --card-accent: #e1e5da;
+  --card-line: #dfe3d9;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(14px, 1.45vw, 20px);
+  border: 1px solid var(--card-line);
+  border-radius: 4px;
+  background:
+    radial-gradient(
+      circle at 20px calc(100% + 17px),
+      #ffffff70 0 67px,
+      transparent 68px
+    ),
+    radial-gradient(
+      circle at 75px calc(100% - 44px),
+      #ffffff60 0 30px,
+      transparent 31px
+    ),
+    var(--card-surface);
+  overflow-wrap: anywhere;
+}
+
+.card[data-group="pending"] {
+  --card-surface: #e2edbf;
+  --card-accent: #d3e2aa;
+  --card-line: #d6e2b6;
+}
+
+.card[data-group="active"] {
+  --card-surface: #e9efe6;
+  --card-accent: #d9e5d6;
+  --card-line: #dde6db;
+}
+
+.cardHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(82px, 32%);
+  align-items: start;
+  gap: 10px;
+}
+
+.cardHeading {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.orders .cardHeader h3 {
+  margin: 3px 0 0;
+  color: var(--ks-dark-green);
+  font:
+    600 clamp(18px, 1.85vw, 24px)/1.12 var(--font-brand),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.cardHeader time {
+  color: var(--order-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.status {
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status[data-status="PENDING_CONFIRMATION"] {
+  border-color: var(--ks-orange);
+  background: #faf1dd;
+  color: #624a16;
+}
+
+.status:is([data-status="READY"], [data-status="COMPLETED"]) {
+  border-color: #bed2ba;
+  background: #e4eee2;
+  color: var(--ks-dark-green);
+}
+
+.status:is([data-status="REJECTED"], [data-status="CANCELLED"]) {
+  border-color: #e2c9c4;
+  background: #faece9;
+  color: #893d31;
+}
+
+.fulfilment {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  min-height: 88px;
+  padding: 8px 5px;
+  border-radius: 15px;
+  background: var(--card-accent);
+  color: var(--ks-dark-green);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.fulfilment > svg {
+  margin-bottom: 1px;
+}
+
+.fulfilment[data-fulfilment="dine-in"] {
+  background: transparent;
+}
+
+.tableNumber {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableNumber strong {
+  font-weight: 600;
+}
+
+.lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 11px;
+  background: #ffffff91;
+  list-style: none;
+  font-size: 14px;
+}
+
+.lines li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.lines span {
+  min-width: 25px;
+  padding: 2px 4px;
+  background: var(--card-accent);
+  color: var(--ks-dark-green);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.orders .cardFooter p {
+  display: grid;
+  margin: 0;
+  color: var(--ks-jet);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardFooter p span {
+  color: var(--order-muted);
+  font-size: 12px;
+}
+
+.cardFooter strong {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.orders
+  .card
+  :is(.primary, .secondary, :global(.ks-invoice-download) > button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ks-jet);
+  font:
+    500 13px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+  text-decoration: none;
+}
+
+.orders .card button.primary {
+  border-color: var(--ks-dark-green);
+  background: var(--ks-dark-green);
+  color: #fff;
+}
+
+.primary svg {
+  width: 21px;
+  height: 21px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--card-accent);
+  color: var(--ks-dark-green);
+}
+
+.card[data-group="pending"] .primary svg {
+  background: var(--ks-orange);
+}
+
+.orders .card button.primary:hover:enabled {
+  border-color: var(--ks-hunter);
+  background: var(--ks-hunter);
+}
+
+.orders .card :is(.secondary, :global(.ks-invoice-download) > button):hover {
+  border-color: var(--ks-hunter);
+}
+
+.orders .card :global(.ks-invoice-download) {
+  margin: 0;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--order-line);
+}
+
+.orders .pagination p {
+  margin: 0;
+  color: var(--order-muted);
+  font-size: 13px;
+}
+
+.orders .pagination button {
+  border-color: var(--order-line);
+  color: var(--ks-dark-green);
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.orders .pagination button:hover {
+  border-color: var(--ks-hunter);
+  background: var(--order-sage);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 35px 16px;
+  border-radius: 10px;
+  background: var(--order-surface);
+  text-align: center;
+}
+
+.empty svg {
+  margin-bottom: 4px;
+  color: var(--ks-hunter);
+}
+
+@media (max-width: 700px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .orders .filters > .filter {
+    min-height: 92px;
+  }
+}

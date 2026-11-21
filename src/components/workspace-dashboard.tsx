@@ -1,6 +1,5 @@
 "use client";
 import { LoadingIndicator } from "@/components/loading-indicator";
-import { InvoiceDownload } from "@/components/invoice-download";
 import {
   useCallback,
   useEffect,
@@ -35,7 +34,10 @@ import DashboardAnalytics from "./dashboard-analytics";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import type { Workspace, Batch } from "@/lib/backend/types";
-import { formatMoney } from "./customer/catalog";
+import WorkspaceOrders, {
+  pendingOrderStatus,
+  type OrderFilter,
+} from "./workspace-orders";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "@/components/workspace-modern.css";
@@ -60,8 +62,6 @@ const sections = [
   ownerOnly?: boolean;
 }[];
 
-const pendingStatus = "PENDING_CONFIRMATION";
-
 function greetingFor(now: Date) {
   const hour = now.getHours();
   if (hour < 12) return "Good morning";
@@ -77,73 +77,22 @@ export default function WorkspaceDashboard({
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
   const kitchenTogglePending = useRef(false);
   const pendingOrders =
-    data?.orders.filter((order) => order.status === pendingStatus) ?? [];
-  const activeStatuses = ["CONFIRMED", "PREPARING", "READY"];
-  function orderActions(order: Workspace["orders"][number]) {
-    if (order.status === pendingStatus) {
-      return (
-        <div className="backend-actions">
-          <button
-            disabled={busy}
-            onClick={() =>
-              action("orders/status", { id: order.id, status: "CONFIRMED" })
-            }
-          >
-            Accept
-          </button>
-          <button
-            disabled={busy}
-            onClick={() =>
-              action("orders/status", { id: order.id, status: "REJECTED" })
-            }
-          >
-            Reject
-          </button>
-        </div>
-      );
-    }
-    if (!activeStatuses.includes(order.status)) return null;
-    if (data?.role === "employee") {
-      return (
-        <div className="backend-actions">
-          <Link href="/trace-orders">Trace order</Link>
-        </div>
-      );
-    }
-    return (
-      <div className="backend-actions">
-        <button
-          disabled={busy}
-          onClick={() =>
-            action("orders/status", {
-              id: order.id,
-              status:
-                order.status === "CONFIRMED"
-                  ? "PREPARING"
-                  : order.status === "PREPARING"
-                    ? "READY"
-                    : "COMPLETED",
-            })
-          }
-        >
-          {order.status === "CONFIRMED"
-            ? "Start preparing"
-            : order.status === "PREPARING"
-              ? "Mark ready"
-              : "Complete"}
-        </button>
-      </div>
-    );
+    data?.orders.filter((order) => order.status === pendingOrderStatus) ?? [];
+  function openOrders() {
+    setOrderFilter("all");
+    setTab("orders");
   }
+
   const updateWorkspace = useCallback((next: Workspace) => {
     const pendingIds = new Set(
       next.orders
-        .filter((order) => order.status === pendingStatus)
+        .filter((order) => order.status === pendingOrderStatus)
         .map((order) => order.id),
     );
     if (knownPendingOrderIds.current) {
@@ -228,7 +177,7 @@ export default function WorkspaceDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  setTab("orders");
+                  openOrders();
                   setNewOrderCount(0);
                 }}
               >
@@ -260,7 +209,9 @@ export default function WorkspaceDashboard({
                       day: "numeric",
                       month: "long",
                     })} · ${data.company.name}`
-                  : "Review orders, check stock, and manage your restaurant."}
+                  : tab === "orders"
+                    ? "Review incoming orders and track them through the kitchen."
+                    : "Review orders, check stock, and manage your restaurant."}
               </p>
             </div>
             {data && (
@@ -347,7 +298,7 @@ export default function WorkspaceDashboard({
                           ? "order is waiting"
                           : "orders are waiting"}
                       </span>
-                      <button type="button" onClick={() => setTab("orders")}>
+                      <button type="button" onClick={openOrders}>
                         Review →
                       </button>
                     </div>
@@ -364,74 +315,17 @@ export default function WorkspaceDashboard({
                 </>
               )}
               {tab === "orders" && (
-                <section className="backend-card">
-                  <h2>Customer orders</h2>
-                  <p>
-                    Review pending orders first. Accepting an order updates your
-                    stock.
-                  </p>
-                  {pendingOrders.length > 0 && (
-                    <div className="backend-pending-orders" role="status">
-                      <BellRing size={22} aria-hidden="true" />
-                      <div>
-                        <strong>
-                          {pendingOrders.length}{" "}
-                          {pendingOrders.length === 1
-                            ? "order needs"
-                            : "orders need"}{" "}
-                          your review
-                        </strong>
-                        <span>
-                          New customer orders appear below for acceptance.
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  {!data.orders.length && (
-                    <p>
-                      No orders yet. Publish your restaurant and menu to start
-                      receiving orders.
-                    </p>
-                  )}
-                  {[
-                    ...pendingOrders,
-                    ...data.orders.filter(
-                      (order) => order.status !== pendingStatus,
-                    ),
-                  ].map((order) => (
-                    <article className="backend-card" key={order.id}>
-                      <strong>
-                        #{order.id.slice(0, 8)}{" "}
-                        <span
-                          className="backend-order-status"
-                          data-status={order.status}
-                        >
-                          {order.status === pendingStatus
-                            ? "Pending"
-                            : order.status.toLowerCase()}
-                        </span>
-                      </strong>
-                      <p>
-                        {order.fulfilment}{" "}
-                        {order.tableNumber && `· Table ${order.tableNumber}`} ·{" "}
-                        {formatMoney(order.totalCents)}
-                      </p>
-                      <p>
-                        {order.lines
-                          .map((l) => `${l.quantity} × ${l.name}`)
-                          .join(", ")}
-                      </p>
-                      <p>{order.address}</p>
-                      <p className="backend-caption">
-                        {new Date(order.createdAt).toLocaleString()}
-                      </p>
-                      {order.status === "COMPLETED" && (
-                        <InvoiceDownload orderId={order.id} workspace />
-                      )}
-                      {orderActions(order)}
-                    </article>
-                  ))}
-                </section>
+                <WorkspaceOrders
+                  orders={data.orders}
+                  published={data.company.published}
+                  role={data.role}
+                  filter={orderFilter}
+                  onFilterChange={setOrderFilter}
+                  busy={busy}
+                  onStatusChange={(id, status) =>
+                    void action("orders/status", { id, status })
+                  }
+                />
               )}
               {tab === "expiry" && (
                 <section className="backend-card">

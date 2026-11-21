@@ -27,7 +27,7 @@ const SOLD = new Set(["CONFIRMED", "PREPARING", "READY", "COMPLETED"]);
 const MIX = [
   { key: "dine-in", label: "Dine-in", color: "#3e8a4f" },
   { key: "pickup", label: "Pickup", color: "#4a78c2" },
-  { key: "delivery", label: "Delivery", color: "#c97b1a" },
+  { key: "delivery", label: "Delivery", color: "var(--ks-orange)" },
 ] as const;
 
 /* Tilted tag positions for the top-dishes cloud (percent of the tile). */

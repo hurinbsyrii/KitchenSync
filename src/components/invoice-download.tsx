@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { PDFDocumentLoadingTask, RenderTask } from "pdfjs-dist";
 import { customerVisitHeader, readCustomerVisit } from "@/lib/customer-visit";
+import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import "./invoice-download.css";
 
 export function InvoiceDownload({
@@ -28,19 +29,42 @@ export function InvoiceDownload({
   } | null>(null);
   const [open, setOpen] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const previewId = useId();
+  const titleId = useId();
+  const backdrop = useDialogBackdrop(() => void closeWorkspacePreview());
   useEffect(() => () => requestRef.current?.abort(), []);
   useEffect(() => {
     if (!document) return;
     return () => URL.revokeObjectURL(document.url);
   }, [document]);
 
-  async function preview() {
-    if (busy) return;
-    if (document) {
+  function preview() {
+    if (workspace) {
+      const dialog = dialogRef.current;
+      if (!dialog || dialog.open) return;
+      dialog.showModal();
+      setOpen(true);
+    } else if (document) {
       setOpen(!open);
-      return;
     }
+    if (!document) void loadInvoice();
+  }
+
+  async function closeWorkspacePreview() {
+    const dialog = dialogRef.current;
+    if (!dialog?.open || dialog.hasAttribute("data-closing")) return;
+    dialog.setAttribute("data-closing", "");
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished),
+    );
+    dialog.close();
+    dialog.removeAttribute("data-closing");
+  }
+
+  async function loadInvoice() {
+    if (requestRef.current) return;
     setBusy(true);
     setError("");
     const controller = new AbortController();
@@ -70,69 +94,134 @@ export function InvoiceDownload({
             ?.match(/filename="([^"]+)"/)?.[1] ||
           `KitchenSync-Invoice-${orderId}.pdf`,
       });
-      setOpen(true);
+      if (!workspace) setOpen(true);
     } catch (cause) {
       if (controller.signal.aborted) return;
       setError(
         cause instanceof Error ? cause.message : "Could not load your invoice.",
       );
     } finally {
-      setBusy(false);
+      requestRef.current = null;
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
+
+  const downloadLink = document && (
+    <a
+      href={document.url}
+      download={document.filename}
+      className="ks-invoice-save"
+    >
+      <Download size={16} aria-hidden="true" /> Download PDF
+    </a>
+  );
+
   return (
     <div className="ks-invoice-download">
       <button
+        ref={triggerRef}
         type="button"
         className={
           workspace ? undefined : "ks-customer-button ks-button-outline"
         }
-        onClick={() => void preview()}
-        disabled={busy}
-        aria-busy={busy}
-        aria-expanded={open}
+        onClick={preview}
+        disabled={!workspace && busy}
+        aria-busy={!workspace && busy}
+        aria-haspopup={workspace ? "dialog" : undefined}
+        aria-expanded={workspace ? undefined : open}
         aria-controls={previewId}
       >
         <ReceiptText size={16} aria-hidden="true" />
-        {busy
+        {!workspace && busy
           ? "Preparing preview..."
-          : open
+          : !workspace && open
             ? "Hide e-Invoice"
             : "View e-Invoice"}
       </button>
-      {error && <p role="alert">{error}</p>}
-      {open && document && (
-        <section
+      {!workspace && error && <p role="alert">{error}</p>}
+      {workspace ? (
+        <dialog
+          ref={dialogRef}
           id={previewId}
-          className="ks-invoice-preview"
-          aria-label="e-Invoice preview"
+          className="ks-invoice-modal"
+          aria-labelledby={titleId}
+          onCancel={(event) => {
+            event.preventDefault();
+            void closeWorkspacePreview();
+          }}
+          onClose={() => {
+            setOpen(false);
+            triggerRef.current?.focus({ preventScroll: true });
+          }}
+          {...backdrop}
         >
-          <div className="ks-invoice-preview-heading">
-            <strong>e-Invoice</strong>
+          <header className="ks-invoice-modal-heading">
+            <div>
+              <h2 id={titleId}>e-Invoice preview</h2>
+              <p>Order #{orderId.slice(0, 8)}</p>
+            </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => void closeWorkspacePreview()}
               aria-label="Close invoice preview"
             >
-              <X size={16} />
+              <X size={18} aria-hidden="true" />
             </button>
+          </header>
+          <div className="ks-invoice-modal-body">
+            {open && document && (
+              <InvoicePages blob={document.blob} scrollable />
+            )}
+            {busy && <p role="status">Loading invoice…</p>}
+            {error && (
+              <div className="ks-invoice-modal-error">
+                <p role="alert">{error}</p>
+                <button type="button" onClick={() => void loadInvoice()}>
+                  Retry
+                </button>
+              </div>
+            )}
           </div>
-          <InvoicePages blob={document.blob} />
-          <a
-            href={document.url}
-            download={document.filename}
-            className="ks-invoice-save"
+          {downloadLink && (
+            <footer className="ks-invoice-modal-footer">{downloadLink}</footer>
+          )}
+        </dialog>
+      ) : (
+        open &&
+        document && (
+          <section
+            id={previewId}
+            className="ks-invoice-preview"
+            aria-label="e-Invoice preview"
           >
-            <Download size={16} aria-hidden="true" /> Download PDF
-          </a>
-        </section>
+            <div className="ks-invoice-preview-heading">
+              <strong>e-Invoice</strong>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close invoice preview"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <InvoicePages blob={document.blob} />
+            {downloadLink}
+          </section>
+        )
       )}
     </div>
   );
 }
 
-function InvoicePages({ blob }: { blob: Blob }) {
+function InvoicePages({
+  blob,
+  scrollable = false,
+}: {
+  blob: Blob;
+  scrollable?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -183,13 +272,21 @@ function InvoicePages({ blob }: { blob: Blob }) {
     };
   }, [blob, pageNumber, attempt]);
   function changePage(next: number) {
+    if (scrollable) paperRef.current?.scrollTo({ top: 0 });
     setLoading(true);
     setError("");
     setPageNumber(next);
   }
   return (
     <>
-      <div className="ks-invoice-paper" aria-busy={loading}>
+      <div
+        ref={paperRef}
+        className="ks-invoice-paper"
+        aria-busy={loading}
+        tabIndex={scrollable ? 0 : undefined}
+        role={scrollable ? "region" : undefined}
+        aria-label={scrollable ? "Invoice document" : undefined}
+      >
         {loading && <p role="status">Loading invoice preview...</p>}
         {error && (
           <div role="alert">

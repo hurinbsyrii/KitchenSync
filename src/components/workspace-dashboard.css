@@ -163,26 +163,13 @@
   background: transparent;
   border-color: transparent;
 }
-.backend-count,
-.backend-order-status {
+.backend-count {
   display: inline-block;
   padding: 3px 8px;
   border-radius: 6px;
   background: #e5e7eb;
   color: #414956;
   font-size: 12px;
-}
-.backend-order-status {
-  margin-left: 8px;
-  text-transform: capitalize;
-}
-.backend-order-status[data-status="PENDING_CONFIRMATION"] {
-  background: #e5e7eb;
-  color: #414956;
-}
-.backend-order-status[data-status="CONFIRMED"] {
-  background: #e5efe1;
-  color: #355a36;
 }
 .backend-order-notice {
   position: fixed;
@@ -233,30 +220,6 @@
   border: 0;
   background: transparent;
   color: #747984;
-}
-.backend-pending-orders {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 20px 0;
-  padding: 16px 18px;
-  border: 1px solid #c3d4bf;
-  border-radius: 6px;
-  background: #fff5f0;
-  color: #426b47;
-}
-.backend-pending-orders > div {
-  display: grid;
-  gap: 5px;
-}
-.backend-pending-orders strong {
-  color: #252a34;
-  font-size: 14px;
-}
-.backend-pending-orders span {
-  color: #747984;
-  font-size: 12px;
-  line-height: 1.45;
 }
 .backend-quick-actions .backend-actions,
 .backend-menu-picker {
@@ -604,7 +567,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #c48a12;
+  background: var(--ks-orange);
 }
 .dash-publish-chip[data-published="true"] > span {
   background: var(--ks-hunter, #426b47);

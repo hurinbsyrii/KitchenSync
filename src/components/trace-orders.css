@@ -291,7 +291,7 @@ body .trace-main .trace-dish-action button:hover {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #e89943;
+  background: var(--ks-orange);
 }
 .trace-card[data-stage="completed"] .trace-progress > span {
   background: #3a9560;

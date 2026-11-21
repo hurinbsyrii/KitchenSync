@@ -29,13 +29,14 @@
 }
 
 :root {
-  /* KitchenSync palette: alabaster, dark green, hunter green, platinum, jet. */
+  /* KitchenSync palette */
   --ks-alabaster: #e8e6da;
   --ks-dark-green: #243b27;
   --ks-hunter: #426b47;
   --ks-platinum: #e3e4df;
   --ks-jet: #2a2a2a;
   --ks-sage: #b5d0ae;
+  --ks-orange: #dd8e58;
   --radius: 0.625rem;
   --background: #e8e6da;
   --foreground: #2a2a2a;

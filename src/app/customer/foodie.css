@@ -36,8 +36,8 @@
   background: #243b27;
 }
 .ks-customer .ks-cart-badge {
-  background: #426b47;
-  color: white;
+  background: var(--ks-orange);
+  color: var(--ks-jet);
 }
 .ks-customer .ks-main {
   max-width: 1400px;

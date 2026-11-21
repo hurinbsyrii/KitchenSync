@@ -13,6 +13,9 @@
   width: calc(var(--brand-size) * 1.8);
   height: auto;
 }
+.ks-brand-leaf {
+  fill: var(--ks-orange, currentColor);
+}
 .ks-brand .ks-brand-text {
   display: flex;
   flex-direction: column;

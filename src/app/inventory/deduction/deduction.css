@@ -18,7 +18,7 @@
   --status-green-text: #276738;
 
   --status-yellow-bg: #f6f7fa;
-  --status-yellow-border: #89909d;
+  --status-yellow-border: var(--ks-orange);
   --status-yellow-text: #414956;
 
   --status-red-bg: #fce8e6;
