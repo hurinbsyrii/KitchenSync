@@ -11,6 +11,11 @@ import {
 import { createEmployee } from "../src/lib/backend/create-employee";
 import { createCustomerVisitClient } from "../src/lib/backend/customer-visit";
 import { isVisitToken } from "../src/lib/customer-visit";
+import {
+  calculateMenuPricing,
+  evaluateMenuPrice,
+} from "../src/lib/menu-pricing";
+import type { Workspace } from "../src/lib/backend/types";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const id = "11111111-1111-4111-8111-111111111111";
@@ -351,4 +356,103 @@ test("the isolated Supabase client sends the employee token for membership setup
   );
   expect(outcome.status).toBe("created");
   expect(membershipAuthorization).toBe("Bearer employee-token");
+});
+
+test("menu pricing suggestion computes raw ingredient, prepared component, overhead, and profit margin", () => {
+  const workspace = {
+    ingredients: [
+      {
+        id: "raw-chicken",
+        name: "Chicken",
+        unit: "kg",
+        unitAmount: 1,
+        minimumStock: 2,
+        currentStock: 10,
+        supplierId: id,
+        kind: "raw",
+      },
+      {
+        id: "raw-rice",
+        name: "Rice",
+        unit: "kg",
+        unitAmount: 1,
+        minimumStock: 5,
+        currentStock: 20,
+        supplierId: id,
+        kind: "raw",
+      },
+      {
+        id: "prep-rice",
+        name: "Cooked rice",
+        unit: "pcs",
+        unitAmount: 1,
+        minimumStock: 0,
+        currentStock: 30,
+        supplierId: "",
+        kind: "prepared",
+      },
+    ],
+    preparationRecipes: [
+      {
+        componentId: "prep-rice",
+        ingredientId: "raw-rice",
+        quantity: 0.1,
+      },
+    ],
+    batches: [
+      {
+        id: "b1",
+        ingredient_id: "raw-chicken",
+        quantity: 10,
+        unit_price: 15,
+        received_date: "2026-11-01",
+        expiry_date: "2026-11-30",
+      },
+      {
+        id: "b2",
+        ingredient_id: "raw-rice",
+        quantity: 20,
+        unit_price: 5,
+        received_date: "2026-11-01",
+        expiry_date: "2026-11-30",
+      },
+    ],
+    receipts: [],
+  } as unknown as Workspace;
+
+  const suggestion = calculateMenuPricing(
+    workspace,
+    [
+      { ingredientId: "raw-chicken", quantity: 0.2 },
+      { ingredientId: "prep-rice", quantity: 1 },
+    ],
+    "Main Course",
+  );
+
+  // Chicken: 0.2 kg * RM 15 = RM 3.00 (300c); Cooked rice: 0.1 kg * RM 5 = RM 0.50 (50c) -> 350c
+  expect(suggestion.ingredientCostCents).toBe(350);
+  expect(suggestion.kitchenOverheadCents).toBeGreaterThan(0);
+  expect(suggestion.packagingCostCents).toBeGreaterThan(0);
+  expect(suggestion.breakEvenCents).toBe(
+    suggestion.ingredientCostCents +
+      suggestion.kitchenOverheadCents +
+      suggestion.packagingCostCents,
+  );
+  expect(suggestion.minimumProfitPriceCents).toBeGreaterThan(
+    suggestion.breakEvenCents,
+  );
+  expect(suggestion.recommendedPriceCents).toBeGreaterThan(
+    suggestion.minimumProfitPriceCents,
+  );
+
+  expect(evaluateMenuPrice(200, suggestion).status).toBe("below-cost");
+  expect(
+    evaluateMenuPrice(suggestion.breakEvenCents + 10, suggestion).status,
+  ).toBe("below-minimum");
+  expect(
+    evaluateMenuPrice(suggestion.minimumProfitPriceCents, suggestion).status,
+  ).toBe("profitable");
+  expect(
+    evaluateMenuPrice(suggestion.recommendedPriceCents, suggestion).status,
+  ).toBe("optimal");
 });

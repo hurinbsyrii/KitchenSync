@@ -20,6 +20,7 @@ import {
   menuIngredientCapacity,
   menuSalesLimitError,
 } from "@/lib/menu-quantity";
+import { calculateMenuPricing, evaluateMenuPrice } from "@/lib/menu-pricing";
 import type { Workspace, SavedMenu } from "@/lib/backend/types";
 import { formatUnitDisplay } from "@/lib/units";
 import { formatMoney } from "./customer/catalog";
@@ -448,10 +449,23 @@ function MenuForm({
   const [quantity, setQuantity] = useState(
     String(selected?.remaining_quantity ?? 1),
   );
+  const [price, setPrice] = useState(
+    String((selected?.price_cents || 0) / 100),
+  );
+  const [dishCategory, setDishCategory] = useState<SavedMenu["category"]>(
+    selected?.category ?? "Main Course",
+  );
   const parsedRecipes = recipes.map((r) => ({
     ...r,
     quantity: Number(r.quantity),
   }));
+  const pricing = calculateMenuPricing(data, parsedRecipes, dishCategory);
+  const enteredPriceNumber = Number(price);
+  const enteredPriceCents =
+    Number.isFinite(enteredPriceNumber) && enteredPriceNumber >= 0
+      ? Math.round(enteredPriceNumber * 100)
+      : 0;
+  const priceEvaluation = evaluateMenuPrice(enteredPriceCents, pricing);
   const capacity = menuIngredientCapacity(data, parsedRecipes, id);
   const limitError = menuSalesLimitError(
     data,
@@ -578,7 +592,8 @@ function MenuForm({
             min="0"
             max="100000"
             step="0.01"
-            defaultValue={(selected?.price_cents || 0) / 100}
+            value={price}
+            onChange={(event) => setPrice(event.target.value)}
           />
         </label>
         <label>
@@ -614,12 +629,158 @@ function MenuForm({
         </label>
         <label>
           Category
-          <select name="category" defaultValue={selected?.category}>
+          <select
+            name="category"
+            value={dishCategory}
+            onChange={(event) =>
+              setDishCategory(event.target.value as SavedMenu["category"])
+            }
+          >
             {["Main Course", "Snacks", "Drinks", "Dessert"].map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
         </label>
+      </div>
+      <div
+        className="menu-pricing-guide"
+        data-status={
+          pricing.hasValidRecipe ? priceEvaluation.status : undefined
+        }
+        role="status"
+      >
+        {pricing.hasValidRecipe ? (
+          <>
+            <div className="menu-pricing-header">
+              <div className="menu-pricing-title">
+                <strong>
+                  Suggested minimum price for profit:{" "}
+                  {formatMoney(pricing.minimumProfitPriceCents)}
+                </strong>
+                <span className="menu-pricing-badge">
+                  {priceEvaluation.status === "below-cost"
+                    ? "Suggestion · Below break-even"
+                    : priceEvaluation.status === "below-minimum"
+                      ? `Suggestion · Below ${pricing.minimumMarginPercent}% margin`
+                      : `Profitable · ${priceEvaluation.marginPercent}% margin`}
+                </span>
+              </div>
+              <div className="menu-pricing-actions">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPrice((pricing.minimumProfitPriceCents / 100).toFixed(2))
+                  }
+                >
+                  Use min ({formatMoney(pricing.minimumProfitPriceCents)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPrice((pricing.recommendedPriceCents / 100).toFixed(2))
+                  }
+                >
+                  Use target {pricing.recommendedMarginPercent}% (
+                  {formatMoney(pricing.recommendedPriceCents)})
+                </button>
+              </div>
+            </div>
+            <div className="menu-pricing-grid">
+              <div className="menu-pricing-stat">
+                <span>Raw &amp; prepared ingredients</span>
+                <strong>{formatMoney(pricing.ingredientCostCents)}</strong>
+                <small>
+                  {pricing.lines.length} recipe{" "}
+                  {pricing.lines.length === 1 ? "line" : "lines"}
+                  {pricing.hasEstimatedCosts ? " (includes baseline est.)" : ""}
+                </small>
+              </div>
+              <div className="menu-pricing-stat">
+                <span>Kitchen utilities &amp; packaging</span>
+                <strong>
+                  {formatMoney(
+                    pricing.kitchenOverheadCents + pricing.packagingCostCents,
+                  )}
+                </strong>
+                <small>
+                  Prep/utilities {formatMoney(pricing.kitchenOverheadCents)} +
+                  packaging {formatMoney(pricing.packagingCostCents)}
+                </small>
+              </div>
+              <div className="menu-pricing-stat">
+                <span>Break-even cost (0% profit)</span>
+                <strong>{formatMoney(pricing.breakEvenCents)}</strong>
+                <small>Total cost per serving</small>
+              </div>
+              <div className="menu-pricing-stat">
+                <span>Your profit at {formatMoney(enteredPriceCents)}</span>
+                <strong>
+                  {priceEvaluation.profitCents >= 0 ? "+" : "−"}
+                  {formatMoney(Math.abs(priceEvaluation.profitCents))}
+                </strong>
+                <small>
+                  {enteredPriceCents > 0
+                    ? `${priceEvaluation.marginPercent}% net profit margin`
+                    : "Enter a selling price"}
+                </small>
+              </div>
+            </div>
+            <ul
+              className="menu-pricing-lines"
+              aria-label="Ingredient cost breakdown"
+            >
+              {pricing.lines.map((line) => (
+                <li key={line.ingredientId}>
+                  {line.name}: {line.quantity} {line.unitLabel} ={" "}
+                  <strong>{formatMoney(line.lineCostCents)}</strong>
+                  {line.source === "estimated" ? " (est.)" : ""}
+                </li>
+              ))}
+            </ul>
+            <p className="menu-pricing-feedback">
+              {priceEvaluation.status === "below-cost" ? (
+                <>
+                  Your current price ({formatMoney(enteredPriceCents)}) is{" "}
+                  {formatMoney(pricing.breakEvenCents - enteredPriceCents)}{" "}
+                  below the estimated break-even cost per serving. Suggested
+                  minimum price to gain a {pricing.minimumMarginPercent}% profit
+                  margin is{" "}
+                  <strong>
+                    {formatMoney(pricing.minimumProfitPriceCents)}
+                  </strong>{" "}
+                  (suggestion only — you can still save your price).
+                </>
+              ) : priceEvaluation.status === "below-minimum" ? (
+                <>
+                  Your current price ({formatMoney(enteredPriceCents)}) covers
+                  costs with +{formatMoney(priceEvaluation.profitCents)} profit
+                  per serving ({priceEvaluation.marginPercent}% margin).
+                  Suggested minimum price for a healthier{" "}
+                  {pricing.minimumMarginPercent}% profit margin is{" "}
+                  <strong>
+                    {formatMoney(pricing.minimumProfitPriceCents)}
+                  </strong>{" "}
+                  (suggestion only — you can still save your price).
+                </>
+              ) : (
+                <>
+                  At {formatMoney(enteredPriceCents)}, you earn an estimated{" "}
+                  <strong>+{formatMoney(priceEvaluation.profitCents)}</strong>{" "}
+                  profit per serving ({priceEvaluation.marginPercent}% margin)
+                  after raw ingredients, kitchen overhead, and packaging.
+                </>
+              )}
+            </p>
+          </>
+        ) : (
+          <p className="menu-pricing-feedback">
+            <strong>Suggested minimum price for profit:</strong> Choose your
+            recipe ingredients and quantities per serving below to calculate raw
+            ingredient costs, kitchen utilities/packaging overhead, and the
+            suggested minimum selling price (suggestion only — you can still set
+            any price).
+          </p>
+        )}
       </div>
       <p
         className={

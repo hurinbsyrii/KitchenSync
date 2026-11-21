@@ -767,3 +767,121 @@ body :is(.employee-workspace, .inventory-workspace) {
     display: none;
   }
 }
+
+.menu-pricing-guide {
+  margin: 12px 0 14px;
+  padding: 14px 16px;
+  border: 1px solid #e2e6ed;
+  border-radius: 6px;
+  background: #f9fafb;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.menu-pricing-guide[data-status="below-cost"] {
+  border-color: #efb6b0;
+  background: #fff9f8;
+}
+.menu-pricing-guide[data-status="below-minimum"] {
+  border-color: #edd382;
+  background: #fffdf5;
+}
+.menu-pricing-guide[data-status="profitable"],
+.menu-pricing-guide[data-status="optimal"] {
+  border-color: #bddbc3;
+  background: #f6fbf7;
+}
+.menu-pricing-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.menu-pricing-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #202329;
+}
+.menu-pricing-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  background: #e7f3e9;
+  color: #276738;
+}
+.menu-pricing-guide[data-status="below-cost"] .menu-pricing-badge {
+  background: #fce8e6;
+  color: #a52a21;
+}
+.menu-pricing-guide[data-status="below-minimum"] .menu-pricing-badge {
+  background: #fef5d8;
+  color: #8a610d;
+}
+.menu-pricing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.backend-main .menu-pricing-actions button {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
+}
+.menu-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+}
+.menu-pricing-stat {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid #e7eaf0;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.menu-pricing-stat span {
+  font-size: 10px;
+  color: #667080;
+}
+.menu-pricing-stat strong {
+  font-size: 13px;
+  color: #202329;
+}
+.menu-pricing-stat small {
+  font-size: 10px;
+  color: #747984;
+}
+.menu-pricing-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.menu-pricing-lines li {
+  font-size: 10px;
+  color: #414956;
+  background: #ffffff;
+  border: 1px solid #e5e7ed;
+  border-radius: 4px;
+  padding: 3px 7px;
+}
+.menu-pricing-feedback {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #414956;
+}
