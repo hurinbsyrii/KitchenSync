@@ -430,7 +430,11 @@ function MenuForm({
   reload: () => Promise<void>;
 }) {
   const [recipes, setRecipes] = useState(
-    selected?.recipes || [{ ingredientId: "", quantity: 1 }],
+    () =>
+      selected?.recipes.map((r) => ({
+        ...r,
+        quantity: String(r.quantity),
+      })) ?? [{ ingredientId: "", quantity: "" }],
   );
   const [automatic, setAutomatic] = useState(
     selected?.remaining_quantity == null,
@@ -445,10 +449,14 @@ function MenuForm({
   const [quantity, setQuantity] = useState(
     String(selected?.remaining_quantity ?? 1),
   );
-  const capacity = menuIngredientCapacity(data, recipes, id);
+  const parsedRecipes = recipes.map((r) => ({
+    ...r,
+    quantity: Number(r.quantity),
+  }));
+  const capacity = menuIngredientCapacity(data, parsedRecipes, id);
   const limitError = menuSalesLimitError(
     data,
-    recipes,
+    parsedRecipes,
     automatic ? null : Number(quantity),
   );
 
@@ -493,7 +501,7 @@ function MenuForm({
         available: f.get("available") === "on",
         remainingQuantity: automatic ? null : parsedQuantity,
         image,
-        recipes,
+        recipes: parsedRecipes,
       });
       setId(result.id);
       await reload();
@@ -696,9 +704,7 @@ function MenuForm({
             onChange={(event) =>
               setRecipes((rows) =>
                 rows.map((v, i) =>
-                  i === index
-                    ? { ...v, quantity: Number(event.target.value) }
-                    : v,
+                  i === index ? { ...v, quantity: event.target.value } : v,
                 ),
               )
             }
@@ -716,7 +722,7 @@ function MenuForm({
       <button
         type="button"
         onClick={() =>
-          setRecipes((rows) => [...rows, { ingredientId: "", quantity: 1 }])
+          setRecipes((rows) => [...rows, { ingredientId: "", quantity: "" }])
         }
       >
         Add ingredient

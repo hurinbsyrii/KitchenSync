@@ -388,8 +388,10 @@ function ComponentForm({
     () =>
       data.preparationRecipes
         ?.filter((r) => r.componentId === selected?.id)
-        .map((r) => ({ ingredientId: r.ingredientId, quantity: r.quantity })) ??
-      [],
+        .map((r) => ({
+          ingredientId: r.ingredientId,
+          quantity: String(r.quantity),
+        })) ?? [],
   );
   const { busy, message, save } = useMutation(reload);
   return (
@@ -399,7 +401,14 @@ function ComponentForm({
         e.preventDefault();
         void save(
           "preparation/components",
-          { id, name, recipes },
+          {
+            id,
+            name,
+            recipes: recipes.map((r) => ({
+              ...r,
+              quantity: Number(r.quantity),
+            })),
+          },
           "Component recipe saved.",
         ).then((ok) => {
           if (ok) onSaved(id);
@@ -461,9 +470,7 @@ function ComponentForm({
                 onChange={(e) =>
                   setRecipes((rows) =>
                     rows.map((row, i) =>
-                      i === index
-                        ? { ...row, quantity: Number(e.target.value) }
-                        : row,
+                      i === index ? { ...row, quantity: e.target.value } : row,
                     ),
                   )
                 }
@@ -486,7 +493,7 @@ function ComponentForm({
             onClick={() =>
               setRecipes((rows) => [
                 ...rows,
-                { ingredientId: "", quantity: 0.1 },
+                { ingredientId: "", quantity: "" },
               ])
             }
           >
@@ -519,7 +526,7 @@ function PrepareForm({
   const [ingredients, setIngredients] = useState(() =>
     recipe.map((r) => ({
       ingredientId: r.ingredientId,
-      quantity: Number((r.quantity * 50).toFixed(4)),
+      quantity: String(Number((r.quantity * 50).toFixed(4))),
     })),
   );
   const [useBy, setUseBy] = useState(malaysiaTimeInput);
@@ -528,7 +535,7 @@ function PrepareForm({
   const shortage = ingredients.some(
     (r) =>
       (data.ingredients.find((i) => i.id === r.ingredientId)?.availableStock ??
-        0) < r.quantity,
+        0) < Number(r.quantity),
   );
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -544,7 +551,10 @@ function PrepareForm({
           expectedPortions: planned,
           portions,
           useBy: new Date(`${useBy}:00+08:00`).toISOString(),
-          ingredients,
+          ingredients: ingredients.map((r) => ({
+            ...r,
+            quantity: Number(r.quantity),
+          })),
         },
         "Batch prepared. Ingredients deducted and prepared portions added.",
       )
@@ -576,7 +586,7 @@ function PrepareForm({
                 setIngredients(
                   recipe.map((r) => ({
                     ingredientId: r.ingredientId,
-                    quantity: Number((r.quantity * n).toFixed(4)),
+                    quantity: String(Number((r.quantity * n).toFixed(4))),
                   })),
                 );
               }}
@@ -622,9 +632,7 @@ function PrepareForm({
                 onChange={(e) =>
                   setIngredients((rows) =>
                     rows.map((row, i) =>
-                      i === index
-                        ? { ...row, quantity: Number(e.target.value) }
-                        : row,
+                      i === index ? { ...row, quantity: e.target.value } : row,
                     ),
                   )
                 }

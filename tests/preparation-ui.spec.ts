@@ -151,6 +151,12 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByRole("heading", { name: "Prepare Cooked rice" }),
     ).toBeVisible();
+    const usedRice = page.getByLabel(/^Raw rice \(kg\)/);
+    await usedRice.clear();
+    await expect(usedRice).toHaveValue("");
+    await usedRice.pressSequentially("2.1234");
+    await expect(usedRice).toHaveValue("2.1234");
+    await usedRice.fill("5");
     await page.getByLabel("Actual portions produced").fill("48");
     await page.getByRole("button", { name: "Review batch" }).click();
     expect(requests).toHaveLength(0);
@@ -196,6 +202,15 @@ for (const width of [1280, 390]) {
       .getByRole("button", { name: "Cooked rice 48 portions available" })
       .click();
     await expect(page.getByLabel("Amount per portion")).toHaveValue("0.1");
+    const amount = page.getByLabel("Amount per portion");
+    await amount.clear();
+    await expect(amount).toHaveValue("");
+    await amount.pressSequentially("2.1234");
+    await expect(amount).toHaveValue("2.1234");
+    await amount.fill("0.1");
+    await page.getByRole("button", { name: "Add raw ingredient" }).click();
+    await expect(page.getByLabel("Amount per portion").nth(1)).toHaveValue("");
+    await page.getByRole("button", { name: "Remove raw ingredient 2" }).click();
     await page.screenshot({
       path: `test-results/preparation-${width}.png`,
       fullPage: true,
@@ -220,6 +235,20 @@ for (const width of [1280, 390]) {
         .locator('optgroup[label="Prepared components · already cooked"]'),
     ).toHaveCount(1);
     await expect(page.getByLabel("Recipe ingredient 1")).toHaveValue(cooked);
+    const perServing = page.getByLabel("Quantity per serving 2");
+    await perServing.clear();
+    await expect(perServing).toHaveValue("");
+    await perServing.pressSequentially("2.1234");
+    await expect(perServing).toHaveValue("2.1234");
+    await perServing.fill("0.2");
+    await page
+      .getByRole("button", { name: "Add ingredient", exact: true })
+      .click();
+    await expect(page.getByLabel("Quantity per serving 3")).toHaveValue("");
+    await page
+      .getByRole("button", { name: "Remove", exact: true })
+      .nth(2)
+      .click();
     const automatic = page.getByRole("checkbox", {
       name: "Calculate availability from stock automatically",
     });
@@ -243,7 +272,13 @@ for (const width of [1280, 390]) {
       .getByRole("button", { name: "Save menu item", exact: true })
       .click();
     await expect(page.getByText("Menu item saved.")).toBeVisible();
-    expect(requests[2]).toMatchObject({ remainingQuantity: 30 });
+    expect(requests[2]).toMatchObject({
+      remainingQuantity: 30,
+      recipes: [
+        { ingredientId: cooked, quantity: 1 },
+        { ingredientId: chicken, quantity: 0.2 },
+      ],
+    });
     role = "employee";
     await page.goto(`${base}/codex-preparation-test?menu=1`);
     await page
