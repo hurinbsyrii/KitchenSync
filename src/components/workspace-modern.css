@@ -49,13 +49,13 @@
   background: #f6f7fa;
   color: #426b47;
   border: 0;
-  border-radius: 16px;
+  border-radius: 6px;
 }
 .backend-main .backend-card,
 .inventory-workspace :is(.inventory-panel, .recipe-impact-card) {
   background: #fff;
   border: 1px solid #e9eaf0;
-  border-radius: 16px;
+  border-radius: 6px;
   box-shadow: 0 3px 15px #25293803;
 }
 .backend-main .backend-card {
@@ -73,7 +73,7 @@
 }
 .backend-main :is(button, .backend-actions a),
 .inventory-workspace :is(.inventory-primary, .inventory-secondary) {
-  border-radius: 9px;
+  border-radius: 6px;
   min-height: 44px;
   border-color: #e5e7ed;
   color: #414650;
@@ -94,7 +94,7 @@
 .backend-main :is(input, select, textarea),
 .inventory-workspace :is(input, select, textarea) {
   border: 1px solid #e2e5ec;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #fcfcfe;
   min-height: 44px;
   color: #30343b;
@@ -110,7 +110,7 @@
 .backend-main .backend-stat-card .employee-section-icon {
   background: #f6f7fa;
   color: #426b47;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 .backend-main .backend-stat-card p {
   font-size: 12px;
@@ -135,7 +135,7 @@
 .modern-setup {
   margin: 0 0 24px;
   border: 1px solid #e7e9ee;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
 }
 .modern-setup summary {
@@ -158,7 +158,7 @@
   :is(.workspace-guide, .workspace-flow-hint) {
   background: #fff;
   border-color: #e8eaf0;
-  border-radius: 14px;
+  border-radius: 6px;
 }
 :is(.employee-workspace, .inventory-workspace) .workspace-flow-hint {
   border-left: 3px solid #426b47;
@@ -233,7 +233,7 @@
   margin: 16px 0 22px;
 }
 .backend-main .menu-categories button {
-  border-radius: 30px;
+  border-radius: 10px;
   min-height: 36px;
   padding: 7px 12px;
   font-size: 11px;
@@ -256,7 +256,7 @@
   align-items: stretch;
   justify-content: start;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 6px;
 }
 .backend-main .menu-dish[aria-pressed="true"] {
   border: 2px solid #8fae8b;
@@ -316,7 +316,7 @@
 .menu-next-step {
   padding: 20px;
   background: #f6f7fa;
-  border-radius: 14px;
+  border-radius: 6px;
   font-size: 13px;
 }
 .menu-next-step a {
@@ -426,14 +426,14 @@ body
   ) {
   background: #fff;
   border: 1px solid #e7eaf0;
-  border-radius: 14px;
+  border-radius: 6px;
   box-shadow: none;
 }
 body :is(.inventory-storage-note, .inventory-notice, .employee-preview-note) {
   background: #eef2f8;
   color: #596578;
   border: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 14px 16px;
 }
 body
@@ -487,13 +487,13 @@ body :is(.inventory-tabs) {
   display: inline-flex;
   background: #eceff4;
   padding: 5px;
-  border-radius: 12px;
+  border-radius: 6px;
   gap: 4px;
   margin-bottom: 20px;
 }
 body .inventory-tabs button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 12px 22px;
   color: #6b7483;
 }
@@ -507,7 +507,7 @@ body :is(.inventory-search, .inventory-filter, .employee-input) {
   height: auto;
   background: #fff;
   border: 1px solid #e0e4ec;
-  border-radius: 9px;
+  border-radius: 6px;
   color: #88919f;
 }
 body
@@ -554,7 +554,7 @@ body .inventory-dialog {
   background: #fff;
   color: #252a34;
   border: 1px solid #e7eaf0;
-  border-radius: 16px;
+  border-radius: 6px;
 }
 body :is(.inventory-dialog-heading, .inventory-dialog-footer) {
   background: #f8f9fc;
@@ -570,7 +570,7 @@ body .inventory-dialog h2 {
 body .inventory-dialog :is(input, select, textarea) {
   background: #fff;
   border: 1px solid #e0e4ec;
-  border-radius: 8px;
+  border-radius: 4px;
   color: #252a34;
 }
 body :is(.employee-workspace, .inventory-workspace) button[type="submit"],
@@ -621,7 +621,7 @@ body .inventory-button-primary:hover:enabled {
   box-shadow: none;
 }
 body .inventory-button {
-  border-radius: 9px;
+  border-radius: 6px;
   min-height: 44px;
   font-size: 13px !important;
 }
@@ -694,7 +694,7 @@ body :is(.employee-workspace, .inventory-workspace) {
   flex-direction: column;
   min-height: calc(100svh - 20px);
   margin: 10px 10px 10px 0;
-  border-radius: 28px;
+  border-radius: 10px;
   background: #fff;
   box-shadow:
     0 0 0 1px #0000000a,
@@ -714,7 +714,7 @@ body :is(.employee-workspace, .inventory-workspace) {
   gap: 8px;
   padding: 8px 14px;
   border: 1px solid #ebebeb;
-  border-radius: 999px;
+  border-radius: 6px;
   background: #f5f5f5;
   color: var(--ks-jet, #2a2a2a);
   font-family: var(--font-brand), Arial, sans-serif;
@@ -728,7 +728,7 @@ body :is(.employee-workspace, .inventory-workspace) {
   :is(.employee-body, .inventory-body) {
     min-height: auto;
     margin: 0 8px 8px;
-    border-radius: 22px;
+    border-radius: 8px;
   }
   :is(.employee-workspace, .inventory-workspace)
     :is(.employee-topbar, .inventory-topbar) {

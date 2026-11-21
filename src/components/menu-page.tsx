@@ -83,7 +83,6 @@ export default function MenuPage() {
         <main className="employee-main backend-main" id="menu-main">
           <div className="employee-heading backend-heading">
             <div>
-              <p className="employee-eyebrow">STEP 3 · BUILD YOUR MENU</p>
               <h1>Menu &amp; recipes</h1>
               <p>
                 {data?.role === "employee"
@@ -158,7 +157,6 @@ function MenuEditor({
         <section className="backend-card menu-library">
           <div className="menu-library-heading">
             <div>
-              <span className="modern-eyebrow">YOUR COLLECTION</span>
               <h2>
                 Menu items <small>({data.menu.length})</small>
               </h2>

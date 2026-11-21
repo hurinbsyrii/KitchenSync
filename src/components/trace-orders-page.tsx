@@ -239,9 +239,6 @@ export default function TraceOrdersPage() {
         <main className="employee-main backend-main trace-main" id="trace-main">
           <div className="employee-heading backend-heading">
             <div>
-              <p className="employee-eyebrow">
-                DURING SERVICE · EVERY DISH IN SYNC
-              </p>
               <h1>Trace Orders</h1>
               <p>
                 See what’s cooking, what’s done, and what’s ready for the table.

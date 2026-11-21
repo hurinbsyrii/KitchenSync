@@ -242,7 +242,6 @@ export default function EmployeeAccountPage() {
           </Link>
           <div className="employee-heading">
             <div>
-              <p className="employee-eyebrow">GROW YOUR TEAM</p>
               <h1>
                 A little more <em>together.</em>
               </h1>

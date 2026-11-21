@@ -42,7 +42,6 @@ export function WorkspaceGuide({ data }: { data: Workspace }) {
     <section className="workspace-guide" aria-labelledby="setup-guide-title">
       <div className="workspace-guide-heading">
         <div>
-          <span className="workspace-guide-kicker">YOUR SETUP GUIDE</span>
           <h2 id="setup-guide-title">
             {next < 0
               ? "Your restaurant is set up"
@@ -97,6 +96,16 @@ export function WorkspaceGuide({ data }: { data: Workspace }) {
   );
 }
 
+/** "STEP 4 OF 5 · RECEIVE STOCK" -> "Step 4 of 5 · Receive stock". */
+function sentenceCase(text: string) {
+  return text
+    .toLowerCase()
+    .replace(
+      /(^|·\s*)([a-z])/g,
+      (_, lead: string, letter: string) => lead + letter.toUpperCase(),
+    );
+}
+
 export function WorkflowHint({
   step,
   title,
@@ -108,8 +117,8 @@ export function WorkflowHint({
 }) {
   return (
     <aside className="workspace-flow-hint" aria-label="Workflow guidance">
-      <span className="workspace-guide-kicker">{step}</span>
       <h2>{title}</h2>
+      <p className="workspace-flow-step">{sentenceCase(step)}</p>
       <div>{children}</div>
     </aside>
   );

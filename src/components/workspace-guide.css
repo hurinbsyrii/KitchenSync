@@ -3,7 +3,7 @@
   padding: 24px;
   margin: 0 0 24px;
   border: 1px solid #c9ced8;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #ffffff;
   color: #252a34;
   font-family: Arial, Helvetica, sans-serif;
@@ -37,7 +37,7 @@
 .workspace-guide-progress {
   flex-shrink: 0;
   padding: 8px 12px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: #e9efdf;
   color: #405236;
   font-size: 12px;
@@ -53,7 +53,7 @@
 .workspace-guide-steps li {
   padding: 16px;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .workspace-guide-steps li[data-state="next"] {
   border-color: #657a52;
@@ -101,7 +101,7 @@
 }
 .workspace-guide-actions > a {
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #405236;
   color: white;
   text-decoration: none;
@@ -149,4 +149,9 @@
     flex-shrink: 0;
     margin: 0;
   }
+}
+.workspace-flow-hint .workspace-flow-step {
+  margin: -4px 0 10px;
+  color: #6b6b6b;
+  font-size: 13px;
 }

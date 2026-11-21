@@ -532,7 +532,6 @@ export default function InventoryPage() {
         <main id="inventory-main" className="inventory-main">
           <div className="inventory-heading">
             <div>
-              <p className="inventory-eyebrow">LESS PAPERWORK. MORE COOKING.</p>
               <h1>
                 Inventory <em>update.</em>
               </h1>

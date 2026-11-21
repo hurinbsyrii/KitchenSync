@@ -9,7 +9,7 @@
   min-height: 44px;
   padding: 0 8px 0 16px;
   border: 1px solid #ebebeb;
-  border-radius: 999px;
+  border-radius: 6px;
   background: #f5f5f5;
   color: #6b7067;
   font-family: var(--font-brand), Arial, sans-serif;
@@ -49,7 +49,7 @@
 .workspace-search kbd {
   flex: none;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: #e9e9e9;
   color: #5c5c5c;
   font-family: inherit;
@@ -65,7 +65,7 @@
   margin: 0;
   padding: 6px;
   border: 1px solid #ebebeb;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #fff;
   list-style: none;
   box-shadow: 0 18px 44px #0000001f;
@@ -75,7 +75,7 @@
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   color: var(--ks-jet, #2a2a2a);
   font-size: 14px;
   cursor: pointer;

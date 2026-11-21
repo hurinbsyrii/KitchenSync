@@ -3,10 +3,21 @@
 import Link from "next/link";
 import BrandLogo from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { api } from "@/lib/backend/client";
 import type { Account } from "@/lib/backend/types";
-import { ChevronSort, Logout } from "@carbon/icons-react";
+import {
+  ChevronSort,
+  Logout,
+  SidePanelClose,
+  SidePanelOpen,
+} from "@carbon/icons-react";
 import { navForRole, type WorkspaceArea } from "./workspace-nav";
 import "./workspace-sidebar.css";
 import "./workspace-modern.css";
@@ -16,6 +27,37 @@ type SignedInUser = {
   name: string;
   role: string | null;
 };
+
+/* Collapsed/expanded preference, remembered in this browser only. */
+const COLLAPSE_KEY = "ks-sidebar-collapsed";
+const COLLAPSE_EVENT = "ks-sidebar-collapse";
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function subscribeCollapsed(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(COLLAPSE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(COLLAPSE_EVENT, onChange);
+  };
+}
+
+function writeCollapsed(value: boolean) {
+  try {
+    window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
+  } catch {
+    // Storage can be unavailable (private mode); the toggle still works
+    // for this page view through the event below.
+  }
+  window.dispatchEvent(new Event(COLLAPSE_EVENT));
+}
 
 function initialsFor(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -45,6 +87,22 @@ export default function WorkspaceSidebar({
   const logoutLock = useRef(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const storedCollapsed = useSyncExternalStore(
+    subscribeCollapsed,
+    readCollapsed,
+    () => false,
+  );
+  const [sessionCollapsed, setSessionCollapsed] = useState<boolean | null>(
+    null,
+  );
+  const collapsed = sessionCollapsed ?? storedCollapsed;
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setSessionCollapsed(next);
+    setMenuOpen(false);
+    writeCollapsed(next);
+  }
 
   useEffect(() => {
     let active = true;
@@ -120,10 +178,34 @@ export default function WorkspaceSidebar({
   const groups = navForRole(user?.role);
 
   return (
-    <aside className="workspace-sidebar" aria-label="Workspace navigation">
-      <Link href="/dashboard" className="workspace-brand">
-        <BrandLogo className="workspace-brand-logo" tagline={false} />
-      </Link>
+    <aside
+      className={
+        collapsed ? "workspace-sidebar is-collapsed" : "workspace-sidebar"
+      }
+      aria-label="Workspace navigation"
+    >
+      <div className="workspace-sidebar-head">
+        <Link
+          href="/dashboard"
+          className="workspace-brand"
+          aria-label="KitchenSync dashboard"
+        >
+          <BrandLogo className="workspace-brand-logo" tagline={false} />
+        </Link>
+        <button
+          type="button"
+          className="workspace-collapse"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <SidePanelOpen size={18} aria-hidden="true" />
+          ) : (
+            <SidePanelClose size={18} aria-hidden="true" />
+          )}
+        </button>
+      </div>
       <nav aria-label="Workspace" className="workspace-nav">
         {groups.map((group) => (
           <div className="workspace-nav-section" key={group.label}>
@@ -133,12 +215,15 @@ export default function WorkspaceSidebar({
                 <li key={href}>
                   <Link
                     href={href}
+                    title={collapsed ? label : undefined}
                     aria-current={
                       isCurrent(active, section) ? "page" : undefined
                     }
                   >
-                    <Icon size={20} aria-hidden="true" />
-                    <span>{label}</span>
+                    <span className="workspace-nav-icon">
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    <span className="workspace-nav-text">{label}</span>
                   </Link>
                 </li>
               ))}

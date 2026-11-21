@@ -105,7 +105,7 @@
   color: #c9ced8;
   font-size: 12px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 4px;
 }
 .employee-nav-link:hover {
   background: #ffffff08;
@@ -194,7 +194,7 @@
   padding: 8px 11px;
   font-size: 10px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   color: #414956;
 }
 .employee-main {
@@ -248,7 +248,7 @@
   width: 61px;
   height: 61px;
   border: 1px solid #c9ced8;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #e5e7eb;
   color: #667080;
   transform: rotate(-5deg);
@@ -260,7 +260,7 @@
   padding: 12px 15px;
   border: 1px solid #e5e7eb;
   background: #e5e7eb;
-  border-radius: 6px;
+  border-radius: 4px;
   color: #667080;
   margin-bottom: 22px;
 }
@@ -282,7 +282,7 @@
   min-width: 0;
   background: #ffffff;
   border: 1px solid var(--employee-line);
-  border-radius: 10px;
+  border-radius: 6px;
   box-shadow: 0 4px 18px #41495604;
 }
 .employee-card-heading {
@@ -298,7 +298,7 @@
   width: 36px;
   height: 36px;
   border: 1px solid #e5e7eb;
-  border-radius: 9px;
+  border-radius: 6px;
   color: #426b47;
 }
 .employee-form-card h2 {
@@ -343,7 +343,7 @@
   gap: 10px;
   height: 45px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #f6f7fa;
   padding: 0 12px;
   color: #89909d;
@@ -418,7 +418,7 @@
   padding: 17px;
   background: #f6f7fa;
   border: 1px solid #e1e5d6;
-  border-radius: 6px;
+  border-radius: 4px;
   color: #61704e;
 }
 .employee-role-icon {
@@ -483,7 +483,7 @@
   border: 1px solid #414956;
   background: #414956;
   color: #ffffff;
-  border-radius: 5px;
+  border-radius: 4px;
   font-size: 10px !important;
   box-shadow: 0 3px 6px #41495620;
 }
@@ -496,7 +496,7 @@
   border: 1px solid #e5e7eb;
   color: #667080;
   background: #ffffff;
-  border-radius: 5px;
+  border-radius: 4px;
   font-size: 10px !important;
 }
 .employee-secondary-button:hover {
@@ -508,7 +508,7 @@
   gap: 10px;
   padding: 15px;
   border: 1px solid #d9e1cc;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #f1f5e9;
   color: #526641;
   font-size: 11px;
@@ -527,7 +527,7 @@
   text-align: center;
   background: #ffffff;
   border: 1px solid var(--employee-line);
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
 }
 .employee-profile-top {
@@ -612,7 +612,7 @@
   padding: 23px 22px;
   background: #e5e7eb;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .employee-guide-icon {
   color: #667080;

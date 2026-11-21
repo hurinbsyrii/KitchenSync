@@ -35,7 +35,6 @@ export default function EmployeeAccountPage() {
       <WorkspaceSidebar active="team" />
       <div className="employee-body">
         <main className="employee-main">
-          <p className="employee-eyebrow">GROW YOUR TEAM</p>
           <h1>Invite an employee</h1>
           <p>
             The employee verifies their email and chooses their own password.

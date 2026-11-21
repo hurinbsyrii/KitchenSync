@@ -25,14 +25,13 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
-  Utensils,
   BellRing,
-  Power,
   X,
 } from "lucide-react";
-import { WorkspaceGuide, WorkflowHint } from "./workspace-guide";
+import { WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "./workspace-sidebar";
 import WorkspaceSearch from "./workspace-search";
+import DashboardAnalytics from "./dashboard-analytics";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import type { Workspace, Batch } from "@/lib/backend/types";
@@ -62,6 +61,14 @@ const sections = [
 }[];
 
 const pendingStatus = "PENDING_CONFIRMATION";
+
+function greetingFor(now: Date) {
+  const hour = now.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export default function WorkspaceDashboard({
   initialTab = "overview",
 }: {
@@ -76,6 +83,63 @@ export default function WorkspaceDashboard({
   const kitchenTogglePending = useRef(false);
   const pendingOrders =
     data?.orders.filter((order) => order.status === pendingStatus) ?? [];
+  const activeStatuses = ["CONFIRMED", "PREPARING", "READY"];
+  function orderActions(order: Workspace["orders"][number]) {
+    if (order.status === pendingStatus) {
+      return (
+        <div className="backend-actions">
+          <button
+            disabled={busy}
+            onClick={() =>
+              action("orders/status", { id: order.id, status: "CONFIRMED" })
+            }
+          >
+            Accept
+          </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              action("orders/status", { id: order.id, status: "REJECTED" })
+            }
+          >
+            Reject
+          </button>
+        </div>
+      );
+    }
+    if (!activeStatuses.includes(order.status)) return null;
+    if (data?.role === "employee") {
+      return (
+        <div className="backend-actions">
+          <Link href="/trace-orders">Trace order</Link>
+        </div>
+      );
+    }
+    return (
+      <div className="backend-actions">
+        <button
+          disabled={busy}
+          onClick={() =>
+            action("orders/status", {
+              id: order.id,
+              status:
+                order.status === "CONFIRMED"
+                  ? "PREPARING"
+                  : order.status === "PREPARING"
+                    ? "READY"
+                    : "COMPLETED",
+            })
+          }
+        >
+          {order.status === "CONFIRMED"
+            ? "Start preparing"
+            : order.status === "PREPARING"
+              ? "Mark ready"
+              : "Complete"}
+        </button>
+      </div>
+    );
+  }
   const updateWorkspace = useCallback((next: Workspace) => {
     const pendingIds = new Set(
       next.orders
@@ -180,68 +244,75 @@ export default function WorkspaceDashboard({
               </button>
             </div>
           )}
-          <div className="employee-heading backend-heading">
+          <div className="dash-header">
             <div>
-              <p className="employee-eyebrow">YOUR KITCHEN AT A GLANCE</p>
               <h1>
-                {sections.find((section) => section.id === tab)?.label ===
-                "Overview"
-                  ? "Your kitchen, at a glance"
+                {tab === "overview"
+                  ? data
+                    ? greetingFor(new Date())
+                    : "Dashboard"
                   : sections.find((section) => section.id === tab)?.label}
               </h1>
-              <p>Review orders, check stock, and manage your restaurant.</p>
+              <p>
+                {tab === "overview" && data
+                  ? `${new Date().toLocaleDateString(undefined, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })} · ${data.company.name}`
+                  : "Review orders, check stock, and manage your restaurant."}
+              </p>
             </div>
-            <span className="employee-heading-icon">
-              <LayoutDashboard size={28} strokeWidth={1.3} />
-            </span>
-          </div>
-          {data && (
-            <section
-              className="backend-kitchen-status"
-              data-open={data.company.kitchen_open}
-              aria-label="Kitchen availability"
-            >
-              <span className="backend-kitchen-icon" aria-hidden="true">
-                <Power size={22} />
-              </span>
-              <div className="backend-kitchen-copy" aria-live="polite">
-                <strong>
-                  {data.company.kitchen_open
-                    ? "Kitchen open"
-                    : "Kitchen closed"}
-                </strong>
-                <p>
-                  {data.company.kitchen_open
-                    ? "Accepting new customer orders."
-                    : "New orders are paused. You can still process existing orders."}
-                </p>
+            {data && (
+              <div className="dash-header-actions">
+                {data.role === "owner" && (
+                  <button
+                    type="button"
+                    className="dash-publish-chip"
+                    data-published={data.company.published}
+                    onClick={() => setTab("settings")}
+                  >
+                    <span aria-hidden="true" />
+                    {data.company.published ? "Published" : "Not published"}
+                  </button>
+                )}
+                <div
+                  className="dash-kitchen"
+                  data-open={data.company.kitchen_open}
+                  aria-live="polite"
+                >
+                  <span className="dash-kitchen-label">
+                    {data.company.kitchen_open
+                      ? "Kitchen open"
+                      : "Kitchen closed"}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="Accept customer orders"
+                    aria-checked={data.company.kitchen_open}
+                    className="backend-kitchen-toggle"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (kitchenTogglePending.current) return;
+                      kitchenTogglePending.current = true;
+                      try {
+                        await action("kitchen/status", {
+                          open: !data.company.kitchen_open,
+                        });
+                      } finally {
+                        kitchenTogglePending.current = false;
+                      }
+                    }}
+                  >
+                    <span className="backend-kitchen-track" aria-hidden="true">
+                      <span />
+                    </span>
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-label="Accept customer orders"
-                aria-checked={data.company.kitchen_open}
-                className="backend-kitchen-toggle"
-                disabled={busy}
-                onClick={async () => {
-                  if (kitchenTogglePending.current) return;
-                  kitchenTogglePending.current = true;
-                  try {
-                    await action("kitchen/status", {
-                      open: !data.company.kitchen_open,
-                    });
-                  } finally {
-                    kitchenTogglePending.current = false;
-                  }
-                }}
-              >
-                <span className="backend-kitchen-track" aria-hidden="true">
-                  <span />
-                </span>
-                {data.company.kitchen_open ? "ON" : "OFF"}
-              </button>
-            </section>
-          )}
+            )}
+          </div>
           {busy && <LoadingIndicator />}
           {error && (
             <p className="backend-message" role="alert">
@@ -268,180 +339,28 @@ export default function WorkspaceDashboard({
             <>
               {tab === "overview" && (
                 <>
-                  <div className="backend-grid backend-stats">
-                    {[
-                      {
-                        label: "Pending orders",
-                        value: pendingOrders.length,
-                        icon: ClipboardList,
-                      },
-                      {
-                        label: "Menu items",
-                        value: data.menu.length,
-                        icon: Utensils,
-                      },
-                      {
-                        label: "Ingredients",
-                        value: data.ingredients.length,
-                        icon: Boxes,
-                      },
-                      {
-                        label: "Low stock",
-                        value: data.ingredients.filter(
-                          (i) => i.currentStock <= i.minimumStock,
-                        ).length,
-                        icon: SlidersHorizontal,
-                      },
-                    ].map(({ label, value, icon: Icon }) => (
-                      <section
-                        className="backend-card backend-stat-card"
-                        key={label}
-                      >
-                        <span className="employee-section-icon">
-                          <Icon size={20} strokeWidth={1.5} />
-                        </span>
-                        <div>
-                          <p>{label}</p>
-                          <strong className="backend-stock">{value}</strong>
-                        </div>
-                      </section>
-                    ))}
-                  </div>
-                  <div className="shift-overview">
-                    <section className="backend-card shift-priority">
-                      <span className="modern-eyebrow">TODAY’S PRIORITY</span>
-                      <h2>
-                        {pendingOrders.length
-                          ? `${pendingOrders.length} orders need your attention`
-                          : "Ready for your next order"}
-                      </h2>
-                      <p>
-                        {pendingOrders.length
-                          ? "Review incoming orders and confirm what your kitchen can prepare. Stock updates when you accept."
-                          : "Keep your menu available and your stock up to date for a smooth service."}
-                      </p>
-                      <div className="backend-actions">
-                        <button onClick={() => setTab("orders")}>
-                          Open orders →
-                        </button>
-                        <Link href="/inventory">Receive stock</Link>
-                      </div>
-                    </section>
-                    <section className="backend-card">
-                      <span className="modern-eyebrow">RESTAURANT STATUS</span>
-                      <h2>
-                        {data.company.published
-                          ? "You’re visible to customers"
-                          : "Your restaurant is unpublished"}
-                      </h2>
-                      <p>
-                        {data.menu.filter((item) => item.available).length}{" "}
-                        available dishes · {data.suppliers.length} suppliers
-                      </p>
-                      <div className="backend-actions">
-                        {data.role === "owner" && (
-                          <button onClick={() => setTab("settings")}>
-                            {data.company.published
-                              ? "Manage restaurant"
-                              : "Review & publish"}{" "}
-                            →
-                          </button>
-                        )}
-                      </div>
-                    </section>
-                  </div>
-                  {data.role === "owner" && (
-                    <details
-                      className="modern-setup"
-                      open={!data.company.published}
-                    >
-                      <summary>
-                        Restaurant setup{" "}
-                        <span>Follow your progress and revisit each step</span>
-                      </summary>
-                      <WorkspaceGuide data={data} />
-                    </details>
-                  )}
-                  <section className="backend-card backend-quick-actions">
-                    <h2>Quick actions</h2>
-                    <div className="backend-actions">
-                      <button onClick={() => setTab("orders")}>
-                        <ClipboardList size={17} /> Review orders
+                  {pendingOrders.length > 0 && (
+                    <div className="dash-strip" role="status">
+                      <span>
+                        <b>{pendingOrders.length}</b>{" "}
+                        {pendingOrders.length === 1
+                          ? "order is waiting"
+                          : "orders are waiting"}
+                      </span>
+                      <button type="button" onClick={() => setTab("orders")}>
+                        Review →
                       </button>
-                      <Link href="/inventory">
-                        <Boxes size={17} /> Receive stock
-                      </Link>
-                      {data.role === "owner" && (
-                        <>
-                          <Link href="/menu">
-                            <Utensils size={17} /> Edit menu
-                          </Link>
-                          <button onClick={() => setTab("tables")}>
-                            <QrCode size={17} /> Get table QR codes
-                          </button>
-                          <Link href="/ingredient/setup">
-                            Manage ingredients
-                          </Link>
-                        </>
-                      )}
-                      {data.company.published ? (
-                        <Link href={`/customer/restaurants/${data.company.id}`}>
-                          View public menu
-                        </Link>
-                      ) : (
-                        data.role === "owner" && (
-                          <button onClick={() => setTab("settings")}>
-                            Set up public menu
-                          </button>
-                        )
-                      )}
                     </div>
-                  </section>
-                  <section className="backend-card">
-                    <h2>Stock on hand</h2>
-                    {data.ingredients.length > 0 && (
-                      <table className="backend-stock-table">
-                        <thead>
-                          <tr>
-                            <th>Ingredient</th>
-                            <th>Quantity</th>
-                            <th>Minimum</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data.ingredients.map((i) => (
-                            <tr key={i.id}>
-                              <td>{i.name}</td>
-                              <td>
-                                {i.kind === "prepared"
-                                  ? (i.availableStock ?? i.currentStock)
-                                  : i.currentStock}{" "}
-                                {i.kind === "prepared"
-                                  ? "portions available"
-                                  : i.unit}
-                              </td>
-                              <td>
-                                {i.minimumStock} {i.unit}
-                              </td>
-                              <td>
-                                {i.currentStock <= i.minimumStock
-                                  ? "Low stock — restock soon"
-                                  : "In stock"}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                    {!data.ingredients.length && (
-                      <p>
-                        Add suppliers and ingredients, or confirm a purchase
-                        receipt to receive your first stock.
-                      </p>
-                    )}
-                  </section>
-                  <Forecast />
+                  )}
+                  {data.role === "owner" && !data.company.published && (
+                    <div className="dash-strip dash-strip-quiet">
+                      <span>Finish setup to start taking orders</span>
+                      <button type="button" onClick={() => setTab("settings")}>
+                        Continue setup →
+                      </button>
+                    </div>
+                  )}
+                  <DashboardAnalytics data={data} />
                 </>
               )}
               {tab === "orders" && (
@@ -509,65 +428,7 @@ export default function WorkspaceDashboard({
                       {order.status === "COMPLETED" && (
                         <InvoiceDownload orderId={order.id} workspace />
                       )}
-                      {data.role === "employee" &&
-                      ["CONFIRMED", "PREPARING", "READY"].includes(
-                        order.status,
-                      ) ? (
-                        <div className="backend-actions">
-                          <Link href="/trace-orders">Trace order</Link>
-                        </div>
-                      ) : (
-                        ["CONFIRMED", "PREPARING", "READY"].includes(
-                          order.status,
-                        ) && (
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              action("orders/status", {
-                                id: order.id,
-                                status:
-                                  order.status === "CONFIRMED"
-                                    ? "PREPARING"
-                                    : order.status === "PREPARING"
-                                      ? "READY"
-                                      : "COMPLETED",
-                              })
-                            }
-                          >
-                            {order.status === "CONFIRMED"
-                              ? "Start preparing"
-                              : order.status === "PREPARING"
-                                ? "Mark ready"
-                                : "Complete order"}
-                          </button>
-                        )
-                      )}
-                      {order.status === "PENDING_CONFIRMATION" && (
-                        <div className="backend-actions">
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              action("orders/status", {
-                                id: order.id,
-                                status: "CONFIRMED",
-                              })
-                            }
-                          >
-                            Accept order
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              action("orders/status", {
-                                id: order.id,
-                                status: "REJECTED",
-                              })
-                            }
-                          >
-                            Reject order
-                          </button>
-                        </div>
-                      )}
+                      {orderActions(order)}
                     </article>
                   ))}
                 </section>
@@ -917,61 +778,5 @@ function CompanySettings({
       </button>
       <p role="status">{message}</p>
     </form>
-  );
-}
-function Forecast() {
-  const [data, setData] = useState<{
-    days: number;
-    orders: number;
-    items: {
-      name: string;
-      unit: string;
-      daily: number;
-      nextSevenDays: number;
-    }[];
-  } | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<NonNullable<typeof data>>("forecast")
-      .then(setData)
-      .catch((error) => setError(error.message));
-  }, []);
-  return (
-    <section className="backend-card">
-      <h2>Ingredient demand estimate</h2>
-      <p>
-        A simple daily average from accepted orders over the last{" "}
-        {data?.days || 28} days, including days with no sales. This is a
-        baseline for planning, not a trained prediction.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {data && !data.orders && (
-        <p>Accept orders to build your sales history.</p>
-      )}
-      {data && data.orders > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Ingredient</th>
-              <th>Average per day</th>
-              <th>Next 7 days</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((i, index) => (
-              <tr key={index}>
-                <td>{i.name}</td>
-                <td>
-                  {i.daily.toFixed(2)} {i.unit}
-                </td>
-                <td>
-                  {i.nextSevenDays.toFixed(2)} {i.unit}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
   );
 }

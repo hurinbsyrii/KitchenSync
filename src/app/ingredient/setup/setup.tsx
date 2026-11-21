@@ -598,7 +598,6 @@ export default function IngredientSetup({
         <main id="inventory-main" className="inventory-main">
           <div className="inventory-intro">
             <div>
-              <p className="inventory-eyebrow">YOUR KITCHEN, ORGANIZED</p>
               <h1>
                 Ingredient &amp; supplier <em>setup.</em>
               </h1>
@@ -707,9 +706,6 @@ export default function IngredientSetup({
             >
               <div className="inventory-section-heading">
                 <div>
-                  <span className="inventory-section-kicker">
-                    INVENTORY / INGREDIENTS
-                  </span>
                   <h2>Ingredient Management</h2>
                   <p>Track and manage your kitchen ingredients.</p>
                 </div>
@@ -1160,9 +1156,6 @@ export default function IngredientSetup({
             >
               <div className="inventory-section-heading">
                 <div>
-                  <span className="inventory-section-kicker">
-                    INVENTORY / SUPPLIERS
-                  </span>
                   <h2>Supplier Management</h2>
                   <p>Keep your supplier contacts close to your kitchen.</p>
                 </div>
@@ -1347,9 +1340,6 @@ export default function IngredientSetup({
                 )}
               </span>
               <div>
-                <span className="inventory-section-kicker">
-                  INVENTORY SETUP
-                </span>
                 <h2 id="inventory-dialog-title">
                   {modal.kind === "ingredient"
                     ? `${modal.item ? "Edit" : "Add"} Ingredient`

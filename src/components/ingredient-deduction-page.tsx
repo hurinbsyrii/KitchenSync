@@ -595,7 +595,6 @@ export default function IngredientDeductionPage() {
           </p>
           <div className="deduction-heading">
             <div>
-              <p className="deduction-eyebrow">INVENTORY SYNCHRONIZATION</p>
               <h1>
                 Automatic <em>ingredients deduction.</em>
               </h1>

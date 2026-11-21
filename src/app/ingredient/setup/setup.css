@@ -77,7 +77,7 @@
   gap: 7px;
   padding: 8px 11px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   color: #414956;
   font-size: 10px;
 }
@@ -123,7 +123,7 @@
   width: 62px;
   height: 62px;
   border: 1px solid #c9ced8;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #e5e7eb;
   color: #667080;
   transform: rotate(-5deg);
@@ -135,7 +135,7 @@
   margin-bottom: 27px;
   padding: 12px 15px;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #e5e7eb;
   color: #667080;
   font-size: 10px;
@@ -200,7 +200,7 @@
   gap: 8px;
   min-height: 42px;
   padding: 0 17px;
-  border-radius: 5px;
+  border-radius: 4px;
   font-size: 11px !important;
   font-weight: 600 !important;
   white-space: nowrap;
@@ -248,7 +248,7 @@
   min-width: 185px;
   padding: 17px 20px;
   border: 1px solid var(--inventory-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: #ffffff;
 }
 .inventory-stat-icon {
@@ -256,7 +256,7 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 9px;
+  border-radius: 6px;
   background: #e5e7eb;
   color: #426b47;
 }
@@ -280,7 +280,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--inventory-line);
-  border-radius: 9px;
+  border-radius: 6px;
   background: #ffffff;
   box-shadow: 0 4px 18px #41495604;
 }
@@ -300,7 +300,7 @@
   height: 39px;
   padding: 0 12px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #f6f7fa;
   color: #667080;
 }
@@ -327,7 +327,7 @@
   height: 39px;
   padding: 0 10px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #f6f7fa;
   color: #667080;
 }
@@ -462,7 +462,7 @@
   place-items: center;
   width: 58px;
   height: 58px;
-  border-radius: 15px;
+  border-radius: 6px;
   background: #e5e7eb;
   color: #667080;
 }
@@ -519,7 +519,7 @@
   width: 29px;
   height: 29px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #ffffff;
   color: #667080;
 }
@@ -550,7 +550,7 @@
   padding: 0;
   overflow: auto;
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #ffffff;
   color: #252a34;
   box-shadow: 0 25px 80px #252a3450;
@@ -575,7 +575,7 @@
   width: 43px;
   height: 43px;
   flex-shrink: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #e5e7eb;
   color: #667080;
 }
@@ -594,7 +594,7 @@
   height: 32px;
   margin-left: auto;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: #667080;
 }
@@ -640,7 +640,7 @@
   min-height: 43px;
   padding: 10px 12px;
   border: 1px solid #e5e7eb;
-  border-radius: 5px;
+  border-radius: 4px;
   outline: 0;
   background: #f6f7fa;
   color: #252a34;
@@ -690,7 +690,7 @@
 .inventory-modal-error {
   padding: 11px 12px;
   border: 1px solid #efc9c2;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #f6f7fa;
   color: #a44334;
   font-size: 11px;
@@ -730,7 +730,7 @@
   max-width: calc(100vw - 32px);
   padding: 10px 12px;
   border: 1px solid #d7e5d0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #f8fcf5;
   color: #4e6b46;
   box-shadow: 0 10px 30px #252a3424;
@@ -766,7 +766,7 @@
 .recipe-impact-card {
   margin-top: 26px;
   border: 1px solid var(--inventory-line);
-  border-radius: 9px;
+  border-radius: 6px;
   background: #ffffff;
   box-shadow: 0 4px 18px #41495604;
   overflow: hidden;
@@ -838,7 +838,7 @@
   gap: 10px;
   padding: 12px 14px;
   border: 1px solid #e5e7eb;
-  border-radius: 7px;
+  border-radius: 4px;
   background: #f6f7fa;
 }
 .dish-serving-card.has-servings {
@@ -862,7 +862,7 @@
   gap: 7px;
   background: #ffffff;
   border: 1px solid #c9ced8;
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 3px 6px;
   font-size: 11px;
 }
@@ -991,7 +991,7 @@
   gap: 12px;
   margin: 20px 22px 0;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #edf2e6;
   color: #435638;
 }
@@ -1018,7 +1018,7 @@
 }
 .recipe-impact-card .dish-serving-card {
   padding: 18px;
-  border-radius: 10px;
+  border-radius: 6px;
   flex-wrap: wrap;
 }
 .recipe-impact-card .dish-serving-info strong {

@@ -1,0 +1,388 @@
+/* Analytics bento: varied tiles, big numbers, little text. */
+.bento-wrap {
+  margin-bottom: 16px;
+  font-family: var(--font-brand), Arial, sans-serif;
+}
+.bento-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.bento-range {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 6px;
+  background: #f1f1f0;
+}
+.backend-main .bento-range button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #5c5c5c;
+  font-size: 13px;
+  font-weight: 500;
+}
+.backend-main .bento-range button:hover {
+  background: #e7e7e5;
+}
+.backend-main .bento-range button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ks-jet, #2a2a2a);
+  box-shadow: 0 1px 2px #0000001a;
+}
+.bento-note {
+  color: #8a8a8a;
+  font-size: 12px;
+}
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(168px, auto);
+  grid-template-areas:
+    "hero hero mix peak"
+    "hero hero stock peak"
+    "orders average dishes dishes"
+    "hours hours cover cover";
+  gap: 12px;
+}
+.bento-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f3f3f2;
+  color: var(--ks-jet, #2a2a2a);
+}
+.bento-hero {
+  grid-area: hero;
+  background: linear-gradient(160deg, #eef3ec 0%, #f6f7f5 55%, #fff 100%);
+}
+.bento-mix {
+  grid-area: mix;
+}
+.bento-peak {
+  grid-area: peak;
+  justify-content: space-between;
+  background: #142019;
+  color: #fff;
+}
+.bento-stock {
+  grid-area: stock;
+}
+.bento-orders {
+  grid-area: orders;
+}
+.bento-average {
+  grid-area: average;
+  background: var(--ks-dark-green, #243b27);
+  color: #fff;
+}
+.bento-dishes {
+  grid-area: dishes;
+}
+.bento-hours {
+  grid-area: hours;
+}
+.bento-cover {
+  grid-area: cover;
+}
+
+/* Small outlined label + round corner link. */
+.bento-pill {
+  align-self: flex-start;
+  position: relative;
+  z-index: 1;
+  padding: 3px 10px;
+  border: 1px solid #2a2a2a33;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+.bento-pill-light {
+  border-color: #ffffff59;
+}
+.bento-corner {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ks-jet, #2a2a2a);
+  transition: transform 0.2s ease;
+}
+.bento-corner:hover {
+  transform: rotate(45deg);
+}
+
+/* Numbers. */
+.bento-big {
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.bento-wrap .bento-caption {
+  margin: 0;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  opacity: 0.7;
+}
+.bento-stat-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: auto;
+}
+.bento-delta {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.bento-delta[data-trend="up"] {
+  color: #2f6b3c;
+  opacity: 1;
+}
+.bento-delta[data-trend="down"] {
+  color: #a33c2d;
+  opacity: 1;
+}
+.bento-average .bento-delta[data-trend] {
+  color: var(--ks-sage, #b5d0ae);
+}
+.bento-wrap .bento-empty {
+  margin: auto 0 0;
+  color: #8a8a8a;
+  font-size: 13px;
+}
+
+/* Revenue hero. */
+.bento-hero-value {
+  margin-top: 28px;
+  font-size: clamp(44px, 4.6vw, 68px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.bento-hero-chart {
+  flex: 1;
+  min-height: 160px;
+  margin: 12px -18px -18px;
+}
+
+/* Order mix: one segmented bar, always labelled. */
+.bento-mix-bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.bento-mix-bar > span {
+  min-width: 4px;
+}
+.bento-legend {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.bento-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bento-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.bento-legend b {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+/* Peak hour: tall photo with vertical type. */
+.bento-peak-photo {
+  object-fit: cover;
+  opacity: 0.55;
+}
+.bento-wrap .bento-peak-text {
+  position: relative;
+  color: #fff;
+  z-index: 1;
+  margin: 0;
+  font-size: clamp(30px, 2.6vw, 42px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  align-self: flex-end;
+}
+
+/* Top dishes: tilted tags. */
+.bento-tags {
+  position: relative;
+  flex: 1;
+  min-height: 130px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bento-tags li {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  background: #fff;
+  font-weight: 500;
+  white-space: nowrap;
+  transform-origin: center;
+}
+.bento-tags li[data-top] {
+  border-color: var(--ks-dark-green, #243b27);
+  background: var(--ks-dark-green, #243b27);
+  color: #fff;
+}
+.bento-tag-count {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+/* Busy hours heatmap. */
+.bento-heat {
+  display: grid;
+  gap: 3px;
+  margin-top: 14px;
+}
+.bento-heat-row {
+  display: contents;
+}
+.bento-heat-day {
+  align-self: center;
+  color: #6b6f68;
+  font-size: 11px;
+}
+.bento-heat-cell {
+  height: 16px;
+  border-radius: 2px;
+  background: #e8e8e6;
+}
+.bento-heat-axis > span {
+  overflow: visible;
+  width: 0;
+  color: #8a8a8a;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* Days of stock left. */
+.bento-bars {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bento-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.bento-bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bento-bar-track {
+  height: 10px;
+  border-radius: 2px;
+  background: #e6e6e4;
+}
+.bento-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #3e8a4f;
+}
+.bento-bar-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "mix peak"
+      "stock peak"
+      "orders average"
+      "dishes dishes"
+      "hours hours"
+      "cover cover";
+  }
+}
+@media (max-width: 600px) {
+  .bento {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "hero"
+      "mix"
+      "peak"
+      "stock"
+      "orders"
+      "average"
+      "dishes"
+      "hours"
+      "cover";
+  }
+  .bento-wrap .bento-peak-text {
+    writing-mode: horizontal-tb;
+    transform: none;
+    align-self: flex-start;
+  }
+  .bento-heat-cell {
+    height: 12px;
+  }
+  .bento-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 6px;
+    min-height: 0;
+    padding: 6px 0;
+  }
+  .bento-tags li {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bento-corner {
+    transition: none;
+  }
+}

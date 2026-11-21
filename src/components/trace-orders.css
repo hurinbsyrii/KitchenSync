@@ -35,7 +35,7 @@ body .trace-main .trace-filters button {
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #f0f2f5;
   color: #626976;
   font-size: 11px;
@@ -82,7 +82,7 @@ body .trace-main .trace-card {
   margin: 0;
   min-width: 0;
   width: 100%;
-  border-radius: 14px;
+  border-radius: 6px;
 }
 .trace-card-heading {
   display: flex;
@@ -101,7 +101,7 @@ body .trace-main .trace-card-heading h2 {
   align-items: center;
   gap: 5px;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #eef3fb;
   color: #345f9a;
   font-size: 11px;
@@ -125,7 +125,7 @@ body .trace-main .trace-card-heading h2 {
   align-items: center;
   gap: 5px;
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-size: 10px;
   font-weight: 700;
   background: #fff3dd;
@@ -252,7 +252,7 @@ body .trace-main .trace-dish-action button:hover {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #eaf6ee;
   color: #287746;
   padding: 2px 5px;
@@ -282,7 +282,7 @@ body .trace-main .trace-dish-action button:hover {
 }
 .trace-progress {
   height: 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #f0f1f4;
   margin: 8px 0 15px;
   overflow: hidden;
@@ -355,7 +355,7 @@ body .trace-main .trace-ready-button:hover:enabled {
   padding: 40px 16px;
   text-align: center;
   border: 1px dashed var(--employee-line);
-  border-radius: 14px;
+  border-radius: 6px;
 }
 .trace-empty > svg {
   margin: 0 auto 10px;

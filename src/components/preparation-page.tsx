@@ -124,9 +124,6 @@ export default function PreparationPage() {
         >
           <div className="employee-heading backend-heading">
             <div>
-              <p className="employee-eyebrow">
-                BEFORE SERVICE · PREPARE YOUR KITCHEN
-              </p>
               <h1>Kitchen preparation</h1>
               <p>
                 Cook rice, sauces, and soup ahead. Keep chicken and other
