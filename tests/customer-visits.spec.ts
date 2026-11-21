@@ -56,7 +56,7 @@ async function token(page: Page) {
   );
 }
 
-test("guest visits reset while phone profiles restore their own cart and history", async ({
+test("table visits end on completion and phone profiles restore their saved cart and history", async ({
   page,
   context,
   browser,
@@ -188,6 +188,52 @@ test("guest visits reset while phone profiles restore their own cart and history
   const guestToken = await token(page);
   const guestOrder = await orderAndStartAnotherCart();
   await expectHistory(page, [guestOrder]);
+  // Completion at a different table must not reset this table's guest cart.
+  histories.get(guestToken)![0].status = "COMPLETED";
+  histories.get(guestToken)![0].tableNumber = "Table 2";
+  await page.reload();
+  await expectHistory(page, [guestOrder]);
+  expect(await token(page)).toBe(guestToken);
+  await expectCart(page, 1);
+  histories.get(guestToken)![0].status = "PENDING_CONFIRMATION";
+  histories.get(guestToken)![0].tableNumber = "Table 1";
+
+  const secondGuestOrder = await orderAndStartAnotherCart();
+  histories.get(guestToken)![0].status = "COMPLETED";
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expectHistory(page, [guestOrder, secondGuestOrder]);
+  expect(await token(page)).toBe(guestToken);
+  await expectCart(page, 1);
+
+  // The last completed order ends the shared table visit, including a new cart.
+  histories.get(guestToken)![1].status = "COMPLETED";
+  await expect(page).toHaveURL(menuUrl, { timeout: 10000 });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectCart(page, 0);
+  expect(
+    await page.evaluate((oldToken) => {
+      return {
+        visit: sessionStorage.getItem("ks-customer-visit-v1"),
+        cart: sessionStorage.getItem(`ks-visit-cart-v1:${oldToken}`),
+      };
+    }, guestToken),
+  ).toEqual({ visit: null, cart: null });
+  // Staff order records stay intact; the next customer gets a new capability.
+  expect(histories.get(guestToken)).toHaveLength(2);
+  await enter(page);
+  expect(await token(page)).not.toBe(guestToken);
+  await expectHistory(page, []);
+
+  // Completion while the screen is closed must also reset on the next load.
+  const returningGuestToken = await token(page);
+  await orderAndStartAnotherCart();
+  histories.get(returningGuestToken)![0].status = "COMPLETED";
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectCart(page, 0);
+  await enter(page);
+  await expectHistory(page, []);
+
   await leave(page);
   await enter(page);
   expect(await token(page)).not.toBe(guestToken);
@@ -200,7 +246,21 @@ test("guest visits reset while phone profiles restore their own cart and history
   await expectCart(page, 0);
   await expectHistory(page, []);
   const phoneOrder = await orderAndStartAnotherCart();
-  await leave(page);
+  // Phone visits also end automatically, but keep their saved cart and history.
+  histories.get(phoneToken)![0].status = "COMPLETED";
+  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10000 });
+  await expectCart(page, 0);
+  expect(
+    await page.evaluate((oldToken) => {
+      return {
+        visit: sessionStorage.getItem("ks-customer-visit-v1"),
+        cart: JSON.parse(localStorage.getItem(`ks-visit-cart-v1:${oldToken}`)!),
+      };
+    }, phoneToken),
+  ).toEqual({
+    visit: null,
+    cart: [{ restaurantId, itemId, quantity: 1 }],
+  });
   await enter(page);
   await expectCart(page, 0);
   await expectHistory(page, []);
@@ -217,12 +277,24 @@ test("guest visits reset while phone profiles restore their own cart and history
   await expectCart(page, 1);
   await expectHistory(page, [phoneOrder]);
 
+  // Old completed history survives reloads without ending the restored visit.
+  // A new order completing still ends this next visit, even while away.
+  const secondPhoneOrder = await orderAndStartAnotherCart();
+  histories.get(phoneToken)![1].status = "COMPLETED";
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectCart(page, 0);
+  await enter(page, "0123456789");
+  expect(await token(page)).toBe(phoneToken);
+  await expectCart(page, 1);
+  await expectHistory(page, [phoneOrder, secondPhoneOrder]);
+
   // Phone profiles persist across tabs in this browser.
   const anotherTab = await context.newPage();
   await anotherTab.goto(menuUrl);
   await enter(anotherTab, "0123456789");
   await expectCart(anotherTab, 1);
-  await expectHistory(anotherTab, [phoneOrder]);
+  await expectHistory(anotherTab, [phoneOrder, secondPhoneOrder]);
   await anotherTab.goto(href("cart"));
   await anotherTab
     .getByRole("button", { name: "Increase Test dish quantity" })

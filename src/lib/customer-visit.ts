@@ -5,7 +5,12 @@ export const customerVisitKey = "ks-customer-visit-v1";
 export const customerVisitHeader = "X-KitchenSync-Visit";
 export type CustomerVisit =
   | { mode: "guest"; token: string }
-  | { mode: "phone"; token: string; phone: string };
+  | {
+      mode: "phone";
+      token: string;
+      phone: string;
+      completedOrderIds?: string[];
+    };
 
 export function isVisitToken(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
@@ -24,7 +29,17 @@ export function readCustomerVisit(): CustomerVisit | null {
     if (visit.mode === "guest") return { mode: "guest", token: visit.token };
     if (visit.mode === "phone" && typeof visit.phone === "string") {
       const phone = localMalaysianMobile(visit.phone);
-      if (phone) return { mode: "phone", token: visit.token, phone };
+      if (phone)
+        return {
+          mode: "phone",
+          token: visit.token,
+          phone,
+          completedOrderIds: Array.isArray(visit.completedOrderIds)
+            ? visit.completedOrderIds.filter(
+                (id: unknown): id is string => typeof id === "string",
+              )
+            : [],
+        };
     }
   } catch {}
   return null;
@@ -32,7 +47,9 @@ export function readCustomerVisit(): CustomerVisit | null {
 export function newGuestVisit(): CustomerVisit {
   return { mode: "guest", token: newToken() };
 }
-export function phoneVisit(value: string): CustomerVisit {
+export function phoneVisit(
+  value: string,
+): Extract<CustomerVisit, { mode: "phone" }> {
   const phone = localMalaysianMobile(value);
   if (!phone) throw new Error("Enter a valid Malaysian mobile number.");
   // The opaque capability is kept on this browser. A phone number alone never

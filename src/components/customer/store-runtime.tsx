@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/backend/client";
 import {
   customerVisitHeader,
@@ -101,11 +101,13 @@ function CustomerSession({
   children: ReactNode;
   tableCode: string | null;
 }) {
+  const router = useRouter();
   const [visit, setVisit] = useState<CustomerVisit | null>(null);
   const visitRef = useRef<CustomerVisit | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [table, setTable] = useState<Store["table"]>(null);
+  const tableRef = useRef<Store["table"]>(null);
   const [tableError, setTableError] = useState("");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -114,9 +116,38 @@ function CustomerSession({
   const [identity, setIdentity] = useState<CustomerIdentity | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const locked = useRef(false);
+  const orderRevision = useRef(0);
   const request = useRef<{ id: string; payload: string } | null>(null);
+  const endTableVisit = useCallback(
+    (current: CustomerVisit) => {
+      if (current !== visitRef.current || locked.current) return;
+      // Phone carts and order capabilities remain available for the next login.
+      if (current.mode === "guest")
+        sessionStorage.removeItem(visitCartKey(current));
+      sessionStorage.removeItem(customerVisitKey);
+      sessionStorage.removeItem(customerPhoneKey);
+      sessionStorage.removeItem("ks-customer-entry-v2");
+      visitRef.current = null;
+      request.current = null;
+      setVisit(null);
+      setIdentity(null);
+      setProfile(null);
+      setCart([]);
+      setOrders([]);
+      const currentTable = tableRef.current;
+      if (currentTable)
+        router.replace(
+          tableHref(
+            `/customer/restaurants/${currentTable.restaurantId}`,
+            tableCode,
+          ),
+        );
+    },
+    [router, tableCode],
+  );
   const refresh = useCallback(async () => {
     const current = visitRef.current;
+    const revision = orderRevision.current;
     const results = await Promise.allSettled([
       api<Restaurant[]>("catalog"),
       current
@@ -126,9 +157,38 @@ function CustomerSession({
         : Promise.resolve([] as CustomerOrder[]),
     ]);
     // Discard responses from a visit that was replaced while loading.
-    if (current?.token !== visitRef.current?.token) return;
+    if (current !== visitRef.current) return;
     const [catalog, history] = results;
-    if (history.status === "fulfilled") setOrders(history.value);
+    if (
+      history.status === "fulfilled" &&
+      revision === orderRevision.current &&
+      !locked.current
+    ) {
+      const currentTable = tableRef.current;
+      const tableOrders = history.value.filter(
+        (order) =>
+          order.fulfilment === "dine-in" &&
+          order.restaurantId === currentTable?.restaurantId &&
+          order.tableNumber === currentTable?.label,
+      );
+      // A completed order must not end a visit with another order still open.
+      const allFinished = tableOrders.every((order) =>
+        ["COMPLETED", "REJECTED", "CANCELLED"].includes(order.status),
+      );
+      if (
+        current &&
+        currentTable &&
+        allFinished &&
+        tableOrders.some(
+          (order) =>
+            order.status === "COMPLETED" &&
+            (current.mode === "guest" ||
+              !current.completedOrderIds?.includes(order.id)),
+        )
+      )
+        endTableVisit(current);
+      else setOrders(history.value);
+    }
     if (catalog.status === "fulfilled") setRestaurants(catalog.value);
     const failed = results.find((r) => r.status === "rejected");
     setError(
@@ -137,7 +197,7 @@ function CustomerSession({
         : "",
     );
     setReady(true);
-  }, []);
+  }, [endTableVisit]);
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -161,21 +221,13 @@ function CustomerSession({
       );
       void refresh();
     });
-    const timer = setInterval(() => void refresh(), 20000);
-    // Refresh kitchen availability promptly on an already-open menu or cart.
-    const catalogTimer = setInterval(() => {
-      void api<Restaurant[]>("catalog")
-        .then((catalog) => {
-          if (active) setRestaurants(catalog);
-        })
-        .catch(() => {});
-    }, 5000);
+    // Refresh both kitchen availability and table completion on open screens.
+    const timer = setInterval(() => void refresh(), 5000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       clearInterval(timer);
-      clearInterval(catalogTimer);
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh]);
@@ -184,7 +236,11 @@ function CustomerSession({
     let active = true;
     void api<NonNullable<Store["table"]>>(`table?code=${tableCode}`)
       .then((table) => {
-        if (active) setTable(table);
+        if (active) {
+          tableRef.current = table;
+          setTable(table);
+          void refresh();
+        }
       })
       .catch((error: Error) => {
         if (active) setTableError(error.message);
@@ -192,7 +248,7 @@ function CustomerSession({
     return () => {
       active = false;
     };
-  }, [tableCode]);
+  }, [tableCode, refresh]);
   useEffect(() => {
     if (ready && visit)
       try {
@@ -246,7 +302,18 @@ function CustomerSession({
     await activateVisit(newGuestVisit());
   }
   async function continueWithPhone(phone: string) {
-    await activateVisit(phoneVisit(phone));
+    const next = phoneVisit(phone);
+    const history = await api<CustomerOrder[]>("orders", undefined, undefined, {
+      [customerVisitHeader]: next.token,
+    });
+    // Restored completed orders belong to earlier visits, so they must not
+    // immediately sign the customer out again. Persist this across reloads.
+    await activateVisit({
+      ...next,
+      completedOrderIds: history
+        .filter((order) => order.status === "COMPLETED")
+        .map((order) => order.id),
+    });
   }
   async function continueWithEmail(email: string) {
     return api<{ message: string }>("auth/email", { email: email.trim() });
@@ -375,6 +442,7 @@ function CustomerSession({
     if (request.current?.payload !== payload)
       request.current = { id: crypto.randomUUID(), payload };
     locked.current = true;
+    orderRevision.current++;
     try {
       const { id } = await api<{ id: string }>(
         "orders",
