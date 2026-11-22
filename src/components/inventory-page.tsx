@@ -25,7 +25,6 @@ import {
   Upload,
 } from "lucide-react";
 import { WorkflowHint } from "./workspace-guide";
-import CurrencySelect from "./currency-select";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { ReceiptAlias, Workspace } from "@/lib/backend/types";
@@ -105,7 +104,7 @@ function Field({ label, error, id, ...props }: FieldProps) {
 }
 
 function money(value: number, currency: string) {
-  return `${currency || "—"} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency || "MYR"} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export default function InventoryPage() {
@@ -162,6 +161,7 @@ export default function InventoryPage() {
         : undefined;
   const reviewedDetails = {
     ...details,
+    currency: details.currency || "MYR",
     supplier: supplier?.name ?? details.supplier.trim(),
     supplier_id: supplier?.id,
   };
@@ -1004,16 +1004,15 @@ export default function InventoryPage() {
                         changeDetails("purchase_date", e.target.value)
                       }
                     />
-                    <CurrencySelect
-                      id="receipt-currency"
-                      label="Currency *"
-                      value={details.currency}
-                      placeholder="e.g. MYR"
-                      error={errors.currency}
-                      required
-                      disabled={locked}
-                      onChange={(code) => changeDetails("currency", code)}
-                    />
+                    <div className="inventory-field">
+                      <label htmlFor="receipt-currency">Currency</label>
+                      <div
+                        id="receipt-currency"
+                        className="inventory-static-field"
+                      >
+                        Currency (default) : {details.currency || "MYR"}
+                      </div>
+                    </div>
                     <Field
                       id="receipt-total"
                       label="Receipt total (if known)"
@@ -1251,7 +1250,7 @@ export default function InventoryPage() {
                               })()}
                               {field(
                                 "unit_price",
-                                `Unit price (${details.currency || "currency"}) *`,
+                                `Unit price (${details.currency || "MYR"}) *`,
                                 {
                                   type: "number",
                                   min: "0",

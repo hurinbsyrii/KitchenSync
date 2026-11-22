@@ -527,7 +527,8 @@
 }
 .inventory-field input,
 .inventory-field select,
-.inventory-field textarea {
+.inventory-field textarea,
+.inventory-static-field {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -540,8 +541,16 @@
   line-height: 1.4;
 }
 .inventory-field input,
-.inventory-field select {
+.inventory-field select,
+.inventory-static-field {
   height: 37px;
+}
+.inventory-static-field {
+  display: flex;
+  align-items: center;
+  background: #f6f7fa;
+  color: #414956;
+  font-weight: 500;
 }
 .inventory-field input::placeholder,
 .inventory-field textarea::placeholder {

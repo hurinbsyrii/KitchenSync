@@ -34,7 +34,7 @@ export const emptyDetails: ReceiptDetails = {
   receipt_number: "",
   supplier: "",
   purchase_date: "",
-  currency: "",
+  currency: "MYR",
   total_amount: "",
 };
 
@@ -63,7 +63,7 @@ export function receiptToDraft(receipt: Receipt) {
       receipt_number: receipt.receipt_number ?? "",
       supplier: receipt.supplier ?? "",
       purchase_date: receipt.purchase_date ?? "",
-      currency: receipt.currency ?? "",
+      currency: receipt.currency || "MYR",
       total_amount: receipt.total_amount?.toString() ?? "",
     },
     items: receipt.items.map((item) => ({
