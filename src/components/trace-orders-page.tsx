@@ -16,6 +16,8 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import { api, BackendRequestError } from "@/lib/backend/client";
 import type { TraceOrder, TraceOrderAction } from "@/lib/backend/types";
 import { formatMoney } from "@/components/customer/catalog";
+import { groupOrdersByTable } from "@/lib/group-orders-by-table";
+import { TableOrderFrame } from "./table-order-frame";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "./workspace-modern.css";
@@ -315,237 +317,255 @@ export default function TraceOrdersPage() {
             {message}
           </p>
 
-          <div className="trace-grid" aria-label="Kitchen orders">
-            {visible.map((order) => {
-              const { total, done, stage } = progress(order);
-              const waiting = Math.max(
-                0,
-                Math.floor((now - Date.parse(order.createdAt)) / 60000),
-              );
-              const unfinished = order.lines.filter(
-                (dish) => dish.completedQuantity < dish.quantity,
-              );
-              const finished = order.lines.filter(
-                (dish) => dish.completedQuantity > 0,
-              );
-              const totalCents = order.totalCents;
-              return (
-                <article
-                  className="backend-card trace-card"
-                  data-stage={stage}
-                  key={order.id}
-                  aria-label={`Order #${order.id}`}
-                >
-                  <div className="trace-card-heading">
-                    <h2 title={order.id}>#{order.id.slice(0, 8)}</h2>
-                    <span className="trace-table">
-                      <Utensils size={12} aria-hidden="true" />
-                      {order.fulfilment === "dine-in"
-                        ? `Table ${order.tableNumber || "Unassigned"}`
-                        : order.fulfilment === "pickup"
-                          ? "Pickup"
-                          : "Delivery"}
-                    </span>
-                  </div>
-                  <p className="trace-created">
-                    <time dateTime={new Date(order.createdAt).toISOString()}>
-                      {dateFormat.format(new Date(order.createdAt))} ·{" "}
-                      {timeFormat.format(new Date(order.createdAt))}
-                    </time>
-                  </p>
-                  <div className="trace-status-row">
-                    <span className="trace-stage">
-                      {stage === "progress" ? (
-                        <span className="trace-dot" />
-                      ) : stage === "completed" ? (
-                        <CircleCheck size={13} aria-hidden="true" />
-                      ) : (
-                        <Utensils size={13} aria-hidden="true" />
-                      )}
-                      {stageLabels[stage]}
-                    </span>
-                    <span className="trace-wait">
-                      <Clock3 size={12} aria-hidden="true" />
-                      {waiting} min{" "}
-                      {stage === "ready" ? "since ordered" : "waiting"}
-                    </span>
-                  </div>
+          <div className="trace-table-groups" aria-label="Kitchen orders">
+            {groupOrdersByTable(visible).map((group) => (
+              <TableOrderFrame
+                key={group.key}
+                label={group.label}
+                count={group.orders.length}
+              >
+                <div className="trace-grid">
+                  {group.orders.map((order) => {
+                    const { total, done, stage } = progress(order);
+                    const waiting = Math.max(
+                      0,
+                      Math.floor((now - Date.parse(order.createdAt)) / 60000),
+                    );
+                    const unfinished = order.lines.filter(
+                      (dish) => dish.completedQuantity < dish.quantity,
+                    );
+                    const finished = order.lines.filter(
+                      (dish) => dish.completedQuantity > 0,
+                    );
+                    const totalCents = order.totalCents;
+                    return (
+                      <article
+                        className="backend-card trace-card"
+                        data-stage={stage}
+                        key={order.id}
+                        aria-label={`Order #${order.id}`}
+                      >
+                        <div className="trace-card-heading">
+                          <h3 title={order.id}>#{order.id.slice(0, 8)}</h3>
+                          <span className="trace-table">
+                            <Utensils size={12} aria-hidden="true" />
+                            {order.fulfilment === "dine-in"
+                              ? `Table ${order.tableNumber || "Unassigned"}`
+                              : order.fulfilment === "pickup"
+                                ? "Pickup"
+                                : "Delivery"}
+                          </span>
+                        </div>
+                        <p className="trace-created">
+                          <time
+                            dateTime={new Date(order.createdAt).toISOString()}
+                          >
+                            {dateFormat.format(new Date(order.createdAt))} ·{" "}
+                            {timeFormat.format(new Date(order.createdAt))}
+                          </time>
+                        </p>
+                        <div className="trace-status-row">
+                          <span className="trace-stage">
+                            {stage === "progress" ? (
+                              <span className="trace-dot" />
+                            ) : stage === "completed" ? (
+                              <CircleCheck size={13} aria-hidden="true" />
+                            ) : (
+                              <Utensils size={13} aria-hidden="true" />
+                            )}
+                            {stageLabels[stage]}
+                          </span>
+                          <span className="trace-wait">
+                            <Clock3 size={12} aria-hidden="true" />
+                            {waiting} min{" "}
+                            {stage === "ready" ? "since ordered" : "waiting"}
+                          </span>
+                        </div>
 
-                  <section
-                    className="trace-dish-group"
-                    aria-label="Dishes to prepare"
-                  >
-                    <h3>
-                      To prepare <span>{total - done}</span>
-                    </h3>
-                    {unfinished.length ? (
-                      <ul>
-                        {unfinished.map((dish) => (
-                          <li className="trace-dish" key={dish.id}>
-                            <div className="trace-dish-heading">
-                              <strong>
-                                {dish.quantity - dish.completedQuantity} ×{" "}
-                                {dish.name}
-                              </strong>
-                              <span>
-                                {formatMoney(
-                                  dish.priceCents *
-                                    (dish.quantity - dish.completedQuantity),
-                                )}
-                              </span>
+                        <section
+                          className="trace-dish-group"
+                          aria-label="Dishes to prepare"
+                        >
+                          <h3>
+                            To prepare <span>{total - done}</span>
+                          </h3>
+                          {unfinished.length ? (
+                            <ul>
+                              {unfinished.map((dish) => (
+                                <li className="trace-dish" key={dish.id}>
+                                  <div className="trace-dish-heading">
+                                    <strong>
+                                      {dish.quantity - dish.completedQuantity} ×{" "}
+                                      {dish.name}
+                                    </strong>
+                                    <span>
+                                      {formatMoney(
+                                        dish.priceCents *
+                                          (dish.quantity -
+                                            dish.completedQuantity),
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="trace-dish-action">
+                                    <span>
+                                      {dish.completedQuantity}/{dish.quantity}{" "}
+                                      complete
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={actionsDisabled}
+                                      onClick={() =>
+                                        completePortion(
+                                          order.id,
+                                          dish.id,
+                                          dish.completedQuantity,
+                                        )
+                                      }
+                                      aria-label={`${dish.quantity === 1 ? "Mark complete" : "Complete one portion of"} ${dish.name} for order ${order.id}`}
+                                    >
+                                      <Check size={13} aria-hidden="true" />
+                                      {dish.quantity === 1
+                                        ? "Mark complete"
+                                        : "Complete 1"}
+                                    </button>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="trace-no-dishes">
+                              All dishes finished.
+                            </p>
+                          )}
+                        </section>
+
+                        <section
+                          className="trace-dish-group"
+                          aria-label="Completed dishes"
+                        >
+                          <h3>
+                            Completed <span>{done}</span>
+                          </h3>
+                          {finished.length ? (
+                            <ul>
+                              {finished.map((dish) => (
+                                <li className="trace-finished" key={dish.id}>
+                                  <div>
+                                    <span>
+                                      {dish.completedQuantity} × {dish.name}
+                                    </span>
+                                    <small>
+                                      {formatMoney(
+                                        dish.priceCents *
+                                          dish.completedQuantity,
+                                      )}
+                                    </small>
+                                  </div>
+                                  <span className="trace-done">
+                                    <Check size={12} aria-hidden="true" />
+                                    {dish.completedQuantity === dish.quantity
+                                      ? "Done"
+                                      : `${dish.completedQuantity}/${dish.quantity}`}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="trace-no-dishes">
+                              Nothing completed yet.
+                            </p>
+                          )}
+                        </section>
+
+                        <div className="trace-card-footer">
+                          <div className="trace-progress-label">
+                            <span>
+                              {done} of {total} portions complete
+                            </span>
+                            <strong>
+                              {total ? Math.round((done / total) * 100) : 0}%
+                            </strong>
+                          </div>
+                          <div
+                            className="trace-progress"
+                            role="progressbar"
+                            aria-label={`Order ${order.id} preparation`}
+                            aria-valuenow={done}
+                            aria-valuemin={0}
+                            aria-valuemax={total}
+                          >
+                            <span
+                              style={{
+                                width: `${total ? (done / total) * 100 : 0}%`,
+                              }}
+                            />
+                          </div>
+                          {order.serviceCents > 0 && (
+                            <div className="trace-total">
+                              <span>Service charge</span>
+                              <span>{formatMoney(order.serviceCents)}</span>
                             </div>
-                            <div className="trace-dish-action">
-                              <span>
-                                {dish.completedQuantity}/{dish.quantity}{" "}
-                                complete
-                              </span>
+                          )}
+                          <div className="trace-total">
+                            <span>Order total</span>
+                            <strong>{formatMoney(totalCents)}</strong>
+                          </div>
+                          {stage === "ready" ? (
+                            <>
                               <button
                                 type="button"
+                                className="trace-ready-button"
                                 disabled={actionsDisabled}
-                                onClick={() =>
-                                  completePortion(
-                                    order.id,
-                                    dish.id,
-                                    dish.completedQuantity,
-                                  )
-                                }
-                                aria-label={`${dish.quantity === 1 ? "Mark complete" : "Complete one portion of"} ${dish.name} for order ${order.id}`}
+                                onClick={() => markServed(order.id)}
                               >
-                                <Check size={13} aria-hidden="true" />
-                                {dish.quantity === 1
-                                  ? "Mark complete"
-                                  : "Complete 1"}
+                                <CheckCheck size={15} aria-hidden="true" />
+                                Order served
                               </button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="trace-no-dishes">All dishes finished.</p>
-                    )}
-                  </section>
-
-                  <section
-                    className="trace-dish-group"
-                    aria-label="Completed dishes"
-                  >
-                    <h3>
-                      Completed <span>{done}</span>
-                    </h3>
-                    {finished.length ? (
-                      <ul>
-                        {finished.map((dish) => (
-                          <li className="trace-finished" key={dish.id}>
-                            <div>
-                              <span>
-                                {dish.completedQuantity} × {dish.name}
-                              </span>
-                              <small>
-                                {formatMoney(
-                                  dish.priceCents * dish.completedQuantity,
-                                )}
-                              </small>
-                            </div>
-                            <span className="trace-done">
-                              <Check size={12} aria-hidden="true" />
-                              {dish.completedQuantity === dish.quantity
-                                ? "Done"
-                                : `${dish.completedQuantity}/${dish.quantity}`}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="trace-no-dishes">Nothing completed yet.</p>
-                    )}
-                  </section>
-
-                  <div className="trace-card-footer">
-                    <div className="trace-progress-label">
-                      <span>
-                        {done} of {total} portions complete
-                      </span>
-                      <strong>
-                        {total ? Math.round((done / total) * 100) : 0}%
-                      </strong>
-                    </div>
-                    <div
-                      className="trace-progress"
-                      role="progressbar"
-                      aria-label={`Order ${order.id} preparation`}
-                      aria-valuenow={done}
-                      aria-valuemin={0}
-                      aria-valuemax={total}
-                    >
-                      <span
-                        style={{
-                          width: `${total ? (done / total) * 100 : 0}%`,
-                        }}
-                      />
-                    </div>
-                    {order.serviceCents > 0 && (
-                      <div className="trace-total">
-                        <span>Service charge</span>
-                        <span>{formatMoney(order.serviceCents)}</span>
-                      </div>
-                    )}
-                    <div className="trace-total">
-                      <span>Order total</span>
-                      <strong>{formatMoney(totalCents)}</strong>
-                    </div>
-                    {stage === "ready" ? (
-                      <>
-                        <button
-                          type="button"
-                          className="trace-ready-button"
-                          disabled={actionsDisabled}
-                          onClick={() => markServed(order.id)}
-                        >
-                          <CheckCheck size={15} aria-hidden="true" />
-                          Order served
-                        </button>
-                        <p className="trace-ready-hint">
-                          Press after all food has reached the table.
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="trace-ready-button"
-                          disabled={
-                            actionsDisabled ||
-                            (stage === "progress" &&
-                              (total === 0 || done !== total))
-                          }
-                          onClick={() =>
-                            stage === "progress"
-                              ? markCompleted(order.id)
-                              : markReady(order.id)
-                          }
-                        >
-                          {stage === "progress" ? (
-                            <CircleCheck size={15} aria-hidden="true" />
+                              <p className="trace-ready-hint">
+                                Press after all food has reached the table.
+                              </p>
+                            </>
                           ) : (
-                            <Utensils size={15} aria-hidden="true" />
+                            <>
+                              <button
+                                type="button"
+                                className="trace-ready-button"
+                                disabled={
+                                  actionsDisabled ||
+                                  (stage === "progress" &&
+                                    (total === 0 || done !== total))
+                                }
+                                onClick={() =>
+                                  stage === "progress"
+                                    ? markCompleted(order.id)
+                                    : markReady(order.id)
+                                }
+                              >
+                                {stage === "progress" ? (
+                                  <CircleCheck size={15} aria-hidden="true" />
+                                ) : (
+                                  <Utensils size={15} aria-hidden="true" />
+                                )}
+                                {stage === "progress"
+                                  ? "Completed"
+                                  : "Ready to serve"}
+                              </button>
+                              <p className="trace-ready-hint">
+                                {stage === "completed"
+                                  ? "Check the whole order, then mark it ready."
+                                  : done === total
+                                    ? "All dishes are done. Move this order to Completed."
+                                    : "Complete every portion to mark this order completed."}
+                              </p>
+                            </>
                           )}
-                          {stage === "progress"
-                            ? "Completed"
-                            : "Ready to serve"}
-                        </button>
-                        <p className="trace-ready-hint">
-                          {stage === "completed"
-                            ? "Check the whole order, then mark it ready."
-                            : done === total
-                              ? "All dishes are done. Move this order to Completed."
-                              : "Complete every portion to mark this order completed."}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </TableOrderFrame>
+            ))}
           </div>
           {orders !== null && !visible.length && (
             <div className="trace-empty">

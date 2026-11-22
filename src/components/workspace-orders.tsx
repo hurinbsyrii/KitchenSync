@@ -6,14 +6,18 @@ import {
   ArrowUpRight,
   Checkmark,
   ChevronDown,
+  Close,
   DeliveryTruck,
   InProgress,
   Receipt,
   Restaurant,
+  Search,
   ShoppingBag,
   Time,
 } from "@carbon/icons-react";
 import type { Workspace } from "@/lib/backend/types";
+import { groupOrdersByTable } from "@/lib/group-orders-by-table";
+import { TableOrderFrame } from "./table-order-frame";
 import { formatMoney } from "./customer/catalog";
 import styles from "./workspace-orders.module.css";
 
@@ -24,7 +28,7 @@ export const pendingOrderStatus = "PENDING_CONFIRMATION";
 const groups = [
   { id: "pending", label: "Needs review", icon: Time },
   { id: "active", label: "In progress", icon: InProgress },
-  { id: "closed", label: "Closed", icon: Checkmark },
+  { id: "closed", label: "Completed orders", icon: Checkmark },
 ] as const;
 
 export type OrderFilter = "all" | (typeof groups)[number]["id"];
@@ -143,41 +147,156 @@ export default function WorkspaceOrders({
 }
 
 function OrderList({ orders, ...actions }: { orders: Order[] } & OrderActions) {
+  const sections = [
+    {
+      id: "ongoing",
+      label: "Ongoing orders",
+      orders: orders.filter(
+        (order) => statuses[order.status].group !== "closed",
+      ),
+    },
+    {
+      id: "past",
+      label: "Completed orders",
+      orders: orders.filter(
+        (order) => statuses[order.status].group === "closed",
+      ),
+    },
+  ];
+
+  return sections.map((section) =>
+    section.orders.length ? (
+      <section
+        key={section.id}
+        className={styles.orderSection}
+        aria-labelledby={`orders-${section.id}`}
+      >
+        <h2 id={`orders-${section.id}`} className={styles.sectionHeading}>
+          {section.label}
+        </h2>
+        <TableOrderList
+          orders={section.orders}
+          sortBy={section.id === "past" ? "table" : "latest"}
+          {...actions}
+        />
+      </section>
+    ) : null,
+  );
+}
+
+function TableOrderList({
+  orders,
+  sortBy,
+  ...actions
+}: { orders: Order[]; sortBy: "table" | "latest" } & OrderActions) {
   const [limit, setLimit] = useState(orderPageSize);
-  const visible = orders.slice(0, limit);
+  const [orderSearch, setOrderSearch] = useState("");
+  const query = orderSearch.trim().replace(/^#\s*/, "").toLowerCase();
+  const matchingOrders = orders.filter((order) =>
+    order.id.toLowerCase().includes(query),
+  );
+  // Grouping keeps the first occurrence of each table, so sorting orders first
+  // also brings the table with the newest order to the top.
+  const tableGroups = groupOrdersByTable(
+    [...matchingOrders].sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    ),
+  );
+  if (sortBy === "table") {
+    tableGroups.sort((a, b) => {
+      const aHasTable =
+        a.orders[0].fulfilment === "dine-in" &&
+        Boolean(a.orders[0].tableNumber?.trim());
+      const bHasTable =
+        b.orders[0].fulfilment === "dine-in" &&
+        Boolean(b.orders[0].tableNumber?.trim());
+      if (aHasTable !== bHasTable) return aHasTable ? -1 : 1;
+      if (!aHasTable) return 0;
+      return a.label.localeCompare(b.label, "en", {
+        numeric: true,
+        sensitivity: "base",
+      });
+    });
+  }
+  const matchingOrderCount = matchingOrders.length;
+  const visible: typeof tableGroups = [];
+  let visibleCount = 0;
+  // Keep whole tables together, including tables crossing a page boundary.
+  for (const group of tableGroups) {
+    if (visibleCount >= limit) break;
+    visible.push(group);
+    visibleCount += group.orders.length;
+  }
 
   return (
     <>
-      {groups.map(({ id, label }) => {
-        const groupOrders = visible.filter(
-          (order) => statuses[order.status].group === id,
-        );
-        if (groupOrders.length === 0) return null;
-        return (
-          <section
-            key={id}
-            className={styles.group}
-            aria-labelledby={`orders-${id}`}
+      <div className={styles.orderFinder}>
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Find order"
+          placeholder="Find order · Enter order code"
+          value={orderSearch}
+          onChange={(event) => {
+            setOrderSearch(event.target.value);
+            setLimit(orderPageSize);
+          }}
+        />
+        {orderSearch && (
+          <button
+            type="button"
+            className={styles.clearSearch}
+            aria-label="Clear search"
+            onClick={() => {
+              setOrderSearch("");
+              setLimit(orderPageSize);
+            }}
           >
-            <h2 id={`orders-${id}`}>{label}</h2>
-            {id === "pending" && <p>Accepting an order updates your stock.</p>}
+            <Close size={16} aria-hidden="true" />
+          </button>
+        )}
+        <span className={styles.searchResults} role="status">
+          {matchingOrderCount} {matchingOrderCount === 1 ? "order" : "orders"}{" "}
+          found
+        </span>
+      </div>
+      {matchingOrders.some((order) => order.status === pendingOrderStatus) && (
+        <p className={styles.reviewHint}>
+          Accepting an order updates your stock.
+        </p>
+      )}
+      {matchingOrderCount === 0 && (
+        <div className={styles.empty}>
+          <Search size={24} aria-hidden="true" />
+          <h3>No orders found</h3>
+          <p>Try another order code.</p>
+        </div>
+      )}
+      <div className={styles.tableGroups}>
+        {visible.map((group) => (
+          <TableOrderFrame
+            key={group.key}
+            label={group.label}
+            count={group.orders.length}
+            headingLevel={3}
+          >
             <div className={styles.cards}>
-              {groupOrders.map((order) => (
+              {group.orders.map((order) => (
                 <OrderCard key={order.id} order={order} {...actions} />
               ))}
             </div>
-          </section>
-        );
-      })}
-      {orders.length > orderPageSize && (
+          </TableOrderFrame>
+        ))}
+      </div>
+      {matchingOrderCount > orderPageSize && (
         <div className={styles.pagination}>
           <p role="status">
-            Showing {visible.length} of {orders.length} orders
+            Showing {visibleCount} of {matchingOrderCount} orders
           </p>
-          {visible.length < orders.length && (
+          {visibleCount < matchingOrderCount && (
             <button
               type="button"
-              onClick={() => setLimit((count) => count + orderPageSize)}
+              onClick={() => setLimit(visibleCount + orderPageSize)}
             >
               Load more <ChevronDown size={16} aria-hidden="true" />
             </button>
@@ -214,7 +333,7 @@ function OrderCard({
           <span className={styles.status} data-status={order.status}>
             {status.label}
           </span>
-          <h3 id={headingId}>#{order.id.slice(0, 8)}</h3>
+          <h4 id={headingId}>#{order.id.slice(0, 8)}</h4>
           <time dateTime={order.createdAt}>
             {date.toLocaleString(undefined, {
               day: "numeric",

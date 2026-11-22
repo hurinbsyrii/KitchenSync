@@ -71,6 +71,10 @@ body .trace-main .trace-filters button[aria-pressed="true"] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.trace-table-groups {
+  display: grid;
+  gap: 20px;
+}
 .trace-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 360px));
@@ -90,7 +94,7 @@ body .trace-main .trace-card {
   justify-content: space-between;
   gap: 12px;
 }
-body .trace-main .trace-card-heading h2 {
+body .trace-main .trace-card-heading h3 {
   margin: 0;
   font-size: 17px;
   line-height: 1.3;

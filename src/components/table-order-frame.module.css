@@ -1,0 +1,38 @@
+.frame {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid #bacbb5;
+  border-left: 4px solid var(--ks-hunter, #476744);
+  border-radius: 12px;
+  background: #f8faf6;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dce4d8;
+  overflow-wrap: anywhere;
+}
+
+.frame > .heading :is(h2, h3) {
+  margin: 0;
+  color: var(--ks-dark-green, #243b27);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.heading > span {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e6eddf;
+  color: #3d5437;
+  font-size: 12px;
+  font-weight: 600;
+}

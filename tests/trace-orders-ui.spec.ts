@@ -69,7 +69,7 @@ async function mockBackend(page: Page, initial: TraceOrder[] = [order()]) {
   await page.route("**/api/backend/account", (route) =>
     route.fulfill({
       json: {
-        user: { id: state.role },
+        user: { id: state.role, email: `${state.role}@example.test` },
         membership: { role: state.role, company_id: "company" },
       },
     }),
@@ -159,17 +159,17 @@ test("Trace Orders navigation is only shown for employees", async ({
     page.getByRole("link", { name: "Team", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Trace Orders", exact: true }),
+    page.getByRole("link", { name: "Trace orders", exact: true }),
   ).toHaveCount(0);
   state.role = "employee";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(
-    page.getByRole("link", { name: "Trace Orders", exact: true }),
+    page.getByRole("link", { name: "Trace orders", exact: true }),
   ).toBeVisible();
   state.role = "owner";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(
-    page.getByRole("link", { name: "Trace Orders", exact: true }),
+    page.getByRole("link", { name: "Trace orders", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -366,7 +366,9 @@ test("newly accepted orders arrive and served orders leave on refresh", async ({
   await expect(page.getByText("No accepted orders yet")).toBeVisible();
   state.orders = [order({ fulfilment: "pickup", tableNumber: "" })];
   await expect(page.getByRole("article")).toHaveCount(1, { timeout: 10000 });
-  await expect(page.getByText("Pickup", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Pickup", exact: true }),
+  ).toBeVisible();
   state.orders[0].status = "COMPLETED";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.getByText("No accepted orders yet")).toBeVisible();
@@ -431,4 +433,298 @@ test("loading errors never show sample orders and can recover", async ({
   state.failLoad = false;
   await page.getByRole("button", { name: "Refresh orders" }).click();
   await expect(page.getByRole("article")).toHaveCount(1);
+});
+
+for (const width of [1440, 390]) {
+  test(`same-table kitchen orders share a frame at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const readyId = "44444444-4444-4444-8444-444444444444";
+    const { state, servedRequests } = await mockBackend(page, [
+      order(),
+      order({ id: "other-table", tableNumber: "6" }),
+      order({
+        id: readyId,
+        stage: "ready",
+        status: "READY",
+        lines: order().lines.map((line) => ({
+          ...line,
+          completedQuantity: line.quantity,
+        })),
+      }),
+      order({ id: "pickup-one", fulfilment: "pickup", tableNumber: "5" }),
+      order({ id: "pickup-two", fulfilment: "pickup", tableNumber: "" }),
+    ]);
+    await page.goto(`${base}/codex-trace-orders-test`);
+    const table = page.getByRole("region", {
+      name: "Table 5 orders",
+      exact: true,
+    });
+    await expect(table.getByRole("article")).toHaveCount(2);
+    if (width === 1440) {
+      expect(
+        (await page.getByRole("main").boundingBox())!.width,
+      ).toBeGreaterThan(700);
+    }
+    await expect(table.getByText("2 orders", { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Table 6 orders", exact: true })
+        .getByRole("article"),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("region", { name: "Pickup orders", exact: true }),
+    ).toHaveCount(2);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: `.next/table-order-groups-${width}.png`,
+      fullPage: false,
+    });
+
+    await page.getByRole("button", { name: /^Ready to serve 1$/ }).click();
+    await expect(table.getByRole("article")).toHaveCount(1);
+    await table
+      .getByRole("button", { name: "Order served", exact: true })
+      .click();
+    await expect(table).toHaveCount(0);
+    expect(servedRequests).toEqual([{ id: readyId, status: "COMPLETED" }]);
+    await page.getByRole("button", { name: /^All 4$/ }).click();
+    await expect(table.getByRole("article")).toHaveCount(1);
+    state.orders.push(order({ id: "new-same-table" }));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(table.getByRole("article")).toHaveCount(2);
+  });
+}
+
+test("Orders separates ongoing and completed tables while keeping whole tables across pagination", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  const orders = Array.from({ length: 21 }, (_, i) => ({
+    ...order({
+      id: `same-table-${i}`,
+      status: i === 20 ? "READY" : "PENDING_CONFIRMATION",
+    }),
+    lines: [],
+  }));
+  orders.push({ ...order({ id: "other-table", tableNumber: "6" }), lines: [] });
+  for (const status of ["COMPLETED", "CANCELLED", "REJECTED"]) {
+    orders.unshift({ ...order({ id: `past-${status}`, status }), lines: [] });
+  }
+  await page.route("**/api/backend/workspace", (route) =>
+    route.fulfill({
+      json: {
+        company: {
+          id: "company",
+          name: "Table test",
+          published: true,
+          kitchen_open: true,
+        },
+        role: "owner",
+        suppliers: [],
+        ingredients: [],
+        receipts: [],
+        menu: [],
+        batches: [],
+        employees: [],
+        orders,
+      },
+    }),
+  );
+  await page.goto(`${base}/codex-trace-orders-test?orders=1`);
+  const ongoing = page.getByRole("region", {
+    name: "Ongoing orders",
+    exact: true,
+  });
+  const past = page.getByRole("region", {
+    name: "Completed orders",
+    exact: true,
+  });
+  const table = ongoing.getByRole("region", {
+    name: "Table 5 orders",
+    exact: true,
+  });
+  const pastTable = past.getByRole("region", {
+    name: "Table 5 orders",
+    exact: true,
+  });
+  await expect(pastTable.getByRole("article")).toHaveCount(3);
+  await expect(table.getByRole("article")).toHaveCount(21);
+  expect((await ongoing.boundingBox())!.y).toBeLessThan(
+    (await past.boundingBox())!.y,
+  );
+  await expect(
+    page.getByText("Showing 21 of 22 orders", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Table 6 orders", exact: true }),
+  ).toHaveCount(0);
+  const ongoingFinder = ongoing.getByRole("searchbox", {
+    name: "Find order",
+    exact: true,
+  });
+  await ongoingFinder.fill("other-table");
+  await expect(ongoing.getByRole("article")).toHaveCount(1);
+  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 6",
+  ]);
+  await expect(pastTable.getByRole("article")).toHaveCount(3);
+  await ongoing.getByRole("button", { name: "Clear search" }).click();
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Table 6 orders", exact: true })
+      .getByRole("article"),
+  ).toHaveCount(1);
+  await expect(
+    page.getByText("Showing 22 of 22 orders", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^In progress/ }).click();
+  await expect(table.getByRole("article")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Needs review/ }).click();
+  await expect(table.getByRole("article")).toHaveCount(20);
+  await expect(past).toHaveCount(0);
+  await page.getByRole("button", { name: /^Completed orders/ }).click();
+  await expect(pastTable.getByRole("article")).toHaveCount(3);
+  await expect(ongoing).toHaveCount(0);
+
+  // A finished order moves into the past frame for its table on refresh.
+  orders.find((entry) => entry.id === "same-table-20")!.status = "COMPLETED";
+  await page.reload();
+  await expect(table.getByRole("article")).toHaveCount(20);
+  await expect(pastTable.getByRole("article")).toHaveCount(4);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await expect(
+      ongoing.getByRole("heading", { name: "Ongoing orders", exact: true }),
+    ).toBeVisible();
+  }
+
+  orders.splice(
+    0,
+    orders.length,
+    ...[
+      order({ id: "oldfive1", createdAt: "2026-11-20T01:00:00Z" }),
+      order({
+        id: "newsix01",
+        tableNumber: "6",
+        createdAt: "2026-11-20T03:00:00Z",
+      }),
+      order({
+        id: "newfive1",
+        status: "READY",
+        createdAt: "2026-11-20T02:00:00Z",
+      }),
+      ...["10", "2", "1"].map((tableNumber) =>
+        order({ id: `past-${tableNumber}`, status: "COMPLETED", tableNumber }),
+      ),
+    ].map((entry) => ({ ...entry, lines: [] })),
+  );
+  await page.reload();
+  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 6",
+    "Table 5",
+  ]);
+  await expect(table.getByRole("heading", { level: 4 })).toHaveText([
+    "#newfive1",
+    "#oldfive1",
+  ]);
+  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 1",
+    "Table 2",
+    "Table 10",
+  ]);
+
+  const finder = past.getByRole("searchbox", {
+    name: "Find order",
+    exact: true,
+  });
+  await expect(
+    page.getByRole("searchbox", { name: "Find order", exact: true }),
+  ).toHaveCount(2);
+  await ongoingFinder.fill(" #NEWFIVE1 ");
+  await expect(table.getByRole("heading", { level: 4 })).toHaveText([
+    "#newfive1",
+  ]);
+  await expect(ongoing.getByRole("article")).toHaveCount(1);
+  await expect(past.getByRole("article")).toHaveCount(3);
+  await finder.fill("past-2");
+  await expect(past.getByRole("heading", { level: 3 })).toHaveText(["Table 2"]);
+  await expect(table.getByRole("heading", { level: 4 })).toHaveText([
+    "#newfive1",
+  ]);
+  await ongoing.getByRole("button", { name: "Clear search" }).click();
+  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 6",
+    "Table 5",
+  ]);
+  await finder.fill("  #PAST-10  ");
+  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 10",
+  ]);
+  await finder.fill("99");
+  await expect(
+    past.getByRole("heading", { name: "No orders found" }),
+  ).toBeVisible();
+  await expect(past.getByRole("article")).toHaveCount(0);
+  await past.getByRole("button", { name: "Clear search" }).click();
+  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 1",
+    "Table 2",
+    "Table 10",
+  ]);
+
+  orders.push(
+    ...Array.from({ length: 25 }, (_, i) => ({
+      ...order({
+        id: `${String(i + 1).padStart(8, "0")}-abcd-4abc-8abc-${String(i + 1).padStart(12, "0")}`,
+        status: "COMPLETED",
+        tableNumber: String(i + 1),
+      }),
+      lines: [],
+    })),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /^Completed orders/ }).click();
+  await expect(
+    past.getByRole("region", { name: "Table 25 orders", exact: true }),
+  ).toHaveCount(0);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await finder.fill(
+      width === 1440 ? "00000025" : "#00000025-ABCD-4ABC-8ABC-000000000025",
+    );
+    await expect(past.getByRole("heading", { level: 3 })).toHaveText([
+      "Table 25",
+    ]);
+    await expect(past.getByRole("article")).toHaveCount(1);
+    const searchBounds = (await finder.boundingBox())!;
+    expect(searchBounds.width).toBeLessThanOrEqual(320);
+    expect(searchBounds.height).toBeLessThanOrEqual(44);
+    const clearBounds = (await past
+      .getByRole("button", { name: "Clear search" })
+      .boundingBox())!;
+    expect(clearBounds.y + clearBounds.height).toBeLessThanOrEqual(
+      searchBounds.y + searchBounds.height,
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await finder.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: `.next/completed-order-search-${width}.png`,
+    });
+  }
 });

@@ -58,11 +58,26 @@
   color: var(--ks-sage);
 }
 
-.group + .group {
-  margin-top: 26px;
+.tableGroups {
+  display: grid;
+  gap: 20px;
 }
 
-.orders :is(.group, .empty) h2 {
+.orderSection + .orderSection {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--order-line);
+}
+
+.orders .sectionHeading {
+  margin: 0 0 16px;
+  color: var(--ks-dark-green);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.orders .empty :is(h2, h3) {
   margin: 0;
   color: var(--ks-jet);
   font:
@@ -71,10 +86,71 @@
     sans-serif;
 }
 
-.orders :is(.group, .empty) p {
+.orderFinder {
+  position: relative;
+  width: min(100%, 320px);
+  margin-bottom: 14px;
+}
+
+.orderFinder > svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  color: var(--order-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.orders .orderFinder > input {
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 34px;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.orderFinder > input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.orders .orderFinder > .clearSearch {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--order-muted);
+}
+
+.searchResults {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.orders .empty p {
   margin: 3px 0 0;
   color: var(--order-muted);
   line-height: 1.5;
+}
+
+.reviewHint {
+  margin: 0 0 14px;
+  color: var(--order-muted);
+  font-size: 13px;
 }
 
 .cards {
@@ -82,7 +158,6 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
   align-items: start;
   gap: 12px;
-  margin-top: 12px;
 }
 
 .card {
@@ -137,7 +212,7 @@
   min-width: 0;
 }
 
-.orders .cardHeader h3 {
+.orders .cardHeader h4 {
   margin: 3px 0 0;
   color: var(--ks-dark-green);
   font:
@@ -373,6 +448,18 @@
 }
 
 @media (max-width: 700px) {
+  .orders .orderFinder > input {
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .orders .orderFinder > .clearSearch {
+    height: 42px;
+    min-height: 42px;
+    width: 34px;
+  }
+
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
