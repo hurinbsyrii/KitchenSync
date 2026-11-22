@@ -31,7 +31,13 @@ const filters: { value: Filter; label: string; description: string }[] = [
   {
     value: "all",
     label: "All",
-    description: "All active kitchen orders, oldest first.",
+    description:
+      "Incoming, active, and completed orders from Orders, oldest first.",
+  },
+  {
+    value: "pending",
+    label: "Needs review",
+    description: "New orders waiting to be accepted in Orders.",
   },
   {
     value: "progress",
@@ -41,7 +47,7 @@ const filters: { value: Filter; label: string; description: string }[] = [
   {
     value: "completed",
     label: "Completed",
-    description: "All dishes finished, awaiting a final check before serving.",
+    description: "Finished kitchen orders and orders already served.",
   },
   {
     value: "ready",
@@ -50,6 +56,7 @@ const filters: { value: Filter; label: string; description: string }[] = [
   },
 ];
 const stageLabels: Record<Stage, string> = {
+  pending: "Awaiting acceptance",
   progress: "In progress",
   completed: "All dishes done",
   ready: "Ready to serve",
@@ -136,13 +143,16 @@ export default function TraceOrdersPage() {
     setActionError("");
     try {
       if (intent.action === "served") {
-        // The existing absolute READY -> COMPLETED transition is idempotent.
-        // Reuse it so serving requires no additional database migration.
         await api("orders/status", { id: intent.orderId, status: "COMPLETED" });
         if (!mounted.current) return;
         setOrders((current) =>
-          (current ?? []).filter((order) => order.id !== intent.orderId),
+          (current ?? []).map((order) =>
+            order.id === intent.orderId
+              ? { ...order, status: "COMPLETED", stage: "completed" }
+              : order,
+          ),
         );
+        setFilter("completed");
       } else {
         const saved = await api<TraceOrder>("trace-orders/actions", intent);
         if (!mounted.current) return;
@@ -150,7 +160,13 @@ export default function TraceOrdersPage() {
           (current ?? [])
             .map((order) => (order.id === saved.id ? saved : order))
             .filter((order) =>
-              ["CONFIRMED", "PREPARING", "READY"].includes(order.status),
+              [
+                "PENDING_CONFIRMATION",
+                "CONFIRMED",
+                "PREPARING",
+                "READY",
+                "COMPLETED",
+              ].includes(order.status),
             ),
         );
       }
@@ -162,7 +178,7 @@ export default function TraceOrdersPage() {
           : intent.action === "complete_order"
             ? "Order moved to Completed. Check it before marking it ready to serve."
             : intent.action === "served"
-              ? "Order served. Moved to order history."
+              ? "Order served. Shown in Completed and order history."
               : "Order is ready to serve. Customer order tracking has been updated.",
       );
     } catch (cause) {
@@ -366,19 +382,25 @@ export default function TraceOrdersPage() {
                         </p>
                         <div className="trace-status-row">
                           <span className="trace-stage">
-                            {stage === "progress" ? (
+                            {stage === "pending" ? (
+                              <Clock3 size={13} aria-hidden="true" />
+                            ) : stage === "progress" ? (
                               <span className="trace-dot" />
                             ) : stage === "completed" ? (
                               <CircleCheck size={13} aria-hidden="true" />
                             ) : (
                               <Utensils size={13} aria-hidden="true" />
                             )}
-                            {stageLabels[stage]}
+                            {order.status === "COMPLETED"
+                              ? "Served"
+                              : stageLabels[stage]}
                           </span>
                           <span className="trace-wait">
                             <Clock3 size={12} aria-hidden="true" />
                             {waiting} min{" "}
-                            {stage === "ready" ? "since ordered" : "waiting"}
+                            {stage === "ready" || order.status === "COMPLETED"
+                              ? "since ordered"
+                              : "waiting"}
                           </span>
                         </div>
 
@@ -413,7 +435,12 @@ export default function TraceOrdersPage() {
                                     </span>
                                     <button
                                       type="button"
-                                      disabled={actionsDisabled}
+                                      disabled={
+                                        actionsDisabled ||
+                                        stage === "pending" ||
+                                        order.preparationAvailable === false ||
+                                        order.status === "COMPLETED"
+                                      }
                                       onClick={() =>
                                         completePortion(
                                           order.id,
@@ -510,7 +537,31 @@ export default function TraceOrdersPage() {
                             <span>Order total</span>
                             <strong>{formatMoney(totalCents)}</strong>
                           </div>
-                          {stage === "ready" ? (
+                          {order.status === "COMPLETED" ? (
+                            <p className="trace-served-note">
+                              <CheckCheck size={15} aria-hidden="true" />
+                              Order served
+                            </p>
+                          ) : stage === "pending" ||
+                            (stage === "progress" &&
+                              order.preparationAvailable === false) ? (
+                            <>
+                              <Link
+                                className="trace-review-order"
+                                href="/dashboard?tab=orders"
+                              >
+                                {stage === "pending"
+                                  ? "Review in Orders"
+                                  : "Manage in Orders"}{" "}
+                                <ChevronRight size={15} aria-hidden="true" />
+                              </Link>
+                              <p className="trace-ready-hint">
+                                {stage === "pending"
+                                  ? "Accept this order in Orders to start preparation."
+                                  : "Update this order in Orders."}
+                              </p>
+                            </>
+                          ) : stage === "ready" ? (
                             <>
                               <button
                                 type="button"
@@ -571,19 +622,17 @@ export default function TraceOrdersPage() {
             <div className="trace-empty">
               <CircleCheck size={28} aria-hidden="true" />
               <h2>
-                {orders.length
-                  ? "No orders in this view"
-                  : "No accepted orders yet"}
+                {orders.length ? "No orders in this view" : "No orders yet"}
               </h2>
               <p>
                 {orders.length
                   ? "Choose another filter to see the other kitchen orders."
-                  : "Accept an order in Orders and it will appear here automatically."}
+                  : "New orders from Orders will appear here automatically."}
               </p>
             </div>
           )}
           <p className="trace-history-note">
-            Rejected, cancelled, and served orders belong in{" "}
+            Rejected and cancelled orders belong in{" "}
             <Link href="/dashboard?tab=orders">Orders &amp; history</Link>.
           </p>
         </main>

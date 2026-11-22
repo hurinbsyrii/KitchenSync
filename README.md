@@ -130,14 +130,21 @@ feature. See [Kitchen preparation setup](docs/BACKEND_SETUP.md#kitchen-preparati
 For an existing database, apply
 `supabase/migrations/202611200001_trace_orders.sql` after the preceding
 migrations. Use `supabase/setup.sql` only for a new database. The employee-only
-`/trace-orders` page reads accepted orders through `GET /api/backend/trace-orders`
-and saves progress through `POST /api/backend/trace-orders/actions`. The page
+`/trace-orders` page reads incoming, active, and completed orders through
+`GET /api/backend/trace-orders` and saves progress through
+`POST /api/backend/trace-orders/actions`. The read endpoint combines all visible
+statuses from the same `ks_workspace()` source used by Orders with saved kitchen
+progress from `ks_trace_orders()`. Confirmed/preparing orders appear under
+**In progress**, ready orders under **Ready to serve**, and served orders under
+**Completed** alongside dishes awaiting their final serving check. Pending requests appear under **Needs review**
+and link back to Orders for acceptance; preparation actions stay disabled until
+acceptance. This connection requires no additional database migration. The page
 refreshes every five seconds and on window focus; progress survives a refresh.
 There is no sample-order fallback. Network retries reuse the original request
 ID so an interrupted response cannot accidentally complete another portion.
 In **Ready to serve**, employees press **Order served** once all food reaches
-the table. This uses the existing `orders/status` completion endpoint and moves
-the order to history without returning to Orders or applying another migration.
+the table. This uses the existing `orders/status` completion endpoint and keeps
+the served order under **Completed** and in Orders history without another migration.
 
 ### Employee functions
 

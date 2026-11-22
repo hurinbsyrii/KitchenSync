@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createEmployee } from "@/lib/backend/create-employee";
 import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
-import type { Workspace } from "@/lib/backend/types";
+import type { TraceOrder, Workspace } from "@/lib/backend/types";
+import { mergeOrdersIntoTrace } from "@/lib/backend/trace-orders-source";
 import * as v from "@/lib/backend/validation";
 import { menuSalesLimitError } from "@/lib/menu-quantity";
 import { validateInventory } from "@/lib/inventory";
@@ -593,8 +594,11 @@ async function handle(request: NextRequest, context: Context) {
       const { membership } = await requireWorkspace();
       if (membership.role !== "employee")
         throw new ApiError("Trace Orders is available to employees only.", 403);
-      if (method === "GET") result = await rpc("ks_trace_orders");
-      else {
+      if (method === "GET") {
+        const [traced, workspace]: [TraceOrder[], Workspace] =
+          await Promise.all([rpc("ks_trace_orders"), rpc("ks_workspace")]);
+        result = mergeOrdersIntoTrace(traced, workspace.orders);
+      } else {
         const data = v.traceOrderActionSchema.parse(input);
         result = await rpc("ks_trace_order_action", {
           p_request_id: data.requestId,

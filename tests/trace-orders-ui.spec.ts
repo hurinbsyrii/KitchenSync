@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { TraceOrder, TraceOrderAction } from "../src/lib/backend/types";
+import type {
+  TraceOrder,
+  TraceOrderAction,
+  Workspace,
+} from "../src/lib/backend/types";
+import { mergeOrdersIntoTrace } from "../src/lib/backend/trace-orders-source";
 
 const base = process.env.KITCHENSYNC_TEST_BASE_URL;
 const fixture = path.join(process.cwd(), "src/app/codex-trace-orders-test");
@@ -82,9 +87,28 @@ async function mockBackend(page: Page, initial: TraceOrder[] = [order()]) {
           json: { error: "Could not load saved orders." },
         })
       : route.fulfill({
-          json: state.orders.filter((o) =>
-            ["CONFIRMED", "PREPARING", "READY"].includes(o.status),
-          ),
+          json: state.orders
+            .filter((o) =>
+              [
+                "PENDING_CONFIRMATION",
+                "CONFIRMED",
+                "PREPARING",
+                "READY",
+                "COMPLETED",
+              ].includes(o.status),
+            )
+            .map((o) =>
+              o.status === "COMPLETED"
+                ? {
+                    ...o,
+                    stage: "completed",
+                    lines: o.lines.map((line) => ({
+                      ...line,
+                      completedQuantity: line.quantity,
+                    })),
+                  }
+                : o,
+            ),
         });
   });
   await page.route("**/api/backend/trace-orders/actions", async (route) => {
@@ -326,11 +350,14 @@ for (const width of [1440, 768, 390, 320]) {
     await card
       .getByRole("button", { name: "Order served", exact: true })
       .click();
-    await expect(card).toHaveCount(0);
+    await expect(card.getByText("Served", { exact: true })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Order served", exact: true }),
+    ).toHaveCount(0);
     expect(state.orders[0].status).toBe("COMPLETED");
     expect(servedRequests).toEqual([{ id: orderId, status: "COMPLETED" }]);
     await page.reload();
-    await expect(page.getByRole("article")).toHaveCount(0);
+    await expect(card.getByText("Served", { exact: true })).toBeVisible();
   });
 }
 
@@ -350,20 +377,20 @@ test("Order served safely retries a lost response and stays in history after ref
   await expect(page.getByRole("button", { name: "Retry saving" })).toHaveCount(
     0,
   );
-  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByText("Served", { exact: true })).toBeVisible();
   expect(servedRequests).toHaveLength(2);
   expect(servedRequests[1]).toEqual(servedRequests[0]);
   expect(state.orders[0].status).toBe("COMPLETED");
   await page.reload();
-  await expect(page.getByText("No accepted orders yet")).toBeVisible();
+  await expect(page.getByText("Served", { exact: true })).toBeVisible();
 });
 
-test("newly accepted orders arrive and served orders leave on refresh", async ({
+test("newly accepted orders arrive and served orders move to Completed on refresh", async ({
   page,
 }) => {
   const { state } = await mockBackend(page, []);
   await page.goto(`${base}/codex-trace-orders-test`);
-  await expect(page.getByText("No accepted orders yet")).toBeVisible();
+  await expect(page.getByText("No orders yet", { exact: true })).toBeVisible();
   state.orders = [order({ fulfilment: "pickup", tableNumber: "" })];
   await expect(page.getByRole("article")).toHaveCount(1, { timeout: 10000 });
   await expect(
@@ -371,7 +398,11 @@ test("newly accepted orders arrive and served orders leave on refresh", async ({
   ).toBeVisible();
   state.orders[0].status = "COMPLETED";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByText("No accepted orders yet")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Completed 1", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Completed 1", exact: true }).click();
+  await expect(page.getByText("Served", { exact: true })).toBeVisible();
 });
 
 test("a committed action with a lost response retries the same ID without double completion", async ({
@@ -429,7 +460,7 @@ test("loading errors never show sample orders and can recover", async ({
     "Could not load saved orders",
   );
   await expect(page.getByRole("article")).toHaveCount(0);
-  await expect(page.getByText("No accepted orders yet")).toHaveCount(0);
+  await expect(page.getByText("No orders yet", { exact: true })).toHaveCount(0);
   state.failLoad = false;
   await page.getByRole("button", { name: "Refresh orders" }).click();
   await expect(page.getByRole("article")).toHaveCount(1);
@@ -491,15 +522,238 @@ for (const width of [1440, 390]) {
     await table
       .getByRole("button", { name: "Order served", exact: true })
       .click();
-    await expect(table).toHaveCount(0);
+    await expect(table.getByText("Served", { exact: true })).toBeVisible();
     expect(servedRequests).toEqual([{ id: readyId, status: "COMPLETED" }]);
-    await page.getByRole("button", { name: /^All 4$/ }).click();
-    await expect(table.getByRole("article")).toHaveCount(1);
+    await page.getByRole("button", { name: /^All 5$/ }).click();
+    await expect(table.getByRole("article")).toHaveCount(2);
     state.orders.push(order({ id: "new-same-table" }));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(table.getByRole("article")).toHaveCount(2);
+    await expect(table.getByRole("article")).toHaveCount(3);
   });
 }
+
+test("incoming Orders appear in Trace Orders before acceptance without enabling kitchen actions", async ({
+  page,
+}) => {
+  const pendingId = "55555555-5555-4555-8555-555555555555";
+  const incoming: Workspace["orders"][number] = {
+    id: pendingId,
+    restaurantId: "company",
+    restaurantName: "Trace test",
+    createdAt: "2026-11-20T04:05:00Z",
+    tableNumber: "5",
+    status: "PENDING_CONFIRMATION",
+    fulfilment: "dine-in",
+    payment: "cash-dine-in",
+    address: "",
+    customerEmail: "private@example.test",
+    subtotalCents: 2500,
+    serviceCents: 125,
+    deliveryCents: 0,
+    totalCents: 2625,
+    lines: [
+      {
+        itemId: "dish",
+        name: "Incoming dish",
+        image: "",
+        priceCents: 2500,
+        quantity: 1,
+      },
+    ],
+  };
+  const tracked = order();
+  const original = structuredClone([tracked, incoming]);
+  const merged = mergeOrdersIntoTrace(
+    [tracked],
+    [
+      incoming,
+      { ...incoming, id: tracked.id },
+      { ...incoming, id: "rejected", status: "REJECTED" },
+    ],
+  );
+  expect(merged).toHaveLength(2);
+  expect(merged[0]).toEqual(tracked);
+  expect(merged[1]).toMatchObject({
+    id: pendingId,
+    stage: "pending",
+    totalCents: 2625,
+  });
+  expect(merged[1]).not.toHaveProperty("customerEmail");
+  expect([tracked, incoming]).toEqual(original);
+
+  const { state, actions } = await mockBackend(page, merged);
+  await page.goto(`${base}/codex-trace-orders-test`);
+  await expect(
+    page.getByRole("button", { name: "All 2", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Needs review 1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "In progress 1", exact: true }),
+  ).toBeVisible();
+  const pendingCard = page.getByRole("article", {
+    name: `Order #${pendingId}`,
+    exact: true,
+  });
+  await expect(pendingCard).toContainText("Awaiting acceptance");
+  await expect(
+    pendingCard.getByRole("button", {
+      name: `Mark complete Incoming dish for order ${pendingId}`,
+    }),
+  ).toBeDisabled();
+  await expect(
+    pendingCard.getByRole("link", { name: "Review in Orders" }),
+  ).toHaveAttribute("href", "/dashboard?tab=orders");
+  await expect(
+    pendingCard.getByRole("button", { name: "Completed", exact: true }),
+  ).toHaveCount(0);
+
+  // Updating another order must keep pending requests in the same table frame.
+  await page
+    .getByRole("button", {
+      name: `Complete one portion of Chicken Chop for order ${orderId}`,
+    })
+    .click();
+  await expect(pendingCard).toBeVisible();
+  expect(actions).toHaveLength(1);
+  await page
+    .getByRole("button", { name: "Needs review 1", exact: true })
+    .click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+
+  // Acceptance in Orders is reflected by polling with actual kitchen line IDs.
+  state.orders[1] = order({
+    id: pendingId,
+    lines: [
+      {
+        ...tracked.lines[0],
+        id: "actual-order-line",
+        name: "Incoming dish",
+        quantity: 1,
+      },
+    ],
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByRole("button", { name: "Needs review 0", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "In progress 2", exact: true })
+    .click();
+  await pendingCard
+    .getByRole("button", {
+      name: `Mark complete Incoming dish for order ${pendingId}`,
+    })
+    .click();
+  expect(actions[1]).toMatchObject({
+    orderId: pendingId,
+    itemId: "actual-order-line",
+  });
+});
+
+test("every Trace Orders filter uses the corresponding Orders status and preserves kitchen progress", async ({
+  page,
+}) => {
+  const sourceStatuses = [
+    "PENDING_CONFIRMATION",
+    "CONFIRMED",
+    "PREPARING",
+    "READY",
+    "COMPLETED",
+    "REJECTED",
+    "CANCELLED",
+  ] as const;
+  const workspaceOrders: Workspace["orders"] = sourceStatuses.map(
+    (status, i) => ({
+      id: `source-${status}`,
+      restaurantId: "company",
+      restaurantName: "Status test",
+      createdAt: "2026-11-20T04:00:00Z",
+      status,
+      tableNumber: String(i + 1),
+      fulfilment: "dine-in",
+      payment: "cash-dine-in",
+      address: "",
+      subtotalCents: 2500,
+      serviceCents: 125,
+      deliveryCents: 0,
+      totalCents: 2625,
+      lines: [
+        {
+          itemId: "dish",
+          name: "Status dish",
+          image: "",
+          priceCents: 2500,
+          quantity: 1,
+        },
+      ],
+    }),
+  );
+  const kitchenCompleted = order({
+    id: "kitchen-completed",
+    status: "PREPARING",
+    stage: "completed",
+    completedAt: "2026-11-20T04:10:00Z",
+    lines: order().lines.map((line) => ({
+      ...line,
+      completedQuantity: line.quantity,
+    })),
+  });
+  workspaceOrders.push({ ...workspaceOrders[2], id: kitchenCompleted.id });
+  const merged = mergeOrdersIntoTrace([kitchenCompleted], workspaceOrders);
+  expect(merged).toHaveLength(6);
+  expect(merged.find((o) => o.id === kitchenCompleted.id)).toEqual(
+    kitchenCompleted,
+  );
+  expect(
+    merged.find((o) => o.status === "READY")!.lines[0].completedQuantity,
+  ).toBe(1);
+  expect(
+    merged.find((o) => o.status === "COMPLETED")!.lines[0].completedQuantity,
+  ).toBe(1);
+  await mockBackend(page, merged);
+  await page.goto(`${base}/codex-trace-orders-test`);
+  for (const [label, ids] of [
+    ["All 6", merged.map((o) => o.id)],
+    ["Needs review 1", ["source-PENDING_CONFIRMATION"]],
+    ["In progress 2", ["source-CONFIRMED", "source-PREPARING"]],
+    ["Ready to serve 1", ["source-READY"]],
+    ["Completed 2", ["source-COMPLETED", "kitchen-completed"]],
+  ] as const) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(page.getByRole("article")).toHaveCount(ids.length);
+    for (const id of ids)
+      await expect(
+        page.getByRole("article", { name: `Order #${id}`, exact: true }),
+      ).toBeVisible();
+  }
+  const served = page.getByRole("article", {
+    name: "Order #source-COMPLETED",
+    exact: true,
+  });
+  await expect(served.getByText("Served", { exact: true })).toBeVisible();
+  await expect(served.getByRole("button")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("article", { name: "Order #kitchen-completed", exact: true })
+      .getByRole("button", { name: "Ready to serve", exact: true }),
+  ).toBeEnabled();
+  await page.reload();
+  await page.getByRole("button", { name: "Completed 2", exact: true }).click();
+  await expect(served.getByText("Served", { exact: true })).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: `.next/trace-completed-statuses-${width}.png`,
+    });
+  }
+});
 
 test("Orders separates ongoing and completed tables while keeping whole tables across pagination", async ({
   page,

@@ -75,6 +75,40 @@ body .trace-main .trace-filters button[aria-pressed="true"] {
   display: grid;
   gap: 20px;
 }
+
+.trace-review-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #c3d4bf;
+  border-radius: 6px;
+  background: #e7eee4;
+  color: #243b27;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trace-review-order:hover {
+  background: #d5e2d1;
+}
+
+.trace-main .trace-served-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: #eaf6ee;
+  color: #287746;
+  font-size: 12px;
+  font-weight: 600;
+}
 .trace-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 360px));

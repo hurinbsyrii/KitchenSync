@@ -126,7 +126,8 @@ export type TraceOrder = {
   tableNumber: string;
   fulfilment: "dine-in" | "pickup" | "delivery";
   status: string;
-  stage: "progress" | "completed" | "ready";
+  stage: "pending" | "progress" | "completed" | "ready";
+  preparationAvailable?: boolean;
   startedAt: string | null;
   completedAt: string | null;
   completedBy: string | null;
