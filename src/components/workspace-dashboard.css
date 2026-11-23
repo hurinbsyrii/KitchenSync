@@ -546,8 +546,7 @@
   align-items: center;
   gap: 10px;
 }
-.backend-main .dash-publish-chip,
-.backend-main .dash-order-sound {
+.backend-main .dash-publish-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -561,8 +560,7 @@
   font-weight: 500;
   cursor: pointer;
 }
-.backend-main .dash-publish-chip:hover,
-.backend-main .dash-order-sound:hover {
+.backend-main .dash-publish-chip:hover {
   background: #f6f6f6;
 }
 .dash-publish-chip > span {

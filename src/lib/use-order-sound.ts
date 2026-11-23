@@ -1,56 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-
-type SoundState = "locked" | "on" | "off" | "unavailable";
+import { useCallback, useEffect, useRef } from "react";
 
 export function useOrderSound() {
   const contextRef = useRef<AudioContext | null>(null);
-  const muted = useRef(false);
-  const [soundState, setSoundState] = useState<SoundState>("locked");
 
-  // Create/resume audio inside a user gesture so browser autoplay rules allow it.
+  // Always enable audio, retrying on user gestures when autoplay is blocked.
   const unlock = useCallback(() => {
-    if (muted.current) return;
-    if (typeof window.AudioContext === "undefined") {
-      setSoundState("unavailable");
-      return;
-    }
+    if (typeof window.AudioContext === "undefined") return;
     try {
       const context = contextRef.current ?? new AudioContext();
       contextRef.current = context;
-      const syncState = () => {
-        if (contextRef.current !== context) return;
-        setSoundState(
-          muted.current ? "off" : context.state === "running" ? "on" : "locked",
-        );
-      };
-      context.onstatechange = syncState;
-      void context.resume().then(syncState).catch(syncState);
+      if (context.state !== "running") void context.resume().catch(() => {});
     } catch {
-      setSoundState("locked");
+      // Retry on the next interaction if the audio device is unavailable.
     }
   }, []);
 
   useEffect(() => {
-    const onInteraction = (event: Event) => {
-      // The sound button handles its own gesture, including its mute action.
-      if (
-        event.target instanceof Element &&
-        event.target.closest("[data-order-sound]")
-      )
-        return;
-      unlock();
-    };
-    window.addEventListener("click", onInteraction);
-    window.addEventListener("keydown", onInteraction);
+    unlock();
+    window.addEventListener("click", unlock);
+    window.addEventListener("keydown", unlock);
     return () => {
-      window.removeEventListener("click", onInteraction);
-      window.removeEventListener("keydown", onInteraction);
+      window.removeEventListener("click", unlock);
+      window.removeEventListener("keydown", unlock);
       const context = contextRef.current;
       contextRef.current = null;
       if (context) {
-        context.onstatechange = null;
         void context.close().catch(() => {});
       }
     };
@@ -58,7 +34,7 @@ export function useOrderSound() {
 
   const playOrderSound = useCallback(() => {
     const context = contextRef.current;
-    if (muted.current || !context || context.state !== "running") return;
+    if (!context || context.state !== "running") return;
     try {
       // A short, soft two-note chime, generated locally without an audio download.
       const now = context.currentTime;
@@ -88,15 +64,5 @@ export function useOrderSound() {
     }
   }, []);
 
-  const toggleOrderSound = useCallback(() => {
-    if (soundState === "on") {
-      muted.current = true;
-      setSoundState("off");
-    } else {
-      muted.current = false;
-      unlock();
-    }
-  }, [soundState, unlock]);
-
-  return { soundState, playOrderSound, toggleOrderSound };
+  return { playOrderSound };
 }

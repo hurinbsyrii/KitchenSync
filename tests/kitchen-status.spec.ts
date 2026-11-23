@@ -46,12 +46,15 @@ test.afterAll(async () => {
   await rmdir(fixtureDir);
 });
 
-for (const [width, audioAvailable] of [
-  [1280, true],
-  [390, true],
-  [1280, false],
+for (const [role, width, audioAvailable] of [
+  ["owner", 1280, true],
+  ["owner", 390, true],
+  ["owner", 1280, false],
+  ["employee", 1280, true],
+  ["employee", 390, true],
+  ["employee", 1280, false],
 ] as const) {
-  test(`new orders chime once and respect mute at ${width}px (audio ${audioAvailable})`, async ({
+  test(`new orders always chime once for ${role} at ${width}px (audio ${audioAvailable})`, async ({
     page,
   }) => {
     const makeOrder = (id: string): CustomerOrder => ({
@@ -74,7 +77,7 @@ for (const [width, audioAvailable] of [
       const pathname = new URL(route.request().url()).pathname;
       const json = pathname.endsWith("/workspace")
         ? {
-            role: "owner",
+            role,
             company: {
               id: restaurantId,
               name: "Sound test kitchen",
@@ -119,23 +122,22 @@ for (const [width, audioAvailable] of [
     await page.clock.install();
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${baseUrl}/codex-kitchen-status-test`);
-    const soundButton = page.getByRole("button", {
-      name: "Enable order sound",
-    });
-    await expect(soundButton).toBeVisible();
+    await expect(
+      page.getByRole("switch", { name: "Accept customer orders" }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole("button", { name: /order sound/i }),
+    ).toHaveCount(0);
     await expect(page.locator(".backend-order-notice")).toHaveCount(0);
     // Existing orders do not make a sound on load or when audio is unlocked.
     expect(await starts()).toBe(0);
-    if (width === 390) {
-      // Ordinary dashboard interaction also unlocks sound automatically.
-      await page.getByRole("heading", { level: 1 }).click();
+    // Ordinary interactions unlock sound without any enable/mute control.
+    if (role === "employee") {
+      await page.keyboard.press("Enter");
     } else {
-      await soundButton.click();
+      await page.getByRole("heading", { level: 1 }).click();
     }
     if (!audioAvailable) {
-      await expect(
-        page.getByRole("button", { name: "Enable order sound" }),
-      ).toBeDisabled();
       orders.push(makeOrder("new-without-audio"));
       await page.clock.runFor(10000);
       await expect(page.locator(".backend-order-notice")).toContainText(
@@ -144,8 +146,6 @@ for (const [width, audioAvailable] of [
       expect(await starts()).toBe(0);
       return;
     }
-    const mute = page.getByRole("button", { name: "Mute order sound" });
-    await expect(mute).toHaveAttribute("aria-pressed", "true");
     expect(await starts()).toBe(0);
     orders.push(makeOrder("new-order"));
     await page.clock.runFor(10000);
@@ -162,22 +162,18 @@ for (const [width, audioAvailable] of [
     await expect(page.locator(".backend-order-notice")).toHaveCount(0);
     expect(await starts()).toBe(2);
 
-    await mute.click();
-    orders.push(makeOrder("muted-order"));
+    orders.push(makeOrder("next-order"));
     await page.clock.runFor(10000);
     await expect(page.locator(".backend-order-notice")).toContainText(
       "1 new customer order",
     );
-    expect(await starts()).toBe(2);
-    await soundButton.click();
-    await expect(mute).toHaveAttribute("aria-pressed", "true");
-    expect(await starts()).toBe(2);
-    orders.push(makeOrder("next-order"), makeOrder("another-order"));
+    await expect.poll(starts).toBe(4);
+    orders.push(makeOrder("another-order"), makeOrder("one-more-order"));
     await page.clock.runFor(10000);
     await expect(page.locator(".backend-order-notice")).toContainText(
       "3 new customer orders",
     );
-    await expect.poll(starts).toBe(4);
+    await expect.poll(starts).toBe(6);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

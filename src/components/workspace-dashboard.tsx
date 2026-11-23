@@ -25,8 +25,6 @@ import {
   SlidersHorizontal,
   Users,
   BellRing,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { WorkflowHint } from "./workspace-guide";
@@ -84,7 +82,7 @@ export default function WorkspaceDashboard({
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
-  const { soundState, playOrderSound, toggleOrderSound } = useOrderSound();
+  const { playOrderSound } = useOrderSound();
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
   const kitchenTogglePending = useRef(false);
   const pendingOrders =
@@ -227,32 +225,6 @@ export default function WorkspaceDashboard({
             </div>
             {data && (
               <div className="dash-header-actions">
-                <button
-                  type="button"
-                  className="dash-order-sound"
-                  data-order-sound
-                  aria-label={
-                    soundState === "on"
-                      ? "Mute order sound"
-                      : "Enable order sound"
-                  }
-                  aria-pressed={soundState === "on"}
-                  disabled={soundState === "unavailable"}
-                  onClick={toggleOrderSound}
-                >
-                  {soundState === "on" ? (
-                    <Volume2 size={16} aria-hidden="true" />
-                  ) : (
-                    <VolumeX size={16} aria-hidden="true" />
-                  )}
-                  {soundState === "on"
-                    ? "Order sound on"
-                    : soundState === "off"
-                      ? "Order sound off"
-                      : soundState === "unavailable"
-                        ? "Sound unavailable"
-                        : "Enable order sound"}
-                </button>
                 {data.role === "owner" && (
                   <button
                     type="button"

@@ -315,13 +315,28 @@ for (const width of [1440, 768, 390, 320]) {
     await card
       .getByRole("button", { name: "Ready to serve", exact: true })
       .click();
-    await expect(page.getByText("No orders in this view")).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Order served", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      filters.getByRole("button", { name: "Ready to serve 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await filters
+      .getByRole("button", { name: "Completed 1", exact: true })
+      .click();
+    await expect(
+      card.getByRole("button", { name: "Waiting to serve", exact: true }),
+    ).toBeDisabled();
+    await card
+      .getByRole("button", { name: "Waiting to serve", exact: true })
+      .evaluate((button: HTMLButtonElement) => button.click());
+    expect(servedRequests).toEqual([]);
     await filters
       .getByRole("button", { name: "Ready to serve 1", exact: true })
       .click();
     await expect(
       card.getByRole("button", { name: "Order served", exact: true }),
-    ).toBeVisible();
+    ).toBeEnabled();
     await expect(card.locator(".trace-ready-state")).toHaveCount(0);
     expect(state.orders[0].status).toBe("READY");
     expect(actions.map((a) => a.action)).toEqual([
@@ -346,14 +361,11 @@ for (const width of [1440, 768, 390, 320]) {
     await page.reload();
     await expect(
       card.getByRole("button", { name: "Order served", exact: true }),
-    ).toBeVisible();
+    ).toBeEnabled();
     await card
       .getByRole("button", { name: "Order served", exact: true })
       .click();
     await expect(card.getByText("Served", { exact: true })).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "Order served", exact: true }),
-    ).toHaveCount(0);
     expect(state.orders[0].status).toBe("COMPLETED");
     expect(servedRequests).toEqual([{ id: orderId, status: "COMPLETED" }]);
     await page.reload();
@@ -361,28 +373,45 @@ for (const width of [1440, 768, 390, 320]) {
   });
 }
 
-test("Order served safely retries a lost response and stays in history after refresh", async ({
+test("marking ready retries a lost response and opens Ready to serve only after confirmation", async ({
   page,
 }) => {
-  const ready = order({ status: "READY", stage: "ready" });
+  const ready = order({ status: "PREPARING", stage: "completed" });
   ready.lines[0].completedQuantity = 2;
-  const { state, servedRequests } = await mockBackend(page, [ready]);
-  state.loseServedResponse = true;
+  const { state, actions, servedRequests } = await mockBackend(page, [ready]);
+  state.loseResponse = true;
   await page.goto(`${base}/codex-trace-orders-test`);
-  await page.getByRole("button", { name: "Order served", exact: true }).click();
+  const filters = page.getByRole("group", { name: "Filter kitchen orders" });
+  await filters
+    .getByRole("button", { name: "Completed 1", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Ready to serve", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Retry saving" }),
   ).toBeVisible();
+  await expect(
+    filters.getByRole("button", { name: "Completed 1", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Retry saving" }).click();
   await expect(page.getByRole("button", { name: "Retry saving" })).toHaveCount(
     0,
   );
-  await expect(page.getByText("Served", { exact: true })).toBeVisible();
-  expect(servedRequests).toHaveLength(2);
-  expect(servedRequests[1]).toEqual(servedRequests[0]);
-  expect(state.orders[0].status).toBe("COMPLETED");
+  await expect(
+    filters.getByRole("button", { name: "Ready to serve 1", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "Order served", exact: true }),
+  ).toBeEnabled();
+  expect(actions).toHaveLength(2);
+  expect(actions[1]).toEqual(actions[0]);
+  expect(state.orders[0].status).toBe("READY");
+  expect(servedRequests).toEqual([]);
   await page.reload();
-  await expect(page.getByText("Served", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Order served", exact: true }),
+  ).toBeEnabled();
 });
 
 test("newly accepted orders arrive and served orders move to Completed on refresh", async ({
@@ -467,7 +496,7 @@ test("loading errors never show sample orders and can recover", async ({
 });
 
 for (const width of [1440, 390]) {
-  test(`same-table kitchen orders share a frame at ${width}px`, async ({
+  test(`same-table kitchen orders stay partitioned by serving status at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -488,17 +517,23 @@ for (const width of [1440, 390]) {
       order({ id: "pickup-two", fulfilment: "pickup", tableNumber: "" }),
     ]);
     await page.goto(`${base}/codex-trace-orders-test`);
-    const table = page.getByRole("region", {
-      name: "Table 5 orders",
-      exact: true,
-    });
-    await expect(table.getByRole("article")).toHaveCount(2);
+    const table = page
+      .getByRole("region", { name: "Ongoing orders", exact: true })
+      .getByRole("region", {
+        name: "Table 5 orders",
+        exact: true,
+      });
+    await expect(table.getByRole("article")).toHaveCount(1);
+    const readyTable = page
+      .getByRole("region", { name: "Ready to serve", exact: true })
+      .getByRole("region", { name: "Table 5 orders", exact: true });
+    await expect(readyTable.getByRole("article")).toHaveCount(1);
     if (width === 1440) {
       expect(
         (await page.getByRole("main").boundingBox())!.width,
       ).toBeGreaterThan(700);
     }
-    await expect(table.getByText("2 orders", { exact: true })).toBeVisible();
+    await expect(table.getByText("1 order", { exact: true })).toBeVisible();
     await expect(
       page
         .getByRole("region", { name: "Table 6 orders", exact: true })
@@ -518,17 +553,31 @@ for (const width of [1440, 390]) {
     });
 
     await page.getByRole("button", { name: /^Ready to serve 1$/ }).click();
-    await expect(table.getByRole("article")).toHaveCount(1);
-    await table
+    const filteredReadyTable = page.getByRole("region", {
+      name: "Table 5 orders",
+      exact: true,
+    });
+    await expect(filteredReadyTable.getByRole("article")).toHaveCount(1);
+    await filteredReadyTable
       .getByRole("button", { name: "Order served", exact: true })
       .click();
-    await expect(table.getByText("Served", { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Complete served", exact: true })
+        .getByRole("region", { name: "Table 5 orders", exact: true })
+        .getByText("Served", { exact: true }),
+    ).toBeVisible();
     expect(servedRequests).toEqual([{ id: readyId, status: "COMPLETED" }]);
     await page.getByRole("button", { name: /^All 5$/ }).click();
-    await expect(table.getByRole("article")).toHaveCount(2);
+    await expect(table.getByRole("article")).toHaveCount(1);
+    await expect(
+      page
+        .getByRole("region", { name: "Complete served", exact: true })
+        .getByRole("article"),
+    ).toHaveCount(1);
     state.orders.push(order({ id: "new-same-table" }));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(table.getByRole("article")).toHaveCount(3);
+    await expect(table.getByRole("article")).toHaveCount(2);
   });
 }
 
@@ -719,7 +768,7 @@ test("every Trace Orders filter uses the corresponding Orders status and preserv
     ["Needs review 1", ["source-PENDING_CONFIRMATION"]],
     ["In progress 2", ["source-CONFIRMED", "source-PREPARING"]],
     ["Ready to serve 1", ["source-READY"]],
-    ["Completed 2", ["source-COMPLETED", "kitchen-completed"]],
+    ["Completed 3", ["source-READY", "source-COMPLETED", "kitchen-completed"]],
   ] as const) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await expect(page.getByRole("article")).toHaveCount(ids.length);
@@ -734,16 +783,81 @@ test("every Trace Orders filter uses the corresponding Orders status and preserv
   });
   await expect(served.getByText("Served", { exact: true })).toBeVisible();
   await expect(served.getByRole("button")).toHaveCount(0);
+  const awaitingReadySection = page.getByRole("region", {
+    name: "Ready to serve",
+    exact: true,
+  });
+  const servedSection = page.getByRole("region", {
+    name: "Complete served",
+    exact: true,
+  });
+  const awaitingReadyFrame = awaitingReadySection.getByRole("region", {
+    name: "Table 5 orders",
+    exact: true,
+  });
+  const servedFrame = servedSection.getByRole("region", {
+    name: "Table 5 orders",
+    exact: true,
+  });
+  await expect(awaitingReadyFrame.getByRole("article")).toHaveCount(1);
+  await expect(servedFrame.getByRole("article")).toHaveCount(1);
+  await expect(awaitingReadyFrame.getByRole("article")).toHaveAttribute(
+    "aria-label",
+    "Order #kitchen-completed",
+  );
+  await expect(servedFrame.getByRole("article")).toHaveAttribute(
+    "aria-label",
+    "Order #source-COMPLETED",
+  );
   await expect(
     page
       .getByRole("article", { name: "Order #kitchen-completed", exact: true })
       .getByRole("button", { name: "Ready to serve", exact: true }),
   ).toBeEnabled();
   await page.reload();
-  await page.getByRole("button", { name: "Completed 2", exact: true }).click();
+  await page.getByRole("button", { name: "Completed 3", exact: true }).click();
   await expect(served.getByText("Served", { exact: true })).toBeVisible();
+  await expect(awaitingReadyFrame.getByRole("article")).toHaveCount(1);
+  await expect(servedFrame.getByRole("article")).toHaveCount(1);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
+    const readyHeading = awaitingReadySection.getByRole("heading", {
+      name: "Ready to serve",
+      exact: true,
+      level: 2,
+    });
+    const servedHeading = servedSection.getByRole("heading", {
+      name: "Complete served",
+      exact: true,
+      level: 2,
+    });
+    await expect(readyHeading).toBeVisible();
+    await expect(servedHeading).toBeVisible();
+    expect(
+      (await readyHeading.boundingBox())!.y +
+        (await readyHeading.boundingBox())!.height,
+    ).toBeLessThan((await awaitingReadyFrame.boundingBox())!.y);
+    expect(
+      (await servedHeading.boundingBox())!.y +
+        (await servedHeading.boundingBox())!.height,
+    ).toBeLessThan((await servedFrame.boundingBox())!.y);
+    await expect(
+      awaitingReadyFrame.getByRole("heading", {
+        level: 3,
+        name: "Table 5",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      servedFrame.getByRole("heading", {
+        level: 3,
+        name: "Table 5",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect((await awaitingReadyFrame.boundingBox())!.y).toBeLessThan(
+      (await servedFrame.boundingBox())!.y,
+    );
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -751,8 +865,117 @@ test("every Trace Orders filter uses the corresponding Orders status and preserv
     ).toBe(true);
     await page.screenshot({
       path: `.next/trace-completed-statuses-${width}.png`,
+      fullPage: true,
+      animations: "disabled",
     });
   }
+  await awaitingReadyFrame
+    .getByRole("button", { name: "Ready to serve", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Ready to serve 2", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Completed 3", exact: true }).click();
+  await expect(
+    awaitingReadyFrame.getByRole("button", {
+      name: "Waiting to serve",
+      exact: true,
+    }),
+  ).toBeDisabled();
+  await expect(servedFrame.getByRole("article")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Ready to serve 2", exact: true })
+    .click();
+  await page
+    .getByRole("article", { name: "Order #kitchen-completed", exact: true })
+    .getByRole("button", { name: "Order served", exact: true })
+    .click();
+  await expect(servedFrame.getByRole("article")).toHaveCount(2);
+  await expect(awaitingReadyFrame).toHaveCount(0);
+});
+
+test("Complete served sorts tables numerically and keeps newest orders first within each table", async ({
+  page,
+}) => {
+  await mockBackend(page, [
+    order({
+      id: "old-table-five",
+      status: "COMPLETED",
+      createdAt: "2026-11-20T01:00:00Z",
+    }),
+    order({
+      id: "new-table-five",
+      status: "COMPLETED",
+      createdAt: "2026-11-20T03:00:00Z",
+    }),
+    order({
+      id: "newest-table-six",
+      tableNumber: "6",
+      status: "COMPLETED",
+      createdAt: "2026-11-20T04:00:00Z",
+    }),
+    order({
+      id: "ready-order",
+      status: "READY",
+      stage: "ready",
+      createdAt: "2026-11-20T05:00:00Z",
+    }),
+    ...["10", "2", "1"].map((tableNumber) =>
+      order({
+        id: `served-table-${tableNumber}`,
+        tableNumber,
+        status: "COMPLETED",
+        createdAt: "2026-11-20T06:00:00Z",
+      }),
+    ),
+  ]);
+  await page.goto(`${base}/codex-trace-orders-test`);
+  const served = page.getByRole("region", {
+    name: "Complete served",
+    exact: true,
+  });
+  const tableFive = served.getByRole("region", {
+    name: "Table 5 orders",
+    exact: true,
+  });
+  const tableSix = served.getByRole("region", {
+    name: "Table 6 orders",
+    exact: true,
+  });
+  for (const filter of ["All 7", "Completed 7"]) {
+    await page.getByRole("button", { name: filter, exact: true }).click();
+    await expect(served.getByRole("article").first()).toHaveAttribute(
+      "aria-label",
+      "Order #served-table-1",
+    );
+    await expect(
+      served.locator(".trace-table-groups > section > header h3"),
+    ).toHaveText(["Table 1", "Table 2", "Table 5", "Table 6", "Table 10"]);
+    await expect(tableFive.getByRole("article").first()).toHaveAttribute(
+      "aria-label",
+      "Order #new-table-five",
+    );
+    await expect(tableFive.getByRole("article").last()).toHaveAttribute(
+      "aria-label",
+      "Order #old-table-five",
+    );
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect((await tableFive.boundingBox())!.y).toBeLessThan(
+        (await tableSix.boundingBox())!.y,
+      );
+    }
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Completed 7", exact: true }).click();
+  await expect(served.getByRole("article").first()).toHaveAttribute(
+    "aria-label",
+    "Order #served-table-1",
+  );
+  await expect(tableFive.getByRole("article").first()).toHaveAttribute(
+    "aria-label",
+    "Order #new-table-five",
+  );
 });
 
 test("Orders separates ongoing and completed tables while keeping whole tables across pagination", async ({

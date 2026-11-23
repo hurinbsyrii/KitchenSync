@@ -71,9 +71,27 @@ body .trace-main .trace-filters button[aria-pressed="true"] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.trace-order-sections,
 .trace-table-groups {
   display: grid;
   gap: 20px;
+}
+
+.trace-order-sections {
+  gap: 32px;
+}
+
+.trace-order-sections > section + section {
+  padding-top: 28px;
+  border-top: 2px solid #bacbb5;
+}
+
+.trace-main .trace-section-heading {
+  margin: 0 0 14px;
+  color: var(--ks-dark-green, #243b27);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .trace-review-order {
@@ -175,13 +193,9 @@ body .trace-main .trace-card-heading h3 {
   border-radius: 50%;
   background: currentColor;
 }
-.trace-card[data-stage="completed"] .trace-stage {
+.trace-card:is([data-stage="completed"], [data-stage="ready"]) .trace-stage {
   background: #eaf6ee;
   color: #287746;
-}
-.trace-card[data-stage="ready"] .trace-stage {
-  background: #eef3fb;
-  color: #345f9a;
 }
 .trace-wait {
   display: inline-flex;
@@ -331,11 +345,10 @@ body .trace-main .trace-dish-action button:hover {
   border-radius: inherit;
   background: var(--ks-orange);
 }
-.trace-card[data-stage="completed"] .trace-progress > span {
+.trace-card:is([data-stage="completed"], [data-stage="ready"])
+  .trace-progress
+  > span {
   background: #3a9560;
-}
-.trace-card[data-stage="ready"] .trace-progress > span {
-  background: #557faf;
 }
 .trace-total {
   display: flex;
