@@ -72,7 +72,10 @@ test(
     const ready = await seed("READY", customer);
     await db.exec(await readFile(new URL(migration, directory), "utf8"));
     await db.exec(
-      await readFile(new URL("202611240001_counter_payments.sql", directory), "utf8"),
+      await readFile(
+        new URL("202611240001_counter_payments.sql", directory),
+        "utf8",
+      ),
     );
     const newDineIn = await seed("READY");
     const pickup = await seed("READY", null, "pickup");
@@ -127,7 +130,9 @@ test(
     await asUser(owner);
     await assert.rejects(confirmPayment(ready), /served dine-in order/);
     await db.query("select public.ks_order_status($1,'COMPLETED')", [ready]);
-    await db.query("select public.ks_order_status($1,'COMPLETED')", [newDineIn]);
+    await db.query("select public.ks_order_status($1,'COMPLETED')", [
+      newDineIn,
+    ]);
     await db.query("select public.ks_order_status($1,'COMPLETED')", [pickup]);
     assert.equal((await invoice(pickup, null, true)).orderId, pickup);
     await assert.rejects(confirmPayment(pickup), /served dine-in order/);
@@ -136,7 +141,10 @@ test(
     await assert.rejects(invoice(newDineIn, null, true), /confirm payment/);
     await asUser();
     await assert.rejects(invoice(ready), /confirm payment/);
-    assert.equal((await guestOrders()).find((o) => o.id === ready).paymentStatus, "UNPAID");
+    assert.equal(
+      (await guestOrders()).find((o) => o.id === ready).paymentStatus,
+      "UNPAID",
+    );
 
     await asUser(outsider);
     await assert.rejects(confirmPayment(ready), /not found in your workspace/);
@@ -156,7 +164,10 @@ test(
       /permission denied/,
     );
     await db.exec("reset role");
-    const { rows } = await db.query("select paid_by from public.orders where id=$1", [ready]);
+    const { rows } = await db.query(
+      "select paid_by from public.orders where id=$1",
+      [ready],
+    );
     assert.equal(rows[0].paid_by, employee);
     await db.query(
       "update public.companies set name='Changed Kitchen',address='Changed address' where id=$1",
@@ -179,7 +190,10 @@ test(
     await asUser(outsider);
     await assert.rejects(invoice(ready, null, true), /not found/);
     await asUser();
-    assert.equal((await guestOrders()).find((o) => o.id === ready).paymentStatus, "PAID");
+    assert.equal(
+      (await guestOrders()).find((o) => o.id === ready).paymentStatus,
+      "PAID",
+    );
     assert.deepEqual(await invoice(ready), completed);
     assert.deepEqual(await invoice(legacy), historical);
     await db.exec("reset role");

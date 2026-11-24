@@ -1039,12 +1039,16 @@ test("Orders defaults to active orders and keeps whole tables together in both v
     exact: true,
   });
   const filters = page.getByRole("group", { name: "Filter customer orders" });
-  const activeFilter = filters.getByRole("button", { name: "Active orders 22" });
+  const activeFilter = filters.getByRole("button", {
+    name: "Active orders 22",
+  });
   const historyFilter = filters.getByRole("button", { name: /^Order history/ });
   await expect(filters.getByRole("button")).toHaveCount(2);
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(table.getByRole("article")).toHaveCount(21);
-  await expect(table.getByText("Needs review", { exact: true })).toHaveCount(20);
+  await expect(table.getByText("Needs review", { exact: true })).toHaveCount(
+    20,
+  );
   await expect(table.getByText("Ready", { exact: true })).toHaveCount(1);
   await expect(past).toHaveCount(0);
   await expect(

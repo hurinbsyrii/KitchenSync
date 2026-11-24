@@ -263,12 +263,18 @@ test("table visits end on completion and phone profiles restore their saved cart
   const amountDue = completion.locator(".ks-visit-amount-due");
   await expect(completion.getByText(/Please pay at the counter/)).toBeVisible();
   await expect(amountDue).toHaveText("RM10.50");
-  await expect(completion.getByRole("button", { name: "Finish visit" })).toHaveCount(0);
-  await expect(completion.getByRole("button", { name: "View e-Invoice" })).toHaveCount(0);
+  await expect(
+    completion.getByRole("button", { name: "Finish visit" }),
+  ).toHaveCount(0);
+  await expect(
+    completion.getByRole("button", { name: "View e-Invoice" }),
+  ).toHaveCount(0);
   firstBill.paymentStatus = "PAID";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(amountDue).toHaveText("RM5.25");
-  await expect(completion.getByRole("button", { name: "Finish visit" })).toHaveCount(0);
+  await expect(
+    completion.getByRole("button", { name: "Finish visit" }),
+  ).toHaveCount(0);
   secondBill.paymentStatus = "PAID";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(completion.getByText(/Payment confirmed/)).toBeVisible();

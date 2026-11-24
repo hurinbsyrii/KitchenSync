@@ -122,7 +122,9 @@ export function CheckoutView() {
               </span>
               <div className="ks-payment-method-copy">
                 <strong>Pay at the counter</strong>
-                <span>Settle your bill with staff after your food is served.</span>
+                <span>
+                  Settle your bill with staff after your food is served.
+                </span>
               </div>
               <span className="ks-payment-method-check" aria-hidden="true">
                 <Check size={16} strokeWidth={3} />
