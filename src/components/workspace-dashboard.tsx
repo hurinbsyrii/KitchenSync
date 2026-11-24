@@ -37,6 +37,7 @@ import { useOrderSound } from "@/lib/use-order-sound";
 import type { Workspace, Batch } from "@/lib/backend/types";
 import { formatUnitDisplay } from "@/lib/units";
 import WorkspaceOrders, {
+  defaultOrderFilter,
   pendingOrderStatus,
   type OrderFilter,
 } from "./workspace-orders";
@@ -79,7 +80,8 @@ export default function WorkspaceDashboard({
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+  const [orderFilter, setOrderFilter] =
+    useState<OrderFilter>(defaultOrderFilter);
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const { playOrderSound } = useOrderSound();
@@ -88,7 +90,7 @@ export default function WorkspaceDashboard({
   const pendingOrders =
     data?.orders.filter((order) => order.status === pendingOrderStatus) ?? [];
   function openOrders() {
-    setOrderFilter("all");
+    setOrderFilter(defaultOrderFilter);
     setTab("orders");
   }
 

@@ -978,7 +978,7 @@ test("Complete served sorts tables numerically and keeps newest orders first wit
   );
 });
 
-test("Orders separates ongoing and completed tables while keeping whole tables across pagination", async ({
+test("Orders defaults to active orders and keeps whole tables together in both views", async ({
   page,
 }) => {
   await mockBackend(page);
@@ -1015,11 +1015,11 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
   );
   await page.goto(`${base}/codex-trace-orders-test?orders=1`);
   const ongoing = page.getByRole("region", {
-    name: "Ongoing orders",
+    name: "Active orders",
     exact: true,
   });
   const past = page.getByRole("region", {
-    name: "Completed orders",
+    name: "Order history",
     exact: true,
   });
   const table = ongoing.getByRole("region", {
@@ -1030,11 +1030,15 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
     name: "Table 5 orders",
     exact: true,
   });
-  await expect(pastTable.getByRole("article")).toHaveCount(3);
+  const filters = page.getByRole("group", { name: "Filter customer orders" });
+  const activeFilter = filters.getByRole("button", { name: "Active orders 22" });
+  const historyFilter = filters.getByRole("button", { name: /^Order history/ });
+  await expect(filters.getByRole("button")).toHaveCount(2);
+  await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(table.getByRole("article")).toHaveCount(21);
-  expect((await ongoing.boundingBox())!.y).toBeLessThan(
-    (await past.boundingBox())!.y,
-  );
+  await expect(table.getByText("Needs review", { exact: true })).toHaveCount(20);
+  await expect(table.getByText("Ready", { exact: true })).toHaveCount(1);
+  await expect(past).toHaveCount(0);
   await expect(
     page.getByText("Showing 21 of 22 orders", { exact: true }),
   ).toBeVisible();
@@ -1050,7 +1054,6 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
   await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
     "Table 6",
   ]);
-  await expect(pastTable.getByRole("article")).toHaveCount(3);
   await ongoing.getByRole("button", { name: "Clear search" }).click();
   await page.getByRole("button", { name: "Load more" }).click();
   await expect(
@@ -1061,19 +1064,23 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
   await expect(
     page.getByText("Showing 22 of 22 orders", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /^In progress/ }).click();
-  await expect(table.getByRole("article")).toHaveCount(1);
-  await page.getByRole("button", { name: /^Needs review/ }).click();
-  await expect(table.getByRole("article")).toHaveCount(20);
-  await expect(past).toHaveCount(0);
-  await page.getByRole("button", { name: /^Completed orders/ }).click();
+  await historyFilter.click();
+  await expect(historyFilter).toHaveAttribute("aria-pressed", "true");
   await expect(pastTable.getByRole("article")).toHaveCount(3);
+  await expect(
+    pastTable.getByRole("button", { name: "View e-Invoice" }),
+  ).toHaveCount(1);
   await expect(ongoing).toHaveCount(0);
 
   // A finished order moves into the past frame for its table on refresh.
   orders.find((entry) => entry.id === "same-table-20")!.status = "COMPLETED";
   await page.reload();
+  await expect(
+    filters.getByRole("button", { name: "Active orders 21" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(table.getByRole("article")).toHaveCount(20);
+  await expect(past).toHaveCount(0);
+  await historyFilter.click();
   await expect(pastTable.getByRole("article")).toHaveCount(4);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -1082,9 +1089,7 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await expect(
-      ongoing.getByRole("heading", { name: "Ongoing orders", exact: true }),
-    ).toBeVisible();
+    await expect(pastTable).toBeVisible();
   }
 
   orders.splice(
@@ -1116,35 +1121,31 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
     "#newfive1",
     "#oldfive1",
   ]);
-  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 1",
-    "Table 2",
-    "Table 10",
-  ]);
-
-  const finder = past.getByRole("searchbox", {
-    name: "Find order",
-    exact: true,
-  });
   await expect(
     page.getByRole("searchbox", { name: "Find order", exact: true }),
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   await ongoingFinder.fill(" #NEWFIVE1 ");
   await expect(table.getByRole("heading", { level: 4 })).toHaveText([
     "#newfive1",
   ]);
   await expect(ongoing.getByRole("article")).toHaveCount(1);
-  await expect(past.getByRole("article")).toHaveCount(3);
-  await finder.fill("past-2");
-  await expect(past.getByRole("heading", { level: 3 })).toHaveText(["Table 2"]);
-  await expect(table.getByRole("heading", { level: 4 })).toHaveText([
-    "#newfive1",
-  ]);
   await ongoing.getByRole("button", { name: "Clear search" }).click();
   await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
     "Table 6",
     "Table 5",
   ]);
+  await historyFilter.click();
+  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
+    "Table 1",
+    "Table 2",
+    "Table 10",
+  ]);
+  const finder = past.getByRole("searchbox", {
+    name: "Find order",
+    exact: true,
+  });
+  await finder.fill("past-2");
+  await expect(past.getByRole("heading", { level: 3 })).toHaveText(["Table 2"]);
   await finder.fill("  #PAST-10  ");
   await expect(past.getByRole("heading", { level: 3 })).toHaveText([
     "Table 10",
@@ -1172,7 +1173,7 @@ test("Orders separates ongoing and completed tables while keeping whole tables a
     })),
   );
   await page.reload();
-  await page.getByRole("button", { name: /^Completed orders/ }).click();
+  await historyFilter.click();
   await expect(
     past.getByRole("region", { name: "Table 25 orders", exact: true }),
   ).toHaveCount(0);

@@ -36,3 +36,22 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+.compact {
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.compact > .heading {
+  gap: 6px 10px;
+  margin-bottom: 8px;
+  padding-bottom: 7px;
+}
+
+.compact > .heading :is(h2, h3) {
+  font-size: 15px;
+}
+
+.compact > .heading > span {
+  padding: 2px 8px;
+}

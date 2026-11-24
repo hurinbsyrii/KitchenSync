@@ -3061,29 +3061,144 @@
     padding-inline: 8px;
   }
 }
-.ks-completed-visit {
-  max-height: calc(100dvh - 40px);
-  overflow-y: auto;
+.ks-customer .ks-completed-visit {
+  container-type: inline-size;
+  width: min(490px, calc(100% - 24px));
+  max-height: min(680px, calc(100dvh - 24px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e5e9e4;
+  border-radius: 16px;
+  background: #fff;
+  color: #202329;
+  box-shadow: 0 20px 60px rgb(23 37 28 / 22%);
+}
+
+.ks-completed-visit[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.ks-completed-visit::backdrop {
+  background: rgb(23 37 28 / 42%);
+}
+
+.ks-completed-visit-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 14px;
+}
+
+.ks-completed-visit-mark {
+  display: grid;
+  flex: 0 0 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e7eee4;
+  color: #426b47;
+}
+
+.ks-completed-visit-header h2 {
+  margin: 0 0 4px;
+  font-size: clamp(18px, 5.8cqi, 23px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.ks-completed-visit-header p,
+.ks-completed-visit-footer p {
+  margin: 0;
+  color: #626b66;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .ks-completed-invoices {
   display: grid;
-  gap: 12px;
-  margin-block: 20px;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 20px 14px;
 }
 
 .ks-completed-invoices > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 10px 12px;
   border: 1px solid #e4e8e5;
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: 10px;
+  background: #f6f8f5;
 }
 
-.ks-completed-invoices > section > strong,
-.ks-completed-invoices > section > span {
-  display: block;
-  margin-bottom: 6px;
+.ks-completed-invoice-order {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
-.ks-completed-visit-note {
-  font-size: 12px;
+.ks-completed-invoice-order > span {
+  color: #515b54;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-completed-invoices .ks-invoice-download {
+  display: contents;
+}
+
+.ks-customer .ks-completed-invoices .ks-invoice-download > button {
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.ks-completed-invoices
+  .ks-invoice-download
+  > :is(p[role="alert"], .ks-invoice-preview) {
+  grid-column: 1 / -1;
+  max-width: none;
+  margin: 0;
+}
+
+.ks-completed-visit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 20px;
+  border-top: 1px solid #e5e9e4;
+}
+
+.ks-completed-visit-footer > button {
+  flex-shrink: 0;
+}
+
+@container (width < 360px) {
+  .ks-completed-visit-header,
+  .ks-completed-invoices,
+  .ks-completed-visit-footer {
+    padding-inline: 14px;
+  }
+}
+
+@container (width < 315px) {
+  .ks-completed-invoices > section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ks-completed-visit-footer {
+    flex-wrap: wrap;
+  }
+
+  .ks-completed-visit-footer > button {
+    width: 100%;
+  }
 }

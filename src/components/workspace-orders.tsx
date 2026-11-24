@@ -4,16 +4,13 @@ import { useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  Checkmark,
   ChevronDown,
   Close,
   DeliveryTruck,
-  InProgress,
   Receipt,
   Restaurant,
   Search,
   ShoppingBag,
-  Time,
 } from "@carbon/icons-react";
 import type { Workspace } from "@/lib/backend/types";
 import { groupOrdersByTable } from "@/lib/group-orders-by-table";
@@ -25,24 +22,17 @@ type Order = Workspace["orders"][number];
 type Status = Order["status"];
 export const pendingOrderStatus = "PENDING_CONFIRMATION";
 
-const groups = [
-  { id: "pending", label: "Needs review", icon: Time },
-  { id: "active", label: "In progress", icon: InProgress },
-  { id: "closed", label: "Completed orders", icon: Checkmark },
-] as const;
+const filters = ["active", "history"] as const;
+export type OrderFilter = (typeof filters)[number];
+export const defaultOrderFilter: OrderFilter = "active";
+const filterLabels: Record<OrderFilter, string> = {
+  active: "Active orders",
+  history: "Order history",
+};
 
-export type OrderFilter = "all" | (typeof groups)[number]["id"];
-
-const filters = [
-  { id: "all", label: "All orders", icon: Receipt },
-  ...groups,
-] as const;
-
-const statuses: Record<
-  Status,
-  { label: string; group: Exclude<OrderFilter, "all"> }
-> = {
-  PENDING_CONFIRMATION: { label: "Pending", group: "pending" },
+type OrderGroup = "pending" | "active" | "closed";
+const statuses: Record<Status, { label: string; group: OrderGroup }> = {
+  PENDING_CONFIRMATION: { label: "Needs review", group: "pending" },
   CONFIRMED: { label: "Confirmed", group: "active" },
   PREPARING: { label: "Preparing", group: "active" },
   READY: { label: "Ready", group: "active" },
@@ -83,15 +73,19 @@ export default function WorkspaceOrders({
   filter: OrderFilter;
   onFilterChange: (filter: OrderFilter) => void;
 } & OrderActions) {
-  const grouped: Record<OrderFilter, Order[]> = {
-    all: orders,
+  const byStatus: Record<OrderGroup, Order[]> = {
     pending: [],
     active: [],
     closed: [],
   };
   for (const order of orders) {
-    grouped[statuses[order.status].group].push(order);
+    byStatus[statuses[order.status].group].push(order);
   }
+  const grouped = {
+    active: [...byStatus.pending, ...byStatus.active],
+    history: byStatus.closed,
+  };
+  const visibleOrders = grouped[filter];
 
   return (
     <section className={styles.orders} aria-label="Customer orders">
@@ -100,28 +94,28 @@ export default function WorkspaceOrders({
         role="group"
         aria-label="Filter customer orders"
       >
-        {filters.map(({ id, label, icon: Icon }) => (
+        {filters.map((id) => (
           <button
             key={id}
             type="button"
-            className={`bento-tile ${styles.filter}`}
-            data-filter={id}
+            className={styles.filter}
             aria-pressed={filter === id}
             onClick={() => onFilterChange(id)}
           >
-            <span className={styles.filterLabel}>
-              {label}
-              <Icon size={18} aria-hidden="true" />
-            </span>
-            <span className="bento-big">{grouped[id].length}</span>
+            <span>{filterLabels[id]}</span>
+            <span className={styles.filterCount}>{grouped[id].length}</span>
           </button>
         ))}
       </div>
-      {grouped[filter].length === 0 ? (
+      {visibleOrders.length === 0 ? (
         <div className={styles.empty} role="status">
           <Receipt size={24} aria-hidden="true" />
           <h2>
-            {orders.length === 0 ? "No orders yet" : "No orders in this view"}
+            {orders.length === 0
+              ? "No orders yet"
+              : filter === "active"
+                ? "No active orders"
+                : "No past orders"}
           </h2>
           {orders.length === 0 && (
             <p>
@@ -132,55 +126,19 @@ export default function WorkspaceOrders({
           )}
         </div>
       ) : (
-        <OrderList
-          key={filter}
-          orders={
-            filter === "all"
-              ? groups.flatMap(({ id }) => grouped[id])
-              : grouped[filter]
-          }
-          {...actions}
-        />
+        <section aria-labelledby="orders-view-heading">
+          <h2 id="orders-view-heading" className={styles.visuallyHidden}>
+            {filterLabels[filter]}
+          </h2>
+          <TableOrderList
+            key={filter}
+            orders={visibleOrders}
+            sortBy={filter === "history" ? "table" : "latest"}
+            {...actions}
+          />
+        </section>
       )}
     </section>
-  );
-}
-
-function OrderList({ orders, ...actions }: { orders: Order[] } & OrderActions) {
-  const sections = [
-    {
-      id: "ongoing",
-      label: "Ongoing orders",
-      orders: orders.filter(
-        (order) => statuses[order.status].group !== "closed",
-      ),
-    },
-    {
-      id: "past",
-      label: "Completed orders",
-      orders: orders.filter(
-        (order) => statuses[order.status].group === "closed",
-      ),
-    },
-  ];
-
-  return sections.map((section) =>
-    section.orders.length ? (
-      <section
-        key={section.id}
-        className={styles.orderSection}
-        aria-labelledby={`orders-${section.id}`}
-      >
-        <h2 id={`orders-${section.id}`} className={styles.sectionHeading}>
-          {section.label}
-        </h2>
-        <TableOrderList
-          orders={section.orders}
-          sortBy={section.id === "past" ? "table" : "latest"}
-          {...actions}
-        />
-      </section>
-    ) : null,
   );
 }
 
@@ -255,7 +213,7 @@ function TableOrderList({
             <Close size={16} aria-hidden="true" />
           </button>
         )}
-        <span className={styles.searchResults} role="status">
+        <span className={styles.visuallyHidden} role="status">
           {matchingOrderCount} {matchingOrderCount === 1 ? "order" : "orders"}{" "}
           found
         </span>
@@ -279,6 +237,7 @@ function TableOrderList({
             label={group.label}
             count={group.orders.length}
             headingLevel={3}
+            compact
           >
             <div className={styles.cards}>
               {group.orders.map((order) => (
@@ -330,10 +289,10 @@ function OrderCard({
     >
       <header className={styles.cardHeader}>
         <div className={styles.cardHeading}>
+          <h4 id={headingId}>#{order.id.slice(0, 8)}</h4>
           <span className={styles.status} data-status={order.status}>
             {status.label}
           </span>
-          <h4 id={headingId}>#{order.id.slice(0, 8)}</h4>
           <time dateTime={order.createdAt}>
             {date.toLocaleString(undefined, {
               day: "numeric",
@@ -344,24 +303,21 @@ function OrderCard({
             })}
           </time>
         </div>
-        <div className={styles.fulfilment} data-fulfilment={order.fulfilment}>
-          <FulfilmentIcon size={26} aria-hidden="true" />
+        <div className={styles.fulfilment}>
+          <FulfilmentIcon size={16} aria-hidden="true" />
           <span>{fulfilmentLabel}</span>
-          {order.fulfilment === "dine-in" && order.tableNumber && (
-            <span className={styles.tableNumber}>
-              Table <strong>{order.tableNumber}</strong>
-            </span>
-          )}
         </div>
       </header>
-      <ul className={styles.lines}>
-        {order.lines.map((line, index) => (
-          <li key={`${line.itemId}-${index}`}>
-            <span>{line.quantity} ×</span>
-            {line.name}
-          </li>
-        ))}
-      </ul>
+      {order.lines.length > 0 && (
+        <ul className={styles.lines}>
+          {order.lines.map((line, index) => (
+            <li key={`${line.itemId}-${index}`}>
+              <span>{line.quantity} ×</span>
+              {line.name}
+            </li>
+          ))}
+        </ul>
+      )}
       <footer className={styles.cardFooter}>
         <p>
           <span>Total</span>
@@ -402,10 +358,10 @@ function OrderCard({
               {step.label} <ArrowRight size={14} aria-hidden="true" />
             </button>
           ))}
+        {order.status === "COMPLETED" && (
+          <InvoiceDownload orderId={order.id} workspace />
+        )}
       </footer>
-      {order.status === "COMPLETED" && (
-        <InvoiceDownload orderId={order.id} workspace />
-      )}
     </article>
   );
 }
