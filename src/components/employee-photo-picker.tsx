@@ -26,7 +26,9 @@ export default function EmployeePhotoPicker({
     onPreparingChange(true);
     setPhotoError("");
     try {
-      onPictureChange(await prepareMenuImage(file, [320, 240, 160]));
+      onPictureChange(
+        await prepareMenuImage(file, [960, 800, 640, 512, 420, 320, 240, 160]),
+      );
     } catch (error) {
       setPhotoError(
         error instanceof Error ? error.message : "Could not prepare the photo.",

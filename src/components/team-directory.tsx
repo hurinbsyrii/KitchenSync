@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Mail, Pencil, Plus, Search, UserRound, Users } from "lucide-react";
+import { BadgeCheck, Mail, Pencil, Plus, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/backend/client";
 import type { Workspace } from "@/lib/backend/types";
@@ -117,58 +117,63 @@ export default function TeamDirectory({
             const picture = photos[member.id];
             return (
               <li className={styles.card} key={member.id}>
-                <div className={styles.identity}>
-                  {canEdit && (
-                    <button
-                      className={styles.edit}
-                      type="button"
-                      aria-label={`Edit ${name}`}
-                      disabled={busy}
-                      onClick={() => {
-                        setNotice("");
-                        setEditing(member);
-                      }}
-                    >
-                      <Pencil size={14} aria-hidden="true" /> Edit
-                    </button>
+                <div className={styles.portrait} aria-hidden="true">
+                  {picture ? (
+                    <Image src={picture} fill alt="" unoptimized />
+                  ) : (
+                    <div className={styles.initials}>{initials}</div>
                   )}
-                  <span className={styles.avatar} aria-hidden="true">
-                    {picture ? (
-                      <Image
-                        src={picture}
-                        width={52}
-                        height={52}
-                        alt=""
-                        unoptimized
+                </div>
+                <div className={styles.cardContent}>
+                  <h2>
+                    <span>{name}</span>
+                    {member.active && (
+                      <BadgeCheck
+                        className={styles.activeBadge}
+                        size={20}
+                        aria-hidden="true"
                       />
-                    ) : (
-                      initials
                     )}
-                  </span>
-                  <h2>{name}</h2>
-                  <span className={styles.status} data-active={member.active}>
-                    {member.active ? "Active" : "Inactive"}
-                  </span>
-                </div>
-                <div className={styles.email}>
-                  <Mail size={15} aria-hidden="true" />
-                  <span>{member.email || "Email unavailable"}</span>
-                </div>
-                <div className={styles.access}>
-                  <span>
-                    <UserRound size={15} aria-hidden="true" /> {role}
-                  </span>
-                  {member.role === "employee" && (
-                    <button
-                      className={styles.accessAction}
-                      type="button"
-                      data-deactivate={member.active}
-                      disabled={busy}
-                      aria-label={`${member.active ? "Deactivate" : "Reactivate"} ${name}`}
-                      onClick={() => onAccessChange(member.id, !member.active)}
-                    >
-                      {member.active ? "Deactivate" : "Reactivate"}
-                    </button>
+                  </h2>
+                  <div className={styles.metadata}>
+                    <span>{role}</span>
+                    <span className={styles.status} data-active={member.active}>
+                      {member.active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                  <div className={styles.email}>
+                    <Mail size={15} aria-hidden="true" />
+                    <span>{member.email || "Email unavailable"}</span>
+                  </div>
+                  {canEdit && (
+                    <div className={styles.cardActions}>
+                      {member.role === "employee" && (
+                        <button
+                          className={styles.accessAction}
+                          type="button"
+                          data-deactivate={member.active}
+                          disabled={busy}
+                          aria-label={`${member.active ? "Deactivate" : "Reactivate"} ${name}`}
+                          onClick={() =>
+                            onAccessChange(member.id, !member.active)
+                          }
+                        >
+                          {member.active ? "Deactivate" : "Reactivate"}
+                        </button>
+                      )}
+                      <button
+                        className={styles.edit}
+                        type="button"
+                        aria-label={`Edit ${name}`}
+                        disabled={busy}
+                        onClick={() => {
+                          setNotice("");
+                          setEditing(member);
+                        }}
+                      >
+                        Edit <Pencil size={14} aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
                 </div>
               </li>
