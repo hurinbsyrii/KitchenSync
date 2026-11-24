@@ -18,7 +18,7 @@ test(
     const directory = new URL("../supabase/migrations/", import.meta.url);
     const migration = "202611210001_order_invoices.sql";
     for (const file of (await readdir(directory))
-      .filter((f) => f.endsWith(".sql") && f !== migration)
+      .filter((f) => f.endsWith(".sql") && f < migration)
       .sort())
       await db.exec(await readFile(new URL(file, directory), "utf8"));
     const company = randomUUID(),
@@ -54,12 +54,12 @@ test(
     );
     const guest = "a".repeat(64),
       stranger = "b".repeat(64);
-    async function seed(status, buyer = null) {
+    async function seed(status, buyer = null, fulfilment = "dine-in") {
       const id = randomUUID();
       await db.query(
         `insert into public.orders(id,company_id,customer_id,guest_key,customer_name,fulfilment,table_number,status,subtotal_cents,service_cents,delivery_cents,request_payload)
-      values($1,$2,$3,$4,'A customer','dine-in','5',$5,2468,123,0,'{}')`,
-        [id, company, buyer, guest, status],
+      values($1,$2,$3,$4,'A customer',$6,'5',$5,2468,123,0,'{}')`,
+        [id, company, buyer, guest, status, fulfilment],
       );
       await db.query(
         "insert into public.order_items(company_id,order_id,menu_item_id,name,image,price_cents,quantity) values($1,$2,$3,'Original dish','',1234,2)",
@@ -71,6 +71,11 @@ test(
     const pending = await seed("PENDING_CONFIRMATION");
     const ready = await seed("READY", customer);
     await db.exec(await readFile(new URL(migration, directory), "utf8"));
+    await db.exec(
+      await readFile(new URL("202611240001_counter_payments.sql", directory), "utf8"),
+    );
+    const newDineIn = await seed("READY");
+    const pickup = await seed("READY", null, "pickup");
     async function asUser(id = null) {
       await db.exec("reset role");
       await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
@@ -87,7 +92,22 @@ test(
         ])
       ).rows[0].data;
     }
+    async function confirmPayment(id) {
+      const { rows } = await db.query(
+        "select public.ks_confirm_counter_payment($1) as paid_at",
+        [id],
+      );
+      return rows[0].paid_at;
+    }
+    async function guestOrders() {
+      const { rows } = await db.query(
+        "select public.ks_customer_orders($1) as orders",
+        [guest],
+      );
+      return rows[0].orders;
+    }
     await asUser();
+    await assert.rejects(confirmPayment(ready), /permission denied/);
     const historical = await invoice(legacy);
     assert.equal(historical.lines[0].priceCents, 1234);
     assert.equal(historical.totalCents, 2591);
@@ -105,8 +125,30 @@ test(
     );
 
     await asUser(owner);
+    await assert.rejects(confirmPayment(ready), /served dine-in order/);
     await db.query("select public.ks_order_status($1,'COMPLETED')", [ready]);
+    await db.query("select public.ks_order_status($1,'COMPLETED')", [newDineIn]);
+    await db.query("select public.ks_order_status($1,'COMPLETED')", [pickup]);
+    assert.equal((await invoice(pickup, null, true)).orderId, pickup);
+    await assert.rejects(confirmPayment(pickup), /served dine-in order/);
+    await assert.rejects(confirmPayment(legacy), /served dine-in order/);
+    await assert.rejects(invoice(ready, null, true), /confirm payment/);
+    await assert.rejects(invoice(newDineIn, null, true), /confirm payment/);
+    await asUser();
+    await assert.rejects(invoice(ready), /confirm payment/);
+    assert.equal((await guestOrders()).find((o) => o.id === ready).paymentStatus, "UNPAID");
+
+    await asUser(outsider);
+    await assert.rejects(confirmPayment(ready), /not found in your workspace/);
+    await asUser(customer);
+    await assert.rejects(confirmPayment(ready), /Workspace access denied/);
+    await asUser(employee);
+    const paidAt = await confirmPayment(ready);
+    assert.ok(paidAt instanceof Date);
+    assert.deepEqual(await confirmPayment(ready), paidAt);
     const completed = await invoice(ready, null, true);
+    await asUser(owner);
+    assert.deepEqual(await confirmPayment(ready), paidAt);
     await db.query("select public.ks_order_status($1,'COMPLETED')", [ready]);
     assert.deepEqual(await invoice(ready, null, true), completed);
     await assert.rejects(
@@ -114,6 +156,8 @@ test(
       /permission denied/,
     );
     await db.exec("reset role");
+    const { rows } = await db.query("select paid_by from public.orders where id=$1", [ready]);
+    assert.equal(rows[0].paid_by, employee);
     await db.query(
       "update public.companies set name='Changed Kitchen',address='Changed address' where id=$1",
       [company],
@@ -135,6 +179,7 @@ test(
     await asUser(outsider);
     await assert.rejects(invoice(ready, null, true), /not found/);
     await asUser();
+    assert.equal((await guestOrders()).find((o) => o.id === ready).paymentStatus, "PAID");
     assert.deepEqual(await invoice(ready), completed);
     assert.deepEqual(await invoice(legacy), historical);
     await db.exec("reset role");
@@ -143,6 +188,7 @@ test(
       [employee],
     );
     await asUser(employee);
+    await assert.rejects(confirmPayment(ready), /Workspace access denied/);
     await assert.rejects(invoice(ready, null, true), /not found/);
   },
 );

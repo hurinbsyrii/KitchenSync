@@ -336,6 +336,9 @@ export default function WorkspaceDashboard({
                   onStatusChange={(id, status) =>
                     void action("orders/status", { id, status })
                   }
+                  onConfirmPayment={(id) =>
+                    void action("orders/payment", { id })
+                  }
                 />
               )}
               {tab === "expiry" && (

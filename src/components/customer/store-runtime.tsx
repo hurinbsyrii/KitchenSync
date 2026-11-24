@@ -181,22 +181,16 @@ function CustomerSession({
       const allFinished = tableOrders.every((order) =>
         ["COMPLETED", "REJECTED", "CANCELLED"].includes(order.status),
       );
-      if (
-        current &&
-        currentTable &&
-        allFinished &&
-        tableOrders.some(
-          (order) =>
-            order.status === "COMPLETED" &&
-            (current.mode === "guest" ||
-              !current.completedOrderIds?.includes(order.id)),
-        )
-      ) {
-        // Keep the visit capability alive until invoices have been downloaded.
-        setCompletedVisitOrders(
-          tableOrders.filter((order) => order.status === "COMPLETED"),
-        );
-      } else setCompletedVisitOrders([]);
+      setCompletedVisitOrders(
+        current && currentTable && allFinished
+          ? tableOrders.filter(
+              (order) =>
+                order.status === "COMPLETED" &&
+                (current.mode === "guest" ||
+                  !current.completedOrderIds?.includes(order.id)),
+            )
+          : [],
+      );
       setOrders(history.value);
     }
     if (catalog.status === "fulfilled") setRestaurants(catalog.value);
@@ -327,7 +321,10 @@ function CustomerSession({
     await activateVisit({
       ...next,
       completedOrderIds: history
-        .filter((order) => order.status === "COMPLETED")
+        .filter(
+          (order) =>
+            order.status === "COMPLETED" && order.paymentStatus !== "UNPAID",
+        )
         .map((order) => order.id),
     });
   }
@@ -588,7 +585,13 @@ function CustomerSession({
     orders,
     completedVisitOrders,
     finishVisit: () => {
-      if (visitRef.current) endTableVisit(visitRef.current);
+      if (
+        visitRef.current &&
+        completedVisitOrders.length > 0 &&
+        completedVisitOrders.every((order) => order.paymentStatus !== "UNPAID")
+      ) {
+        endTableVisit(visitRef.current);
+      }
     },
     favourites,
     identity,

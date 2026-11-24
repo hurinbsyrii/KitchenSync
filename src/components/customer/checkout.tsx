@@ -121,10 +121,8 @@ export function CheckoutView() {
                 <Banknote size={22} />
               </span>
               <div className="ks-payment-method-copy">
-                <strong>Pay at the restaurant</strong>
-                <span>
-                  Settle your bill with the staff after placing your order.
-                </span>
+                <strong>Pay at the counter</strong>
+                <span>Settle your bill with staff after your food is served.</span>
               </div>
               <span className="ks-payment-method-check" aria-hidden="true">
                 <Check size={16} strokeWidth={3} />

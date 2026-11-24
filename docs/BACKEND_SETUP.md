@@ -200,3 +200,16 @@ with the migration's issue date. The PDF download uses this saved snapshot and
 does not create another invoice. The customer endpoint keeps the existing visit
 capability/authentication rules; the workspace endpoint requires an active
 membership in the order's company. Direct table reads and writes are denied.
+
+### Dine-in counter payments
+
+Apply [`202611240001_counter_payments.sql`](../supabase/migrations/202611240001_counter_payments.sql)
+after the invoice migration. For a fresh database, use the generated
+`supabase/setup.sql` bundle.
+
+After serving a dine-in order, staff collect payment and select **Mark paid**
+in **Active orders**. The database records when and by whom payment was
+confirmed. Repeating the action preserves the original confirmation. Customers
+see the combined unpaid amount for the table visit, and invoice downloads and
+**Finish visit** become available once every served order in that visit is paid.
+Previously completed orders keep their original invoice access.

@@ -3181,6 +3181,27 @@
   flex-shrink: 0;
 }
 
+.ks-visit-payment {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e7eee4;
+  color: #315839;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ks-visit-payment[data-payment="UNPAID"] {
+  background: #fbefd8;
+  color: #704d16;
+}
+
+.ks-visit-amount-due {
+  color: #243b27;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
 @container (width < 360px) {
   .ks-completed-visit-header,
   .ks-completed-invoices,

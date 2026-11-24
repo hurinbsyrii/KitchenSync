@@ -216,13 +216,17 @@
   font-weight: 500;
 }
 
-.status[data-status="PENDING_CONFIRMATION"] {
+.status:is([data-status="PENDING_CONFIRMATION"], [data-status="UNPAID"]) {
   border-color: var(--ks-orange);
   background: #faf1dd;
   color: #624a16;
 }
 
-.status:is([data-status="READY"], [data-status="COMPLETED"]) {
+.status:is(
+  [data-status="READY"],
+  [data-status="COMPLETED"],
+  [data-status="PAID"]
+) {
   border-color: #bed2ba;
   background: #e4eee2;
   color: var(--ks-dark-green);

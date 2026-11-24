@@ -59,6 +59,7 @@ type OrderActions = {
   role: Workspace["role"];
   busy: boolean;
   onStatusChange: (id: string, status: Status) => void;
+  onConfirmPayment: (id: string) => void;
 };
 
 export default function WorkspaceOrders({
@@ -79,7 +80,11 @@ export default function WorkspaceOrders({
     closed: [],
   };
   for (const order of orders) {
-    byStatus[statuses[order.status].group].push(order);
+    const group =
+      order.status === "COMPLETED" && order.paymentStatus === "UNPAID"
+        ? "active"
+        : statuses[order.status].group;
+    byStatus[group].push(order);
   }
   const grouped = {
     active: [...byStatus.pending, ...byStatus.active],
@@ -271,11 +276,15 @@ function OrderCard({
   role,
   busy,
   onStatusChange,
+  onConfirmPayment,
 }: {
   order: Order;
 } & OrderActions) {
   const status = statuses[order.status];
   const step = nextStep[order.status];
+  const served = order.status === "COMPLETED";
+  const awaitingPayment = served && order.paymentStatus === "UNPAID";
+  const total = formatMoney(order.totalCents);
   const { label: fulfilmentLabel, icon: FulfilmentIcon } =
     fulfilments[order.fulfilment];
   const date = new Date(order.createdAt);
@@ -284,15 +293,20 @@ function OrderCard({
   return (
     <article
       className={styles.card}
-      data-group={status.group}
+      data-group={awaitingPayment ? "active" : status.group}
       aria-labelledby={headingId}
     >
       <header className={styles.cardHeader}>
         <div className={styles.cardHeading}>
           <h4 id={headingId}>#{order.id.slice(0, 8)}</h4>
           <span className={styles.status} data-status={order.status}>
-            {status.label}
+            {served && order.paymentStatus ? "Served" : status.label}
           </span>
+          {served && order.paymentStatus && (
+            <span className={styles.status} data-status={order.paymentStatus}>
+              {awaitingPayment ? "Unpaid" : "Paid"}
+            </span>
+          )}
           <time dateTime={order.createdAt}>
             {date.toLocaleString(undefined, {
               day: "numeric",
@@ -321,7 +335,7 @@ function OrderCard({
       <footer className={styles.cardFooter}>
         <p>
           <span>Total</span>
-          <strong>{formatMoney(order.totalCents)}</strong>
+          <strong>{total}</strong>
         </p>
         {order.status === pendingOrderStatus && (
           <div className={styles.actions}>
@@ -355,12 +369,32 @@ function OrderCard({
               disabled={busy}
               onClick={() => onStatusChange(order.id, step.status)}
             >
-              {step.label} <ArrowRight size={14} aria-hidden="true" />
+              {order.status === "READY" && order.paymentStatus === "UNPAID"
+                ? "Mark served"
+                : step.label}{" "}
+              <ArrowRight size={14} aria-hidden="true" />
             </button>
           ))}
-        {order.status === "COMPLETED" && (
+        {awaitingPayment ? (
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Confirm that you received ${total} for this order?`,
+                )
+              ) {
+                onConfirmPayment(order.id);
+              }
+            }}
+          >
+            Mark paid
+          </button>
+        ) : served ? (
           <InvoiceDownload orderId={order.id} workspace />
-        )}
+        ) : null}
       </footer>
     </article>
   );

@@ -152,9 +152,15 @@ export function OrderDetails({
                 ? "Cash on Delivery"
                 : order.payment === "cash-pickup"
                   ? "Cash on Pickup"
-                  : "Cash at Restaurant"}
+                  : "Pay at counter"}
         </strong>
       </div>
+      {order.paymentStatus && (
+        <div>
+          <span>Payment Status</span>
+          <strong>{order.paymentStatus === "PAID" ? "Paid" : "Unpaid"}</strong>
+        </div>
+      )}
       <div>
         <span>Table Number</span>
         <strong>{order.tableNumber || "Not applicable"}</strong>

@@ -63,9 +63,14 @@ development server to verify these flows with mocked API data.
 Completed customer orders have a **View e-Invoice** button in order history,
 below order details, and on the staff Orders screen. It opens a compact preview
 of the generated PDF with a separate **Download PDF** button. Table visits show a completion dialog
-with an invoice preview for each completed order; **Finish visit** then clears guest access
-and starts the next customer entry. Phone profiles can restore their invoices in
-the same browser.
+with the amount due for dine-in visits. Staff select **Mark paid** on each served
+order in **Active orders** after collecting payment. When the amount due is
+settled, the pop-up offers the e-Invoices and **Finish visit**. Finishing clears
+guest access and starts the next customer entry. Phone profiles can restore
+their invoices in the same browser.
+
+Apply [the counter-payment migration](supabase/migrations/202611240001_counter_payments.sql)
+after the invoice migration to enable this flow on an existing database.
 
 Existing databases must apply
 [`202611210001_order_invoices.sql`](supabase/migrations/202611210001_order_invoices.sql)

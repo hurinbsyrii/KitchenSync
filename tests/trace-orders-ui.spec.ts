@@ -993,6 +993,12 @@ test("Orders defaults to active orders and keeps whole tables together in both v
   for (const status of ["COMPLETED", "CANCELLED", "REJECTED"]) {
     orders.unshift({ ...order({ id: `past-${status}`, status }), lines: [] });
   }
+  let paymentStatus: Workspace["orders"][number]["paymentStatus"] = "UNPAID";
+  await page.route("**/api/backend/orders/payment", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: "same-table-20" });
+    paymentStatus = "PAID";
+    await route.fulfill({ json: { paidAt: "2026-11-24T08:00:00Z" } });
+  });
   await page.route("**/api/backend/workspace", (route) =>
     route.fulfill({
       json: {
@@ -1009,7 +1015,9 @@ test("Orders defaults to active orders and keeps whole tables together in both v
         menu: [],
         batches: [],
         employees: [],
-        orders,
+        orders: orders.map((entry) =>
+          entry.id === "same-table-20" ? { ...entry, paymentStatus } : entry,
+        ),
       },
     }),
   );
@@ -1072,16 +1080,20 @@ test("Orders defaults to active orders and keeps whole tables together in both v
   ).toHaveCount(1);
   await expect(ongoing).toHaveCount(0);
 
-  // A finished order moves into the past frame for its table on refresh.
+  // A served order stays active until staff record its counter payment.
   orders.find((entry) => entry.id === "same-table-20")!.status = "COMPLETED";
   await page.reload();
-  await expect(
-    filters.getByRole("button", { name: "Active orders 21" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
+  await expect(table.getByRole("article")).toHaveCount(21);
+  const paymentButton = table.getByRole("button", { name: "Mark paid" });
+  await expect(table.getByText("Unpaid", { exact: true })).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await paymentButton.click();
   await expect(table.getByRole("article")).toHaveCount(20);
   await expect(past).toHaveCount(0);
   await historyFilter.click();
   await expect(pastTable.getByRole("article")).toHaveCount(4);
+  await expect(pastTable.getByText("Paid", { exact: true })).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(

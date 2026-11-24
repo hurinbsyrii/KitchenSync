@@ -121,6 +121,7 @@ test("table visits end on completion and phone profiles restore their saved cart
         const id = pathname.split("/").at(-2);
         const order = histories.get(visit)?.find((order) => order.id === id);
         expect(order?.status).toBe("COMPLETED");
+        expect(order?.paymentStatus).not.toBe("UNPAID");
         if (invoiceFailures-- > 0) {
           await route.fulfill({
             status: 503,
@@ -250,12 +251,27 @@ test("table visits end on completion and phone profiles restore their saved cart
   expect(await token(page)).toBe(guestToken);
   await expectCart(page, 1);
 
-  // Download invoices before explicitly ending the shared table visit.
-  histories.get(guestToken)![1].status = "COMPLETED";
+  // Both served orders must be paid before invoices and finishing are offered.
+  const [firstBill, secondBill] = histories.get(guestToken)!;
+  firstBill.paymentStatus = "UNPAID";
+  secondBill.status = "COMPLETED";
+  secondBill.paymentStatus = "UNPAID";
   const completion = page.getByRole("dialog", {
     name: "Your orders are complete",
   });
   await expect(completion).toBeVisible({ timeout: 10000 });
+  const amountDue = completion.locator(".ks-visit-amount-due");
+  await expect(completion.getByText(/Please pay at the counter/)).toBeVisible();
+  await expect(amountDue).toHaveText("RM10.50");
+  await expect(completion.getByRole("button", { name: "Finish visit" })).toHaveCount(0);
+  await expect(completion.getByRole("button", { name: "View e-Invoice" })).toHaveCount(0);
+  firstBill.paymentStatus = "PAID";
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(amountDue).toHaveText("RM5.25");
+  await expect(completion.getByRole("button", { name: "Finish visit" })).toHaveCount(0);
+  secondBill.paymentStatus = "PAID";
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(completion.getByText(/Payment confirmed/)).toBeVisible();
   await expect(
     completion.getByRole("button", { name: "View e-Invoice" }),
   ).toHaveCount(2);

@@ -609,6 +609,10 @@ async function handle(request: NextRequest, context: Context) {
             data.action === "complete_portion" ? data.expectedCompleted : null,
         });
       }
+    } else if (method === "POST" && path === "orders/payment") {
+      await requireWorkspace();
+      const { id } = z.object({ id: z.uuid() }).parse(input);
+      result = { paidAt: await rpc("ks_confirm_counter_payment", { p_id: id }) };
     } else if (method === "POST" && path === "orders/status") {
       await requireWorkspace();
       const data = z
