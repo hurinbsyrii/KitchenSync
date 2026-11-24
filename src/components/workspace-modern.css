@@ -21,7 +21,9 @@
   :is(.employee-main, .inventory-main) {
   max-width: 1500px;
   padding: 30px 32px;
-  margin: auto;
+  /* Centre horizontally only; vertical auto margins in the column-flex body
+     pushed short pages into the middle of the screen. */
+  margin: 0 auto;
 }
 :is(.employee-workspace, .inventory-workspace) :is(h1, h2, h3) {
   color: #23262c;

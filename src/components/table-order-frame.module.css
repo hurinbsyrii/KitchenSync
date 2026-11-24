@@ -37,21 +37,32 @@
   font-weight: 600;
 }
 
+/* Compact frames sit behind white order cards: a quiet neutral tray with no
+   accent stripe, so the cards carry the visual weight. */
 .compact {
-  padding: 10px;
-  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid #e3e5de;
+  border-radius: 6px;
+  background: #f6f7f4;
 }
 
 .compact > .heading {
   gap: 6px 10px;
-  margin-bottom: 8px;
-  padding-bottom: 7px;
+  margin-bottom: 12px;
+  padding: 0 4px;
+  border-bottom: 0;
 }
 
 .compact > .heading :is(h2, h3) {
   font-size: 15px;
+  letter-spacing: -0.01em;
 }
 
 .compact > .heading > span {
   padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid #e3e5de;
+  background: #fff;
+  color: #5f635c;
+  font-size: 11px;
 }

@@ -978,7 +978,7 @@ test("Complete served sorts tables numerically and keeps newest orders first wit
   );
 });
 
-test("Orders defaults to active orders and keeps whole tables together in both views", async ({
+test("Orders shows active orders on a status board and keeps whole tables together in history", async ({
   page,
 }) => {
   await mockBackend(page);
@@ -1030,10 +1030,12 @@ test("Orders defaults to active orders and keeps whole tables together in both v
     name: "Order history",
     exact: true,
   });
-  const table = ongoing.getByRole("region", {
-    name: "Table 5 orders",
-    exact: true,
-  });
+  const column = (name: string) =>
+    ongoing.getByRole("region", { name, exact: true });
+  const review = column("Needs review");
+  const kitchen = column("Preparing");
+  const ready = column("Ready");
+  const payment = column("Awaiting payment");
   const pastTable = past.getByRole("region", {
     name: "Table 5 orders",
     exact: true,
@@ -1045,37 +1047,30 @@ test("Orders defaults to active orders and keeps whole tables together in both v
   const historyFilter = filters.getByRole("button", { name: /^Order history/ });
   await expect(filters.getByRole("button")).toHaveCount(2);
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
-  await expect(table.getByRole("article")).toHaveCount(21);
-  await expect(table.getByText("Needs review", { exact: true })).toHaveCount(
-    20,
-  );
-  await expect(table.getByText("Ready", { exact: true })).toHaveCount(1);
+  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
+    "Needs review",
+    "Preparing",
+    "Ready",
+    "Awaiting payment",
+  ]);
+  await expect(review.getByRole("article")).toHaveCount(20);
+  await expect(kitchen.getByRole("article")).toHaveCount(1);
+  await expect(kitchen.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(kitchen.getByText("Table 6", { exact: true })).toBeVisible();
+  await expect(ready.getByRole("article")).toHaveCount(1);
+  await expect(payment.getByRole("article")).toHaveCount(0);
   await expect(past).toHaveCount(0);
-  await expect(
-    page.getByText("Showing 21 of 22 orders", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Table 6 orders", exact: true }),
-  ).toHaveCount(0);
+  // The board shows every active order; only history pages.
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
   const ongoingFinder = ongoing.getByRole("searchbox", {
     name: "Find order",
     exact: true,
   });
   await ongoingFinder.fill("other-table");
   await expect(ongoing.getByRole("article")).toHaveCount(1);
-  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 6",
-  ]);
+  await expect(kitchen.getByRole("article")).toHaveCount(1);
   await ongoing.getByRole("button", { name: "Clear search" }).click();
-  await page.getByRole("button", { name: "Load more" }).click();
-  await expect(
-    page
-      .getByRole("region", { name: "Table 6 orders", exact: true })
-      .getByRole("article"),
-  ).toHaveCount(1);
-  await expect(
-    page.getByText("Showing 22 of 22 orders", { exact: true }),
-  ).toBeVisible();
+  await expect(ongoing.getByRole("article")).toHaveCount(22);
   await historyFilter.click();
   await expect(historyFilter).toHaveAttribute("aria-pressed", "true");
   await expect(pastTable.getByRole("article")).toHaveCount(3);
@@ -1088,12 +1083,13 @@ test("Orders defaults to active orders and keeps whole tables together in both v
   orders.find((entry) => entry.id === "same-table-20")!.status = "COMPLETED";
   await page.reload();
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
-  await expect(table.getByRole("article")).toHaveCount(21);
-  const paymentButton = table.getByRole("button", { name: "Mark paid" });
-  await expect(table.getByText("Unpaid", { exact: true })).toBeVisible();
+  await expect(ready.getByRole("article")).toHaveCount(0);
+  await expect(payment.getByRole("article")).toHaveCount(1);
+  const paymentButton = payment.getByRole("button", { name: "Mark paid" });
   page.once("dialog", (dialog) => dialog.accept());
   await paymentButton.click();
-  await expect(table.getByRole("article")).toHaveCount(20);
+  await expect(payment.getByRole("article")).toHaveCount(0);
+  await expect(ongoing.getByRole("article")).toHaveCount(21);
   await expect(past).toHaveCount(0);
   await historyFilter.click();
   await expect(pastTable.getByRole("article")).toHaveCount(4);
@@ -1129,26 +1125,26 @@ test("Orders defaults to active orders and keeps whole tables together in both v
     ].map((entry) => ({ ...entry, lines: [] })),
   );
   await page.reload();
-  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 6",
-    "Table 5",
-  ]);
-  await expect(table.getByRole("heading", { level: 4 })).toHaveText([
-    "#newfive1",
+  // Each column lists the oldest order first, so the kitchen works in order.
+  await expect(kitchen.getByRole("heading", { level: 4 })).toHaveText([
     "#oldfive1",
+    "#newsix01",
+  ]);
+  await expect(ready.getByRole("heading", { level: 4 })).toHaveText([
+    "#newfive1",
   ]);
   await expect(
     page.getByRole("searchbox", { name: "Find order", exact: true }),
   ).toHaveCount(1);
   await ongoingFinder.fill(" #NEWFIVE1 ");
-  await expect(table.getByRole("heading", { level: 4 })).toHaveText([
+  await expect(ready.getByRole("heading", { level: 4 })).toHaveText([
     "#newfive1",
   ]);
   await expect(ongoing.getByRole("article")).toHaveCount(1);
   await ongoing.getByRole("button", { name: "Clear search" }).click();
-  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 6",
-    "Table 5",
+  await expect(kitchen.getByRole("heading", { level: 4 })).toHaveText([
+    "#oldfive1",
+    "#newsix01",
   ]);
   await historyFilter.click();
   await expect(past.getByRole("heading", { level: 3 })).toHaveText([

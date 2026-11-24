@@ -1,48 +1,69 @@
 .orders {
-  --order-surface: #f3f3f2;
-  --order-sage: #eef3ec;
-  --order-line: #dedfda;
-  --order-muted: #595c57;
+  /* One small palette for the whole page: neutral surfaces, brand green for
+     actions, orange only for orders that need attention. */
+  --order-surface: #f6f7f4;
+  --order-card: #fff;
+  --order-line: #e3e5de;
+  --order-line-strong: #d3d7cc;
+  --order-muted: #5f635c;
+  --order-subtle: #eef2ea;
+  --order-attention: var(--ks-orange);
+  --order-attention-bg: #fbf1e4;
+  --order-attention-text: #6b4514;
+  --order-radius: 4px;
+  --order-control-radius: 3px;
   color: var(--ks-jet);
   font-family: var(--font-brand), Arial, sans-serif;
 }
 
+/* Toolbar: filters + search */
+
 .filters {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--order-line);
+  border-radius: calc(var(--order-control-radius) + 2px);
+  background: var(--order-surface);
 }
 
 .orders .filters > .filter {
-  gap: 6px;
-  min-height: 36px;
-  padding: 5px 9px;
-  border: 1px solid var(--order-line);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--ks-jet);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--order-control-radius);
+  background: transparent;
+  color: var(--order-muted);
   font:
     600 13px/1.3 var(--font-brand),
     Arial,
     sans-serif;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .orders .filters > .filter:hover {
-  border-color: var(--ks-hunter);
+  color: var(--ks-jet);
 }
 
 .orders .filters > .filter[aria-pressed="true"] {
-  border-color: var(--ks-dark-green);
-  background: var(--ks-dark-green);
-  color: #fff;
+  border-color: var(--order-line);
+  background: var(--order-card);
+  color: var(--ks-dark-green);
+  box-shadow: 0 1px 2px #1f2a1c14;
 }
 
 .filterCount {
-  min-width: 21px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: var(--order-surface);
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: #e6e8e1;
   color: var(--order-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -50,40 +71,20 @@
 }
 
 .filter[aria-pressed="true"] .filterCount {
-  background: #ffffff25;
+  background: var(--ks-dark-green);
   color: #fff;
-}
-
-.tableGroups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  align-items: start;
-  gap: 10px;
-}
-
-.tableGroups > :has(.card + .card) {
-  grid-column: 1 / -1;
-}
-
-.orders .empty :is(h2, h3) {
-  margin: 0;
-  color: var(--ks-jet);
-  font:
-    600 19px/1.35 var(--font-brand),
-    Arial,
-    sans-serif;
 }
 
 .orderFinder {
   position: relative;
   width: min(100%, 320px);
-  margin-bottom: 10px;
+  margin-bottom: 16px;
 }
 
 .orderFinder > svg {
   position: absolute;
   top: 50%;
-  left: 10px;
+  left: 12px;
   color: var(--order-muted);
   transform: translateY(-50%);
   pointer-events: none;
@@ -91,13 +92,18 @@
 
 .orders .orderFinder > input {
   width: 100%;
-  height: 38px;
-  min-height: 38px;
-  padding: 7px 34px;
-  border-radius: 6px;
-  background: #fff;
+  height: 40px;
+  min-height: 40px;
+  padding: 8px 36px 8px 38px;
+  border: 1px solid var(--order-line);
+  border-radius: var(--order-control-radius);
+  background: var(--order-card);
   font-size: 14px;
   line-height: 1.4;
+}
+
+.orders .orderFinder > input:hover {
+  border-color: var(--order-line-strong);
 }
 
 .orderFinder > input::-webkit-search-cancel-button {
@@ -110,14 +116,18 @@
   right: 1px;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 36px;
-  min-height: 36px;
+  width: 36px;
+  height: 38px;
+  min-height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--order-control-radius);
   background: transparent;
   color: var(--order-muted);
+}
+
+.orders .orderFinder > .clearSearch:hover {
+  color: var(--ks-jet);
 }
 
 .visuallyHidden {
@@ -130,64 +140,83 @@
   white-space: nowrap;
 }
 
-.orders .empty p {
-  margin: 3px 0 0;
-  color: var(--order-muted);
-  line-height: 1.5;
+.reviewHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: -4px 0 16px;
+  padding: 6px 12px;
+  border-radius: var(--order-control-radius);
+  background: var(--order-attention-bg);
+  color: var(--order-attention-text);
+  font-size: 13px;
 }
 
-.reviewHint {
-  margin: 0 0 8px;
-  color: var(--order-muted);
-  font-size: 13px;
+.reviewHint::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--order-attention);
+}
+
+/* Table groups and cards */
+
+.tableGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.tableGroups > :has(.card + .card) {
+  grid-column: 1 / -1;
 }
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  align-items: start;
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: stretch;
+  gap: 12px;
 }
 
 .card {
-  --card-surface: #f0f1ed;
-  --card-accent: #e1e5da;
-  --card-line: #dfe3d9;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--card-line);
-  border-radius: 6px;
-  background: var(--card-surface);
+  padding: 14px 16px;
+  border: 1px solid var(--order-line);
+  border-radius: var(--order-radius);
+  background: var(--order-card);
+  box-shadow: 0 1px 2px #1f2a1c0d;
   overflow-wrap: anywhere;
 }
 
 .card[data-group="pending"] {
-  --card-surface: #e2edbf;
-  --card-accent: #d3e2aa;
-  --card-line: #d6e2b6;
+  border-color: var(--order-attention);
+  box-shadow:
+    0 0 0 1px var(--order-attention),
+    0 4px 12px #dd8e5826;
 }
 
-.card[data-group="active"] {
-  --card-surface: #e9efe6;
-  --card-accent: #d9e5d6;
-  --card-line: #dde6db;
+.card[data-group="closed"] {
+  box-shadow: none;
 }
 
 .cardHeader {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 8px 12px;
 }
 
 .cardHeading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 6px;
+  gap: 4px 8px;
   min-width: 0;
 }
 
@@ -195,34 +224,56 @@
   margin: 0;
   color: var(--ks-dark-green);
   font:
-    600 15px/1.25 var(--font-brand),
+    650 16px/1.25 var(--font-brand),
     Arial,
     sans-serif;
-  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Order code on its own line; status pills and time share the next one so
+   every card reads the same regardless of its width. */
+.cardHeading > h4 {
+  flex-basis: 100%;
 }
 
 .cardHeader time {
-  flex-basis: 100%;
   color: var(--order-muted);
   font-size: 12px;
   line-height: 1.4;
 }
 
+/* Minimal status: a coloured dot and plain text, set inline with the time.
+   Only the dot carries colour, except statuses that need staff attention. */
 .status {
+  --status-dot: #a3a89e;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   max-width: 100%;
-  padding: 2px 6px;
-  border: 1px solid var(--card-line);
-  border-radius: 999px;
-  background: #fff;
-  font-size: 11px;
-  line-height: 1.35;
+  color: var(--ks-jet);
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1.4;
+}
+
+.status::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-dot);
+}
+
+.status:is([data-status="CONFIRMED"], [data-status="PREPARING"]) {
+  --status-dot: #4a7bb0;
 }
 
 .status:is([data-status="PENDING_CONFIRMATION"], [data-status="UNPAID"]) {
-  border-color: var(--ks-orange);
-  background: #faf1dd;
-  color: #624a16;
+  --status-dot: var(--order-attention);
+  color: var(--order-attention-text);
+  font-weight: 600;
 }
 
 .status:is(
@@ -230,23 +281,29 @@
   [data-status="COMPLETED"],
   [data-status="PAID"]
 ) {
-  border-color: #bed2ba;
-  background: #e4eee2;
-  color: var(--ks-dark-green);
+  --status-dot: var(--ks-hunter);
 }
 
 .status:is([data-status="REJECTED"], [data-status="CANCELLED"]) {
-  border-color: #e2c9c4;
-  background: #faece9;
-  color: #893d31;
+  --status-dot: #c0584a;
+  color: var(--order-muted);
+}
+
+.cardHeading > .status ~ time::before {
+  content: "\00B7";
+  margin-right: 6px;
+  color: var(--order-line-strong);
+  font-weight: 700;
 }
 
 .fulfilment {
-  display: flex;
+  display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 4px;
-  padding-top: 2px;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--order-control-radius);
+  background: var(--order-subtle);
   color: var(--ks-dark-green);
   font-size: 12px;
   font-weight: 600;
@@ -255,32 +312,27 @@
 
 .lines {
   display: grid;
-  gap: 3px;
+  gap: 6px;
   margin: 0;
-  padding: 5px 7px;
-  border-radius: 4px;
-  background: #ffffff91;
+  padding: 12px 0 0;
+  border-top: 1px dashed var(--order-line);
   list-style: none;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
 .lines li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 5px;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
 }
 
 .lines span {
-  min-width: 25px;
-  padding: 1px 3px;
-  border-radius: 3px;
-  background: var(--card-accent);
-  color: var(--ks-dark-green);
-  font-size: 12px;
+  color: var(--order-muted);
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 .cardFooter {
@@ -288,13 +340,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 5px 8px;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--order-line);
 }
 
 .orders .cardFooter > p {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   color: var(--ks-jet);
   font-variant-numeric: tabular-nums;
@@ -306,15 +361,15 @@
 }
 
 .cardFooter > p strong {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .orders
@@ -325,16 +380,19 @@
   justify-content: center;
   gap: 6px;
   min-height: 34px;
-  padding: 5px 9px;
-  border: 1px solid var(--card-line);
-  border-radius: 999px;
-  background: #fff;
+  padding: 6px 12px;
+  border: 1px solid var(--order-line-strong);
+  border-radius: var(--order-control-radius);
+  background: var(--order-card);
   color: var(--ks-jet);
   font:
-    500 13px/1.3 var(--font-brand),
+    600 13px/1.3 var(--font-brand),
     Arial,
     sans-serif;
   text-decoration: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .orders .card button.primary {
@@ -355,11 +413,144 @@
 
 .orders .card :is(.secondary, :global(.ks-invoice-download) > button):hover {
   border-color: var(--ks-hunter);
+  background: var(--order-subtle);
+}
+
+.orders .card :is(button, a):focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 2px;
+}
+
+.orders .card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .orders .card :global(.ks-invoice-download) {
   margin: 0;
 }
+
+/* Status board (active orders) */
+
+.board {
+  container-type: inline-size;
+}
+
+.boardColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+@container (min-width: 520px) {
+  .boardColumns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 900px) {
+  .boardColumns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.column {
+  --stage-accent: var(--order-line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 100%;
+  padding: 8px;
+  border: 1px solid var(--order-line);
+  border-top: 2px solid var(--stage-accent);
+  border-radius: var(--order-radius);
+  background: var(--order-surface);
+}
+
+.column[data-stage="review"] {
+  --stage-accent: var(--order-attention);
+}
+
+.column[data-stage="kitchen"] {
+  --stage-accent: #4a7bb0;
+}
+
+.column[data-stage="ready"] {
+  --stage-accent: var(--ks-hunter);
+}
+
+.column[data-stage="payment"] {
+  --stage-accent: #8a8f84;
+}
+
+.columnHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 2px;
+}
+
+.orders .columnHeader h3 {
+  margin: 0;
+  color: var(--ks-jet);
+  font:
+    600 13px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.columnCount {
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--order-line);
+  border-radius: 2px;
+  background: var(--order-card);
+  color: var(--order-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.columnCards {
+  display: grid;
+  gap: 8px;
+}
+
+.orders .columnEmpty {
+  margin: 0;
+  padding: 20px 8px;
+  border: 1px dashed var(--order-line-strong);
+  border-radius: var(--order-control-radius);
+  color: var(--order-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Board cards are narrow: tighter padding and full-width actions. */
+.column .card {
+  gap: 10px;
+  padding: 12px;
+}
+
+.column .cardFooter > :is(button, a, .actions, :global(.ks-invoice-download)) {
+  flex: 1 1 100%;
+}
+
+.column .actions > button {
+  flex: 1;
+}
+
+.column .cardFooter :global(.ks-invoice-download) > button {
+  width: 100%;
+}
+
+/* Pagination and empty states */
 
 .pagination {
   display: flex;
@@ -367,8 +558,8 @@
   align-items: center;
   justify-content: center;
   gap: 10px 16px;
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--order-line);
 }
 
@@ -379,33 +570,66 @@
 }
 
 .orders .pagination button {
-  border-color: var(--order-line);
+  border-color: var(--order-line-strong);
+  border-radius: var(--order-control-radius);
   color: var(--ks-dark-green);
   font-family: inherit;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .orders .pagination button:hover {
   border-color: var(--ks-hunter);
-  background: var(--order-sage);
+  background: var(--order-subtle);
 }
 
 .empty {
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 20px 12px;
-  border-radius: 10px;
+  padding: 40px 16px;
+  border: 1px dashed var(--order-line-strong);
+  border-radius: var(--order-radius);
   background: var(--order-surface);
   text-align: center;
 }
 
 .empty svg {
-  margin-bottom: 4px;
+  box-sizing: content-box;
+  margin-bottom: 6px;
+  padding: 10px;
+  border-radius: var(--order-radius);
+  background: var(--order-subtle);
   color: var(--ks-hunter);
 }
 
+.orders .empty :is(h2, h3) {
+  margin: 0;
+  color: var(--ks-jet);
+  font:
+    600 17px/1.35 var(--font-brand),
+    Arial,
+    sans-serif;
+}
+
+.orders .empty p {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--order-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 @media (max-width: 700px) {
+  .filters {
+    display: flex;
+  }
+
+  .orders .filters > .filter {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+  }
+
   .orders .orderFinder > input {
     height: 44px;
     min-height: 44px;
@@ -413,12 +637,15 @@
   }
 
   .orders .orderFinder > .clearSearch {
+    width: 36px;
     height: 42px;
     min-height: 42px;
-    width: 34px;
   }
 
-  .orders .filters > .filter,
+  .card {
+    padding: 14px;
+  }
+
   .orders
     .card
     :is(.primary, .secondary, :global(.ks-invoice-download) > button) {

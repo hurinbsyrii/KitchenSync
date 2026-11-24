@@ -53,6 +53,39 @@ const fulfilments = {
   delivery: { label: "Delivery", icon: DeliveryTruck },
 } as const;
 
+// Board columns for active orders, in the order an order moves through them.
+type Stage = "review" | "kitchen" | "ready" | "payment";
+const stages: { id: Stage; label: string; empty: string }[] = [
+  { id: "review", label: "Needs review", empty: "No new orders" },
+  { id: "kitchen", label: "Preparing", empty: "Nothing cooking" },
+  { id: "ready", label: "Ready", empty: "Nothing waiting" },
+  { id: "payment", label: "Awaiting payment", empty: "All settled" },
+];
+
+function stageOf(order: Order): Stage | null {
+  switch (order.status) {
+    case "PENDING_CONFIRMATION":
+      return "review";
+    case "CONFIRMED":
+    case "PREPARING":
+      return "kitchen";
+    case "READY":
+      return "ready";
+    case "COMPLETED":
+      return order.paymentStatus === "UNPAID" ? "payment" : null;
+    default:
+      return null;
+  }
+}
+
+function locationLabel(order: Order) {
+  const table = order.tableNumber?.trim();
+  if (order.fulfilment !== "dine-in")
+    return fulfilments[order.fulfilment].label;
+  if (!table) return "No table";
+  return /^table\b/i.test(table) ? table : `Table ${table}`;
+}
+
 const orderPageSize = 20;
 
 type OrderActions = {
@@ -112,16 +145,13 @@ export default function WorkspaceOrders({
           </button>
         ))}
       </div>
-      {visibleOrders.length === 0 ? (
+      {/* The board keeps its empty columns once a restaurant has any orders,
+          so staff always see the stages new orders will move through. */}
+      {visibleOrders.length === 0 &&
+      (orders.length === 0 || filter === "history") ? (
         <div className={styles.empty} role="status">
           <Receipt size={24} aria-hidden="true" />
-          <h2>
-            {orders.length === 0
-              ? "No orders yet"
-              : filter === "active"
-                ? "No active orders"
-                : "No past orders"}
-          </h2>
+          <h2>{orders.length === 0 ? "No orders yet" : "No past orders"}</h2>
           {orders.length === 0 && (
             <p>
               {published
@@ -135,29 +165,161 @@ export default function WorkspaceOrders({
           <h2 id="orders-view-heading" className={styles.visuallyHidden}>
             {filterLabels[filter]}
           </h2>
-          <TableOrderList
-            key={filter}
-            orders={visibleOrders}
-            sortBy={filter === "history" ? "table" : "latest"}
-            {...actions}
-          />
+          {filter === "active" ? (
+            <OrderBoard orders={visibleOrders} {...actions} />
+          ) : (
+            <TableOrderList orders={visibleOrders} {...actions} />
+          )}
         </section>
       )}
     </section>
   );
 }
 
-function TableOrderList({
-  orders,
-  sortBy,
-  ...actions
-}: { orders: Order[]; sortBy: "table" | "latest" } & OrderActions) {
-  const [limit, setLimit] = useState(orderPageSize);
-  const [orderSearch, setOrderSearch] = useState("");
-  const query = orderSearch.trim().replace(/^#\s*/, "").toLowerCase();
-  const matchingOrders = orders.filter((order) =>
+function useOrderSearch(orders: Order[]) {
+  const [value, setValue] = useState("");
+  const query = value.trim().replace(/^#\s*/, "").toLowerCase();
+  const matches = orders.filter((order) =>
     order.id.toLowerCase().includes(query),
   );
+  return { value, setValue, matches };
+}
+
+function OrderFinder({
+  value,
+  count,
+  onChange,
+}: {
+  value: string;
+  count: number;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className={styles.orderFinder}>
+      <Search size={16} aria-hidden="true" />
+      <input
+        type="search"
+        aria-label="Find order"
+        placeholder="Find order · Enter order code"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {value && (
+        <button
+          type="button"
+          className={styles.clearSearch}
+          aria-label="Clear search"
+          onClick={() => onChange("")}
+        >
+          <Close size={16} aria-hidden="true" />
+        </button>
+      )}
+      <span className={styles.visuallyHidden} role="status">
+        {count} {count === 1 ? "order" : "orders"} found
+      </span>
+    </div>
+  );
+}
+
+function NoMatches() {
+  return (
+    <div className={styles.empty}>
+      <Search size={24} aria-hidden="true" />
+      <h3>No orders found</h3>
+      <p>Try another order code.</p>
+    </div>
+  );
+}
+
+function OrderBoard({
+  orders,
+  ...actions
+}: { orders: Order[] } & OrderActions) {
+  const search = useOrderSearch(orders);
+  const columns: Record<Stage, Order[]> = {
+    review: [],
+    kitchen: [],
+    ready: [],
+    payment: [],
+  };
+  // Oldest first, so the kitchen works through orders in the order they came.
+  const sorted = [...search.matches].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+  );
+  for (const order of sorted) {
+    const stage = stageOf(order);
+    if (stage) columns[stage].push(order);
+  }
+
+  return (
+    <>
+      {orders.length > 0 && (
+        <OrderFinder
+          value={search.value}
+          count={search.matches.length}
+          onChange={search.setValue}
+        />
+      )}
+      {columns.review.length > 0 && (
+        <p className={styles.reviewHint}>
+          Accepting an order updates your stock.
+        </p>
+      )}
+      {orders.length > 0 && search.matches.length === 0 ? (
+        <NoMatches />
+      ) : (
+        <div className={styles.board}>
+          <div className={styles.boardColumns}>
+            {stages.map((stage) => {
+              const headingId = `order-stage-${stage.id}`;
+              const stageOrders = columns[stage.id];
+              return (
+                <section
+                  key={stage.id}
+                  className={styles.column}
+                  data-stage={stage.id}
+                  aria-labelledby={headingId}
+                >
+                  <header className={styles.columnHeader}>
+                    <h3 id={headingId}>{stage.label}</h3>
+                    <span className={styles.columnCount}>
+                      {stageOrders.length}
+                    </span>
+                  </header>
+                  {stageOrders.length === 0 ? (
+                    <p className={styles.columnEmpty}>{stage.empty}</p>
+                  ) : (
+                    <div className={styles.columnCards}>
+                      {stageOrders.map((order) => (
+                        <OrderCard
+                          key={order.id}
+                          order={order}
+                          // Only the kitchen column mixes statuses
+                          // (Confirmed and Preparing), so only it needs them.
+                          showStatus={stage.id === "kitchen"}
+                          showTable
+                          {...actions}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function TableOrderList({
+  orders,
+  ...actions
+}: { orders: Order[] } & OrderActions) {
+  const [limit, setLimit] = useState(orderPageSize);
+  const search = useOrderSearch(orders);
+  const matchingOrders = search.matches;
   // Grouping keeps the first occurrence of each table, so sorting orders first
   // also brings the table with the newest order to the top.
   const tableGroups = groupOrdersByTable(
@@ -165,22 +327,20 @@ function TableOrderList({
       (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     ),
   );
-  if (sortBy === "table") {
-    tableGroups.sort((a, b) => {
-      const aHasTable =
-        a.orders[0].fulfilment === "dine-in" &&
-        Boolean(a.orders[0].tableNumber?.trim());
-      const bHasTable =
-        b.orders[0].fulfilment === "dine-in" &&
-        Boolean(b.orders[0].tableNumber?.trim());
-      if (aHasTable !== bHasTable) return aHasTable ? -1 : 1;
-      if (!aHasTable) return 0;
-      return a.label.localeCompare(b.label, "en", {
-        numeric: true,
-        sensitivity: "base",
-      });
+  tableGroups.sort((a, b) => {
+    const aHasTable =
+      a.orders[0].fulfilment === "dine-in" &&
+      Boolean(a.orders[0].tableNumber?.trim());
+    const bHasTable =
+      b.orders[0].fulfilment === "dine-in" &&
+      Boolean(b.orders[0].tableNumber?.trim());
+    if (aHasTable !== bHasTable) return aHasTable ? -1 : 1;
+    if (!aHasTable) return 0;
+    return a.label.localeCompare(b.label, "en", {
+      numeric: true,
+      sensitivity: "base",
     });
-  }
+  });
   const matchingOrderCount = matchingOrders.length;
   const visible: typeof tableGroups = [];
   let visibleCount = 0;
@@ -193,48 +353,15 @@ function TableOrderList({
 
   return (
     <>
-      <div className={styles.orderFinder}>
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Find order"
-          placeholder="Find order · Enter order code"
-          value={orderSearch}
-          onChange={(event) => {
-            setOrderSearch(event.target.value);
-            setLimit(orderPageSize);
-          }}
-        />
-        {orderSearch && (
-          <button
-            type="button"
-            className={styles.clearSearch}
-            aria-label="Clear search"
-            onClick={() => {
-              setOrderSearch("");
-              setLimit(orderPageSize);
-            }}
-          >
-            <Close size={16} aria-hidden="true" />
-          </button>
-        )}
-        <span className={styles.visuallyHidden} role="status">
-          {matchingOrderCount} {matchingOrderCount === 1 ? "order" : "orders"}{" "}
-          found
-        </span>
-      </div>
-      {matchingOrders.some((order) => order.status === pendingOrderStatus) && (
-        <p className={styles.reviewHint}>
-          Accepting an order updates your stock.
-        </p>
-      )}
-      {matchingOrderCount === 0 && (
-        <div className={styles.empty}>
-          <Search size={24} aria-hidden="true" />
-          <h3>No orders found</h3>
-          <p>Try another order code.</p>
-        </div>
-      )}
+      <OrderFinder
+        value={search.value}
+        count={matchingOrderCount}
+        onChange={(value) => {
+          search.setValue(value);
+          setLimit(orderPageSize);
+        }}
+      />
+      {matchingOrderCount === 0 && <NoMatches />}
       <div className={styles.tableGroups}>
         {visible.map((group) => (
           <TableOrderFrame
@@ -246,7 +373,12 @@ function TableOrderList({
           >
             <div className={styles.cards}>
               {group.orders.map((order) => (
-                <OrderCard key={order.id} order={order} {...actions} />
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  showStatus
+                  {...actions}
+                />
               ))}
             </div>
           </TableOrderFrame>
@@ -273,12 +405,16 @@ function TableOrderList({
 
 function OrderCard({
   order,
+  showStatus = false,
+  showTable = false,
   role,
   busy,
   onStatusChange,
   onConfirmPayment,
 }: {
   order: Order;
+  showStatus?: boolean;
+  showTable?: boolean;
 } & OrderActions) {
   const status = statuses[order.status];
   const step = nextStep[order.status];
@@ -299,27 +435,43 @@ function OrderCard({
       <header className={styles.cardHeader}>
         <div className={styles.cardHeading}>
           <h4 id={headingId}>#{order.id.slice(0, 8)}</h4>
-          <span className={styles.status} data-status={order.status}>
-            {served && order.paymentStatus ? "Served" : status.label}
-          </span>
-          {served && order.paymentStatus && (
+          {showStatus && (
+            <span className={styles.status} data-status={order.status}>
+              {served && order.paymentStatus ? "Served" : status.label}
+            </span>
+          )}
+          {showStatus && served && order.paymentStatus && (
             <span className={styles.status} data-status={order.paymentStatus}>
               {awaitingPayment ? "Unpaid" : "Paid"}
             </span>
           )}
           <time dateTime={order.createdAt}>
-            {date.toLocaleString(undefined, {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            {date.toLocaleString(
+              undefined,
+              // Board cards are narrow and nearly always from today: show the
+              // time alone, adding the day only for older orders.
+              showTable
+                ? date.toDateString() === new Date().toDateString()
+                  ? { hour: "numeric", minute: "2-digit" }
+                  : {
+                      day: "numeric",
+                      month: "short",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    }
+                : {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  },
+            )}
           </time>
         </div>
         <div className={styles.fulfilment}>
           <FulfilmentIcon size={16} aria-hidden="true" />
-          <span>{fulfilmentLabel}</span>
+          <span>{showTable ? locationLabel(order) : fulfilmentLabel}</span>
         </div>
       </header>
       {order.lines.length > 0 && (
