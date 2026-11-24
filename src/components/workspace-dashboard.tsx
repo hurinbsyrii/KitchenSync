@@ -337,40 +337,7 @@ export default function WorkspaceDashboard({
                 />
               )}
               {tab === "expiry" && (
-                <section className="backend-card">
-                  <h2>Stock batches and waste</h2>
-                  <p>
-                    Check the expiry date before using a batch. Record discarded
-                    stock here.
-                  </p>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Ingredient</th>
-                        <th>Remaining</th>
-                        <th>Expiry</th>
-                        <th>Discard stock</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.batches.map((b) => {
-                        const ing = data.ingredients.find(
-                          (i) => i.id === b.ingredient_id,
-                        );
-                        return (
-                          <WasteRow
-                            key={b.id}
-                            batch={b}
-                            name={ing?.name || "Ingredient"}
-                            unit={ing?.unit}
-                            busy={busy}
-                            action={action}
-                          />
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </section>
+                <StockExpiryTable data={data} busy={busy} action={action} />
               )}
               {tab === "tables" && data.role === "owner" && (
                 <TableOrdering published={data.company.published} />
@@ -433,57 +400,168 @@ export default function WorkspaceDashboard({
     </div>
   );
 }
-function WasteRow({
-  batch: b,
-  name,
-  unit,
+const stockTimeZone = "Asia/Kuala_Lumpur";
+const stockDay = new Intl.DateTimeFormat("en-CA", { timeZone: stockTimeZone });
+const stockDate = new Intl.DateTimeFormat("en-MY", {
+  timeZone: stockTimeZone,
+  dateStyle: "medium",
+});
+const stockDateTime = new Intl.DateTimeFormat("en-MY", {
+  timeZone: stockTimeZone,
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+type WasteAction = (path: string, body: unknown) => Promise<boolean>;
+
+function StockExpiryTable({
+  data,
   busy,
   action,
 }: {
-  batch: Batch;
-  name: string;
-  unit?: string;
+  data: Workspace;
   busy: boolean;
-  action: (path: string, body: unknown) => Promise<boolean>;
+  action: WasteAction;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const today = Date.parse(stockDay.format(now));
+  const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+
+  return (
+    <section className="backend-card stock-expiry">
+      <h2 id="stock-expiry-heading">
+        Stock batches and waste ({data.batches.length})
+      </h2>
+      <p>
+        Check expiry dates and record discarded stock.
+        {data.batches.length > 0 && (
+          <span className="stock-expiry-scroll-hint">
+            Scroll sideways to see all columns.
+          </span>
+        )}
+      </p>
+      {data.batches.length > 0 ? (
+        <div
+          className="stock-expiry-scroll"
+          role="region"
+          aria-labelledby="stock-expiry-heading"
+          tabIndex={0}
+        >
+          <table className="stock-expiry-table" aria-label="Stock batches">
+            <thead>
+              <tr>
+                <th scope="col">Ingredient</th>
+                <th scope="col">Remaining</th>
+                <th scope="col">Expiry / use by</th>
+                <th scope="col">Status</th>
+                <th scope="col">Discard stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.batches.map((batch) => {
+                const ingredient = ingredients.get(batch.ingredient_id);
+                return (
+                  <WasteRow
+                    key={batch.id}
+                    batch={batch}
+                    name={ingredient?.name || "Ingredient"}
+                    unit={ingredient?.unit}
+                    now={now}
+                    today={today}
+                    busy={busy}
+                    action={action}
+                  />
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="stock-expiry-empty">No stock batches to display.</p>
+      )}
+    </section>
+  );
+}
+
+function stockExpiryStatus(batch: Batch, now: number, today: number) {
+  if (batch.use_by) {
+    return Date.parse(batch.use_by) <= now ? "Expired" : "Available";
+  }
+  if (!batch.expiry_date) return "Date unknown";
+  const daysLeft = (Date.parse(batch.expiry_date) - today) / 86400000;
+  if (daysLeft < 0) return "Expired";
+  if (daysLeft <= 3) return "Expiring soon";
+  return "Available";
+}
+
+function WasteRow({
+  batch: b,
+  name,
+  unit,
+  now,
+  today,
+  busy,
+  action,
+}: {
+  batch: Batch;
+  name: string;
+  unit?: string;
+  now: number;
+  today: number;
+  busy: boolean;
+  action: WasteAction;
+}) {
   const request = useRef<string | null>(null);
   const locked = useRef(false);
+  const status = stockExpiryStatus(b, now, today);
+  const expiry = b.use_by ?? b.expiry_date;
+
   return (
-    <tr>
-      <td>{name}</td>
-      <td>
-        {b.quantity} {b.use_by ? "portions" : formatUnitDisplay(unit)}
+    <tr data-status={status}>
+      <th scope="row">
+        <span className="stock-expiry-name">
+          <span className="stock-expiry-icon" aria-hidden="true">
+            <Boxes size={17} />
+          </span>
+          <span>
+            {name}
+            <span className="stock-expiry-detail">
+              {b.use_by ? "Prepared stock" : "Raw stock"}
+            </span>
+          </span>
+        </span>
+      </th>
+      <td className="stock-expiry-quantity">
+        <strong>{b.quantity}</strong>{" "}
+        <span>{b.use_by ? "portions" : formatUnitDisplay(unit)}</span>
+      </td>
+      <td className="stock-expiry-date">
+        {expiry ? (
+          <time dateTime={expiry}>
+            {b.use_by
+              ? `${stockDateTime.format(Date.parse(expiry))} MYT`
+              : stockDate.format(Date.parse(expiry))}
+          </time>
+        ) : (
+          <span className="stock-expiry-detail">Opening balance</span>
+        )}
       </td>
       <td>
-        {b.use_by
-          ? `${new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(b.use_by))} MYT${Date.parse(b.use_by) <= now ? " — Expired" : ""}`
-          : b.expiry_date || "Opening balance — date unknown"}
-        {b.expiry_date &&
-          Number(b.quantity) > 0 &&
-          (() => {
-            const today = new Intl.DateTimeFormat("en-CA", {
-              timeZone: "Asia/Kuala_Lumpur",
-            }).format(new Date());
-            const days = Math.round(
-              (Date.parse(b.expiry_date) - Date.parse(today)) / 86400000,
-            );
-            return days < 0
-              ? " — Expired"
-              : days <= 3
-                ? " — Expiring soon"
-                : "";
-          })()}
+        <span className="stock-expiry-status">{status}</span>
       </td>
       <td>
         {b.use_by ? (
-          <Link href="/preparation">Manage prepared stock</Link>
+          <Link href="/preparation" className="stock-expiry-manage">
+            Manage prepared stock
+          </Link>
         ) : (
           <form
+            className="stock-expiry-discard"
             onSubmit={async (event) => {
               event.preventDefault();
               if (locked.current || busy) return;
@@ -510,7 +588,7 @@ function WasteRow({
             }}
           >
             <input
-              aria-label="Discard quantity"
+              aria-label={`Discard quantity for ${name}`}
               name="quantity"
               type="number"
               step="0.0001"
@@ -522,7 +600,9 @@ function WasteRow({
                 request.current = null;
               }}
             />
-            <button disabled={busy}>Record waste</button>
+            <button type="submit" disabled={busy}>
+              Record waste
+            </button>
           </form>
         )}
       </td>

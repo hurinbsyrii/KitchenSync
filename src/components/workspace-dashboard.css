@@ -382,6 +382,163 @@
 .backend-main td input {
   margin-bottom: 7px;
 }
+
+.stock-expiry {
+  container: stock-expiry / inline-size;
+}
+.backend-main .stock-expiry > h2 {
+  margin-bottom: 4px;
+}
+.stock-expiry-scroll-hint {
+  display: none;
+}
+@container stock-expiry (width < 730px) {
+  .stock-expiry-scroll-hint {
+    display: block;
+  }
+}
+.backend-main .stock-expiry-scroll {
+  overflow-x: auto;
+  border-radius: 6px;
+}
+.backend-main .stock-expiry-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.backend-main .stock-expiry-table {
+  min-width: 730px;
+  margin: 0;
+}
+.backend-main .stock-expiry-table :is(th, td) {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e9e9e6;
+}
+.backend-main .stock-expiry-table thead th {
+  background: #f5f6f3;
+  color: #5c655c;
+  letter-spacing: 0.04em;
+}
+.backend-main .stock-expiry-table tbody th {
+  background: transparent;
+  color: #252a34;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.backend-main .stock-expiry-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.backend-main .stock-expiry-table tbody tr:hover > * {
+  background: #f6f7fa;
+}
+.backend-main .stock-expiry-table tr[data-status="Expired"] > * {
+  background: #fff2f1;
+}
+.backend-main .stock-expiry-table tr[data-status="Expired"]:hover > * {
+  background: #fce7e6;
+}
+.stock-expiry-table tr[data-status="Expired"] > th {
+  box-shadow: inset 3px 0 #c75353;
+}
+.stock-expiry-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stock-expiry-icon {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf0e8;
+  color: #426b47;
+}
+.stock-expiry-detail {
+  display: block;
+  color: #626b66;
+  font-size: 12px;
+  font-weight: 400;
+}
+.stock-expiry-quantity {
+  font-variant-numeric: tabular-nums;
+}
+.stock-expiry-quantity span {
+  color: #626b66;
+  font-size: 12px;
+}
+.stock-expiry-date time,
+.stock-expiry-status,
+.stock-expiry-manage {
+  white-space: nowrap;
+}
+.stock-expiry-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #626b66;
+  font-size: 13px;
+  font-weight: 600;
+}
+.stock-expiry-status::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+[data-status="Available"] .stock-expiry-status {
+  color: #347142;
+}
+[data-status="Expiring soon"] .stock-expiry-status {
+  color: #825700;
+}
+[data-status="Expired"] .stock-expiry-status {
+  color: #a23535;
+}
+.stock-expiry-discard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.backend-main .stock-expiry-discard input {
+  width: 72px;
+  min-height: 36px;
+  margin: 0;
+  padding: 5px 8px;
+  background: #fff;
+  font-size: 16px;
+}
+.backend-main .stock-expiry-discard button[type="submit"],
+.backend-main .stock-expiry-manage {
+  min-height: 36px;
+  border-radius: 999px;
+  color: #315839;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.backend-main .stock-expiry-discard button[type="submit"] {
+  border-color: #e3eee1;
+  background: #eaf3e8;
+}
+.backend-main .stock-expiry-discard button[type="submit"]:hover {
+  border-color: #cbdcc7;
+  background: #dcebd9;
+}
+.backend-main .stock-expiry-manage {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.backend-main .stock-expiry > .stock-expiry-empty {
+  margin: 0;
+  padding: 22px 14px;
+  border-radius: 6px;
+  background: #f5f6f3;
+}
+
 .backend-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
