@@ -3,25 +3,22 @@
 import Link from "next/link";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
+import EmployeePhotoPicker from "./employee-photo-picker";
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
   Check,
   ChevronRight,
-  Coffee,
   Eye,
   EyeOff,
-  Info,
   LockKeyhole,
   Mail,
   Phone,
   ShieldCheck,
-  Sparkles,
   UserPlus,
   UserRound,
 } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const initialValues = {
   fullName: "",
@@ -32,6 +29,7 @@ const initialValues = {
 };
 type Field = keyof typeof initialValues;
 type Errors = Partial<Record<Field, string>>;
+const steps = ["Employee details", "Account access", "Confirmation"];
 
 export default function EmployeeAccountPage() {
   const [values, setValues] = useState(initialValues);
@@ -40,16 +38,20 @@ export default function EmployeeAccountPage() {
   const [result, setResult] = useState("");
   const [submissionError, setSubmissionError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [profilePicture, setProfilePicture] = useState("");
+  const [photoPickerKey, setPhotoPickerKey] = useState(0);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [step, setStep] = useState(0);
   const submissionLock = useRef(false);
-  const initials = values.fullName
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase();
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
   const passwordReady = values.password.length >= 8;
+
+  useEffect(() => {
+    if (step === previousStep.current) return;
+    previousStep.current = step;
+    stepHeading.current?.focus();
+  }, [step]);
 
   function update(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -68,29 +70,35 @@ export default function EmployeeAccountPage() {
     setResult("");
     setSubmissionError("");
     setVisible(false);
+    setProfilePicture("");
+    setPhotoPickerKey((key) => key + 1);
+    setStep(0);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submissionLock.current) return;
+    if (submissionLock.current || preparingPhoto) return;
     const next: Errors = {};
-    if (!values.fullName.trim())
-      next.fullName = "Enter the employee’s full name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()))
-      next.email = "Enter a valid email address.";
     const phone = values.phone.trim();
-    if (
-      !/^[+\d\s().-]+$/.test(phone) ||
-      !/^\d{7,15}$/.test(phone.replace(/\D/g, "")) ||
-      (phone.match(/\+/g)?.length ?? 0) > 1 ||
-      (phone.includes("+") && !phone.startsWith("+"))
-    )
-      next.phone = "Enter a valid phone number, including the country code.";
-    if (!passwordReady) next.password = "Use at least 8 characters.";
-    if (!values.confirmPassword)
-      next.confirmPassword = "Confirm the temporary password.";
-    else if (values.password !== values.confirmPassword)
-      next.confirmPassword = "The passwords do not match.";
+    if (step === 0) {
+      if (!values.fullName.trim())
+        next.fullName = "Enter the employee’s full name.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()))
+        next.email = "Enter a valid email address.";
+      if (
+        !/^[+\d\s().-]+$/.test(phone) ||
+        !/^\d{7,15}$/.test(phone.replace(/\D/g, "")) ||
+        (phone.match(/\+/g)?.length ?? 0) > 1 ||
+        (phone.includes("+") && !phone.startsWith("+"))
+      )
+        next.phone = "Enter a valid phone number, including the country code.";
+    } else {
+      if (!passwordReady) next.password = "Use at least 8 characters.";
+      if (!values.confirmPassword)
+        next.confirmPassword = "Confirm the temporary password.";
+      else if (values.password !== values.confirmPassword)
+        next.confirmPassword = "The passwords do not match.";
+    }
     setErrors(next);
     setResult("");
     setSubmissionError("");
@@ -99,6 +107,10 @@ export default function EmployeeAccountPage() {
       event.currentTarget
         .querySelector<HTMLElement>(`[name="${firstError}"]`)
         ?.focus();
+      return;
+    }
+    if (step === 0) {
+      setStep(1);
       return;
     }
     submissionLock.current = true;
@@ -111,12 +123,13 @@ export default function EmployeeAccountPage() {
         email: values.email.trim(),
         phone,
         password: values.password,
+        ...(profilePicture ? { profilePicture } : {}),
       });
       setResult(
         response.status === "created"
           ? "Employee account created and linked to your company. Share the temporary password privately."
           : response.status === "pending_confirmation"
-            ? "If this email can be registered, the employee must confirm it and then sign in. For an existing account, use an invitation link."
+            ? "If this email can be registered, the employee must confirm it and then sign in."
             : "The account was created, but company linking is pending. Ask the employee to sign in to finish setup.",
       );
       setValues((current) => ({
@@ -125,6 +138,7 @@ export default function EmployeeAccountPage() {
         confirmPassword: "",
       }));
       setVisible(false);
+      setStep(2);
     } catch (error) {
       setSubmissionError(
         error instanceof Error
@@ -227,205 +241,196 @@ export default function EmployeeAccountPage() {
         <header className="employee-topbar">
           <nav aria-label="Breadcrumb">
             <Link href="/dashboard">Dashboard</Link>
-            <ChevronRight size={13} />
-            <span>Team</span>
-            <ChevronRight size={13} />
-            <strong>Add employee</strong>
+            <ChevronRight size={13} aria-hidden="true" />
+            <Link href="/dashboard?tab=team">Team</Link>
+            <ChevronRight size={13} aria-hidden="true" />
+            <strong aria-current="page">Add employee</strong>
           </nav>
           <span className="employee-owner-badge">
-            <ShieldCheck size={14} /> Owner access
+            <ShieldCheck size={14} aria-hidden="true" /> Owner access
           </span>
         </header>
-        <main id="employee-main" className="employee-main">
-          <Link href="/dashboard" className="employee-back">
-            <ArrowLeft size={15} /> Back to dashboard
-          </Link>
-          <div className="employee-heading">
-            <div>
-              <h1>
-                A little more <em>together.</em>
-              </h1>
-              <p>Create an employee account and get your people in sync.</p>
-            </div>
-            <span className="employee-heading-icon">
-              <UserPlus size={28} strokeWidth={1.3} />
-            </span>
-          </div>
-          <div className="employee-preview-note">
-            <Info size={17} />
-            <p>
-              Sign in as the company owner to create an employee account. For an
-              existing account,{" "}
-              <Link href="/employees/invite">create an invitation</Link>.
-            </p>
-          </div>
 
-          <div className="employee-layout">
-            <form
-              className="employee-form-card"
-              onSubmit={submit}
-              onReset={reset}
-              noValidate
-            >
-              <div className="employee-card-heading">
-                <span className="employee-section-icon">
-                  <UserRound size={20} />
-                </span>
-                <div>
-                  <h2>Employee details</h2>
-                  <p>A few details to welcome someone new.</p>
-                </div>
-                <span className="employee-required-note">* Required</span>
+        <main id="employee-main" className="employee-main employee-create">
+          <Link href="/dashboard?tab=team" className="employee-back">
+            <ArrowLeft size={16} aria-hidden="true" /> Back to Team
+          </Link>
+
+          <div className="employee-setup">
+            <div className="employee-setup-rail">
+              <div className="employee-setup-icon">
+                <UserPlus size={21} aria-hidden="true" />
               </div>
-              <div className="employee-form-content">
-                {input("fullName", "Full name", "e.g. Nur Aisyah", UserRound, {
-                  autoComplete: "name",
-                  maxLength: 120,
-                })}
-                <div className="employee-field-row">
-                  {input("email", "Email address", "aisyah@example.com", Mail, {
-                    type: "email",
-                    autoComplete: "email",
-                    maxLength: 254,
-                  })}
-                  {input("phone", "Phone number", "+60 12-345 6789", Phone, {
-                    type: "tel",
-                    autoComplete: "tel",
-                    maxLength: 30,
-                  })}
-                </div>
-                <div className="employee-section-divider">
-                  <span className="employee-section-icon">
-                    <LockKeyhole size={19} />
-                  </span>
-                  <div>
-                    <h2>Account access</h2>
-                    <p>Set up their sign-in details.</p>
-                  </div>
-                </div>
-                <div className="employee-field-row">
-                  {input(
-                    "password",
-                    "Temporary password",
-                    "Create a temporary password",
-                    LockKeyhole,
-                    { autoComplete: "new-password" },
-                  )}
-                  {input(
-                    "confirmPassword",
-                    "Confirm password",
-                    "Re-enter the password",
-                    LockKeyhole,
-                    { autoComplete: "new-password" },
-                  )}
-                </div>
-                <div className="employee-role">
-                  <span className="employee-role-icon">
-                    <ShieldCheck size={22} strokeWidth={1.5} />
-                  </span>
-                  <div>
-                    <span className="employee-role-label">ACCOUNT ROLE</span>
-                    <strong>Employee</strong>
-                    <p>Assigned automatically to the new team member.</p>
-                  </div>
-                  <span className="employee-role-lock">
-                    <LockKeyhole size={13} /> Fixed role
-                  </span>
-                </div>
-                {result && (
+              <h1>Add employee</h1>
+              <ol aria-label="Account setup progress">
+                {steps.map((label, index) => (
+                  <li
+                    key={label}
+                    aria-current={index === step ? "step" : undefined}
+                    data-complete={index < step}
+                  >
+                    <span aria-hidden="true">
+                      {index < step ? <Check size={16} /> : index + 1}
+                    </span>
+                    {label}
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="employee-setup-panel">
+              <h2 ref={stepHeading} tabIndex={-1}>
+                {steps[step]}
+              </h2>
+              {step === 2 ? (
+                <>
                   <div className="employee-result" role="status">
-                    <Check size={20} />
+                    <Check size={20} aria-hidden="true" />
                     <div>
-                      <strong>Account setup</strong>
+                      <strong>{values.fullName.trim()}</strong>
                       <p>{result}</p>
                     </div>
                   </div>
-                )}
-                {submissionError && (
-                  <p className="employee-field-error" role="alert">
-                    {submissionError}
-                  </p>
-                )}
-              </div>
-              <div className="employee-form-footer">
-                <span>
-                  <LockKeyhole size={13} /> For your company’s team
-                </span>
-                <div>
-                  <button
-                    type="reset"
-                    className="employee-secondary-button"
-                    disabled={busy}
-                  >
-                    Clear form
-                  </button>
-                  <button
-                    type="submit"
-                    className="employee-primary-button"
-                    disabled={busy}
-                  >
-                    {busy ? "Creating account…" : "Create employee account"}{" "}
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-            </form>
-
-            <aside
-              className="employee-detail-column"
-              aria-label="Account preview and guidance"
-            >
-              <section className="employee-profile-card">
-                <div className="employee-profile-top">
-                  <span>ACCOUNT PREVIEW</span>
-                  <Sparkles size={16} />
-                </div>
-                <div className="employee-profile-avatar">
-                  {initials || <UserRound size={32} strokeWidth={1.3} />}
-                </div>
-                <h2>{values.fullName.trim() || "Your new teammate"}</h2>
-                <p className="employee-profile-email">
-                  {values.email.trim() || "Their email will appear here"}
-                </p>
-                <span className="employee-profile-role">
-                  <span /> Employee
-                </span>
-                <div className="employee-company-link">
-                  <Building2 size={18} />
-                  <div>
-                    Your company<small>Linked to the owner’s company</small>
+                  <div className="employee-setup-actions">
+                    <button
+                      type="button"
+                      className="employee-secondary-button"
+                      onClick={reset}
+                    >
+                      Add another employee
+                    </button>
+                    <Link
+                      href="/dashboard?tab=team"
+                      className="employee-primary-button"
+                    >
+                      View Team <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
                   </div>
-                  <LockKeyhole size={14} />
-                </div>
-              </section>
-              <section className="employee-guide">
-                <span className="employee-guide-icon">
-                  <Coffee size={23} strokeWidth={1.4} />
-                </span>
-                <h2>A warm welcome goes a long way.</h2>
-                <p>
-                  Double-check their email and phone number before creating the
-                  account.
-                </p>
-                <div>
-                  <ShieldCheck size={17} />
-                  <p>
-                    Share temporary credentials privately with your employee.
-                  </p>
-                </div>
-              </section>
-              <p className="employee-detail-note">
-                One team. One workspace.
-                <br />A little more in sync.
-              </p>
-            </aside>
+                </>
+              ) : (
+                <form onSubmit={submit} noValidate>
+                  {step === 0 ? (
+                    <div className="employee-setup-fields">
+                      <EmployeePhotoPicker
+                        key={photoPickerKey}
+                        profilePicture={profilePicture}
+                        onPictureChange={setProfilePicture}
+                        preparingPhoto={preparingPhoto}
+                        onPreparingChange={setPreparingPhoto}
+                      />
+                      {input(
+                        "fullName",
+                        "Full name",
+                        "e.g. Nur Aisyah",
+                        UserRound,
+                        {
+                          autoComplete: "name",
+                          maxLength: 120,
+                        },
+                      )}
+                      <div className="employee-field-row">
+                        {input(
+                          "email",
+                          "Email address",
+                          "aisyah@example.com",
+                          Mail,
+                          {
+                            type: "email",
+                            autoComplete: "email",
+                            maxLength: 254,
+                          },
+                        )}
+                        {input(
+                          "phone",
+                          "Phone number",
+                          "+60 12-345 6789",
+                          Phone,
+                          {
+                            type: "tel",
+                            autoComplete: "tel",
+                            maxLength: 30,
+                          },
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="employee-setup-fields">
+                      <p className="employee-setup-help">
+                        Set a temporary password for{" "}
+                        <strong>{values.email.trim()}</strong>.
+                      </p>
+                      <div className="employee-field-row">
+                        {input(
+                          "password",
+                          "Temporary password",
+                          "Create a temporary password",
+                          LockKeyhole,
+                          { autoComplete: "new-password" },
+                        )}
+                        {input(
+                          "confirmPassword",
+                          "Confirm password",
+                          "Re-enter the password",
+                          LockKeyhole,
+                          { autoComplete: "new-password" },
+                        )}
+                      </div>
+                      <div className="employee-setup-role">
+                        <ShieldCheck size={20} aria-hidden="true" />
+                        <div>
+                          <strong>Employee</strong>
+                          <p>Assigned automatically as their workspace role.</p>
+                        </div>
+                      </div>
+                      {submissionError && (
+                        <p className="employee-field-error" role="alert">
+                          {submissionError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="employee-setup-actions">
+                    {step === 0 ? (
+                      <button
+                        type="button"
+                        className="employee-secondary-button"
+                        disabled={preparingPhoto}
+                        onClick={reset}
+                      >
+                        Clear form
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="employee-secondary-button"
+                        disabled={busy}
+                        onClick={() => {
+                          setErrors({});
+                          setSubmissionError("");
+                          setVisible(false);
+                          setStep(0);
+                        }}
+                      >
+                        Back
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="employee-primary-button"
+                      disabled={busy || preparingPhoto}
+                    >
+                      {step === 0
+                        ? "Next"
+                        : busy
+                          ? "Creating account…"
+                          : "Create employee account"}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
-          <footer className="employee-page-footer">
-            <span>KitchenSync · Made for your everyday.</span>
-            <span>
-              <Coffee size={13} /> Better, together.
-            </span>
-          </footer>
         </main>
       </div>
     </div>

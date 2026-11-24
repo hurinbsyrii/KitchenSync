@@ -4,7 +4,10 @@ export const defaultRestaurantImage =
 export const maxMenuImageLength = 60_000;
 export const menuImageTypes = ["image/jpeg", "image/png", "image/webp"];
 
-export async function prepareMenuImage(file: File) {
+export async function prepareMenuImage(
+  file: File,
+  sizes = [640, 480, 380, 300, 240],
+) {
   if (!menuImageTypes.includes(file.type) || file.size > 10 * 1024 * 1024)
     throw new Error("Choose a JPG, PNG, or WebP image up to 10 MB.");
 
@@ -16,7 +19,7 @@ export async function prepareMenuImage(file: File) {
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("This browser could not prepare the photo.");
 
-    for (const size of [640, 480, 380, 300, 240]) {
+    for (const size of sizes) {
       const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));

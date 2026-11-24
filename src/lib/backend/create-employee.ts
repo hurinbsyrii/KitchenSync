@@ -6,6 +6,7 @@ type Details = {
   email: string;
   phone: string;
   password: string;
+  profilePicture?: string;
 };
 
 // Keep the owner's cookie-backed client separate from the new employee's session.
@@ -21,6 +22,7 @@ export async function createEmployee(
     p_name: details.fullName,
     p_phone: details.phone,
     p_token: token,
+    ...(details.profilePicture ? { p_picture: details.profilePicture } : {}),
   });
   if (invitation.error) throw invitation.error;
 

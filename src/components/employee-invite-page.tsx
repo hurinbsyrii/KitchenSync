@@ -97,7 +97,7 @@ export default function EmployeeAccountPage() {
             </div>
           </form>
           <p>
-            <Link href="/dashboard">View your team in Dashboard</Link>
+            <Link href="/dashboard?tab=team">Back to Team</Link>
           </p>
         </main>
       </div>

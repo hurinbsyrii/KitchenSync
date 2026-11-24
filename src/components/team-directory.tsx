@@ -1,0 +1,207 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { Mail, Pencil, Plus, Search, UserRound, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/backend/client";
+import type { Workspace } from "@/lib/backend/types";
+import EditEmployeeDialog from "./edit-employee-dialog";
+import styles from "./team-directory.module.css";
+
+const filters = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+] as const;
+
+export default function TeamDirectory({
+  members,
+  currentUserId,
+  busy,
+  onAccessChange,
+  onNameChange,
+}: {
+  members: Workspace["employees"];
+  currentUserId?: string;
+  busy: boolean;
+  onAccessChange: (id: string, active: boolean) => void;
+  onNameChange: (id: string, name: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] =
+    useState<(typeof filters)[number]["value"]>("all");
+  const [photos, setPhotos] = useState<Record<string, string | null>>({});
+  const [editing, setEditing] = useState<Workspace["employees"][number] | null>(
+    null,
+  );
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    void api<Record<string, string>>("employees/photos")
+      .then((pictures) => {
+        if (mounted) setPhotos((current) => ({ ...pictures, ...current }));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const search = query.trim().toLowerCase();
+  const visibleMembers = members.filter(
+    (member) =>
+      (status === "all" || member.active === (status === "active")) &&
+      `${member.name} ${member.email} ${member.role}`
+        .toLowerCase()
+        .includes(search),
+  );
+
+  return (
+    <section className={styles.directory} aria-labelledby="team-heading">
+      <header className={styles.header}>
+        <div className={styles.heading}>
+          <div>
+            <h1 id="team-heading">Team</h1>
+            <p>Manage employee accounts and workspace access.</p>
+          </div>
+          <Link className={styles.add} href="/employees/new">
+            <Plus size={17} aria-hidden="true" /> Add employee
+          </Link>
+        </div>
+        <div className={styles.filters}>
+          <label className={styles.search}>
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search team"
+              placeholder="Search team"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <div
+            className={styles.statusFilters}
+            role="group"
+            aria-label="Filter by access status"
+          >
+            {filters.map(({ label, value }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={status === value}
+                onClick={() => setStatus(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+      <p className="sr-only" role="status">
+        {notice}
+      </p>
+
+      {visibleMembers.length ? (
+        <ul className={styles.cards} aria-label="Team members">
+          {visibleMembers.map((member) => {
+            const name = member.name?.trim() || member.email || "Team member";
+            const initials = name
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0])
+              .join("")
+              .toUpperCase();
+            const role = member.role === "owner" ? "Owner" : "Employee";
+            const canEdit =
+              member.role === "employee" || member.id === currentUserId;
+            const picture = photos[member.id];
+            return (
+              <li className={styles.card} key={member.id}>
+                <div className={styles.identity}>
+                  {canEdit && (
+                    <button
+                      className={styles.edit}
+                      type="button"
+                      aria-label={`Edit ${name}`}
+                      disabled={busy}
+                      onClick={() => {
+                        setNotice("");
+                        setEditing(member);
+                      }}
+                    >
+                      <Pencil size={14} aria-hidden="true" /> Edit
+                    </button>
+                  )}
+                  <span className={styles.avatar} aria-hidden="true">
+                    {picture ? (
+                      <Image
+                        src={picture}
+                        width={52}
+                        height={52}
+                        alt=""
+                        unoptimized
+                      />
+                    ) : (
+                      initials
+                    )}
+                  </span>
+                  <h2>{name}</h2>
+                  <span className={styles.status} data-active={member.active}>
+                    {member.active ? "Active" : "Inactive"}
+                  </span>
+                </div>
+                <div className={styles.email}>
+                  <Mail size={15} aria-hidden="true" />
+                  <span>{member.email || "Email unavailable"}</span>
+                </div>
+                <div className={styles.access}>
+                  <span>
+                    <UserRound size={15} aria-hidden="true" /> {role}
+                  </span>
+                  {member.role === "employee" && (
+                    <button
+                      className={styles.accessAction}
+                      type="button"
+                      data-deactivate={member.active}
+                      disabled={busy}
+                      aria-label={`${member.active ? "Deactivate" : "Reactivate"} ${name}`}
+                      onClick={() => onAccessChange(member.id, !member.active)}
+                    >
+                      {member.active ? "Deactivate" : "Reactivate"}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className={styles.empty} role="status">
+          <Users size={24} aria-hidden="true" />
+          <h2>
+            {members.length ? "No matching team members" : "Your team is empty"}
+          </h2>
+          <p>
+            {members.length
+              ? "Try a different name, email address, or status."
+              : "Add an employee to get started."}
+          </p>
+        </div>
+      )}
+      {editing && (
+        <EditEmployeeDialog
+          employee={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(details) => {
+            onNameChange(editing.id, details.fullName);
+            setPhotos((current) => ({
+              ...current,
+              [editing.id]: details.profilePicture,
+            }));
+            setNotice(`Saved details for ${details.fullName}.`);
+          }}
+        />
+      )}
+    </section>
+  );
+}

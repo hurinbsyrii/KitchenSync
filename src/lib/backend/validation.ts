@@ -33,7 +33,20 @@ export const employeeSchema = z.object({
   email,
   phone: z.string().trim().max(30),
 });
-export const employeeCreationSchema = employeeSchema.extend({ password });
+const employeePicture = z
+  .string()
+  .max(maxMenuImageLength)
+  .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/);
+export const employeeCreationSchema = employeeSchema.extend({
+  password,
+  profilePicture: employeePicture.optional(),
+});
+export const employeeDetailsSchema = employeeSchema
+  .omit({ email: true })
+  .extend({
+    id,
+    profilePicture: employeePicture.nullable(),
+  });
 export const inviteSignupSchema = z.object({
   token: z.string().regex(/^[0-9a-f]{64}$/),
   email,

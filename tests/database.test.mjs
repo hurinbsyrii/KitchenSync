@@ -482,6 +482,172 @@ test(
       },
     );
     await t.test(
+      "employee photos and profile edits stay within the company",
+      async () => {
+        const picture = "data:image/jpeg;base64,/9j/AA==";
+        const token = "p".repeat(64);
+        const email = "photo-employee@example.test";
+        await rpc("ks_invite_employee", [
+          email,
+          "Photo employee",
+          "",
+          token,
+          picture,
+        ]);
+        const employee = await addUser(email, { invite_token: token }, false);
+        await asUser(employee);
+        await assert.rejects(rpc("ks_bootstrap"), /Verify your email/);
+        await db.exec("reset role");
+        await db.query(
+          "update auth.users set email_confirmed_at=now() where id=$1",
+          [employee],
+        );
+        await asUser(employee);
+        assert.equal(await rpc("ks_bootstrap"), companyA);
+        await rpc("ks_save_profile", [
+          "Photo employee",
+          "",
+          "Existing address",
+        ]);
+        await assert.rejects(
+          rpc("ks_update_employee_details", [employee, "Forbidden", "", null]),
+          /access denied/,
+        );
+        await assert.rejects(
+          rpc("ks_invite_employee", [
+            "other-photo@example.test",
+            "Other",
+            "",
+            "q".repeat(64),
+            picture,
+          ]),
+          /access denied/,
+        );
+        await asUser(ownerB);
+        await assert.rejects(
+          rpc("ks_employee_details", [employee]),
+          /Employee not found/,
+        );
+        await assert.rejects(
+          rpc("ks_update_employee_details", [employee, "Forbidden", "", null]),
+          /Employee not found/,
+        );
+        assert.equal(
+          await scalar(
+            "select count(*)::int from public.company_memberships where user_id=$1 and profile_picture is not null",
+            [employee],
+          ),
+          0,
+        );
+        await asUser(ownerA);
+        assert.equal(
+          await scalar(
+            "select profile_picture from public.company_memberships where user_id=$1",
+            [employee],
+          ),
+          picture,
+        );
+        await db.exec("reset role");
+        await db.exec(
+          "alter table public.employee_invitations drop constraint employee_invitations_profile_picture_check",
+        );
+        const photoMigration = await readFile(
+          new URL("202611240002_employee_profile_pictures.sql", directory),
+          "utf8",
+        );
+        await db.exec(photoMigration);
+        await db.exec(photoMigration);
+        await asUser(ownerA);
+        assert.deepEqual(await rpc("ks_employee_details", [employee]), {
+          fullName: "Photo employee",
+          phone: "",
+          profilePicture: picture,
+        });
+        const updated = {
+          fullName: "Updated employee",
+          phone: "+60 12-345 6789",
+          profilePicture: null,
+        };
+        assert.deepEqual(
+          await rpc("ks_update_employee_details", [
+            employee,
+            updated.fullName,
+            updated.phone,
+            null,
+          ]),
+          updated,
+        );
+        assert.deepEqual(await rpc("ks_employee_details", [employee]), updated);
+        assert.equal(
+          (await rpc("ks_workspace")).employees.find(
+            (row) => row.id === employee,
+          ).name,
+          updated.fullName,
+        );
+        await asUser(employee);
+        assert.equal(
+          await scalar("select address from public.profiles where id=$1", [
+            employee,
+          ]),
+          "Existing address",
+        );
+        await asUser(ownerA);
+        await assert.rejects(
+          rpc("ks_invite_employee", [
+            "invalid-photo@example.test",
+            "Invalid",
+            "",
+            "r".repeat(64),
+            "https://example.test/photo.svg",
+          ]),
+          /check constraint/,
+        );
+      },
+    );
+    await t.test("owners can edit their own profile from Team", async () => {
+      const otherOwner = await addUser("another-owner@example.test");
+      await db.query(
+        "insert into public.company_memberships (user_id, company_id, role) values ($1, $2, 'owner')",
+        [otherOwner, companyA],
+      );
+      await asUser(ownerA);
+      const original = await rpc("ks_employee_details", [ownerA]);
+      const updated = {
+        fullName: "Updated owner",
+        phone: "+60 12-555 6789",
+        profilePicture: "data:image/jpeg;base64,/9j/AA==",
+      };
+      assert.deepEqual(
+        await rpc("ks_update_employee_details", [
+          ownerA,
+          updated.fullName,
+          updated.phone,
+          updated.profilePicture,
+        ]),
+        updated,
+      );
+      assert.deepEqual(await rpc("ks_employee_details", [ownerA]), updated);
+      assert.equal(
+        (await rpc("ks_workspace")).employees.find((row) => row.id === ownerA)
+          .name,
+        updated.fullName,
+      );
+      await assert.rejects(
+        rpc("ks_employee_details", [otherOwner]),
+        /Employee not found/,
+      );
+      await assert.rejects(
+        rpc("ks_update_employee_details", [otherOwner, "Forbidden", "", null]),
+        /Employee not found/,
+      );
+      await rpc("ks_update_employee_details", [
+        ownerA,
+        original.fullName,
+        original.phone,
+        original.profilePicture,
+      ]);
+    });
+    await t.test(
       "expired stock cannot fulfil orders and waste retries deduct once",
       async () => {
         const yesterday = await scalar(

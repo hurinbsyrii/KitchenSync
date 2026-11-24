@@ -114,6 +114,12 @@ export type Workspace = {
     active: boolean;
   }[];
 };
+export type EmployeeDetails = {
+  fullName: string;
+  phone: string;
+  profilePicture: string | null;
+};
+
 export type Account = {
   user: { id: string; email: string } | null;
   membership: { company_id: string; role: string } | null;

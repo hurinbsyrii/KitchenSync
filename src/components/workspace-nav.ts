@@ -110,11 +110,12 @@ export const workspaceNav: WorkspaceNavGroup[] = [
     label: "Manage",
     items: [
       {
-        href: "/employees/new",
+        href: "/dashboard?tab=team",
         label: "Team",
         icon: UserMultiple,
         only: "owner",
-        isCurrent: (area) => area === "team",
+        isCurrent: (area, section) =>
+          area === "team" || dashboardTab("team")(area, section),
       },
       {
         href: "/dashboard?tab=tables",

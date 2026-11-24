@@ -31,6 +31,7 @@ import { WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "./workspace-sidebar";
 import WorkspaceSearch from "./workspace-search";
 import DashboardAnalytics from "./dashboard-analytics";
+import TeamDirectory from "./team-directory";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import { useOrderSound } from "@/lib/use-order-sound";
@@ -74,8 +75,10 @@ function greetingFor(now: Date) {
 
 export default function WorkspaceDashboard({
   initialTab = "overview",
+  currentUserId,
 }: {
   initialTab?: Tab;
+  currentUserId?: string;
 }) {
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
@@ -204,77 +207,82 @@ export default function WorkspaceDashboard({
               </button>
             </div>
           )}
-          <div className="dash-header">
-            <div>
-              <h1>
-                {tab === "overview"
-                  ? data
-                    ? greetingFor(new Date())
-                    : "Dashboard"
-                  : sections.find((section) => section.id === tab)?.label}
-              </h1>
-              <p>
-                {tab === "overview" && data
-                  ? `${new Date().toLocaleDateString(undefined, {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                    })} · ${data.company.name}`
-                  : tab === "orders"
-                    ? "Review incoming orders and track them through the kitchen."
-                    : "Review orders, check stock, and manage your restaurant."}
-              </p>
-            </div>
-            {data && (
-              <div className="dash-header-actions">
-                {data.role === "owner" && (
-                  <button
-                    type="button"
-                    className="dash-publish-chip"
-                    data-published={data.company.published}
-                    onClick={() => setTab("settings")}
-                  >
-                    <span aria-hidden="true" />
-                    {data.company.published ? "Published" : "Not published"}
-                  </button>
-                )}
-                <div
-                  className="dash-kitchen"
-                  data-open={data.company.kitchen_open}
-                  aria-live="polite"
-                >
-                  <span className="dash-kitchen-label">
-                    {data.company.kitchen_open
-                      ? "Kitchen open"
-                      : "Kitchen closed"}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label="Accept customer orders"
-                    aria-checked={data.company.kitchen_open}
-                    className="backend-kitchen-toggle"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (kitchenTogglePending.current) return;
-                      kitchenTogglePending.current = true;
-                      try {
-                        await action("kitchen/status", {
-                          open: !data.company.kitchen_open,
-                        });
-                      } finally {
-                        kitchenTogglePending.current = false;
-                      }
-                    }}
-                  >
-                    <span className="backend-kitchen-track" aria-hidden="true">
-                      <span />
-                    </span>
-                  </button>
-                </div>
+          {tab !== "team" && (
+            <div className="dash-header">
+              <div>
+                <h1>
+                  {tab === "overview"
+                    ? data
+                      ? greetingFor(new Date())
+                      : "Dashboard"
+                    : sections.find((section) => section.id === tab)?.label}
+                </h1>
+                <p>
+                  {tab === "overview" && data
+                    ? `${new Date().toLocaleDateString(undefined, {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                      })} · ${data.company.name}`
+                    : tab === "orders"
+                      ? "Review incoming orders and track them through the kitchen."
+                      : "Review orders, check stock, and manage your restaurant."}
+                </p>
               </div>
-            )}
-          </div>
+              {data && (
+                <div className="dash-header-actions">
+                  {data.role === "owner" && (
+                    <button
+                      type="button"
+                      className="dash-publish-chip"
+                      data-published={data.company.published}
+                      onClick={() => setTab("settings")}
+                    >
+                      <span aria-hidden="true" />
+                      {data.company.published ? "Published" : "Not published"}
+                    </button>
+                  )}
+                  <div
+                    className="dash-kitchen"
+                    data-open={data.company.kitchen_open}
+                    aria-live="polite"
+                  >
+                    <span className="dash-kitchen-label">
+                      {data.company.kitchen_open
+                        ? "Kitchen open"
+                        : "Kitchen closed"}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label="Accept customer orders"
+                      aria-checked={data.company.kitchen_open}
+                      className="backend-kitchen-toggle"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (kitchenTogglePending.current) return;
+                        kitchenTogglePending.current = true;
+                        try {
+                          await action("kitchen/status", {
+                            open: !data.company.kitchen_open,
+                          });
+                        } finally {
+                          kitchenTogglePending.current = false;
+                        }
+                      }}
+                    >
+                      <span
+                        className="backend-kitchen-track"
+                        aria-hidden="true"
+                      >
+                        <span />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {busy && <LoadingIndicator />}
           {error && (
             <p className="backend-message" role="alert">
@@ -351,46 +359,27 @@ export default function WorkspaceDashboard({
                 <CompanySettings data={data} reload={reload} />
               )}
               {tab === "team" && data.role === "owner" && (
-                <section className="backend-card">
-                  <h2>Your team</h2>
-                  <Link href="/employees/invite">Invite an employee</Link>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Access</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.employees.map((e) => (
-                        <tr key={e.id}>
-                          <td>{e.name}</td>
-                          <td>{e.email}</td>
-                          <td>{e.role}</td>
-                          <td>
-                            {e.role === "employee" ? (
-                              <button
-                                disabled={busy}
-                                onClick={() =>
-                                  action("employees/status", {
-                                    id: e.id,
-                                    active: !e.active,
-                                  })
-                                }
-                              >
-                                {e.active ? "Deactivate" : "Reactivate"}
-                              </button>
-                            ) : (
-                              "Active"
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
+                <TeamDirectory
+                  members={data.employees}
+                  currentUserId={currentUserId}
+                  busy={busy}
+                  onAccessChange={(id, active) =>
+                    void action("employees/status", { id, active })
+                  }
+                  onNameChange={(id, name) =>
+                    setData(
+                      (current) =>
+                        current && {
+                          ...current,
+                          employees: current.employees.map((employee) =>
+                            employee.id === id
+                              ? { ...employee, name }
+                              : employee,
+                          ),
+                        },
+                    )
+                  }
+                />
               )}
             </>
           )}

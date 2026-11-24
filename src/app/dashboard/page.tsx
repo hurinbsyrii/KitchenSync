@@ -10,12 +10,13 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  await protectPage();
   const { tab } = await searchParams;
+  const { user } = await protectPage(tab === "team");
   if (tab === "menu") redirect("/menu");
   return (
     <WorkspaceDashboard
       key={tab ?? "overview"}
+      currentUserId={user.id}
       initialTab={
         tab === "settings" ||
         tab === "orders" ||

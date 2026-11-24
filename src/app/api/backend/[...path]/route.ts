@@ -232,6 +232,30 @@ async function handle(request: NextRequest, context: Context) {
     } else if (method === "GET" && path === "forecast") {
       await requireWorkspace();
       result = await rpc("ks_forecast");
+    } else if (method === "GET" && path === "employees/photos") {
+      const { db, membership } = await requireWorkspace(true);
+      const { data, error } = await db
+        .from("company_memberships")
+        .select("user_id,profile_picture")
+        .eq("company_id", membership.company_id)
+        .not("profile_picture", "is", null);
+      if (error) throw error;
+      result = Object.fromEntries(
+        data.map(({ user_id, profile_picture }) => [user_id, profile_picture]),
+      );
+    } else if (method === "GET" && path === "employees/details") {
+      await requireWorkspace(true);
+      const id = z.uuid().parse(request.nextUrl.searchParams.get("id"));
+      result = await rpc("ks_employee_details", { p_id: id });
+    } else if (method === "POST" && path === "employees/details") {
+      await requireWorkspace(true);
+      const details = v.employeeDetailsSchema.parse(input);
+      result = await rpc("ks_update_employee_details", {
+        p_id: details.id,
+        p_name: details.fullName,
+        p_phone: details.phone,
+        p_picture: details.profilePicture,
+      });
     } else if (method === "POST" && path === "employees/create") {
       const { db } = await requireWorkspace(true);
       const data = v.employeeCreationSchema.parse(input);

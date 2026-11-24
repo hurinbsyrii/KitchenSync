@@ -1,0 +1,388 @@
+.directory {
+  --team-forest: #20382d;
+  --team-mint: #dbead8;
+  overflow: hidden;
+  border: 1px solid #dce5dc;
+  border-radius: 24px;
+  background: #f0f4ef;
+}
+
+.header {
+  padding: clamp(20px, 4vw, 40px);
+  padding-bottom: clamp(66px, 7vw, 88px);
+  background: linear-gradient(115deg, var(--team-forest), #314e3f);
+  color: #fff;
+}
+
+.heading,
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.heading {
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.directory .heading h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(30px, 4vw, 48px);
+  line-height: 1.1;
+}
+
+.directory .heading p {
+  margin: 8px 0 0;
+  color: #dce8df;
+  font-size: 14px;
+}
+
+.heading .add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--team-mint);
+  color: #20382d;
+}
+
+.heading .add:hover {
+  background: #eff7ec;
+}
+
+.directory .search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(100%, 270px);
+  margin: 0;
+  padding: 0 12px;
+}
+
+.directory .search {
+  min-height: 40px;
+  border: 1px solid #93a99c;
+  border-radius: 9px;
+  background: #182e24;
+  color: #fff;
+}
+
+.directory .search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+
+.directory .search input::placeholder {
+  color: #d1ddd4;
+}
+
+.directory .search input:focus {
+  background: transparent;
+  box-shadow: none;
+}
+
+.statusFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ffffff30;
+  border-radius: 11px;
+  background: #10261b55;
+}
+
+.directory .statusFilters button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #e3eee6;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.directory .statusFilters button:hover {
+  background: #ffffff18;
+}
+
+.directory .statusFilters button[aria-pressed="true"] {
+  background: var(--team-mint);
+  color: var(--team-forest);
+}
+
+.directory .header :focus-visible {
+  outline-color: #e4f6da;
+}
+
+.cards,
+.empty {
+  position: relative;
+  margin: -43px clamp(14px, 3vw, 32px) 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr));
+  gap: 14px;
+  padding: 0 0 clamp(20px, 3vw, 32px);
+  list-style: none;
+}
+
+.card,
+.empty {
+  border: 1px solid #e0e8df;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 19px #16291d0c;
+}
+
+.card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+}
+
+.identity {
+  position: relative;
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  padding: 9px 5px 7px;
+  text-align: center;
+}
+
+.directory .identity .edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #365e45;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.directory .identity .edit:hover {
+  background: #eaf3eb;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 52px;
+  height: 52px;
+  border: 1px solid #d4e3d7;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #eef6ec, #cedfd3);
+  color: #294b36;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.directory .identity h2 {
+  max-width: 100%;
+  margin: 0;
+  color: #21352a;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eeeae4;
+  color: #554c42;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.status[data-active="true"] {
+  background: #e4f2e2;
+  color: #275338;
+}
+
+.email,
+.access,
+.access span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.email,
+.access {
+  min-height: 41px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: #2d4335;
+  font-size: 12px;
+}
+
+.email {
+  background: #f4f6f3;
+  overflow-wrap: anywhere;
+}
+
+.access {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: #eaf1e8;
+}
+
+.directory .access .accessAction {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #a9c4ac;
+  border-radius: 999px;
+  background: #f1f8ef;
+  color: #28553b;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.directory .access .accessAction[data-deactivate="true"] {
+  border-color: #d5b4ac;
+  background: #fff5f2;
+  color: #823d35;
+}
+
+.directory .access .accessAction:not(:disabled):hover {
+  background: #dfeede;
+}
+
+.directory .access .accessAction[data-deactivate="true"]:not(:disabled):hover {
+  background: #f4ded8;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 28px 18px;
+  color: #385744;
+  text-align: center;
+}
+
+.directory .empty h2,
+.directory .empty p {
+  margin: 0;
+}
+
+.editDialog {
+  position: fixed;
+  inset: 0;
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(18px, 5vw, 28px);
+  overflow: auto;
+  border: 1px solid #d9e7dc;
+  border-radius: 20px;
+  background: #fff;
+  color: #20382d;
+  box-shadow: 0 24px 70px #11271940;
+}
+
+.editDialog::backdrop {
+  background: #15291e73;
+}
+
+.editHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.directory .editHeading :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.directory .editDialog .closeEdit {
+  display: grid;
+  flex: 0 0 36px;
+  min-height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #e3ede5;
+  border-radius: 9px;
+  background: #f4f8f4;
+  color: #365e45;
+}
+
+.editForm {
+  display: grid;
+  gap: 17px;
+}
+
+.directory .editForm label {
+  margin: 0;
+}
+
+.directory .editForm :is(input:not([type="file"]), .editActions button) {
+  border-radius: 9px;
+}
+
+.directory
+  .editForm
+  :is(input:not([type="file"]), .editActions button):disabled {
+  cursor: wait;
+}
+
+.directory .editDialog .editError {
+  margin: 0;
+  color: #913f34;
+}
+
+.editActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 15px;
+  border-top: 1px solid #e4ece5;
+}
+
+.directory .editActions button[type="submit"] {
+  background: #356349;
+  border-color: #356349;
+  color: #fff;
+}
