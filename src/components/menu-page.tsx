@@ -9,7 +9,20 @@ import {
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronRight, ImagePlus, Utensils } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Coffee,
+  Cookie,
+  Grid2X2,
+  IceCreamCone,
+  ImagePlus,
+  Pencil,
+  Plus,
+  Search,
+  Utensils,
+} from "lucide-react";
 import {
   defaultMenuImage,
   menuImageTypes,
@@ -29,6 +42,19 @@ import { WorkflowHint } from "./workspace-guide";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "@/components/workspace-modern.css";
+import styles from "./menu-page.module.css";
+
+const categories = [
+  { name: "All", icon: Grid2X2 },
+  { name: "Main Course", icon: Utensils },
+  { name: "Snacks", icon: Cookie },
+  { name: "Drinks", icon: Coffee },
+  { name: "Dessert", icon: IceCreamCone },
+] as const;
+
+const menuSteps = ["Dish details", "Recipe", "Availability"] as const;
+const lastMenuStep = menuSteps.length - 1;
+type MenuField = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 function quantityInputValue(value: string) {
   if (!/^\d+$/.test(value)) return "1";
@@ -82,20 +108,11 @@ export default function MenuPage() {
             <strong>Menu &amp; recipes</strong>
           </nav>
         </header>
-        <main className="employee-main backend-main" id="menu-main">
-          <div className="employee-heading backend-heading">
-            <div>
-              <h1>Menu &amp; recipes</h1>
-              <p>
-                {data?.role === "employee"
-                  ? "View dishes and update available quantities."
-                  : "Create dishes, set prices, and define ingredients per serving."}
-              </p>
-            </div>
-            <span className="employee-heading-icon">
-              <Utensils size={28} strokeWidth={1.3} />
-            </span>
-          </div>
+        <main
+          className={`employee-main backend-main ${styles.main}`}
+          id="menu-main"
+        >
+          {!data && <h1 className={styles.title}>Menu &amp; recipes</h1>}
           {error && (
             <p className="backend-message" role="alert">
               {error}
@@ -128,21 +145,83 @@ function MenuEditor({
   data: Workspace;
   reload: () => Promise<void>;
 }) {
-  const [selected, setSelected] = useState<SavedMenu | null>(null);
-  const [version, setVersion] = useState(0);
+  const [editor, setEditor] = useState<SavedMenu | "new" | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const currentSelected = selected
-    ? (data.menu.find((item) => item.id === selected.id) ?? selected)
-    : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shouldFocus = useRef(false);
+  const selected =
+    editor && editor !== "new"
+      ? (data.menu.find((item) => item.id === editor.id) ?? editor)
+      : null;
+  useEffect(() => {
+    if (shouldFocus.current) {
+      shouldFocus.current = false;
+      heading.current?.focus();
+    }
+  }, [editor]);
+
+  function show(next: typeof editor) {
+    shouldFocus.current = true;
+    setEditor(next);
+  }
+
+  if (editor) {
+    return (
+      <div className={styles.editor}>
+        <button
+          type="button"
+          className={styles.back}
+          onClick={() => show(null)}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Back to menu
+        </button>
+        <h1 ref={heading} tabIndex={-1} className={styles.title}>
+          {data.role === "employee"
+            ? "Update sales limit"
+            : selected
+              ? "Edit menu item"
+              : "New menu item"}
+        </h1>
+        {data.role === "owner" ? (
+          <MenuForm selected={selected} data={data} reload={reload} />
+        ) : (
+          <MenuQuantityForm selected={selected} data={data} reload={reload} />
+        )}
+      </div>
+    );
+  }
+
+  const query = search.trim().toLowerCase();
   const filtered = data.menu.filter(
     (item) =>
       (category === "All" || item.category === category) &&
-      item.name.toLowerCase().includes(search.toLowerCase()),
+      item.name.toLowerCase().includes(query),
   );
   return (
     <>
-      {data.ingredients.length === 0 && (
+      <header className={styles.heading}>
+        <div>
+          <h1 ref={heading} tabIndex={-1} className={styles.title}>
+            Menu &amp; recipes
+          </h1>
+          <p>
+            {data.role === "employee"
+              ? "View dishes and update sales limits."
+              : "Manage dishes, recipes, and prices for your restaurant."}
+          </p>
+        </div>
+        {data.role === "owner" && (
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => show("new")}
+          >
+            <Plus size={18} aria-hidden="true" /> New dish
+          </button>
+        )}
+      </header>
+      {data.role === "owner" && data.ingredients.length === 0 && (
         <WorkflowHint
           step="BEFORE YOU CREATE A DISH"
           title="Add your ingredients first"
@@ -155,95 +234,93 @@ function MenuEditor({
           </p>
         </WorkflowHint>
       )}
-      <div className="menu-studio">
-        <section className="backend-card menu-library">
-          <div className="menu-library-heading">
-            <div>
-              <h2>
-                Menu items <small>({data.menu.length})</small>
-              </h2>
-            </div>
-            {data.role === "owner" && (
+      <section aria-label="Menu items">
+        <div className={styles.toolbar}>
+          <div
+            className={styles.categories}
+            role="group"
+            aria-label="Menu categories"
+          >
+            {categories.map(({ name, icon: Icon }) => (
               <button
-                onClick={() => {
-                  setSelected(null);
-                  setVersion((v) => v + 1);
-                }}
+                key={name}
+                type="button"
+                aria-pressed={category === name}
+                onClick={() => setCategory(name)}
               >
-                + New dish
+                <Icon size={16} aria-hidden="true" /> {name}
               </button>
-            )}
+            ))}
           </div>
-          <label className="menu-search">
-            Find a dish
+          <label className={styles.search}>
+            <Search size={17} aria-hidden="true" />
             <input
+              aria-label="Find a dish"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search your menu…"
               type="search"
             />
           </label>
-          <div
-            className="menu-categories"
-            role="group"
-            aria-label="Menu categories"
-          >
-            {["All", "Main Course", "Snacks", "Drinks", "Dessert"].map(
-              (value) => (
-                <button
-                  key={value}
-                  aria-pressed={category === value}
-                  onClick={() => setCategory(value)}
-                >
-                  {value}
-                </button>
-              ),
-            )}
-          </div>
-          <div className="menu-dish-grid">
-            {filtered.map((item) => {
-              const remaining =
-                item.available_quantity ?? item.remaining_quantity;
-              return (
-                <button
-                  className="menu-dish"
-                  key={item.id}
-                  aria-pressed={selected?.id === item.id}
-                  onClick={() => {
-                    setSelected(item);
-                    setVersion((v) => v + 1);
-                  }}
-                >
+        </div>
+        <div className={styles.dishes}>
+          {filtered.map((item) => {
+            const remaining =
+              item.available_quantity ?? item.remaining_quantity;
+            return (
+              <button
+                className={styles.dish}
+                key={item.id}
+                type="button"
+                onClick={() => show(item)}
+              >
+                <span className={styles.dishTop}>
                   <Image
+                    className={styles.dishPhoto}
                     src={item.image || defaultMenuImage}
-                    width={240}
-                    height={160}
+                    width={220}
+                    height={220}
                     alt=""
                   />
-                  <span className="menu-dish-copy">
-                    <small>{item.category}</small>
-                    <strong>{item.name}</strong>
-                    <span>
-                      {formatMoney(item.price_cents)}{" "}
-                      <small>
-                        ·{" "}
-                        {!item.available
-                          ? "Unavailable"
-                          : remaining === 0
-                            ? "Sold Out"
-                            : "Available"}
-                      </small>
+                  <span
+                    className={styles.availability}
+                    data-available={item.available && remaining !== 0}
+                  >
+                    {!item.available
+                      ? "Unavailable"
+                      : remaining === 0
+                        ? "Sold out"
+                        : "Available"}
+                  </span>
+                </span>
+                <span className={styles.dishBody}>
+                  <span className={styles.category}>{item.category}</span>
+                  <strong className={styles.dishName}>{item.name}</strong>
+                  {item.description && (
+                    <span className={styles.description}>
+                      {item.description}
                     </span>
+                  )}
+                  <span className={styles.recipeCount}>
+                    {item.recipes.length}{" "}
+                    {item.recipes.length === 1 ? "ingredient" : "ingredients"}{" "}
+                    per serving
+                  </span>
+                </span>
+                <span className={styles.dishBottom}>
+                  <span>
+                    <strong className={styles.price}>
+                      {formatMoney(item.price_cents)}
+                    </strong>
                     <small
-                      className={`menu-quantity menu-quantity-${
-                        remaining === null
-                          ? "unset"
-                          : remaining === 0
-                            ? "sold-out"
-                            : remaining <= 5
-                              ? "low"
-                              : "available"
-                      }`}
+                      className={styles.quantity}
+                      data-stock={
+                        remaining === 0
+                          ? "empty"
+                          : remaining !== null && remaining <= 5
+                            ? "low"
+                            : undefined
+                      }
                     >
                       {remaining === null
                         ? "Quantity not set"
@@ -253,51 +330,34 @@ function MenuEditor({
                             ? `Low stock · ${remaining} remaining`
                             : `${remaining} remaining`}
                     </small>
-                    <small>{item.recipes.length} ingredients per serving</small>
                   </span>
-                </button>
-              );
-            })}
-          </div>
-          {!filtered.length && (
-            <div className="modern-empty">
-              <Utensils size={30} />
-              <h3>
-                {data.menu.length
-                  ? "No matching dishes"
-                  : "Your first dish starts here"}
-              </h3>
-              <p>
-                {data.menu.length
-                  ? "Try another name or category."
-                  : "Choose New dish, add a photo and price, then build its recipe in the editor."}
-              </p>
-            </div>
-          )}
-        </section>
-        <div className="menu-editor-panel">
-          {data.role === "owner" ? (
-            <MenuForm
-              key={version}
-              selected={currentSelected}
-              data={data}
-              reload={reload}
-            />
-          ) : (
-            <MenuQuantityForm
-              key={version}
-              selected={currentSelected}
-              data={data}
-              reload={reload}
-            />
-          )}
-          <div className="menu-next-step">
-            <strong>What’s next?</strong>
-            <p>Receive stock for your recipes, then publish your restaurant.</p>
-            <Link href="/inventory">Receive stock →</Link>
-          </div>
+                  <span className={styles.editDish}>
+                    <Pencil size={15} aria-hidden="true" />
+                    <span>
+                      {data.role === "owner" ? "Edit" : "Update limit"}
+                    </span>
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </div>
+        {!filtered.length && (
+          <div className={styles.empty}>
+            <Utensils size={26} aria-hidden="true" />
+            <h2>
+              {data.menu.length ? "No matching dishes" : "No menu items yet"}
+            </h2>
+            <p>
+              {data.menu.length
+                ? "Try another name or category."
+                : data.role === "owner"
+                  ? "Choose New dish to add an item and its recipe."
+                  : "Dishes appear here when the owner adds them."}
+            </p>
+          </div>
+        )}
+      </section>
     </>
   );
 }
@@ -358,13 +418,16 @@ function MenuQuantityForm({
   }
   if (!selected)
     return (
-      <div className="backend-card">
+      <div className={styles.panel}>
         <h2>Sales limit</h2>
         <p>Select a menu item to update its quantity.</p>
       </div>
     );
   return (
-    <form className="backend-card" onSubmit={submit}>
+    <form
+      className={`${styles.form} ${styles.panel} ${styles.quantityForm}`}
+      onSubmit={submit}
+    >
       <h2>{selected.name}</h2>
       <label>
         <input
@@ -412,10 +475,16 @@ function MenuQuantityForm({
           {limitError}
         </p>
       )}
-      <button type="submit" disabled={busy || !!limitError}>
-        {busy ? "Saving..." : "Update sales limit"}
-      </button>
-      <p role="status">{message}</p>
+      <footer className={styles.formFooter}>
+        <p role="status">{message}</p>
+        <button
+          className={styles.primary}
+          type="submit"
+          disabled={busy || !!limitError}
+        >
+          {busy ? "Saving..." : "Update sales limit"}
+        </button>
+      </footer>
     </form>
   );
 }
@@ -429,6 +498,9 @@ function MenuForm({
   data: Workspace;
   reload: () => Promise<void>;
 }) {
+  const [step, setStep] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const nextFocus = useRef<MenuField | "heading" | null>(null);
   const [recipes, setRecipes] = useState(
     () =>
       selected?.recipes.map((r) => ({
@@ -473,6 +545,24 @@ function MenuForm({
     automatic ? null : Number(quantity),
   );
 
+  useEffect(() => {
+    const target = nextFocus.current;
+    nextFocus.current = null;
+    if (target === "heading") {
+      formRef.current
+        ?.querySelector<HTMLElement>(`[data-menu-step="${step}"] h2`)
+        ?.focus();
+    } else {
+      target?.reportValidity();
+    }
+  }, [step]);
+
+  function goToStep(next: number, focus: MenuField | "heading" = "heading") {
+    setMessage("");
+    nextFocus.current = focus;
+    setStep(next);
+  }
+
   async function choosePhoto(file: File) {
     setPreparingPhoto(true);
     setPhotoError("");
@@ -490,7 +580,31 @@ function MenuForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || preparingPhoto || limitError) return;
+    if (busy || preparingPhoto) return;
+    const form = event.currentTarget;
+    const panels = Array.from(form.querySelectorAll("[data-menu-step]"));
+    for (const [index, panel] of panels.slice(0, step + 1).entries()) {
+      const fields = panel.querySelectorAll<MenuField>(
+        "input, select, textarea",
+      );
+      const invalid = Array.from(fields).find(
+        (field) => field.willValidate && !field.validity.valid,
+      );
+      if (invalid) {
+        if (index === step) invalid.reportValidity();
+        else goToStep(index, invalid);
+        return;
+      }
+    }
+    if (step === 1 && !recipes.length) {
+      setMessage("Add at least one ingredient to continue.");
+      return;
+    }
+    if (step < lastMenuStep) {
+      goToStep(step + 1);
+      return;
+    }
+    if (limitError || !recipes.length) return;
     const parsedQuantity = Number(quantity);
     if (
       !automatic &&
@@ -503,7 +617,7 @@ function MenuForm({
       return;
     }
     setBusy(true);
-    const f = new FormData(event.currentTarget);
+    const f = new FormData(form);
     try {
       const result = await api<{ id: string }>("menu", {
         id,
@@ -531,35 +645,61 @@ function MenuForm({
     }
   }
   return (
-    <form className="backend-card" onSubmit={submit}>
-      <h2>{selected ? "Edit" : "New"} menu item</h2>
-      <div className="backend-menu-photo">
-        {image !== defaultMenuImage && (
-          <Image
-            src={image}
-            width={160}
-            height={120}
-            alt="Menu photo preview"
-          />
-        )}
-        <div>
-          <strong>Menu photo</strong>
-          <p>
-            Optional. JPG, PNG, or WebP up to 10 MB.{" "}
-            <strong>Recommended size:</strong> 800 × 600 px (4:3 landscape
-            ratio) for customer menu cards.
-          </p>
-          <input
-            ref={photoInput}
-            type="file"
-            accept={menuImageTypes.join(",")}
-            hidden
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) void choosePhoto(file);
-            }}
-          />
+    <form
+      ref={formRef}
+      className={`${styles.form} ${styles.wizard}`}
+      noValidate
+      onSubmit={submit}
+    >
+      <ol className={styles.steps} aria-label="Menu item progress" role="list">
+        {menuSteps.map((title, index) => (
+          <li
+            key={title}
+            aria-current={step === index ? "step" : undefined}
+            data-complete={index < step ? true : undefined}
+          >
+            <span className={styles.stepNumber}>{index + 1}</span>
+            <span>{title}</span>
+          </li>
+        ))}
+      </ol>
+      <section
+        className={styles.panel}
+        aria-labelledby="menu-dish-details"
+        data-menu-step={0}
+        hidden={step !== 0}
+      >
+        <h2 id="menu-dish-details" tabIndex={-1}>
+          Dish details
+        </h2>
+        <div className={styles.photoWell}>
+          {image !== defaultMenuImage && (
+            <Image
+              className={styles.photoPreview}
+              src={image}
+              width={160}
+              height={160}
+              alt="Menu photo preview"
+            />
+          )}
+          <div className={styles.photoCopy}>
+            <strong>Menu photo</strong>
+            <p>
+              Optional. JPG, PNG, or WebP up to 10 MB. A 4:3 photo fits the
+              customer menu.
+            </p>
+            <input
+              ref={photoInput}
+              type="file"
+              accept={menuImageTypes.join(",")}
+              hidden
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void choosePhoto(file);
+              }}
+            />
+          </div>
           <button
             type="button"
             disabled={busy || preparingPhoto}
@@ -571,278 +711,338 @@ function MenuForm({
           {preparingPhoto && <p role="status">Preparing photo…</p>}
           {photoError && <p role="alert">{photoError}</p>}
         </div>
-      </div>
-      <label>
-        Name
-        <input
-          name="name"
-          required
-          maxLength={120}
-          defaultValue={selected?.name}
-        />
-      </label>
-      <label>
-        Description
-        <textarea
-          name="description"
-          maxLength={1000}
-          defaultValue={selected?.description}
-        />
-      </label>
-      <div className="backend-grid">
         <label>
-          Price (MYR)
+          Name
           <input
-            name="price"
-            type="number"
+            name="name"
             required
-            min="0"
-            max="100000"
-            step="0.01"
-            value={price}
-            onChange={(event) => setPrice(event.target.value)}
+            pattern={".*\\S.*"}
+            title="Enter a dish name."
+            maxLength={120}
+            defaultValue={selected?.name}
           />
         </label>
         <label>
-          <input
-            type="checkbox"
-            checked={automatic}
-            onChange={(event) => setAutomatic(event.target.checked)}
-          />{" "}
-          Calculate availability from stock automatically
-        </label>
-        <label>
-          Sales limit
-          <input
-            name="remainingQuantity"
-            type="number"
-            required
-            min="0"
-            max={capacity.max}
-            step="1"
-            inputMode="numeric"
-            disabled={automatic}
-            aria-invalid={!!limitError}
-            value={quantity}
-            onFocus={(event) => event.currentTarget.select()}
-            onKeyDown={(event) => {
-              if (["-", "+", "e", "E", ".", ","].includes(event.key))
-                event.preventDefault();
-            }}
-            onChange={(event) =>
-              setQuantity(quantityInputValue(event.currentTarget.value))
-            }
+          Description
+          <textarea
+            name="description"
+            maxLength={1000}
+            defaultValue={selected?.description}
           />
         </label>
-        <label>
-          Category
-          <select
-            name="category"
-            value={dishCategory}
-            onChange={(event) =>
-              setDishCategory(event.target.value as SavedMenu["category"])
-            }
-          >
-            {["Main Course", "Snacks", "Drinks", "Dessert"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div
-        className="menu-pricing-guide"
-        data-status={
-          pricing.hasValidRecipe ? priceEvaluation.status : undefined
-        }
-        role="status"
+        <div className={styles.fieldPair}>
+          <label>
+            Price (MYR)
+            <input
+              name="price"
+              type="number"
+              required
+              min="0"
+              max="100000"
+              step="0.01"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+            />
+          </label>
+          <label>
+            Category
+            <select
+              name="category"
+              value={dishCategory}
+              onChange={(event) =>
+                setDishCategory(event.target.value as SavedMenu["category"])
+              }
+            >
+              {categories.slice(1).map(({ name }) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+      <section
+        className={styles.panel}
+        aria-labelledby="menu-recipe"
+        data-menu-step={1}
+        hidden={step !== 1}
       >
-        {pricing.hasValidRecipe ? (
-          <>
-            <div className="menu-pricing-header">
-              <div className="menu-pricing-title">
-                <strong>
-                  Suggested minimum price for profit:{" "}
-                  {formatMoney(pricing.minimumProfitPriceCents)}
-                </strong>
-                <span className="menu-pricing-badge">
-                  {priceEvaluation.status === "below-cost"
-                    ? "Below break-even"
-                    : priceEvaluation.status === "below-minimum"
-                      ? `Below ${pricing.minimumMarginPercent}% margin`
-                      : `Profitable · ${priceEvaluation.marginPercent}% margin`}
-                </span>
-              </div>
-              <div className="menu-pricing-actions">
-                <button
-                  type="button"
-                  aria-pressed={
-                    enteredPriceCents === pricing.minimumProfitPriceCents
-                  }
-                  onClick={() =>
-                    setPrice((pricing.minimumProfitPriceCents / 100).toFixed(2))
-                  }
-                >
-                  Use min ({formatMoney(pricing.minimumProfitPriceCents)})
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={
-                    enteredPriceCents === pricing.recommendedPriceCents
-                  }
-                  onClick={() =>
-                    setPrice((pricing.recommendedPriceCents / 100).toFixed(2))
-                  }
-                >
-                  Use target {pricing.recommendedMarginPercent}% (
-                  {formatMoney(pricing.recommendedPriceCents)})
-                </button>
-              </div>
-            </div>
-            <div className="menu-pricing-stat">
-              <span>Your profit at {formatMoney(enteredPriceCents)}</span>
-              <strong>
-                {priceEvaluation.profitCents >= 0 ? "+" : "−"}
-                {formatMoney(Math.abs(priceEvaluation.profitCents))}
-              </strong>
-              <small>
-                {enteredPriceCents > 0
-                  ? `${priceEvaluation.marginPercent}% net profit margin`
-                  : "Enter a selling price"}
-              </small>
-            </div>
-          </>
-        ) : (
-          <p className="menu-pricing-feedback">
-            <strong>Suggested minimum price for profit:</strong> Select recipe
-            ingredients and quantities below to see price suggestions and
-            estimated profit.
-          </p>
-        )}
-      </div>
-      <p
-        className={
-          capacity.max <= 5 || (!automatic && Number(quantity) > capacity.max)
-            ? "menu-ingredient-warning"
-            : undefined
-        }
-      >
-        Unexpired raw ingredients and prepared components support up to{" "}
-        {capacity.max} portions after pending orders
-        {capacity.ingredient ? ` (${capacity.ingredient} is limiting)` : ""}.
-      </p>
-      {limitError && (
-        <p className="menu-ingredient-warning" role="alert">
-          {limitError}
-        </p>
-      )}
-      <h2>Ingredients &amp; prepared components per serving</h2>
-      <p>
-        Use raw chicken and prepared rice in the same dish.{" "}
-        <Link href="/preparation">Prepare rice, sauces, or soup</Link> before
-        service. Saving a menu never consumes stock.
-      </p>
-      <p>
-        Missing an ingredient?{" "}
-        <Link
-          href="/ingredient/setup"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Add an ingredient (opens in a new tab)
-        </Link>
-        , then{" "}
-        <button type="button" onClick={() => void reload()}>
-          Refresh ingredients
-        </button>{" "}
-        to use it here.
-      </p>
-      {recipes.map((r, index) => (
-        <div className="backend-recipe" key={index}>
-          <select
-            aria-label={`Recipe ingredient ${index + 1}`}
-            required
-            value={r.ingredientId}
-            onChange={(event) =>
-              setRecipes((rows) =>
-                rows.map((v, i) =>
-                  i === index ? { ...v, ingredientId: event.target.value } : v,
-                ),
-              )
-            }
-          >
-            <option value="">Choose ingredient</option>
-            {["raw", "prepared"].map((kind) => (
-              <optgroup
-                key={kind}
-                label={
-                  kind === "raw"
-                    ? "Raw ingredients · cooked on demand"
-                    : "Prepared components · already cooked"
+        <h2 id="menu-recipe" tabIndex={-1}>
+          Recipe per serving
+        </h2>
+        <div className={styles.recipeRows}>
+          {recipes.map((r, index) => (
+            <div className={styles.recipeRow} key={index}>
+              <select
+                aria-label={`Recipe ingredient ${index + 1}`}
+                required
+                value={r.ingredientId}
+                onChange={(event) =>
+                  setRecipes((rows) =>
+                    rows.map((v, i) =>
+                      i === index
+                        ? { ...v, ingredientId: event.target.value }
+                        : v,
+                    ),
+                  )
                 }
               >
-                {data.ingredients
-                  .filter((i) => (i.kind ?? "raw") === kind)
-                  .map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name} (
-                      {kind === "prepared"
-                        ? "portions"
-                        : formatUnitDisplay(i.unit)}
-                      )
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-          <input
-            aria-label={`Quantity per serving ${index + 1}`}
-            type="number"
-            min="0.0001"
-            step="0.0001"
-            max="1000000000"
-            required
-            value={r.quantity}
-            onChange={(event) =>
-              setRecipes((rows) =>
-                rows.map((v, i) =>
-                  i === index ? { ...v, quantity: event.target.value } : v,
-                ),
-              )
-            }
-          />
+                <option value="">Choose ingredient</option>
+                {["raw", "prepared"].map((kind) => (
+                  <optgroup
+                    key={kind}
+                    label={
+                      kind === "raw"
+                        ? "Raw ingredients · cooked on demand"
+                        : "Prepared components · already cooked"
+                    }
+                  >
+                    {data.ingredients
+                      .filter((i) => (i.kind ?? "raw") === kind)
+                      .map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name} (
+                          {kind === "prepared"
+                            ? "portions"
+                            : formatUnitDisplay(i.unit)}
+                          )
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+              <input
+                aria-label={`Quantity per serving ${index + 1}`}
+                placeholder="Qty"
+                type="number"
+                min="0.0001"
+                step="0.0001"
+                max="1000000000"
+                required
+                value={r.quantity}
+                onChange={(event) =>
+                  setRecipes((rows) =>
+                    rows.map((v, i) =>
+                      i === index ? { ...v, quantity: event.target.value } : v,
+                    ),
+                  )
+                }
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setRecipes((rows) => rows.filter((_, i) => i !== index))
+                }
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className={styles.recipeActions}>
           <button
             type="button"
             onClick={() =>
-              setRecipes((rows) => rows.filter((_, i) => i !== index))
+              setRecipes((rows) => [
+                ...rows,
+                { ingredientId: "", quantity: "" },
+              ])
             }
           >
-            Remove
+            <Plus size={16} aria-hidden="true" /> Add ingredient
+          </button>
+          <button
+            className={styles.textAction}
+            type="button"
+            onClick={() => void reload()}
+          >
+            Refresh ingredients
           </button>
         </div>
-      ))}
-      <button
-        type="button"
-        onClick={() =>
-          setRecipes((rows) => [...rows, { ingredientId: "", quantity: "" }])
-        }
+        <p className={styles.recipeHelp}>
+          <Link
+            href="/ingredient/setup"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Add an ingredient to stock (opens in a new tab)
+          </Link>
+        </p>
+        <div
+          className={
+            pricing.hasValidRecipe ? "menu-pricing-guide" : styles.pricingHint
+          }
+          data-status={
+            pricing.hasValidRecipe ? priceEvaluation.status : undefined
+          }
+          role="status"
+        >
+          {pricing.hasValidRecipe ? (
+            <>
+              <div className="menu-pricing-header">
+                <div className="menu-pricing-title">
+                  <strong>
+                    Suggested minimum price for profit:{" "}
+                    {formatMoney(pricing.minimumProfitPriceCents)}
+                  </strong>
+                  <span className="menu-pricing-badge">
+                    {priceEvaluation.status === "below-cost"
+                      ? "Below break-even"
+                      : priceEvaluation.status === "below-minimum"
+                        ? `Below ${pricing.minimumMarginPercent}% margin`
+                        : `Profitable · ${priceEvaluation.marginPercent}% margin`}
+                  </span>
+                </div>
+                <div className="menu-pricing-actions">
+                  <button
+                    type="button"
+                    aria-pressed={
+                      enteredPriceCents === pricing.minimumProfitPriceCents
+                    }
+                    onClick={() =>
+                      setPrice(
+                        (pricing.minimumProfitPriceCents / 100).toFixed(2),
+                      )
+                    }
+                  >
+                    Use min ({formatMoney(pricing.minimumProfitPriceCents)})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={
+                      enteredPriceCents === pricing.recommendedPriceCents
+                    }
+                    onClick={() =>
+                      setPrice((pricing.recommendedPriceCents / 100).toFixed(2))
+                    }
+                  >
+                    Use target {pricing.recommendedMarginPercent}% (
+                    {formatMoney(pricing.recommendedPriceCents)})
+                  </button>
+                </div>
+              </div>
+              <div className="menu-pricing-stat">
+                <span>Your profit at {formatMoney(enteredPriceCents)}</span>
+                <strong>
+                  {priceEvaluation.profitCents >= 0 ? "+" : "−"}
+                  {formatMoney(Math.abs(priceEvaluation.profitCents))}
+                </strong>
+                <small>
+                  {enteredPriceCents > 0
+                    ? `${priceEvaluation.marginPercent}% net profit margin`
+                    : "Enter a selling price"}
+                </small>
+              </div>
+            </>
+          ) : (
+            <p className="menu-pricing-feedback">
+              Add an ingredient and quantity to see pricing guidance.
+            </p>
+          )}
+        </div>
+      </section>
+      <section
+        className={styles.panel}
+        aria-labelledby="menu-availability"
+        data-menu-step={2}
+        hidden={step !== 2}
       >
-        Add ingredient
-      </button>
-      <label>
-        <input
-          name="available"
-          type="checkbox"
-          defaultChecked={selected?.available}
-        />
-        Available to order
-      </label>
-      <button
-        type="submit"
-        disabled={busy || preparingPhoto || !recipes.length || !!limitError}
-      >
-        Save menu item
-      </button>
-      <p role="status">{message}</p>
+        <h2 id="menu-availability" tabIndex={-1}>
+          Availability
+        </h2>
+        <div className={styles.availabilityFields}>
+          <label>
+            <input
+              name="available"
+              type="checkbox"
+              defaultChecked={selected?.available}
+            />
+            Available to order
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={automatic}
+              onChange={(event) => setAutomatic(event.target.checked)}
+            />{" "}
+            Calculate availability from stock automatically
+          </label>
+        </div>
+        {!automatic && (
+          <label className={styles.manualLimit}>
+            Sales limit
+            <input
+              name="remainingQuantity"
+              type="number"
+              required
+              min="0"
+              max={capacity.max}
+              step="1"
+              inputMode="numeric"
+              aria-invalid={!!limitError}
+              value={quantity}
+              onFocus={(event) => event.currentTarget.select()}
+              onKeyDown={(event) => {
+                if (["-", "+", "e", "E", ".", ","].includes(event.key))
+                  event.preventDefault();
+              }}
+              onChange={(event) =>
+                setQuantity(quantityInputValue(event.currentTarget.value))
+              }
+            />
+          </label>
+        )}
+        {pricing.hasValidRecipe && (
+          <p
+            className={
+              capacity.max <= 5 ||
+              (!automatic && Number(quantity) > capacity.max)
+                ? "menu-ingredient-warning"
+                : undefined
+            }
+          >
+            Unexpired raw ingredients and prepared components support up to{" "}
+            {capacity.max} portions after pending orders
+            {capacity.ingredient ? ` (${capacity.ingredient} is limiting)` : ""}
+            .
+          </p>
+        )}
+        {limitError && (
+          <p className="menu-ingredient-warning" role="alert">
+            {limitError}
+          </p>
+        )}
+      </section>
+      <footer className={styles.formFooter}>
+        <button
+          type="button"
+          disabled={step === 0 || busy}
+          onClick={() => goToStep(step - 1)}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Previous
+        </button>
+        <p role="status">{message}</p>
+        <button
+          className={styles.primary}
+          type="submit"
+          disabled={
+            busy ||
+            preparingPhoto ||
+            (step === lastMenuStep && (!recipes.length || !!limitError))
+          }
+        >
+          {step === lastMenuStep ? (
+            busy ? (
+              "Saving…"
+            ) : (
+              "Save menu item"
+            )
+          ) : (
+            <>
+              Next <ArrowRight size={16} aria-hidden="true" />
+            </>
+          )}
+        </button>
+      </footer>
     </form>
   );
 }

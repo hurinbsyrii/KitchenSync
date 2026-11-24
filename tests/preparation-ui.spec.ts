@@ -221,14 +221,37 @@ for (const width of [1280, 390]) {
       ),
     ).toBe(true);
     await page.goto(`${base}/codex-preparation-test?menu=1`);
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    const previous = page.getByRole("button", {
+      name: "Previous",
+      exact: true,
+    });
+    const dishName = page.getByRole("textbox", { name: "Name", exact: true });
+    const recipe = page.getByRole("region", { name: "Recipe per serving" });
+    const availability = page.getByRole("region", { name: "Availability" });
+    await page.getByRole("button", { name: "New dish" }).click();
+    await expect(previous).toBeDisabled();
+    await dishName.fill("   ");
+    await next.click();
+    await expect(dishName).toBeFocused();
+    await expect(recipe).toHaveCount(0);
+    await dishName.fill("New chicken dish");
+    await next.click();
+    await expect(recipe.getByRole("heading")).toBeFocused();
+    await next.click();
+    await expect(
+      page.getByRole("combobox", { name: "Recipe ingredient 1" }),
+    ).toBeFocused();
+    await expect(availability).toHaveCount(0);
+    await previous.click();
+    await expect(dishName).toHaveValue("New chicken dish");
+    expect(requests).toHaveLength(2);
+    await page.getByRole("button", { name: "Back to menu" }).click();
     await page
       .getByRole("button", { name: /Chicken rice.*30 remaining/ })
       .click();
-    await expect(
-      page.getByRole("checkbox", {
-        name: "Calculate availability from stock automatically",
-      }),
-    ).toBeChecked();
+    await dishName.fill("Updated chicken rice");
+    await next.click();
     await expect(
       page
         .getByLabel("Recipe ingredient 1")
@@ -249,9 +272,12 @@ for (const width of [1280, 390]) {
       .getByRole("button", { name: "Remove", exact: true })
       .nth(2)
       .click();
+    await next.click();
+    await expect(availability.getByRole("heading")).toBeFocused();
     const automatic = page.getByRole("checkbox", {
       name: "Calculate availability from stock automatically",
     });
+    await expect(automatic).toBeChecked();
     await automatic.uncheck();
     const limit = page.getByRole("spinbutton", {
       name: "Sales limit",
@@ -268,11 +294,16 @@ for (const width of [1280, 390]) {
     ).toBeDisabled();
     expect(requests).toHaveLength(2);
     await limit.fill("30");
+    await previous.click();
+    await expect(perServing).toHaveValue("0.2");
+    await next.click();
+    await expect(limit).toHaveValue("30");
     await page
       .getByRole("button", { name: "Save menu item", exact: true })
       .click();
     await expect(page.getByText("Menu item saved.")).toBeVisible();
     expect(requests[2]).toMatchObject({
+      name: "Updated chicken rice",
       remainingQuantity: 30,
       recipes: [
         { ingredientId: cooked, quantity: 1 },
