@@ -13,8 +13,6 @@ import {
   ShoppingBag,
 } from "@carbon/icons-react";
 import type { Workspace } from "@/lib/backend/types";
-import { groupOrdersByTable } from "@/lib/group-orders-by-table";
-import { TableOrderFrame } from "./table-order-frame";
 import { formatMoney } from "./customer/catalog";
 import styles from "./workspace-orders.module.css";
 
@@ -168,7 +166,7 @@ export default function WorkspaceOrders({
           {filter === "active" ? (
             <OrderBoard orders={visibleOrders} {...actions} />
           ) : (
-            <TableOrderList orders={visibleOrders} {...actions} />
+            <OrderHistoryTable orders={visibleOrders} />
           )}
         </section>
       )}
@@ -313,86 +311,88 @@ function OrderBoard({
   );
 }
 
-function TableOrderList({
-  orders,
-  ...actions
-}: { orders: Order[] } & OrderActions) {
-  const [limit, setLimit] = useState(orderPageSize);
-  const search = useOrderSearch(orders);
-  const matchingOrders = search.matches;
-  // Grouping keeps the first occurrence of each table, so sorting orders first
-  // also brings the table with the newest order to the top.
-  const tableGroups = groupOrdersByTable(
-    [...matchingOrders].sort(
-      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-    ),
-  );
-  tableGroups.sort((a, b) => {
-    const aHasTable =
-      a.orders[0].fulfilment === "dine-in" &&
-      Boolean(a.orders[0].tableNumber?.trim());
-    const bHasTable =
-      b.orders[0].fulfilment === "dine-in" &&
-      Boolean(b.orders[0].tableNumber?.trim());
-    if (aHasTable !== bHasTable) return aHasTable ? -1 : 1;
-    if (!aHasTable) return 0;
-    return a.label.localeCompare(b.label, "en", {
-      numeric: true,
-      sensitivity: "base",
-    });
-  });
-  const matchingOrderCount = matchingOrders.length;
-  const visible: typeof tableGroups = [];
-  let visibleCount = 0;
-  // Keep whole tables together, including tables crossing a page boundary.
-  for (const group of tableGroups) {
-    if (visibleCount >= limit) break;
-    visible.push(group);
-    visibleCount += group.orders.length;
+function historyStatus(order: Order) {
+  if (order.status === "COMPLETED" && order.paymentStatus === "PAID") {
+    return { label: "Paid", key: "PAID" };
   }
+  return { label: statuses[order.status].label, key: order.status };
+}
+
+function OrderHistoryTable({ orders }: { orders: Order[] }) {
+  const [limit, setLimit] = useState(orderPageSize);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const search = useOrderSearch(orders);
+  const sorted = [...search.matches].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
+  const visible = sorted.slice(0, limit);
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <>
       <OrderFinder
         value={search.value}
-        count={matchingOrderCount}
+        count={sorted.length}
         onChange={(value) => {
           search.setValue(value);
           setLimit(orderPageSize);
         }}
       />
-      {matchingOrderCount === 0 && <NoMatches />}
-      <div className={styles.tableGroups}>
-        {visible.map((group) => (
-          <TableOrderFrame
-            key={group.key}
-            label={group.label}
-            count={group.orders.length}
-            headingLevel={3}
-            compact
+      {sorted.length === 0 ? (
+        <NoMatches />
+      ) : (
+        <div className={styles.historyWrap}>
+          <table
+            className={styles.history}
+            aria-label="Past orders, newest first"
           >
-            <div className={styles.cards}>
-              {group.orders.map((order) => (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  showStatus
-                  {...actions}
-                />
-              ))}
-            </div>
-          </TableOrderFrame>
-        ))}
-      </div>
-      {matchingOrderCount > orderPageSize && (
+            <thead>
+              <tr>
+                <th scope="col" className={styles.expandCell}>
+                  <span className={styles.visuallyHidden}>Details</span>
+                </th>
+                <th scope="col">Order</th>
+                <th scope="col" className={styles.wideOnly}>
+                  Date
+                </th>
+                <th scope="col" className={styles.wideOnly}>
+                  Table
+                </th>
+                <th scope="col">Status</th>
+                <th scope="col" className={styles.numeric}>
+                  Total
+                </th>
+                <th scope="col" className={styles.wideOnly}>
+                  <span className={styles.visuallyHidden}>Invoice</span>
+                </th>
+              </tr>
+            </thead>
+            {visible.map((order) => (
+              <HistoryRow
+                key={order.id}
+                order={order}
+                open={expanded.has(order.id)}
+                onToggle={() => toggle(order.id)}
+              />
+            ))}
+          </table>
+        </div>
+      )}
+      {sorted.length > orderPageSize && (
         <div className={styles.pagination}>
           <p role="status">
-            Showing {visibleCount} of {matchingOrderCount} orders
+            Showing {visible.length} of {sorted.length} orders
           </p>
-          {visibleCount < matchingOrderCount && (
+          {visible.length < sorted.length && (
             <button
               type="button"
-              onClick={() => setLimit(visibleCount + orderPageSize)}
+              onClick={() => setLimit(visible.length + orderPageSize)}
             >
               Load more <ChevronDown size={16} aria-hidden="true" />
             </button>
@@ -400,6 +400,115 @@ function TableOrderList({
         </div>
       )}
     </>
+  );
+}
+
+function HistoryRow({
+  order,
+  open,
+  onToggle,
+}: {
+  order: Order;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const code = `#${order.id.slice(0, 8)}`;
+  const status = historyStatus(order);
+  const date = new Date(order.createdAt);
+  const dateLabel = date.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const detailsId = `order-details-${order.id}`;
+  const invoice = order.status === "COMPLETED" && (
+    <InvoiceDownload orderId={order.id} workspace />
+  );
+  const { icon: FulfilmentIcon } = fulfilments[order.fulfilment];
+
+  return (
+    // One tbody per order keeps the row and its details together.
+    <tbody className={styles.historyGroup} data-open={open || undefined}>
+      <tr
+        className={styles.historyRow}
+        // The whole row toggles for mouse users; the button is the
+        // keyboard and screen reader control.
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a, button")) return;
+          onToggle();
+        }}
+      >
+        <td className={styles.expandCell}>
+          <button
+            type="button"
+            className={styles.expandButton}
+            aria-expanded={open}
+            aria-controls={detailsId}
+            aria-label={`${open ? "Hide" : "Show"} items for order ${code}`}
+            onClick={onToggle}
+          >
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        </td>
+        <th scope="row" className={styles.orderCell}>
+          <span className={styles.orderCode}>{code}</span>
+          <time className={styles.narrowOnly} dateTime={order.createdAt}>
+            {dateLabel}
+          </time>
+        </th>
+        <td className={`${styles.wideOnly} ${styles.muted}`}>
+          <time dateTime={order.createdAt}>{dateLabel}</time>
+        </td>
+        <td className={styles.wideOnly}>
+          <span className={styles.location}>
+            <FulfilmentIcon size={14} aria-hidden="true" />
+            {locationLabel(order)}
+          </span>
+        </td>
+        <td>
+          <span className={styles.status} data-status={status.key}>
+            {status.label}
+          </span>
+        </td>
+        <td className={`${styles.numeric} ${styles.totalCell}`}>
+          {formatMoney(order.totalCents)}
+        </td>
+        <td className={`${styles.wideOnly} ${styles.invoiceCell}`}>
+          {invoice}
+        </td>
+      </tr>
+      {/* The details row stays rendered so it can animate open and closed;
+          CSS hides it from assistive tech and the tab order while closed. */}
+      <tr id={detailsId} className={styles.detailsRow}>
+        <td colSpan={7}>
+          <div className={styles.detailsReveal}>
+            <div className={styles.details}>
+              <p className={`${styles.narrowOnly} ${styles.location}`}>
+                <FulfilmentIcon size={14} aria-hidden="true" />
+                {locationLabel(order)}
+              </p>
+              {order.lines.length > 0 ? (
+                <ul className={styles.detailLines}>
+                  {order.lines.map((line, index) => (
+                    <li key={`${line.itemId}-${index}`}>
+                      <span className={styles.detailQty}>
+                        {line.quantity} ×
+                      </span>
+                      <span>{line.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.muted}>No items recorded.</p>
+              )}
+              {invoice && <div className={styles.narrowOnly}>{invoice}</div>}
+            </div>
+          </div>
+        </td>
+      </tr>
+    </tbody>
   );
 }
 

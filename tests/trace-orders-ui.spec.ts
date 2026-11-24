@@ -978,7 +978,7 @@ test("Complete served sorts tables numerically and keeps newest orders first wit
   );
 });
 
-test("Orders shows active orders on a status board and keeps whole tables together in history", async ({
+test("Orders shows active orders on a status board and past orders in an expandable table", async ({
   page,
 }) => {
   await mockBackend(page);
@@ -987,7 +987,7 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
       id: `same-table-${i}`,
       status: i === 20 ? "READY" : "PENDING_CONFIRMATION",
     }),
-    lines: [],
+    lines: [] as TraceOrder["lines"],
   }));
   orders.push({ ...order({ id: "other-table", tableNumber: "6" }), lines: [] });
   for (const status of ["COMPLETED", "CANCELLED", "REJECTED"]) {
@@ -1036,10 +1036,8 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
   const kitchen = column("Preparing");
   const ready = column("Ready");
   const payment = column("Awaiting payment");
-  const pastTable = past.getByRole("region", {
-    name: "Table 5 orders",
-    exact: true,
-  });
+  // Each history row is headed by its order code.
+  const pastOrders = past.getByRole("rowheader");
   const filters = page.getByRole("group", { name: "Filter customer orders" });
   const activeFilter = filters.getByRole("button", {
     name: "Active orders 22",
@@ -1073,9 +1071,9 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
   await expect(ongoing.getByRole("article")).toHaveCount(22);
   await historyFilter.click();
   await expect(historyFilter).toHaveAttribute("aria-pressed", "true");
-  await expect(pastTable.getByRole("article")).toHaveCount(3);
+  await expect(pastOrders).toHaveCount(3);
   await expect(
-    pastTable.getByRole("button", { name: "View e-Invoice" }),
+    past.getByRole("button", { name: "View e-Invoice" }),
   ).toHaveCount(1);
   await expect(ongoing).toHaveCount(0);
 
@@ -1092,8 +1090,8 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
   await expect(ongoing.getByRole("article")).toHaveCount(21);
   await expect(past).toHaveCount(0);
   await historyFilter.click();
-  await expect(pastTable.getByRole("article")).toHaveCount(4);
-  await expect(pastTable.getByText("Paid", { exact: true })).toBeVisible();
+  await expect(pastOrders).toHaveCount(4);
+  await expect(past.getByText("Paid", { exact: true })).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(
@@ -1101,7 +1099,7 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await expect(pastTable).toBeVisible();
+    await expect(past.getByRole("table")).toBeVisible();
   }
 
   orders.splice(
@@ -1119,10 +1117,18 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
         status: "READY",
         createdAt: "2026-11-20T02:00:00Z",
       }),
-      ...["10", "2", "1"].map((tableNumber) =>
-        order({ id: `past-${tableNumber}`, status: "COMPLETED", tableNumber }),
+      ...["10", "2", "1"].map((tableNumber, index) =>
+        order({
+          id: `past-${tableNumber}`,
+          status: "COMPLETED",
+          tableNumber,
+          createdAt: `2026-11-20T0${5 + index}:00:00Z`,
+        }),
       ),
-    ].map((entry) => ({ ...entry, lines: [] })),
+    ].map((entry) =>
+      // past-2 keeps its line items so the expanded row can be checked.
+      entry.id === "past-2" ? entry : { ...entry, lines: [] },
+    ),
   );
   await page.reload();
   // Each column lists the oldest order first, so the kitchen works in order.
@@ -1147,32 +1153,49 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
     "#newsix01",
   ]);
   await historyFilter.click();
-  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 1",
-    "Table 2",
-    "Table 10",
-  ]);
+  // History lists every past order newest first.
+  await expect(pastOrders).toContainText(["#past-1", "#past-2", "#past-10"]);
+  const expand = past.getByRole("button", {
+    name: "Show items for order #past-2",
+  });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    past.getByText("Chicken Chop", { exact: true }).locator("visible=true"),
+  ).toHaveCount(0);
+  await expand.click();
+  const collapse = past.getByRole("button", {
+    name: "Hide items for order #past-2",
+  });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    past.getByText("Chicken Chop", { exact: true }).locator("visible=true"),
+  ).toHaveCount(1);
+  await expect(past.getByText("2 ×", { exact: true })).toBeVisible();
+  // At this width the table column is hidden, so the details show it.
+  await expect(
+    past.getByText("Table 2", { exact: true }).locator("visible=true"),
+  ).toHaveCount(1);
+  await collapse.click();
+  await expect(
+    past.getByText("Chicken Chop", { exact: true }).locator("visible=true"),
+  ).toHaveCount(0);
   const finder = past.getByRole("searchbox", {
     name: "Find order",
     exact: true,
   });
   await finder.fill("past-2");
-  await expect(past.getByRole("heading", { level: 3 })).toHaveText(["Table 2"]);
+  await expect(pastOrders).toContainText(["#past-2"]);
+  await expect(pastOrders).toHaveCount(1);
   await finder.fill("  #PAST-10  ");
-  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 10",
-  ]);
+  await expect(pastOrders).toContainText(["#past-10"]);
+  await expect(pastOrders).toHaveCount(1);
   await finder.fill("99");
   await expect(
     past.getByRole("heading", { name: "No orders found" }),
   ).toBeVisible();
-  await expect(past.getByRole("article")).toHaveCount(0);
+  await expect(pastOrders).toHaveCount(0);
   await past.getByRole("button", { name: "Clear search" }).click();
-  await expect(past.getByRole("heading", { level: 3 })).toHaveText([
-    "Table 1",
-    "Table 2",
-    "Table 10",
-  ]);
+  await expect(pastOrders).toContainText(["#past-1", "#past-2", "#past-10"]);
 
   orders.push(
     ...Array.from({ length: 25 }, (_, i) => ({
@@ -1186,18 +1209,18 @@ test("Orders shows active orders on a status board and keeps whole tables togeth
   );
   await page.reload();
   await historyFilter.click();
-  await expect(
-    past.getByRole("region", { name: "Table 25 orders", exact: true }),
-  ).toHaveCount(0);
+  // 28 past orders: the 25 added last sort after the first page.
+  await expect(pastOrders).toHaveCount(20);
+  await expect(past.getByRole("rowheader", { name: /#00000025/ })).toHaveCount(
+    0,
+  );
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await finder.fill(
       width === 1440 ? "00000025" : "#00000025-ABCD-4ABC-8ABC-000000000025",
     );
-    await expect(past.getByRole("heading", { level: 3 })).toHaveText([
-      "Table 25",
-    ]);
-    await expect(past.getByRole("article")).toHaveCount(1);
+    await expect(pastOrders).toHaveCount(1);
+    await expect(pastOrders).toContainText(["#00000025"]);
     const searchBounds = (await finder.boundingBox())!;
     expect(searchBounds.width).toBeLessThanOrEqual(320);
     expect(searchBounds.height).toBeLessThanOrEqual(44);

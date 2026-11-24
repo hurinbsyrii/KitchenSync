@@ -163,24 +163,6 @@
 
 /* Table groups and cards */
 
-.tableGroups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  align-items: start;
-  gap: 16px;
-}
-
-.tableGroups > :has(.card + .card) {
-  grid-column: 1 / -1;
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  align-items: stretch;
-  gap: 12px;
-}
-
 .card {
   display: flex;
   flex-direction: column;
@@ -548,6 +530,351 @@
 
 .column .cardFooter :global(.ks-invoice-download) > button {
   width: 100%;
+}
+
+/* Order history table */
+
+.historyWrap {
+  /* Columns collapse based on the space the table actually gets, not the
+     window, so it also fits beside an open sidebar. */
+  container-type: inline-size;
+  border: 1px solid var(--order-line);
+  border-radius: var(--order-radius);
+  background: var(--order-card);
+  overflow-x: auto;
+}
+
+.orders .history {
+  width: 100%;
+  /* Workspace tables get a global min-width; this one adapts instead by
+     hiding columns on narrow screens. */
+  min-width: 0;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.orders .history thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--order-line);
+  background: var(--order-surface);
+  color: var(--order-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.orders .history :is(td, tbody th) {
+  padding: 12px;
+  vertical-align: middle;
+  text-align: left;
+}
+
+.historyGroup + .historyGroup .historyRow > * {
+  border-top: 1px solid var(--order-line);
+}
+
+.historyRow {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.orders .history .historyRow > * {
+  background: var(--order-card);
+  transition: background-color 120ms ease;
+}
+
+.orders .history .historyRow:hover > * {
+  background: var(--order-surface);
+}
+
+.orders .history .numeric {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.orders .history .muted {
+  color: var(--order-muted);
+  white-space: nowrap;
+}
+
+.expandCell {
+  width: 44px;
+  padding-right: 0 !important;
+}
+
+.orders .expandButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--order-control-radius);
+  background: transparent;
+  color: var(--order-muted);
+}
+
+.orders .expandButton:hover {
+  border-color: var(--order-line);
+  background: var(--order-card);
+  color: var(--ks-jet);
+}
+
+.orders .expandButton:focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 1px;
+}
+
+.expandButton svg {
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.expandButton[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.orders .expandButton[aria-expanded="true"] {
+  border-color: var(--ks-sage);
+  background: #e5efe3;
+  color: var(--ks-dark-green);
+}
+
+.orders .history .orderCell {
+  color: var(--ks-jet);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.orderCode {
+  display: block;
+  color: var(--ks-dark-green);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.orderCell time {
+  color: var(--order-muted);
+  font-size: 12px;
+}
+
+.location {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.location svg {
+  flex-shrink: 0;
+  color: var(--order-muted);
+}
+
+.totalCell {
+  font-weight: 600;
+}
+
+.invoiceCell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.orders .history :global(.ks-invoice-download) {
+  margin: 0;
+}
+
+.orders .history :global(.ks-invoice-download) > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--order-line-strong);
+  border-radius: var(--order-control-radius);
+  background: var(--order-card);
+  color: var(--ks-jet);
+  font:
+    600 12px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+}
+
+.orders .history :global(.ks-invoice-download) > button:hover {
+  border-color: var(--ks-hunter);
+  background: var(--order-subtle);
+}
+
+/* Expanded details */
+
+.orders .history .detailsRow > td {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Height animates by easing a single grid row from 0fr to 1fr; visibility
+   flips after the close animation so hidden details leave the tab order and
+   the accessibility tree. */
+.detailsReveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 360ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 360ms;
+}
+
+.historyGroup[data-open] .detailsReveal {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 360ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
+}
+
+.details {
+  display: grid;
+  gap: 0;
+  min-height: 0;
+  /* 56px = expand column (44px) + cell padding, so items line up with the
+     order code. */
+  padding: 0 12px 0 56px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 200ms ease,
+    transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.historyGroup[data-open] .details {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 260ms ease 30ms,
+    transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.details > * {
+  max-width: 440px;
+}
+
+/* Bottom spacing lives inside the clipped area so it collapses with it
+   (the last real child is hidden on wide screens). */
+.details::before,
+.details::after {
+  content: "";
+}
+
+/* Equal space above and below centres the list within the expanded area. */
+.details::before,
+.details::after {
+  height: 16px;
+}
+
+.orders .details > p {
+  margin: 0 0 10px;
+}
+
+.details > ul + p {
+  margin: 0;
+}
+
+.details > div {
+  margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detailsReveal,
+  .historyGroup[data-open] .detailsReveal,
+  .details,
+  .historyGroup[data-open] .details,
+  .expandButton svg {
+    transition: none;
+  }
+}
+
+/* A thin sage rule ties the items to their order without boxing them in. */
+.detailLines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--ks-sage);
+  list-style: none;
+}
+
+.detailLines li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  color: var(--ks-jet);
+}
+
+.detailQty {
+  min-width: 32px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #e5efe3;
+  color: var(--ks-dark-green);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.narrowOnly {
+  display: none !important;
+}
+
+@container (max-width: 760px) {
+  .wideOnly {
+    display: none !important;
+  }
+
+  .narrowOnly {
+    display: block !important;
+  }
+
+  .location.narrowOnly {
+    display: inline-flex !important;
+  }
+
+  .orders .history :is(td, tbody th) {
+    padding: 12px 8px;
+  }
+
+  .expandCell {
+    width: 40px;
+  }
+
+  .details {
+    /* Lines up with the order code: expand column plus cell padding. */
+    padding: 0 8px 0 52px;
+  }
+
+  .details > * {
+    max-width: none;
+  }
+
+  .orders .history :global(.ks-invoice-download) > button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .orders .expandButton {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 /* Pagination and empty states */
