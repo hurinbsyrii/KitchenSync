@@ -453,7 +453,9 @@ export default function RegistrationPage() {
 
       <dialog
         ref={dialogRef}
-        className="account-dialog"
+        className={
+          modal === "signin" ? "account-dialog signin-glass" : "account-dialog"
+        }
         aria-labelledby="account-dialog-heading"
         onCancel={() => setModal(null)}
         {...backdrop}

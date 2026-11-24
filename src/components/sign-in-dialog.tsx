@@ -126,7 +126,7 @@ export default function SignInDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="account-dialog"
+      className="account-dialog signin-glass"
       aria-labelledby={headingId}
       onCancel={onClose}
       onClose={onClose}
