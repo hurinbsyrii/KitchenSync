@@ -38,9 +38,8 @@ import { useOrderSound } from "@/lib/use-order-sound";
 import type { Workspace, Batch } from "@/lib/backend/types";
 import { formatUnitDisplay } from "@/lib/units";
 import WorkspaceOrders, {
-  defaultOrderFilter,
   pendingOrderStatus,
-  type OrderFilter,
+  type OrderView,
 } from "./workspace-orders";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
@@ -75,16 +74,18 @@ function greetingFor(now: Date) {
 
 export default function WorkspaceDashboard({
   initialTab = "overview",
+  initialTable,
   currentUserId,
 }: {
   initialTab?: Tab;
+  initialTable?: string;
   currentUserId?: string;
 }) {
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [orderFilter, setOrderFilter] =
-    useState<OrderFilter>(defaultOrderFilter);
+  const [orderView, setOrderView] = useState<OrderView>("active");
+  const [orderTable, setOrderTable] = useState(initialTable);
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const { playOrderSound } = useOrderSound();
@@ -93,7 +94,8 @@ export default function WorkspaceDashboard({
   const pendingOrders =
     data?.orders.filter((order) => order.status === pendingOrderStatus) ?? [];
   function openOrders() {
-    setOrderFilter(defaultOrderFilter);
+    setOrderView("active");
+    setOrderTable(undefined);
     setTab("orders");
   }
 
@@ -225,7 +227,7 @@ export default function WorkspaceDashboard({
                         month: "long",
                       })} · ${data.company.name}`
                     : tab === "orders"
-                      ? "Review incoming orders and track them through the kitchen."
+                      ? "Manage dining tables and track orders through the kitchen."
                       : "Review orders, check stock, and manage your restaurant."}
                 </p>
               </div>
@@ -336,10 +338,13 @@ export default function WorkspaceDashboard({
               {tab === "orders" && (
                 <WorkspaceOrders
                   orders={data.orders}
+                  tables={data.tables}
+                  selectedTable={orderTable}
                   published={data.company.published}
                   role={data.role}
-                  filter={orderFilter}
-                  onFilterChange={setOrderFilter}
+                  view={orderView}
+                  onViewChange={setOrderView}
+                  onTableChange={setOrderTable}
                   busy={busy}
                   onStatusChange={(id, status) =>
                     void action("orders/status", { id, status })

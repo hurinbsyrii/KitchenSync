@@ -161,7 +161,257 @@
   background: var(--order-attention);
 }
 
-/* Table groups and cards */
+.tableFloor {
+  margin-bottom: 20px;
+}
+
+.orders .sectionHeading {
+  margin: 0 0 10px;
+  color: var(--ks-jet);
+  font-size: 17px;
+  font-weight: 650;
+  scroll-margin-top: 72px;
+}
+
+.tableSetup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--order-line);
+  border-radius: var(--order-radius);
+  background: var(--order-surface);
+  color: var(--order-muted);
+  font-size: 13px;
+}
+
+.orders .tableSetup p {
+  margin: 0;
+}
+
+.tableOverview {
+  padding: 14px;
+  border: 1px solid var(--order-line);
+  border-radius: var(--order-radius);
+  background: var(--order-surface);
+}
+
+.tableFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+  color: var(--order-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.orders .tableFilter select {
+  width: min(210px, 100%);
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--order-line-strong);
+  border-radius: var(--order-control-radius);
+  background: var(--order-card);
+  color: var(--ks-dark-green);
+  font: inherit;
+}
+
+.orders .tableFilter select:focus-visible,
+.orders .filters > .filter:focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 2px;
+}
+
+.tableGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tableGraphic {
+  --table-fill: #eef1eb;
+  --table-edge: #c8cec3;
+  --table-chair: #747d71;
+  display: grid;
+  grid-template:
+    ". top ." 18px
+    "left table right" 1fr
+    ". bottom ." 18px / 18px minmax(0, 1fr) 18px;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ks-jet);
+  font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tableGraphic[data-state="open"] {
+  --table-fill: #dfeddf;
+  --table-edge: #9ab79e;
+  --table-chair: var(--ks-hunter);
+}
+
+.tableGraphic[data-state="payment"] {
+  --table-fill: #f8e8d8;
+  --table-edge: #d6a67f;
+  --table-chair: #975724;
+}
+
+.floorTable {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.floorTable .tableGraphic {
+  flex: 1;
+  height: auto;
+}
+
+.floorStatus {
+  color: var(--ks-jet);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.floorActions {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.orders .floorActions :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--order-line-strong);
+  border-radius: var(--order-control-radius);
+  background: var(--order-card);
+  color: var(--ks-dark-green);
+  font:
+    600 13px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+
+.orders .floorActions :is(button, a):hover {
+  background: var(--order-subtle);
+}
+
+.orders .floorActions :is(button, a):focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 2px;
+}
+
+.tabletop {
+  display: flex;
+  grid-area: table;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 76px;
+  padding: 8px 4px;
+  border: 1px solid var(--table-edge);
+  border-radius: 10px;
+  background: var(--table-fill);
+}
+
+.tableGraphic[data-selected] .tabletop {
+  border-color: var(--ks-dark-green);
+  box-shadow: inset 0 0 0 1px var(--ks-dark-green);
+}
+
+.tableChair {
+  position: relative;
+  place-self: center;
+  width: 18px;
+  height: 18px;
+  color: var(--table-chair);
+}
+
+.tableChair::before,
+.tableChair::after {
+  position: absolute;
+  border: 1.5px solid currentColor;
+  content: "";
+}
+
+.tableChair::before {
+  inset: 4px 3px 1px;
+  border-radius: 4px;
+  background: var(--table-fill);
+}
+
+.tableChair::after {
+  inset: 2px 1px auto;
+  height: 5px;
+  border-radius: 5px 5px 3px 3px;
+  background: var(--order-surface);
+}
+
+.tableChair[data-side="top"] {
+  grid-area: top;
+}
+
+.tableChair[data-side="right"] {
+  grid-area: right;
+  rotate: 90deg;
+}
+
+.tableChair[data-side="bottom"] {
+  grid-area: bottom;
+  rotate: 180deg;
+}
+
+.tableChair[data-side="left"] {
+  grid-area: left;
+  rotate: 270deg;
+}
+
+.orders .tableOverview button:focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 2px;
+}
+
+.tableCardHeading {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.tableOrderCount,
+.tablePayment {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.tableOrderCount {
+  color: var(--order-muted);
+}
+
+.tablePayment {
+  color: var(--order-attention-text);
+  font-weight: 650;
+}
+
+/* Order cards */
 
 .card {
   display: flex;

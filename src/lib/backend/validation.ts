@@ -129,6 +129,7 @@ export const orderSchema = z
     address: z.string().max(500),
     tableNumber: z.string().max(30),
     tableCode: id.optional(),
+    tableVisitId: id.optional(),
     customerName: z.string().max(120).default("Guest"),
     lines: z
       .array(

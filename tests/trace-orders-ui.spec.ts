@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
+  DiningTable,
   TraceOrder,
   TraceOrderAction,
   Workspace,
@@ -21,7 +22,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string}>}) { return (await searchParams).orders ? <WorkspaceDashboard initialTab="orders" /> : <TraceOrdersPage />; }',
+    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string}>}) { const { orders, table } = await searchParams; return orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} /> : <TraceOrdersPage />; }',
   );
 });
 test.afterAll(async () => {
@@ -71,6 +72,9 @@ async function mockBackend(page: Page, initial: TraceOrder[] = [order()]) {
   const actions: TraceOrderAction[] = [];
   const servedRequests: { id: string; status: string }[] = [];
   const requests = new Map<string, string>();
+  await page.route("**/api/backend/dining-tables", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route("**/api/backend/account", (route) =>
     route.fulfill({
       json: {
@@ -1015,6 +1019,12 @@ test("Orders shows active orders on a status board and past orders in an expanda
         menu: [],
         batches: [],
         employees: [],
+        tables: [
+          { label: "10", active: true },
+          { label: "Patio 2", active: false },
+          { label: "5", active: true },
+          { label: "6", active: false },
+        ],
         orders: orders.map((entry) =>
           entry.id === "same-table-20" ? { ...entry, paymentStatus } : entry,
         ),
@@ -1038,19 +1048,16 @@ test("Orders shows active orders on a status board and past orders in an expanda
   const payment = column("Awaiting payment");
   // Each history row is headed by its order code.
   const pastOrders = past.getByRole("rowheader");
-  const filters = page.getByRole("group", { name: "Filter customer orders" });
+  const filters = page.getByRole("group", { name: "Order views" });
   const activeFilter = filters.getByRole("button", {
     name: "Active orders 22",
   });
   const historyFilter = filters.getByRole("button", { name: /^Order history/ });
   await expect(filters.getByRole("button")).toHaveCount(2);
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
-  await expect(ongoing.getByRole("heading", { level: 3 })).toHaveText([
-    "Needs review",
-    "Preparing",
-    "Ready",
-    "Awaiting payment",
-  ]);
+  await expect(
+    ongoing.locator("#active-order-board").getByRole("heading", { level: 3 }),
+  ).toHaveText(["Needs review", "Preparing", "Ready", "Awaiting payment"]);
   await expect(review.getByRole("article")).toHaveCount(20);
   await expect(kitchen.getByRole("article")).toHaveCount(1);
   await expect(kitchen.getByText("Confirmed", { exact: true })).toBeVisible();
@@ -1058,6 +1065,24 @@ test("Orders shows active orders on a status board and past orders in an expanda
   await expect(ready.getByRole("article")).toHaveCount(1);
   await expect(payment.getByRole("article")).toHaveCount(0);
   await expect(past).toHaveCount(0);
+  const tableFilter = ongoing.getByRole("combobox", {
+    name: "Filter by table",
+  });
+  await expect(tableFilter.getByRole("option")).toHaveText([
+    "All orders",
+    "Table 5",
+    "Table 6",
+    "Table 10",
+  ]);
+  await tableFilter.selectOption("5");
+  await expect(ongoing.getByRole("article")).toHaveCount(21);
+  await expect(kitchen.getByRole("article")).toHaveCount(0);
+  await tableFilter.selectOption("10");
+  await expect(
+    ongoing.getByRole("heading", { name: "No open orders for Table 10" }),
+  ).toBeVisible();
+  await tableFilter.selectOption("");
+  await expect(ongoing.getByRole("article")).toHaveCount(22);
   // The board shows every active order; only history pages.
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
   const ongoingFinder = ongoing.getByRole("searchbox", {
@@ -1083,10 +1108,14 @@ test("Orders shows active orders on a status board and past orders in an expanda
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(ready.getByRole("article")).toHaveCount(0);
   await expect(payment.getByRole("article")).toHaveCount(1);
+  await tableFilter.selectOption("5");
   const paymentButton = payment.getByRole("button", { name: "Mark paid" });
   page.once("dialog", (dialog) => dialog.accept());
   await paymentButton.click();
   await expect(payment.getByRole("article")).toHaveCount(0);
+  await expect(tableFilter).toHaveValue("5");
+  await expect(ongoing.getByRole("article")).toHaveCount(20);
+  await tableFilter.selectOption("");
   await expect(ongoing.getByRole("article")).toHaveCount(21);
   await expect(past).toHaveCount(0);
   await historyFilter.click();
@@ -1131,6 +1160,12 @@ test("Orders shows active orders on a status board and past orders in an expanda
     ),
   );
   await page.reload();
+  await expect(tableFilter).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   // Each column lists the oldest order first, so the kitchen works in order.
   await expect(kitchen.getByRole("heading", { level: 4 })).toHaveText([
     "#oldfive1",
@@ -1240,4 +1275,155 @@ test("Orders shows active orders on a status board and past orders in an expanda
       path: `.next/completed-order-search-${width}.png`,
     });
   }
+});
+
+test("Active orders shows the table floor and lets staff settle and clear a visit in one view", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  const table: DiningTable = {
+    id: "44444444-4444-4444-8444-444444444444",
+    label: "5",
+    active: true,
+    visitId: null,
+    status: "available",
+    openOrders: 0,
+    awaitingPayment: 0,
+  };
+  let orderPlaced = false;
+  let paid = false;
+  await page.route("**/api/backend/workspace", (route) =>
+    route.fulfill({
+      json: {
+        company: {
+          id: "company",
+          name: "Test kitchen",
+          published: true,
+          kitchen_open: true,
+        },
+        role: "employee",
+        suppliers: [],
+        ingredients: [],
+        receipts: [],
+        menu: [],
+        batches: [],
+        employees: [],
+        orders: [
+          ...(orderPlaced
+            ? [
+                {
+                  ...order({ id: "table-five", status: "COMPLETED" }),
+                  paymentStatus: paid ? "PAID" : "UNPAID",
+                  lines: [],
+                },
+              ]
+            : []),
+          { ...order({ id: "table-six", tableNumber: "6" }), lines: [] },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/backend/dining-tables", (route) =>
+    route.fulfill({ json: [table] }),
+  );
+  await page.route("**/api/backend/dining-tables/visit", (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.tableId).toBe(table.id);
+    if (body.action === "seat") {
+      expect(body.visitId).toMatch(/^[0-9a-f-]{36}$/);
+      table.visitId = body.visitId;
+      table.status = "occupied";
+    } else {
+      expect(body.action).toBe("clear");
+      expect(body.visitId).toBe(table.visitId);
+      table.visitId = null;
+      table.status = "available";
+    }
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/backend/orders/payment", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: "table-five" });
+    paid = true;
+    table.openOrders = 0;
+    table.awaitingPayment = 0;
+    table.status = "ready-to-clear";
+    return route.fulfill({ json: { paidAt: "2026-11-24T08:00:00Z" } });
+  });
+  await page.goto(`${base}/codex-trace-orders-test?orders=1`);
+  const views = page.getByRole("group", { name: "Order views" });
+  await expect(
+    views.getByRole("button", { name: "Tables", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Orders", exact: true }),
+  ).toBeVisible();
+  const floor = page.getByRole("region", { name: "Table availability" });
+  await expect(
+    page.getByRole("link", { name: "Tables", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Orders", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Table QR codes" })).toHaveCount(
+    0,
+  );
+  await expect(floor.getByText("Available", { exact: true })).toBeVisible();
+  await floor.getByRole("button", { name: "Seat party at Table 5" }).click();
+  await expect(floor.getByText("Occupied", { exact: true })).toBeVisible();
+
+  orderPlaced = true;
+  table.openOrders = 1;
+  table.awaitingPayment = 1;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const tableOrders = floor.getByRole("button", {
+    name: "View orders for Table 5",
+  });
+  await expect(floor.getByText("1 awaiting payment")).toBeVisible();
+  await expect(
+    floor.getByRole("button", { name: "Clear Table 5" }),
+  ).toHaveCount(0);
+
+  await tableOrders.click();
+  const activeTab = views.getByRole("button", { name: /^Active orders/ });
+  await expect(activeTab).toHaveAttribute("aria-pressed", "true");
+  const active = page.getByRole("region", {
+    name: "Active orders",
+    exact: true,
+  });
+  await expect(
+    active.getByRole("combobox", { name: "Filter by table" }),
+  ).toHaveValue("5");
+  await expect(active.getByRole("article")).toHaveCount(1);
+  await expect(active.getByRole("article")).toContainText("Table 5");
+  await expect(
+    active.getByRole("heading", { name: "Order board" }),
+  ).toBeFocused();
+  await expect(
+    floor.getByRole("heading", { name: "Dining tables" }),
+  ).toBeVisible();
+  await expect(floor.locator("[data-selected]")).toContainText("Table 5");
+  page.once("dialog", (dialog) => dialog.accept());
+  await active.getByRole("button", { name: "Mark paid" }).click();
+  await expect(active.getByRole("article")).toHaveCount(0);
+  await expect(
+    floor.getByText("Ready to clear", { exact: true }),
+  ).toBeVisible();
+  await floor.getByRole("button", { name: "Clear Table 5" }).click();
+  await expect(floor.getByText("Available", { exact: true })).toBeVisible();
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await views.getByRole("button", { name: /^Order history/ }).click();
+  await expect(floor).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "Order history" })
+      .getByText("Paid", { exact: true }),
+  ).toBeVisible();
 });

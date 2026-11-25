@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api } from "@/lib/backend/client";
+import { api, BackendRequestError } from "@/lib/backend/client";
 import {
   customerVisitHeader,
   customerVisitKey,
@@ -40,7 +40,11 @@ type Store = {
   ready: boolean;
   error: string;
   restaurants: Restaurant[];
-  table: { restaurantId: string; label: string } | null;
+  table: {
+    restaurantId: string;
+    label: string;
+    visitId?: string | null;
+  } | null;
   tableCode: string | null;
   tableError: string;
   cart: CartLine[];
@@ -74,6 +78,7 @@ type Store = {
   getOrder: (id: string) => CustomerOrder | undefined;
 };
 const CustomerContext = createContext<Store | null>(null);
+const tableVisitKey = "ks-dining-table-visit";
 function stored<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
@@ -175,7 +180,9 @@ function CustomerSession({
         (order) =>
           order.fulfilment === "dine-in" &&
           order.restaurantId === currentTable?.restaurantId &&
-          order.tableNumber === currentTable?.label,
+          order.tableNumber === currentTable?.label &&
+          (currentTable.visitId == null ||
+            order.tableVisitId === currentTable.visitId),
       );
       // A completed order must not end a visit with another order still open.
       const allFinished = tableOrders.every((order) =>
@@ -243,21 +250,57 @@ function CustomerSession({
   useEffect(() => {
     if (!tableCode) return;
     let active = true;
-    void api<NonNullable<Store["table"]>>(`table?code=${tableCode}`)
-      .then((table) => {
-        if (active) {
-          tableRef.current = table;
-          setTable(table);
-          void refresh();
+    let loading = false;
+    async function refreshTable() {
+      if (loading || locked.current) return;
+      loading = true;
+      try {
+        const next = await api<NonNullable<Store["table"]>>(
+          `table?code=${tableCode}`,
+        );
+        if (!active || locked.current) return;
+        const previous = tableRef.current;
+        tableRef.current = next;
+        if (next.visitId) {
+          const key = `${tableCode}:${next.visitId}`;
+          const last =
+            sessionStorage.getItem(tableVisitKey) ??
+            (previous?.visitId ? `${tableCode}:${previous.visitId}` : null);
+          const current = visitRef.current;
+          if (last && last !== key && current) endTableVisit(current);
+          sessionStorage.setItem(tableVisitKey, key);
         }
-      })
-      .catch((error: Error) => {
-        if (active) setTableError(error.message);
-      });
+        setTable(next);
+        setTableError("");
+        if (!previous || previous.visitId !== next.visitId) void refresh();
+      } catch (error) {
+        if (
+          active &&
+          (!tableRef.current ||
+            (error instanceof BackendRequestError && error.status === 404))
+        ) {
+          tableRef.current = null;
+          setTable(null);
+          setTableError(
+            error instanceof Error
+              ? error.message
+              : "Could not load this table.",
+          );
+        }
+      } finally {
+        loading = false;
+      }
+    }
+    void refreshTable();
+    const timer = setInterval(() => void refreshTable(), 5000);
+    const onFocus = () => void refreshTable();
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [tableCode, refresh]);
+  }, [tableCode, refresh, endTableVisit]);
   useEffect(() => {
     if (ready && visit)
       try {
@@ -427,6 +470,8 @@ function CustomerSession({
     const headers = { [customerVisitHeader]: current.token };
     if (tableCode && table?.restaurantId !== cart[0].restaurantId)
       throw new Error("Scan the QR code at your table again.");
+    if (tableCode && table?.visitId === null)
+      throw new Error("Ask staff to seat your party before placing an order.");
     if (!identity && !tableCode)
       throw new Error("Choose guest access or sign in first.");
     const restaurant = restaurants.find(
@@ -449,6 +494,7 @@ function CustomerSession({
       address: input.address,
       tableNumber: input.tableNumber,
       tableCode: tableCode ?? undefined,
+      tableVisitId: tableCode ? (table?.visitId ?? undefined) : undefined,
       customerName: profile?.name || "Guest",
       lines: cart.map((l) => ({ itemId: l.itemId, quantity: l.quantity })),
     };

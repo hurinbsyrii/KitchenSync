@@ -5,6 +5,10 @@ type TableOrder = {
   tableNumber?: string;
 };
 
+export function tableLabel(label: string) {
+  return /^table\b/i.test(label) ? label : `Table ${label}`;
+}
+
 export function groupOrdersByTable<T extends TableOrder>(orders: T[]) {
   const groups = new Map<string, { key: string; label: string; orders: T[] }>();
 
@@ -22,9 +26,7 @@ export function groupOrdersByTable<T extends TableOrder>(orders: T[]) {
       const label =
         order.fulfilment === "dine-in"
           ? table
-            ? /^table\b/i.test(table)
-              ? table
-              : `Table ${table}`
+            ? tableLabel(table)
             : "Unassigned table"
           : order.fulfilment === "pickup"
             ? "Pickup"

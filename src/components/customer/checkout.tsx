@@ -27,6 +27,7 @@ export function CheckoutView() {
     tableCode,
   );
   const tableNumber = table?.label ?? "";
+  const waitingForStaff = table?.visitId === null;
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submitted = useRef(false);
@@ -160,11 +161,20 @@ export function CheckoutView() {
               cart.
             </p>
           )}
+          {waitingForStaff && (
+            <p className="ks-error" role="status">
+              Ask staff to seat your party before placing an order.
+            </p>
+          )}
           <button
             type="button"
             className="ks-customer-button ks-button-primary ks-button-wide"
             disabled={
-              submitting || !restaurant?.available || !table || exceedsQuantity
+              submitting ||
+              !restaurant?.available ||
+              !table ||
+              exceedsQuantity ||
+              waitingForStaff
             }
             onClick={submit}
           >

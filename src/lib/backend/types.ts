@@ -93,6 +93,16 @@ export type PreparationMovement = {
   staff_name: string;
   preparation_id: string | null;
 };
+export type DiningTable = {
+  id: string;
+  label: string;
+  active: boolean;
+  visitId: string | null;
+  status: "available" | "occupied" | "ready-to-clear";
+  openOrders: number;
+  awaitingPayment: number;
+};
+
 export type Workspace = {
   preparationRecipes?: PreparationRecipe[];
   preparations?: PreparationRun[];
@@ -104,6 +114,7 @@ export type Workspace = {
   ingredients: Ingredient[];
   receipts: InventoryTransaction[];
   menu: SavedMenu[];
+  tables?: { label: string; active: boolean }[];
   orders: CustomerOrder[];
   batches: Batch[];
   employees: {

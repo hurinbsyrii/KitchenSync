@@ -8,15 +8,21 @@ export const metadata: Metadata = { title: "Dashboard | KitchenSync" };
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; table?: string }>;
 }) {
-  const { tab } = await searchParams;
-  const { user } = await protectPage(tab === "team");
+  const { tab, table } = await searchParams;
+  const { user } = await protectPage(tab === "team" || tab === "tables");
   if (tab === "menu") redirect("/menu");
+  if (tab === "dining") redirect("/dashboard?tab=orders");
+  const initialTable =
+    tab === "orders" && typeof table === "string"
+      ? table.trim().slice(0, 30)
+      : undefined;
   return (
     <WorkspaceDashboard
-      key={tab ?? "overview"}
+      key={JSON.stringify([tab, initialTable])}
       currentUserId={user.id}
+      initialTable={initialTable}
       initialTab={
         tab === "settings" ||
         tab === "orders" ||

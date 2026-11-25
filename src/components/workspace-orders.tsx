@@ -1,6 +1,6 @@
 import { InvoiceDownload } from "./invoice-download";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -13,6 +13,8 @@ import {
   ShoppingBag,
 } from "@carbon/icons-react";
 import type { Workspace } from "@/lib/backend/types";
+import { tableLabel } from "@/lib/group-orders-by-table";
+import WorkspaceDiningTables from "./workspace-dining-tables";
 import { formatMoney } from "./customer/catalog";
 import styles from "./workspace-orders.module.css";
 
@@ -20,10 +22,9 @@ type Order = Workspace["orders"][number];
 type Status = Order["status"];
 export const pendingOrderStatus = "PENDING_CONFIRMATION";
 
-const filters = ["active", "history"] as const;
-export type OrderFilter = (typeof filters)[number];
-export const defaultOrderFilter: OrderFilter = "active";
-const filterLabels: Record<OrderFilter, string> = {
+const views = ["active", "history"] as const;
+export type OrderView = (typeof views)[number];
+const viewLabels: Record<OrderView, string> = {
   active: "Active orders",
   history: "Order history",
 };
@@ -81,7 +82,7 @@ function locationLabel(order: Order) {
   if (order.fulfilment !== "dine-in")
     return fulfilments[order.fulfilment].label;
   if (!table) return "No table";
-  return /^table\b/i.test(table) ? table : `Table ${table}`;
+  return tableLabel(table);
 }
 
 const orderPageSize = 20;
@@ -95,16 +96,23 @@ type OrderActions = {
 
 export default function WorkspaceOrders({
   orders,
+  tables,
+  selectedTable,
   published,
-  filter,
-  onFilterChange,
+  view,
+  onViewChange,
+  onTableChange,
   ...actions
 }: {
   orders: Order[];
+  tables?: Workspace["tables"];
+  selectedTable?: string;
   published: boolean;
-  filter: OrderFilter;
-  onFilterChange: (filter: OrderFilter) => void;
+  view: OrderView;
+  onViewChange: (view: OrderView) => void;
+  onTableChange: (label?: string) => void;
 } & OrderActions) {
+  const boardHeading = useRef<HTMLHeadingElement>(null);
   const byStatus: Record<OrderGroup, Order[]> = {
     pending: [],
     active: [],
@@ -121,56 +129,148 @@ export default function WorkspaceOrders({
     active: [...byStatus.pending, ...byStatus.active],
     history: byStatus.closed,
   };
-  const visibleOrders = grouped[filter];
+  const showEmpty =
+    view === "history"
+      ? grouped.history.length === 0
+      : orders.length === 0 &&
+        !selectedTable &&
+        !tables?.some((table) => table.active);
 
   return (
     <section className={styles.orders} aria-label="Customer orders">
-      <div
-        className={styles.filters}
-        role="group"
-        aria-label="Filter customer orders"
-      >
-        {filters.map((id) => (
+      <div className={styles.filters} role="group" aria-label="Order views">
+        {views.map((id) => (
           <button
             key={id}
             type="button"
             className={styles.filter}
-            aria-pressed={filter === id}
-            onClick={() => onFilterChange(id)}
+            aria-pressed={view === id}
+            onClick={() => onViewChange(id)}
           >
-            <span>{filterLabels[id]}</span>
+            <span>{viewLabels[id]}</span>
             <span className={styles.filterCount}>{grouped[id].length}</span>
           </button>
         ))}
       </div>
-      {/* The board keeps its empty columns once a restaurant has any orders,
-          so staff always see the stages new orders will move through. */}
-      {visibleOrders.length === 0 &&
-      (orders.length === 0 || filter === "history") ? (
-        <div className={styles.empty} role="status">
-          <Receipt size={24} aria-hidden="true" />
-          <h2>{orders.length === 0 ? "No orders yet" : "No past orders"}</h2>
-          {orders.length === 0 && (
-            <p>
-              {published
-                ? "New customer orders will appear here."
-                : "Publish your restaurant and menu to start receiving orders."}
-            </p>
-          )}
-        </div>
-      ) : (
-        <section aria-labelledby="orders-view-heading">
-          <h2 id="orders-view-heading" className={styles.visuallyHidden}>
-            {filterLabels[filter]}
-          </h2>
-          {filter === "active" ? (
-            <OrderBoard orders={visibleOrders} {...actions} />
-          ) : (
-            <OrderHistoryTable orders={visibleOrders} />
-          )}
-        </section>
+      {view === "active" && (
+        <WorkspaceDiningTables
+          role={actions.role}
+          selectedTable={selectedTable}
+          orderActionBusy={actions.busy}
+          onViewOrders={(label) => {
+            onTableChange(label);
+            boardHeading.current?.focus();
+          }}
+        />
       )}
+      <section aria-label={viewLabels[view]}>
+        {view === "active" && (
+          <h2
+            ref={boardHeading}
+            tabIndex={-1}
+            className={styles.sectionHeading}
+          >
+            Order board
+          </h2>
+        )}
+        {showEmpty ? (
+          <div className={styles.empty} role="status">
+            <Receipt size={24} aria-hidden="true" />
+            <h3>{orders.length === 0 ? "No orders yet" : "No past orders"}</h3>
+            {orders.length === 0 && (
+              <p>
+                {published
+                  ? "New customer orders will appear here."
+                  : "Publish your restaurant and menu to start receiving orders."}
+              </p>
+            )}
+          </div>
+        ) : view === "active" ? (
+          <ActiveOrders
+            orders={grouped.active}
+            tables={tables}
+            selectedTable={selectedTable}
+            onTableChange={onTableChange}
+            {...actions}
+          />
+        ) : (
+          <OrderHistoryTable orders={grouped.history} />
+        )}
+      </section>
     </section>
+  );
+}
+
+function ActiveOrders({
+  orders,
+  tables = [],
+  selectedTable,
+  onTableChange,
+  ...actions
+}: {
+  orders: Order[];
+  tables?: Workspace["tables"];
+  selectedTable?: string;
+  onTableChange: (label?: string) => void;
+} & OrderActions) {
+  const labels = new Map<string, string>();
+  const selectedKey = selectedTable?.toLowerCase() ?? "";
+  if (selectedTable) labels.set(selectedKey, selectedTable);
+  for (const table of tables) {
+    if (table.active) labels.set(table.label.trim().toLowerCase(), table.label);
+  }
+  const selectedOrders = orders.filter((order) => {
+    const label = order.tableNumber?.trim();
+    if (order.fulfilment !== "dine-in" || !label) return false;
+    const key = label.toLowerCase();
+    if (!labels.has(key)) labels.set(key, label);
+    return key === selectedKey;
+  });
+  const selected = labels.get(selectedKey);
+
+  return (
+    <>
+      {labels.size > 0 && (
+        <label className={styles.tableFilter}>
+          <span>Filter by table</span>
+          <select
+            value={selectedKey}
+            aria-controls="active-order-board"
+            onChange={(event) => onTableChange(labels.get(event.target.value))}
+          >
+            <option value="">All orders</option>
+            {[...labels]
+              .sort(([, a], [, b]) =>
+                a.localeCompare(b, undefined, { numeric: true }),
+              )
+              .map(([key, label]) => (
+                <option key={key} value={key}>
+                  {tableLabel(label)}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      <div id="active-order-board">
+        {selected && (
+          <p className={styles.visuallyHidden} role="status">
+            Showing orders for {tableLabel(selected)}
+          </p>
+        )}
+        {selected && selectedOrders.length === 0 ? (
+          <div className={styles.empty}>
+            <Receipt size={24} aria-hidden="true" />
+            <h3>No open orders for {tableLabel(selected)}</h3>
+          </div>
+        ) : (
+          <OrderBoard
+            key={selectedKey}
+            orders={selected ? selectedOrders : orders}
+            {...actions}
+          />
+        )}
+      </div>
+    </>
   );
 }
 

@@ -728,7 +728,14 @@ test(
           /Table not found/,
         );
         const unpublished = await rpc("ks_create_table", ["Patio 2"]);
+        await assert.rejects(
+          rpc("ks_update_table_visit", [table, randomUUID(), "seat"]),
+          /Table not found/,
+        );
         await asUser(ownerA);
+        const floorTable = async () =>
+          (await rpc("ks_dining_floor")).find((entry) => entry.id === table);
+        assert.equal((await floorTable()).status, "available");
         await rpc("ks_confirm_receipt", [
           randomUUID(),
           receipt([
@@ -740,8 +747,10 @@ test(
         assert.deepEqual(await rpc("ks_public_table", [table]), {
           restaurantId: companyA,
           label: "Patio 2",
+          visitId: null,
         });
         await assert.rejects(rpc("ks_tables"), /permission denied/);
+        await assert.rejects(rpc("ks_dining_floor"), /permission denied/);
         const id = randomUUID();
         const tableGuest = "d".repeat(64);
         const payload = {
@@ -751,6 +760,31 @@ test(
           address: "",
           lines: [{ itemId: menu, quantity: 1 }],
         };
+        await assert.rejects(
+          rpc("ks_place_table_order", [id, tableGuest, payload, table]),
+          /seat your party/,
+        );
+        const visit = randomUUID();
+        await asUser(ownerA);
+        await rpc("ks_update_table_visit", [table, visit, "seat"]);
+        await rpc("ks_update_table_visit", [table, visit, "seat"]);
+        await assert.rejects(
+          rpc("ks_update_table_visit", [table, randomUUID(), "seat"]),
+          /already occupied/,
+        );
+        assert.equal((await floorTable()).status, "occupied");
+        assert.equal((await floorTable()).openOrders, 0);
+        await asUser();
+        assert.equal((await rpc("ks_public_table", [table])).visitId, visit);
+        payload.tableVisitId = visit;
+        await assert.rejects(
+          rpc("ks_place_order", [
+            id,
+            tableGuest,
+            { ...payload, tableNumber: "Patio 2" },
+          ]),
+          /Scan the QR/,
+        );
         await assert.rejects(
           rpc("ks_place_table_order", [
             id,
@@ -775,8 +809,14 @@ test(
         assert.equal(orders.length, 1);
         assert.equal(orders[0].tableNumber, "Patio 2");
         assert.equal(orders[0].restaurantId, companyA);
+        assert.equal(orders[0].tableVisitId, visit);
 
         await asUser(ownerA);
+        assert.equal((await floorTable()).openOrders, 1);
+        await assert.rejects(
+          rpc("ks_update_table_visit", [table, visit, "clear"]),
+          /Finish all orders/,
+        );
         const workspace = await rpc("ks_workspace");
         assert.equal(
           workspace.orders.find((order) => order.id === id)?.tableNumber,
@@ -803,6 +843,14 @@ test(
         await rpc("ks_order_status", [id, "PREPARING"]);
         await rpc("ks_order_status", [id, "READY"]);
         await rpc("ks_order_status", [id, "COMPLETED"]);
+        assert.equal((await floorTable()).awaitingPayment, 1);
+        assert.equal((await floorTable()).status, "occupied");
+        await assert.rejects(
+          rpc("ks_update_table_visit", [table, visit, "clear"]),
+          /collect payment/,
+        );
+        await rpc("ks_confirm_counter_payment", [id]);
+        assert.equal((await floorTable()).status, "ready-to-clear");
         assert.equal(
           Number(
             await scalar(
@@ -887,6 +935,41 @@ test(
           /permission denied/,
         );
         await asUser(ownerA);
+        await rpc("ks_update_table_visit", [table, visit, "clear"]);
+        assert.equal((await floorTable()).status, "available");
+        const nextVisit = randomUUID();
+        await rpc("ks_update_table_visit", [table, nextVisit, "seat"]);
+        await rpc("ks_update_table_visit", [table, visit, "clear"]);
+        await rpc("ks_update_table_visit", [table, visit, "seat"]);
+        assert.equal((await floorTable()).visitId, nextVisit);
+        await asUser();
+        const nextOrder = randomUUID();
+        const nextGuest = "b".repeat(64);
+        await assert.rejects(
+          rpc("ks_place_table_order", [nextOrder, tableGuest, payload, table]),
+          /table visit has changed/,
+        );
+        await rpc("ks_place_table_order", [
+          nextOrder,
+          nextGuest,
+          { ...payload, tableVisitId: nextVisit },
+          table,
+        ]);
+        assert.deepEqual(
+          (await rpc("ks_customer_orders", [nextGuest])).map(
+            (entry) => entry.id,
+          ),
+          [nextOrder],
+        );
+        assert.deepEqual(
+          (await rpc("ks_customer_orders", [tableGuest])).map(
+            (entry) => entry.id,
+          ),
+          [id],
+        );
+        await asUser(ownerA);
+        await rpc("ks_order_status", [nextOrder, "REJECTED"]);
+        await rpc("ks_update_table_visit", [table, nextVisit, "clear"]);
         await rpc("ks_table_status", [table, false]);
         await asUser();
         assert.equal(await rpc("ks_public_table", [table]), null);
@@ -980,6 +1063,7 @@ test(
         assert.deepEqual(await rpc("ks_public_table", [table]), {
           restaurantId: companyA,
           label: "Kitchen test",
+          visitId: null,
         });
         await assert.rejects(
           rpc("ks_place_order", [randomUUID(), key, payload]),
@@ -1031,6 +1115,78 @@ test(
         assert.equal((await rpc("ks_customer_orders", [key])).length, 2);
         await asUser(ownerB);
         assert.equal((await rpc("ks_workspace")).company.kitchen_open, false);
+      },
+    );
+    await t.test(
+      "staff see only their dining tables and open orders older than recent history",
+      async () => {
+        await asUser(ownerB);
+        const table = await rpc("ks_create_table", ["Window 1"]);
+        await rpc("ks_table_status", [table, false]);
+        const token = "e".repeat(64);
+        await rpc("ks_invite_employee", [
+          "table-staff@example.test",
+          "Table Staff",
+          "",
+          token,
+        ]);
+        const employee = await addUser("table-staff@example.test", {
+          signup_kind: "employee",
+          invite_token: token,
+        });
+        const unpaid = randomUUID();
+        const oldClosed = randomUUID();
+        const open = randomUUID();
+        await db.query(
+          `insert into public.orders
+            (id,company_id,fulfilment,table_number,status,subtotal_cents,service_cents,delivery_cents,request_payload,created_at)
+          select gen_random_uuid(),$1::uuid,'dine-in','Patio 2','REJECTED',0,0,0,'{}'::jsonb,'2100-01-01'::timestamptz
+            from generate_series(1,201)
+          union all
+          select seed.id,$1,'dine-in','Patio 2',seed.status,0,0,0,'{}','2000-01-01'
+            from (values ($2::uuid,'COMPLETED'),($3::uuid,'REJECTED'),($4::uuid,'READY')) seed(id,status)`,
+          [companyB, unpaid, oldClosed, open],
+        );
+        await asUser(employee);
+        assert.equal(await rpc("ks_bootstrap"), companyB);
+        const workspace = await rpc("ks_workspace");
+        assert.deepEqual(workspace.tables, [
+          { label: "Patio 2", active: true },
+          { label: "Window 1", active: false },
+        ]);
+        assert.equal(workspace.orders.length, 202);
+        assert.equal(
+          workspace.orders.find((entry) => entry.id === unpaid)?.paymentStatus,
+          "UNPAID",
+        );
+        assert.equal(
+          workspace.orders.find((entry) => entry.id === open)?.status,
+          "READY",
+        );
+        assert.ok(!workspace.orders.some((entry) => entry.id === oldClosed));
+        await assert.rejects(rpc("ks_tables"), /access denied/);
+        const employeeFloor = await rpc("ks_dining_floor");
+        assert.deepEqual(
+          employeeFloor.map((entry) => entry.label),
+          ["Patio 2"],
+        );
+        const employeeVisit = randomUUID();
+        await rpc("ks_update_table_visit", [
+          employeeFloor[0].id,
+          employeeVisit,
+          "seat",
+        ]);
+        await rpc("ks_update_table_visit", [
+          employeeFloor[0].id,
+          employeeVisit,
+          "clear",
+        ]);
+        await asUser(ownerA);
+        const otherWorkspace = await rpc("ks_workspace");
+        assert.ok(
+          !otherWorkspace.tables.some((entry) => entry.label === "Window 1"),
+        );
+        assert.ok(!otherWorkspace.orders.some((entry) => entry.id === unpaid));
       },
     );
   },

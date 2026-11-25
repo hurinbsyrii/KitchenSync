@@ -515,6 +515,24 @@ async function handle(request: NextRequest, context: Context) {
       }
     } else if (method === "GET" && path === "catalog") {
       result = await rpc("ks_catalog");
+    } else if (method === "GET" && path === "dining-tables") {
+      await requireWorkspace();
+      result = await rpc("ks_dining_floor");
+    } else if (method === "POST" && path === "dining-tables/visit") {
+      await requireWorkspace();
+      const { tableId, visitId, action } = z
+        .object({
+          tableId: z.uuid(),
+          visitId: z.uuid(),
+          action: z.enum(["seat", "clear"]),
+        })
+        .parse(input);
+      await rpc("ks_update_table_visit", {
+        p_table: tableId,
+        p_visit: visitId,
+        p_action: action,
+      });
+      result = { ok: true };
     } else if (method === "GET" && path === "tables") {
       const { membership } = await requireWorkspace(true);
       const tables: { id: string; label: string; active: boolean }[] =

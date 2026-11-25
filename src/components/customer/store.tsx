@@ -59,6 +59,7 @@ export type CustomerOrder = {
   payment: Payment;
   address: string;
   tableNumber?: string;
+  tableVisitId?: string | null;
   customerEmail?: string;
   createdAt: string;
   subtotalCents: number;
