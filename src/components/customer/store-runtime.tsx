@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, BackendRequestError } from "@/lib/backend/client";
+import type { CustomerTable } from "@/lib/backend/types";
 import {
   customerVisitHeader,
   customerVisitKey,
@@ -40,13 +41,11 @@ type Store = {
   ready: boolean;
   error: string;
   restaurants: Restaurant[];
-  table: {
-    restaurantId: string;
-    label: string;
-    visitId?: string | null;
-  } | null;
+  table: CustomerTable | null;
   tableCode: string | null;
   tableError: string;
+  tableAccess: boolean;
+  verifyTablePin: (pin: string) => Promise<void>;
   cart: CartLine[];
   orders: CustomerOrder[];
   completedVisitOrders: CustomerOrder[];
@@ -116,6 +115,14 @@ function CustomerSession({
   const [table, setTable] = useState<Store["table"]>(null);
   const tableRef = useRef<Store["table"]>(null);
   const [tableError, setTableError] = useState("");
+  const [tableAccessGrant, setTableAccessGrant] = useState<{
+    visitId: string;
+    token: string;
+  } | null>(null);
+  const tableAccess =
+    !!table?.visitId &&
+    tableAccessGrant?.visitId === table.visitId &&
+    tableAccessGrant.token === visit?.token;
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
@@ -140,6 +147,7 @@ function CustomerSession({
       visitRef.current = null;
       request.current = null;
       setVisit(null);
+      setTableAccessGrant(null);
       setIdentity(null);
       setProfile(null);
       setCart([]);
@@ -255,8 +263,12 @@ function CustomerSession({
       if (loading || locked.current) return;
       loading = true;
       try {
-        const next = await api<NonNullable<Store["table"]>>(
+        const token = visitRef.current?.token;
+        const next = await api<CustomerTable>(
           `table?code=${tableCode}`,
+          undefined,
+          undefined,
+          token ? { [customerVisitHeader]: token } : undefined,
         );
         if (!active || locked.current) return;
         const previous = tableRef.current;
@@ -269,6 +281,8 @@ function CustomerSession({
           const current = visitRef.current;
           if (last && last !== key && current) endTableVisit(current);
           sessionStorage.setItem(tableVisitKey, key);
+          if (next.accessGranted && token && token === visitRef.current?.token)
+            setTableAccessGrant({ visitId: next.visitId, token });
         }
         setTable(next);
         setTableError("");
@@ -300,7 +314,7 @@ function CustomerSession({
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [tableCode, refresh, endTableVisit]);
+  }, [tableCode, refresh, endTableVisit, visit?.token]);
   useEffect(() => {
     if (ready && visit)
       try {
@@ -374,6 +388,20 @@ function CustomerSession({
   async function continueWithEmail(email: string) {
     return api<{ message: string }>("auth/email", { email: email.trim() });
   }
+  async function verifyTablePin(pin: string) {
+    const current = visitRef.current;
+    const visitId = tableRef.current?.visitId;
+    if (!current || !tableCode || !visitId)
+      throw new Error("Ask staff to seat your party before entering a PIN.");
+    await api("table/access", { tableId: tableCode, visitId, pin }, undefined, {
+      [customerVisitHeader]: current.token,
+    });
+    if (visitRef.current !== current || tableRef.current?.visitId !== visitId)
+      throw new Error(
+        "This table visit has changed. Ask staff for the current PIN.",
+      );
+    setTableAccessGrant({ visitId, token: current.token });
+  }
   async function clearIdentity() {
     if (locked.current) throw new Error("Wait until your order is submitted.");
     const current = visitRef.current;
@@ -385,6 +413,7 @@ function CustomerSession({
     visitRef.current = null;
     request.current = null;
     setVisit(null);
+    setTableAccessGrant(null);
     setIdentity(null);
     setProfile(null);
     setCart([]);
@@ -472,6 +501,8 @@ function CustomerSession({
       throw new Error("Scan the QR code at your table again.");
     if (tableCode && table?.visitId === null)
       throw new Error("Ask staff to seat your party before placing an order.");
+    if (table?.pinRequired && !tableAccess)
+      throw new Error("Enter the table PIN before placing an order.");
     if (!identity && !tableCode)
       throw new Error("Choose guest access or sign in first.");
     const restaurant = restaurants.find(
@@ -627,6 +658,8 @@ function CustomerSession({
     table,
     tableCode,
     tableError,
+    tableAccess,
+    verifyTablePin,
     cart,
     orders,
     completedVisitOrders,

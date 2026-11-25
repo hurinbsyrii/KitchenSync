@@ -1286,12 +1286,14 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     label: "5",
     active: true,
     visitId: null,
+    pin: null,
     status: "available",
     openOrders: 0,
     awaitingPayment: 0,
   };
   let orderPlaced = false;
   let paid = false;
+  let seatCount = 0;
   await page.route("**/api/backend/workspace", (route) =>
     route.fulfill({
       json: {
@@ -1333,10 +1335,12 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
       expect(body.visitId).toMatch(/^[0-9a-f-]{36}$/);
       table.visitId = body.visitId;
       table.status = "occupied";
+      table.pin = ++seatCount === 1 ? "0123" : "4321";
     } else {
       expect(body.action).toBe("clear");
       expect(body.visitId).toBe(table.visitId);
       table.visitId = null;
+      table.pin = null;
       table.status = "available";
     }
     return route.fulfill({ json: { ok: true } });
@@ -1368,8 +1372,10 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     0,
   );
   await expect(floor.getByText("Available", { exact: true })).toBeVisible();
+  await expect(floor.getByText("0123", { exact: true })).toHaveCount(0);
   await floor.getByRole("button", { name: "Seat party at Table 5" }).click();
   await expect(floor.getByText("Occupied", { exact: true })).toBeVisible();
+  await expect(floor.getByText("0123", { exact: true })).toBeVisible();
 
   orderPlaced = true;
   table.openOrders = 1;
@@ -1410,6 +1416,9 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
   ).toBeVisible();
   await floor.getByRole("button", { name: "Clear Table 5" }).click();
   await expect(floor.getByText("Available", { exact: true })).toBeVisible();
+  await expect(floor.getByText("0123", { exact: true })).toHaveCount(0);
+  await floor.getByRole("button", { name: "Seat party at Table 5" }).click();
+  await expect(floor.getByText("4321", { exact: true })).toBeVisible();
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });

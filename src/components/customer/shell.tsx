@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { IdentityGate } from "./identity-gate";
+import { TablePinGate } from "./table-pin-gate";
 import { CompletedVisit } from "./completed-visit";
 import { useCustomer, tableHref } from "./store-runtime";
 
@@ -19,6 +20,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
     table,
     tableCode,
     tableError,
+    tableAccess,
     identity,
     completedVisitOrders,
   } = useCustomer();
@@ -26,6 +28,18 @@ export function CustomerShell({ children }: { children: ReactNode }) {
   const [entered, setEntered] = useState(false);
   const welcomeRoute =
     pathname === "/customer" || pathname.startsWith("/customer/restaurants/");
+  const pinRequired = !!table?.pinRequired && !!table.visitId;
+  const needsPin = pinRequired && !tableAccess;
+  const waitingToBeSeated =
+    table?.pinRequired && table.visitId === null && !identity;
+  const showIdentity =
+    ready &&
+    entryChecked &&
+    (welcomeRoute || pinRequired) &&
+    !tableError &&
+    (!tableCode || table) &&
+    !waitingToBeSeated &&
+    (!entered || !identity);
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -123,19 +137,22 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </p>
         ) : tableCode && !table ? (
           <LoadingIndicator />
+        ) : waitingToBeSeated ? (
+          <div className="ks-page ks-narrow">
+            <p className="ks-error" role="status">
+              Ask staff to seat your party before ordering.
+            </p>
+          </div>
+        ) : needsPin ? (
+          identity && !showIdentity && <TablePinGate key={table?.visitId} />
         ) : (
           children
         )}
       </main>
-      {completedVisitOrders.length > 0 && <CompletedVisit />}
-      {ready &&
-        entryChecked &&
-        welcomeRoute &&
-        !tableError &&
-        (!tableCode || table) &&
-        (!entered || !identity) && (
-          <IdentityGate tableLabel={table?.label} onContinue={finishEntry} />
-        )}
+      {!needsPin && completedVisitOrders.length > 0 && <CompletedVisit />}
+      {showIdentity && (
+        <IdentityGate tableLabel={table?.label} onContinue={finishEntry} />
+      )}
       <footer className="ks-customer-footer">
         <span>KitchenSync · Good food, a little closer.</span>
         <span>Made for good food.</span>

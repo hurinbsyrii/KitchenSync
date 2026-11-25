@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createEmployee } from "@/lib/backend/create-employee";
 import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
-import type { TraceOrder, Workspace } from "@/lib/backend/types";
+import type { CustomerTable, TraceOrder, Workspace } from "@/lib/backend/types";
 import { mergeOrdersIntoTrace } from "@/lib/backend/trace-orders-source";
 import * as v from "@/lib/backend/validation";
 import { menuSalesLimitError } from "@/lib/menu-quantity";
@@ -560,14 +560,63 @@ async function handle(request: NextRequest, context: Context) {
       result = { ok: true };
     } else if (method === "GET" && path === "table") {
       const id = z.uuid().safeParse(request.nextUrl.searchParams.get("code"));
-      result = id.success
-        ? await rpc("ks_public_table", { p_id: id.data })
+      const table = id.success
+        ? ((await rpc("ks_public_table", {
+            p_id: id.data,
+          })) as CustomerTable | null)
         : null;
-      if (!result)
+      if (!table)
         throw new ApiError(
           "This table is unavailable. Scan the QR code at your table again.",
           404,
         );
+      if (
+        table.pinRequired &&
+        table.visitId &&
+        request.headers.has(customerVisitHeader)
+      ) {
+        table.accessGranted = await customerRpc(
+          request,
+          "ks_table_has_access",
+          {
+            p_visit: table.visitId,
+            p_guest_key: await guestKey(request),
+          },
+        );
+      }
+      result = table;
+    } else if (method === "POST" && path === "table/access") {
+      const { tableId, visitId, pin } = z
+        .object({
+          tableId: z.uuid(),
+          visitId: z.uuid(),
+          pin: z.string().regex(/^[0-9]{4}$/),
+        })
+        .parse(input);
+      if (!request.headers.has(customerVisitHeader))
+        throw new ApiError(
+          "Start a customer visit before entering the PIN.",
+          400,
+        );
+      const outcome = await customerRpc(request, "ks_verify_table_pin", {
+        p_table: tableId,
+        p_visit: visitId,
+        p_pin: pin,
+        p_guest_key: await guestKey(request),
+      });
+      if (outcome === "incorrect")
+        throw new ApiError("Incorrect table PIN. Try again.", 403);
+      if (outcome === "limited")
+        throw new ApiError(
+          "Too many PIN attempts. Wait a few minutes before trying again.",
+          429,
+        );
+      if (outcome !== "granted")
+        throw new ApiError(
+          "This table visit has ended. Ask staff for the current PIN.",
+          409,
+        );
+      result = { ok: true };
     } else if (
       method === "GET" &&
       /^(orders|workspace\/orders)\/[^/]+\/invoice$/.test(path)

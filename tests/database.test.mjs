@@ -748,9 +748,14 @@ test(
           restaurantId: companyA,
           label: "Patio 2",
           visitId: null,
+          pinRequired: true,
         });
         await assert.rejects(rpc("ks_tables"), /permission denied/);
         await assert.rejects(rpc("ks_dining_floor"), /permission denied/);
+        await assert.rejects(
+          db.query("select pin from public.dining_table_visits"),
+          /permission denied/,
+        );
         const id = randomUUID();
         const tableGuest = "d".repeat(64);
         const payload = {
@@ -767,7 +772,10 @@ test(
         const visit = randomUUID();
         await asUser(ownerA);
         await rpc("ks_update_table_visit", [table, visit, "seat"]);
+        const pin = (await floorTable()).pin;
+        assert.match(pin, /^[0-9]{4}$/);
         await rpc("ks_update_table_visit", [table, visit, "seat"]);
+        assert.equal((await floorTable()).pin, pin);
         await assert.rejects(
           rpc("ks_update_table_visit", [table, randomUUID(), "seat"]),
           /already occupied/,
@@ -775,7 +783,16 @@ test(
         assert.equal((await floorTable()).status, "occupied");
         assert.equal((await floorTable()).openOrders, 0);
         await asUser();
-        assert.equal((await rpc("ks_public_table", [table])).visitId, visit);
+        assert.deepEqual(await rpc("ks_public_table", [table]), {
+          restaurantId: companyA,
+          label: "Patio 2",
+          visitId: visit,
+          pinRequired: true,
+        });
+        assert.equal(
+          await rpc("ks_table_has_access", [visit, tableGuest]),
+          false,
+        );
         payload.tableVisitId = visit;
         await assert.rejects(
           rpc("ks_place_order", [
@@ -793,6 +810,63 @@ test(
             table,
           ]),
           /table is unavailable/,
+        );
+        await assert.rejects(
+          rpc("ks_place_table_order", [id, tableGuest, payload, table]),
+          /Enter the table PIN/,
+        );
+        await assert.rejects(
+          rpc("ks_place_order", [id, tableGuest, payload]),
+          /Scan the QR/,
+        );
+        await assert.rejects(
+          rpc("ks_place_order", [
+            id,
+            tableGuest,
+            { ...payload, tableNumber: "Patio 2", tableCode: table },
+          ]),
+          /Enter the table PIN/,
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [
+            unpublished,
+            visit,
+            pin,
+            tableGuest,
+          ]),
+          "closed",
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [table, visit, pin, tableGuest]),
+          "granted",
+        );
+        assert.equal(
+          await rpc("ks_table_has_access", [visit, tableGuest]),
+          true,
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [table, visit, pin, "1".repeat(64)]),
+          "granted",
+        );
+        const incorrectPin = pin === "0000" ? "0001" : "0000";
+        for (let i = 0; i < 10; i++) {
+          assert.equal(
+            await rpc("ks_verify_table_pin", [
+              table,
+              visit,
+              incorrectPin,
+              randomUUID().replaceAll("-", "").repeat(2),
+            ]),
+            "incorrect",
+          );
+        }
+        assert.equal(
+          await rpc("ks_verify_table_pin", [table, visit, pin, "2".repeat(64)]),
+          "limited",
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [table, visit, pin, tableGuest]),
+          "granted",
         );
         await assert.rejects(
           rpc("ks_place_table_order", [
@@ -937,14 +1011,39 @@ test(
         await asUser(ownerA);
         await rpc("ks_update_table_visit", [table, visit, "clear"]);
         assert.equal((await floorTable()).status, "available");
+        assert.equal((await floorTable()).pin, null);
         const nextVisit = randomUUID();
         await rpc("ks_update_table_visit", [table, nextVisit, "seat"]);
         await rpc("ks_update_table_visit", [table, visit, "clear"]);
         await rpc("ks_update_table_visit", [table, visit, "seat"]);
         assert.equal((await floorTable()).visitId, nextVisit);
+        const nextPin = (await floorTable()).pin;
+        assert.match(nextPin, /^[0-9]{4}$/);
+        assert.notEqual(nextPin, pin);
         await asUser();
         const nextOrder = randomUUID();
         const nextGuest = "b".repeat(64);
+        assert.equal(
+          await rpc("ks_table_has_access", [visit, tableGuest]),
+          false,
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [table, visit, pin, tableGuest]),
+          "closed",
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [table, nextVisit, pin, nextGuest]),
+          "incorrect",
+        );
+        assert.equal(
+          await rpc("ks_verify_table_pin", [
+            table,
+            nextVisit,
+            nextPin,
+            nextGuest,
+          ]),
+          "granted",
+        );
         await assert.rejects(
           rpc("ks_place_table_order", [nextOrder, tableGuest, payload, table]),
           /table visit has changed/,
@@ -1064,6 +1163,7 @@ test(
           restaurantId: companyA,
           label: "Kitchen test",
           visitId: null,
+          pinRequired: true,
         });
         await assert.rejects(
           rpc("ks_place_order", [randomUUID(), key, payload]),

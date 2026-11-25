@@ -98,9 +98,18 @@ export type DiningTable = {
   label: string;
   active: boolean;
   visitId: string | null;
+  pin?: string | null;
   status: "available" | "occupied" | "ready-to-clear";
   openOrders: number;
   awaitingPayment: number;
+};
+
+export type CustomerTable = {
+  restaurantId: string;
+  label: string;
+  visitId?: string | null;
+  pinRequired?: boolean;
+  accessGranted?: boolean;
 };
 
 export type Workspace = {

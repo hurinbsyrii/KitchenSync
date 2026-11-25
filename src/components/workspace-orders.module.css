@@ -289,6 +289,22 @@
   line-height: 1.3;
 }
 
+.tablePin {
+  align-self: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--order-card);
+  color: var(--ks-dark-green);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tablePin strong {
+  margin-inline-start: 2px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
 .floorActions {
   display: flex;
   justify-content: center;

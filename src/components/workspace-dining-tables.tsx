@@ -156,6 +156,11 @@ export default function WorkspaceDiningTables({
                       <span className={styles.floorStatus}>
                         {statuses[table.status]}
                       </span>
+                      {table.active && table.visitId && table.pin && (
+                        <span className={styles.tablePin}>
+                          PIN <strong>{table.pin}</strong>
+                        </span>
+                      )}
                       {table.awaitingPayment > 0 && (
                         <span className={styles.tablePayment}>
                           {table.awaitingPayment} awaiting payment

@@ -69,6 +69,8 @@ test("table visits end on completion and phone profiles restore their saved cart
   let logoutRequests = 0;
   let unscopedOrders = 0;
   let tableVisitId: string | null = "55555555-5555-4555-8555-555555555555";
+  let activePin: string | null = null;
+  const tableGrants = new Set<string>();
   let invoiceFailures = 1;
   let downloads = 0;
   page.on("download", () => downloads++);
@@ -106,8 +108,30 @@ test("table visits end on completion and phone profiles restore their saved cart
             ],
           },
         ];
+      } else if (pathname.endsWith("/table/access")) {
+        const visit = request.headers()["x-kitchensync-visit"];
+        expect(visit).toMatch(/^[0-9a-f]{64}$/);
+        const data = request.postDataJSON();
+        expect(data.tableId).toBe(tableCode);
+        expect(data.visitId).toBe(tableVisitId);
+        if (data.pin !== activePin) {
+          return route.fulfill({
+            status: 403,
+            json: { error: "Incorrect table PIN. Try again." },
+          });
+        }
+        tableGrants.add(`${tableVisitId}:${visit}`);
+        json = { ok: true };
       } else if (pathname.endsWith("/table")) {
-        json = { restaurantId, label: "Table 1", visitId: tableVisitId };
+        json = {
+          restaurantId,
+          label: "Table 1",
+          visitId: tableVisitId,
+          pinRequired: activePin !== null,
+          accessGranted: tableGrants.has(
+            `${tableVisitId}:${request.headers()["x-kitchensync-visit"]}`,
+          ),
+        };
       } else if (pathname.endsWith("/account")) {
         // An existing staff identity must not make previous guest orders visible.
         json = {
@@ -165,6 +189,8 @@ test("table visits end on completion and phone profiles restore their saved cart
         if (request.method() === "POST") {
           const data = request.postDataJSON();
           expect(data.tableVisitId).toBe(tableVisitId);
+          if (activePin)
+            expect(tableGrants.has(`${tableVisitId}:${visit}`)).toBe(true);
           const order: CustomerOrder = {
             id: data.id,
             restaurantId,
@@ -476,6 +502,19 @@ test("table visits end on completion and phone profiles restore their saved cart
     preview.getByRole("img", { name: "e-Invoice page 1" }),
   ).toBeVisible();
   await preview.getByRole("button", { name: "Close invoice preview" }).click();
+  activePin = "0123";
+  await page.goto(menuUrl);
+  const pinInput = page.getByLabel("Table PIN", { exact: true });
+  const unlock = page.getByRole("button", { name: "Unlock table" });
+  await expect(pinInput).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toHaveCount(0);
+  await pinInput.fill("0123");
+  await unlock.click();
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toBeVisible();
   tableVisitId = null;
   await page.goto(href("checkout"));
   await expect(
@@ -489,10 +528,26 @@ test("table visits end on completion and phone profiles restore their saved cart
 
   // The same QR code on a shared screen starts fresh after the next party is seated.
   tableVisitId = "66666666-6666-4666-8666-666666666666";
+  activePin = "4321";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL(menuUrl);
   await enter(page);
   expect(await token(page)).not.toBe(phoneToken);
+  await pinInput.fill("0123");
+  await unlock.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Incorrect table PIN" }),
+  ).toBeVisible();
+  await pinInput.fill("4321");
+  await unlock.click();
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toBeVisible();
+  await expect(pinInput).toHaveCount(0);
   await expectCart(page, 0);
   await expectHistory(page, []);
   await orderAndStartAnotherCart();
