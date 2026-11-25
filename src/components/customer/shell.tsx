@@ -4,12 +4,43 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import BrandLogo from "@/components/brand-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Coffee, ShoppingCart, UserRound } from "lucide-react";
+import {
+  CircleAlert,
+  ClipboardList,
+  Coffee,
+  ConciergeBell,
+  ShoppingCart,
+  UserRound,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { IdentityGate } from "./identity-gate";
 import { TablePinGate } from "./table-pin-gate";
 import { CompletedVisit } from "./completed-visit";
 import { useCustomer, tableHref } from "./store-runtime";
+import styles from "./table-notice.module.css";
+
+function TableNotice({ error }: { error?: string }) {
+  const Icon = error ? CircleAlert : ConciergeBell;
+
+  return (
+    <div className={styles.noticeLayout}>
+      <section className={styles.notice} role={error ? "alert" : "status"}>
+        <span className={styles.icon} aria-hidden="true">
+          <Icon size={32} strokeWidth={1.7} />
+        </span>
+        <h1>{error ? "Table unavailable" : "Waiting to be seated"}</h1>
+        <p className={styles.message}>
+          {error || "Ask staff to seat your party before ordering."}
+        </p>
+        {!error && (
+          <p className={styles.update}>
+            This page will update when your table is ready.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
 
 export function CustomerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -132,17 +163,11 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </p>
         )}
         {tableError ? (
-          <p className="ks-error" role="alert">
-            {tableError}
-          </p>
+          <TableNotice error={tableError} />
         ) : tableCode && !table ? (
           <LoadingIndicator />
         ) : waitingToBeSeated ? (
-          <div className="ks-page ks-narrow">
-            <p className="ks-error" role="status">
-              Ask staff to seat your party before ordering.
-            </p>
-          </div>
+          <TableNotice />
         ) : needsPin ? (
           identity && !showIdentity && <TablePinGate key={table?.visitId} />
         ) : (
