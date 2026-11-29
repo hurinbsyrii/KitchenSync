@@ -94,7 +94,7 @@ body .trace-main .trace-filters button[aria-pressed="true"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 440px));
   gap: 20px;
-  align-items: stretch;
+  align-items: start;
 }
 body .trace-main .trace-card {
   display: flex;
