@@ -4,7 +4,6 @@ import {
   DeliveryParcel,
   DeliveryTruck,
   EventSchedule,
-  ListChecked,
   QrCode,
   Receipt,
   Restaurant,
@@ -20,8 +19,7 @@ export type WorkspaceArea =
   | "ingredient"
   | "deduction"
   | "menu"
-  | "preparation"
-  | "trace-orders";
+  | "preparation";
 
 export type WorkspaceNavItem = {
   href: string;
@@ -56,13 +54,6 @@ export const workspaceNav: WorkspaceNavGroup[] = [
         label: "Orders",
         icon: Receipt,
         isCurrent: dashboardTab("orders"),
-      },
-      {
-        href: "/trace-orders",
-        label: "Trace orders",
-        icon: ListChecked,
-        only: "employee",
-        isCurrent: (area) => area === "trace-orders",
       },
     ],
   },

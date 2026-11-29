@@ -16,17 +16,19 @@ import type { Workspace } from "@/lib/backend/types";
 import { tableLabel } from "@/lib/group-orders-by-table";
 import WorkspaceDiningTables from "./workspace-dining-tables";
 import { formatMoney } from "./customer/catalog";
+import TraceOrdersPage from "./trace-orders-page";
 import styles from "./workspace-orders.module.css";
 
 type Order = Workspace["orders"][number];
 type Status = Order["status"];
 export const pendingOrderStatus = "PENDING_CONFIRMATION";
 
-const views = ["active", "history"] as const;
+const views = ["active", "kitchen", "history"] as const;
 export type OrderView = (typeof views)[number];
 const viewLabels: Record<OrderView, string> = {
   active: "Active orders",
   history: "Order history",
+  kitchen: "Kitchen",
 };
 
 type OrderGroup = "pending" | "active" | "closed";
@@ -130,27 +132,33 @@ export default function WorkspaceOrders({
     history: byStatus.closed,
   };
   const showEmpty =
-    view === "history"
-      ? grouped.history.length === 0
-      : orders.length === 0 &&
-        !selectedTable &&
-        !tables?.some((table) => table.active);
+    view === "kitchen"
+      ? false
+      : view === "history"
+        ? grouped.history.length === 0
+        : orders.length === 0 &&
+          !selectedTable &&
+          !tables?.some((table) => table.active);
 
   return (
     <section className={styles.orders} aria-label="Customer orders">
       <div className={styles.filters} role="group" aria-label="Order views">
-        {views.map((id) => (
-          <button
-            key={id}
-            type="button"
-            className={styles.filter}
-            aria-pressed={view === id}
-            onClick={() => onViewChange(id)}
-          >
-            <span>{viewLabels[id]}</span>
-            <span className={styles.filterCount}>{grouped[id].length}</span>
-          </button>
-        ))}
+        {views
+          .filter((id) => id !== "kitchen" || actions.role === "employee")
+          .map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={styles.filter}
+              aria-pressed={view === id}
+              onClick={() => onViewChange(id)}
+            >
+              <span>{viewLabels[id]}</span>
+              {id !== "kitchen" && (
+                <span className={styles.filterCount}>{grouped[id].length}</span>
+              )}
+            </button>
+          ))}
       </div>
       {view === "active" && (
         <WorkspaceDiningTables
@@ -173,7 +181,9 @@ export default function WorkspaceOrders({
             Order board
           </h2>
         )}
-        {showEmpty ? (
+        {view === "kitchen" && actions.role === "employee" ? (
+          <TraceOrdersPage embedded />
+        ) : showEmpty ? (
           <div className={styles.empty} role="status">
             <Receipt size={24} aria-hidden="true" />
             <h3>{orders.length === 0 ? "No orders yet" : "No past orders"}</h3>
@@ -720,7 +730,10 @@ function OrderCard({
         )}
         {step &&
           (role === "employee" ? (
-            <Link className={styles.secondary} href="/trace-orders">
+            <Link
+              className={styles.secondary}
+              href="/dashboard?tab=orders&view=kitchen"
+            >
               Trace order <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
           ) : (

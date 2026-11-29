@@ -75,16 +75,18 @@ function greetingFor(now: Date) {
 export default function WorkspaceDashboard({
   initialTab = "overview",
   initialTable,
+  initialOrderView = "active",
   currentUserId,
 }: {
   initialTab?: Tab;
   initialTable?: string;
+  initialOrderView?: OrderView;
   currentUserId?: string;
 }) {
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [orderView, setOrderView] = useState<OrderView>("active");
+  const [orderView, setOrderView] = useState<OrderView>(initialOrderView);
   const [orderTable, setOrderTable] = useState(initialTable);
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);

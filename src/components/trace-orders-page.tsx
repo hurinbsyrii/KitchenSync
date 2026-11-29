@@ -113,7 +113,11 @@ const timeFormat = new Intl.DateTimeFormat("en-MY", {
   minute: "2-digit",
 });
 
-export default function TraceOrdersPage() {
+export default function TraceOrdersPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const [orders, setOrders] = useState<TraceOrder[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [now, setNow] = useState(0);
@@ -301,32 +305,54 @@ export default function TraceOrdersPage() {
         ]
       : [{ id: "all", label: null, orders: visible }];
 
+  const ContentTag = embedded ? "section" : "main";
   return (
-    <div className="employee-workspace backend-workspace trace-workspace">
-      <a className="employee-skip" href="#trace-main">
-        Skip to main content
-      </a>
-      <WorkspaceSidebar active="trace-orders" />
-      <div className="employee-body">
-        <header className="employee-topbar">
-          <nav aria-label="Breadcrumb">
-            <Link href="/dashboard">Workspace</Link>
-            <ChevronRight size={13} aria-hidden="true" />
-            <strong>Trace Orders</strong>
-          </nav>
-        </header>
-        <main className="employee-main backend-main trace-main" id="trace-main">
-          <div className="employee-heading backend-heading">
-            <div>
-              <h1>Trace Orders</h1>
-              <p>
-                See what’s cooking, what’s done, and what’s ready for the table.
-              </p>
+    <div
+      className={
+        embedded
+          ? "trace-main"
+          : "employee-workspace backend-workspace trace-workspace"
+      }
+    >
+      {!embedded && (
+        <>
+          <a className="employee-skip" href="#trace-main">
+            Skip to main content
+          </a>
+          <WorkspaceSidebar active="dashboard" section="orders" />
+        </>
+      )}
+      <div className={embedded ? undefined : "employee-body"}>
+        {!embedded && (
+          <header className="employee-topbar">
+            <nav aria-label="Breadcrumb">
+              <Link href="/dashboard">Workspace</Link>
+              <ChevronRight size={13} aria-hidden="true" />
+              <strong>Trace Orders</strong>
+            </nav>
+          </header>
+        )}
+        <ContentTag
+          className={
+            embedded ? undefined : "employee-main backend-main trace-main"
+          }
+          id={embedded ? undefined : "trace-main"}
+          aria-label={embedded ? "Kitchen orders" : undefined}
+        >
+          {!embedded && (
+            <div className="employee-heading backend-heading">
+              <div>
+                <h1>Trace Orders</h1>
+                <p>
+                  See what’s cooking, what’s done, and what’s ready for the
+                  table.
+                </p>
+              </div>
+              <span className="employee-heading-icon">
+                <ListChecks size={28} strokeWidth={1.4} />
+              </span>
             </div>
-            <span className="employee-heading-icon">
-              <ListChecks size={28} strokeWidth={1.4} />
-            </span>
-          </div>
+          )}
 
           {loadError && (
             <div className="backend-message" role="alert">
@@ -661,7 +687,7 @@ export default function TraceOrdersPage() {
                                     <>
                                       <Link
                                         className="trace-review-order"
-                                        href="/dashboard?tab=orders"
+                                        href="/dashboard?tab=orders&view=active"
                                       >
                                         {stage === "pending"
                                           ? "Review in Orders"
@@ -779,9 +805,12 @@ export default function TraceOrdersPage() {
           )}
           <p className="trace-history-note">
             Rejected and cancelled orders belong in{" "}
-            <Link href="/dashboard?tab=orders">Orders &amp; history</Link>.
+            <Link href="/dashboard?tab=orders&view=history">
+              Orders &amp; history
+            </Link>
+            .
           </p>
-        </main>
+        </ContentTag>
       </div>
     </div>
   );
