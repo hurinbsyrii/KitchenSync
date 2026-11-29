@@ -94,6 +94,7 @@ type OrderActions = {
   busy: boolean;
   onStatusChange: (id: string, status: Status) => void;
   onConfirmPayment: (id: string) => void;
+  onTraceOrder: () => void;
 };
 
 export default function WorkspaceOrders({
@@ -113,7 +114,7 @@ export default function WorkspaceOrders({
   view: OrderView;
   onViewChange: (view: OrderView) => void;
   onTableChange: (label?: string) => void;
-} & OrderActions) {
+} & Omit<OrderActions, "onTraceOrder">) {
   const boardHeading = useRef<HTMLHeadingElement>(null);
   const byStatus: Record<OrderGroup, Order[]> = {
     pending: [],
@@ -201,6 +202,7 @@ export default function WorkspaceOrders({
             tables={tables}
             selectedTable={selectedTable}
             onTableChange={onTableChange}
+            onTraceOrder={() => onViewChange("kitchen")}
             {...actions}
           />
         ) : (
@@ -630,6 +632,7 @@ function OrderCard({
   busy,
   onStatusChange,
   onConfirmPayment,
+  onTraceOrder,
 }: {
   order: Order;
   showStatus?: boolean;
@@ -733,6 +736,10 @@ function OrderCard({
             <Link
               className={styles.secondary}
               href="/dashboard?tab=orders&view=kitchen"
+              onNavigate={(event) => {
+                event.preventDefault();
+                onTraceOrder();
+              }}
             >
               Trace order <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
