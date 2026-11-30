@@ -447,6 +447,57 @@ test(
       },
     );
     await t.test(
+      "snapshots suppress unchanged payloads and enforce existing access rules",
+      async () => {
+        await asUser(ownerA);
+        const workspace = await rpc("ks_read_snapshot", ["workspace", null]);
+        assert.deepEqual(workspace.data, await rpc("ks_workspace"));
+        assert.deepEqual(
+          await rpc("ks_read_snapshot", ["workspace", workspace.revision]),
+          { revision: workspace.revision },
+        );
+        await assert.rejects(
+          rpc("ks_read_snapshot", ["trace-orders", null]),
+          /employee/i,
+        );
+        await asUser(ownerB);
+        const other = await rpc("ks_read_snapshot", [
+          "workspace",
+          workspace.revision,
+        ]);
+        assert.notEqual(other.revision, workspace.revision);
+        assert.equal(other.data.company.id, companyB);
+
+        await asUser();
+        await assert.rejects(
+          rpc("ks_read_snapshot", ["workspace", workspace.revision]),
+          /permission denied/,
+        );
+        const catalog = await rpc("ks_read_snapshot", ["catalog", null]);
+        assert.deepEqual(catalog.data, await rpc("ks_catalog"));
+        assert.deepEqual(
+          await rpc("ks_read_snapshot", ["catalog", catalog.revision]),
+          { revision: catalog.revision },
+        );
+
+        await asUser(ownerA);
+        await rpc("ks_set_kitchen_open", [false]);
+        await asUser();
+        const changed = await rpc("ks_read_snapshot", [
+          "catalog",
+          catalog.revision,
+        ]);
+        assert.notEqual(changed.revision, catalog.revision);
+        assert.equal(
+          changed.data.find((restaurant) => restaurant.id === companyA)
+            .available,
+          false,
+        );
+        await asUser(ownerA);
+        await rpc("ks_set_kitchen_open", [true]);
+      },
+    );
+    await t.test(
       "employees cannot create owners and deactivation removes access",
       async () => {
         const token = "c".repeat(64);
@@ -469,6 +520,13 @@ test(
         const employeeWorkspace = await rpc("ks_workspace");
         assert.equal(employeeWorkspace.role, "employee");
         assert.equal(employeeWorkspace.company.id, companyA);
+        const trace = await rpc("ks_read_snapshot", ["trace-orders", null]);
+        assert.deepEqual(trace.data.traced, await rpc("ks_trace_orders"));
+        assert.deepEqual(trace.data.orders, employeeWorkspace.orders);
+        assert.deepEqual(
+          await rpc("ks_read_snapshot", ["trace-orders", trace.revision]),
+          { revision: trace.revision },
+        );
         await rpc("ks_set_kitchen_open", [false]);
         assert.equal((await rpc("ks_workspace")).company.kitchen_open, false);
         await rpc("ks_set_kitchen_open", [true]);

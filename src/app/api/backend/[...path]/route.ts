@@ -24,6 +24,44 @@ import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
 const LEGACY_PART_SUFFIX = /^(.*?)\s+\[(part(?:\s*\([^()]+\))?)\]$/i;
+const snapshotTag = /^W\/"ks-([a-f0-9]{64})"$/;
+let retrySnapshotRpcAt = 0;
+
+async function snapshotResponse<T>(
+  request: Request,
+  kind: "workspace" | "catalog" | "trace-orders",
+  render: (data: T) => unknown,
+) {
+  if (Date.now() < retrySnapshotRpcAt) return null;
+  const revision = request.headers
+    .get("if-none-match")
+    ?.match(snapshotTag)?.[1];
+  let snapshot: { revision: string; data?: T };
+  try {
+    snapshot = await rpc("ks_read_snapshot", {
+      p_kind: kind,
+      p_revision: revision ?? null,
+    });
+  } catch (error) {
+    // Keep older Supabase deployments usable while the migration rolls out.
+    if (!(
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "PGRST202"
+    ))
+      throw error;
+    retrySnapshotRpcAt = Date.now() + 60_000;
+    return null;
+  }
+  const headers = {
+    "Cache-Control": "private, no-store",
+    ETag: `W/"ks-${snapshot.revision}"`,
+  };
+  if (snapshot.data === undefined)
+    return new NextResponse(null, { status: 304, headers });
+  return NextResponse.json(render(snapshot.data), { headers });
+}
 
 function encodeLegacyUnit(name: string, unit: string) {
   if (unit === "l") return { name, unit: "litre" as const };
@@ -237,6 +275,12 @@ async function handle(request: NextRequest, context: Context) {
       result = { ok: true };
     } else if (method === "GET" && path === "workspace") {
       await requireWorkspace();
+      const response = await snapshotResponse(
+        request,
+        "workspace",
+        decodeWorkspaceUnits,
+      );
+      if (response) return response;
       result = decodeWorkspaceUnits((await rpc("ks_workspace")) as Workspace);
     } else if (method === "POST" && path === "kitchen/status") {
       await requireWorkspace();
@@ -461,6 +505,12 @@ async function handle(request: NextRequest, context: Context) {
         }
       }
     } else if (method === "GET" && path === "catalog") {
+      const response = await snapshotResponse(
+        request,
+        "catalog",
+        (data) => data,
+      );
+      if (response) return response;
       result = await rpc("ks_catalog");
     } else if (method === "GET" && path === "dining-tables") {
       await requireWorkspace();
@@ -647,6 +697,18 @@ async function handle(request: NextRequest, context: Context) {
       if (membership.role !== "employee")
         throw new ApiError("Trace Orders is available to employees only.", 403);
       if (method === "GET") {
+        const response = await snapshotResponse(
+          request,
+          "trace-orders",
+          ({
+            traced,
+            orders,
+          }: {
+            traced: TraceOrder[];
+            orders: Workspace["orders"];
+          }) => mergeOrdersIntoTrace(traced, orders),
+        );
+        if (response) return response;
         const [traced, workspace]: [TraceOrder[], Workspace] =
           await Promise.all([rpc("ks_trace_orders"), rpc("ks_workspace")]);
         result = mergeOrdersIntoTrace(traced, workspace.orders);

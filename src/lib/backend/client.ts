@@ -8,26 +8,45 @@ export class BackendRequestError extends Error {
   }
 }
 
+const snapshotPaths = new Set(["catalog", "workspace", "trace-orders"]);
+let snapshots = new Map<string, { etag: string; data: unknown }>();
+
 export async function api<T>(
   path: string,
   body?: unknown,
   method?: string,
   headers?: Record<string, string>,
 ): Promise<T> {
+  const requestMethod = method ?? (body === undefined ? "GET" : "POST");
+  const snapshotPath = requestMethod === "GET" && snapshotPaths.has(path);
+  const cache = snapshots;
+  const previous = snapshotPath ? cache.get(path) : undefined;
   const response = await fetch(`/api/backend/${path}`, {
-    method: method ?? (body === undefined ? "GET" : "POST"),
+    method: requestMethod,
     headers: {
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(previous ? { "If-None-Match": previous.etag } : {}),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
   });
+  if (response.status === 304 && previous) return previous.data as T;
   const data = await response.json();
-  if (!response.ok)
+  if (!response.ok) {
+    if (snapshotPath && (response.status === 401 || response.status === 403))
+      cache.delete(path);
     throw new BackendRequestError(
       data.error || "The request failed. Please try again.",
       response.status,
     );
+  }
+  // In-flight reads may finish after logout. Their cache is no longer used.
+  if (path === "auth/logout" && requestMethod === "POST") snapshots = new Map();
+  if (snapshotPath) {
+    const etag = response.headers.get("etag");
+    if (etag) cache.set(path, { etag, data });
+    else if (cache.get(path) === previous) cache.delete(path);
+  }
   return data as T;
 }
