@@ -1369,6 +1369,7 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     openOrders: 0,
     awaitingPayment: 0,
   };
+  const diningTables = [table];
   let orderPlaced = false;
   let paid = false;
   let seatCount = 0;
@@ -1404,7 +1405,7 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     }),
   );
   await page.route("**/api/backend/dining-tables", (route) =>
-    route.fulfill({ json: [table] }),
+    route.fulfill({ json: diningTables }),
   );
   await page.route("**/api/backend/dining-tables/visit", (route) => {
     const body = route.request().postDataJSON();
@@ -1453,10 +1454,18 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
   await expect(
     floor.getByText("4 seats · Patio", { exact: true }),
   ).toBeVisible();
+  const tableColor = (label: string) =>
+    floor
+      .getByText(`Table ${label}`, { exact: true })
+      .evaluate(
+        (name) => getComputedStyle(name.parentElement!).backgroundColor,
+      );
+  const availableTableColor = await tableColor("5");
   await expect(floor.getByText("0123", { exact: true })).toHaveCount(0);
   await floor.getByRole("button", { name: "Seat party at Table 5" }).click();
   await expect(floor.getByText("Occupied", { exact: true })).toBeVisible();
   await expect(floor.getByText("0123", { exact: true })).toBeVisible();
+  expect(await tableColor("5")).toBe(availableTableColor);
 
   orderPlaced = true;
   table.openOrders = 1;
@@ -1466,6 +1475,7 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     name: "View orders for Table 5",
   });
   await expect(floor.getByText("1 awaiting payment")).toBeVisible();
+  expect(await tableColor("5")).toBe(availableTableColor);
   await expect(
     floor.getByRole("button", { name: "Clear Table 5" }),
   ).toHaveCount(0);
@@ -1501,8 +1511,53 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
   await floor.getByRole("button", { name: "Seat party at Table 5" }).click();
   await expect(floor.getByText("4321", { exact: true })).toBeVisible();
 
+  const capacities = [1, 2, 3, 4, 6, 8, 35, null] as const;
+  for (const [index, capacity] of capacities.entries()) {
+    diningTables.push({
+      ...table,
+      id: `seat-count-${index}`,
+      label: String(10 + index),
+      capacity,
+      visitId: null,
+      pin: null,
+      status: "available",
+    });
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(floor.getByRole("listitem")).toHaveCount(diningTables.length);
+
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    const colors = new Map<number | null, string>();
+    for (const { label, capacity } of diningTables) {
+      const color = await tableColor(label);
+      if (colors.has(capacity)) expect(color).toBe(colors.get(capacity));
+      else colors.set(capacity, color);
+      const card = floor.getByRole("listitem").filter({
+        has: page.getByText(`Table ${label}`, { exact: true }),
+      });
+      const chairs = card.locator("[data-side] > span");
+      await expect(chairs).toHaveCount(Math.min(capacity ?? 0, 32));
+      if (capacity === 35) await expect(card.getByText("+3")).toBeVisible();
+      expect(
+        await chairs.evaluateAll((icons) => {
+          const cardBounds = icons[0]?.closest("li")?.getBoundingClientRect();
+          if (!cardBounds) return icons.length === 0;
+          return icons.every((icon) => {
+            const bounds = icon.getBoundingClientRect();
+            return (
+              bounds.width > 0 &&
+              bounds.height > 0 &&
+              bounds.left >= cardBounds.left &&
+              bounds.right <= cardBounds.right &&
+              bounds.top >= cardBounds.top &&
+              bounds.bottom <= cardBounds.bottom
+            );
+          });
+        }),
+      ).toBe(true);
+    }
+    expect(new Set(colors.values()).size).toBe(colors.size);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

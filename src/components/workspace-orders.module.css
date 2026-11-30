@@ -275,9 +275,9 @@
   --table-chair: #747d71;
   display: grid;
   grid-template:
-    ". top ." 18px
+    ". top ." minmax(18px, auto)
     "left table right" 1fr
-    ". bottom ." 18px / 18px minmax(0, 1fr) 18px;
+    ". bottom ." minmax(18px, auto) / 18px minmax(0, 1fr) 18px;
   align-items: stretch;
   justify-content: stretch;
   gap: 4px;
@@ -293,16 +293,20 @@
   overflow-wrap: anywhere;
 }
 
-.tableGraphic[data-state="open"] {
-  --table-fill: #dfeddf;
-  --table-edge: #9ab79e;
-  --table-chair: var(--ks-hunter);
+.tableGraphic[data-capacity] {
+  --table-fill: hsl(var(--table-hue) 60% 89%);
+  --table-edge: hsl(var(--table-hue) 38% 63%);
+  --table-chair: hsl(var(--table-hue) 44% 32%);
 }
 
-.tableGraphic[data-state="payment"] {
-  --table-fill: #f8e8d8;
-  --table-edge: #d6a67f;
-  --table-chair: #975724;
+.tableGraphic[data-state="open"] .floorStatus {
+  color: #234b33;
+  background: #e5f2e8;
+}
+
+.tableGraphic[data-state="payment"] .floorStatus {
+  color: #76431c;
+  background: #fff0db;
 }
 
 .floorTable {
@@ -317,6 +321,9 @@
 }
 
 .floorStatus {
+  align-self: center;
+  padding: 1px 6px;
+  border-radius: 6px;
   color: var(--ks-jet);
   font-size: 13px;
   line-height: 1.3;
@@ -388,12 +395,25 @@
   box-shadow: inset 0 0 0 1px var(--ks-dark-green);
 }
 
+.tableChairs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--table-chair);
+}
+
 .tableChair {
   position: relative;
-  place-self: center;
-  width: 18px;
+  flex: 0 0 18px;
   height: 18px;
-  color: var(--table-chair);
+}
+
+.extraSeats {
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .tableChair::before,
@@ -416,22 +436,33 @@
   background: var(--order-surface);
 }
 
-.tableChair[data-side="top"] {
+.tableChairs[data-side="top"] {
   grid-area: top;
+  align-content: end;
 }
 
-.tableChair[data-side="right"] {
+.tableChairs[data-side="right"] {
   grid-area: right;
+}
+
+.tableChairs[data-side="right"] .tableChair {
   rotate: 90deg;
 }
 
-.tableChair[data-side="bottom"] {
+.tableChairs[data-side="bottom"] {
   grid-area: bottom;
+  align-content: start;
+}
+
+.tableChairs[data-side="bottom"] .tableChair {
   rotate: 180deg;
 }
 
-.tableChair[data-side="left"] {
+.tableChairs[data-side="left"] {
   grid-area: left;
+}
+
+.tableChairs[data-side="left"] .tableChair {
   rotate: 270deg;
 }
 

@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { api } from "@/lib/backend/client";
@@ -17,6 +18,7 @@ const statuses = {
   occupied: "Occupied",
   "ready-to-clear": "Ready to clear",
 } as const;
+const maxVisibleChairs = 32;
 
 export default function WorkspaceDiningTables({
   role,
@@ -139,7 +141,7 @@ export default function WorkspaceDiningTables({
               const selected =
                 selectedTable?.toLowerCase() ===
                 table.label.trim().toLowerCase();
-              const color =
+              const state =
                 table.status === "ready-to-clear" || table.awaitingPayment > 0
                   ? "payment"
                   : table.status === "occupied"
@@ -149,10 +151,19 @@ export default function WorkspaceDiningTables({
                 <li key={table.id} className={styles.floorTable}>
                   <div
                     className={styles.tableGraphic}
-                    data-state={color}
+                    data-capacity={table.capacity ?? undefined}
+                    data-state={state}
                     data-selected={selected || undefined}
+                    style={
+                      table.capacity == null
+                        ? undefined
+                        : ({
+                            // Space neighboring capacities around the color wheel.
+                            "--table-hue": (table.capacity * 137.508) % 360,
+                          } as CSSProperties)
+                    }
                   >
-                    <DiningTableGraphic name={name}>
+                    <DiningTableGraphic name={name} capacity={table.capacity}>
                       <span className={styles.floorStatus}>
                         {statuses[table.status]}
                       </span>
@@ -221,21 +232,44 @@ export default function WorkspaceDiningTables({
 
 function DiningTableGraphic({
   name,
+  capacity,
   children,
 }: {
   name: string;
+  capacity: DiningTable["capacity"];
   children: ReactNode;
 }) {
+  const seats = capacity ?? 0;
+  const visibleChairs = Math.min(seats, maxVisibleChairs);
+  const endChairs = visibleChairs >= 4 ? 1 : 0;
+  const sideChairs = visibleChairs - 2 * endChairs;
+  const chairs = {
+    top: Math.ceil(sideChairs / 2),
+    right: endChairs,
+    bottom: Math.floor(sideChairs / 2),
+    left: endChairs,
+  };
+  const extraSeats = seats - visibleChairs;
+
   return (
     <>
-      {(["top", "right", "bottom", "left"] as const).map((side) => (
-        <span
-          key={side}
-          className={styles.tableChair}
-          data-side={side}
-          aria-hidden="true"
-        />
-      ))}
+      {Object.entries(chairs).map(([side, count]) =>
+        count > 0 ? (
+          <span
+            key={side}
+            className={styles.tableChairs}
+            data-side={side}
+            aria-hidden="true"
+          >
+            {Array.from({ length: count }, (_, index) => (
+              <span key={index} className={styles.tableChair} />
+            ))}
+            {side === "bottom" && extraSeats > 0 && (
+              <small className={styles.extraSeats}>+{extraSeats}</small>
+            )}
+          </span>
+        ) : null,
+      )}
       <span className={styles.tabletop}>
         <strong className={styles.tableCardHeading}>{name}</strong>
         {children}
