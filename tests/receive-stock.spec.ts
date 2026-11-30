@@ -200,6 +200,10 @@ for (const width of [1280, 390]) {
       "2026-12-10",
     ]);
     await page.goto(`${base}/codex-receive-stock-test?view=stock`);
+    await page
+      .getByRole("dialog", { name: "Stock expiry reminder" })
+      .getByRole("button", { name: "Got it" })
+      .click();
     const stockRows = page
       .getByRole("table", { name: "Stock batches" })
       .locator("tbody tr");

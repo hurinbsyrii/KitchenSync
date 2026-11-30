@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { stockExpiry } from "../src/lib/stock-expiry";
+import { stockExpiry, stockExpiryReminder } from "../src/lib/stock-expiry";
 import type { Batch } from "../src/lib/backend/types";
 
 test.use({
@@ -61,6 +61,43 @@ test("undated or invalid expiry is unknown rather than available", () => {
     expect(stockExpiry({ ...raw, expiry_date }, now).status).toBe(
       "Date unknown",
     );
+});
+
+test("expiry reminders use three exclusive phases and Malaysia calendar dates", () => {
+  for (const [day, phase, daysLeft] of [
+    [1, 1, 0],
+    [2, 1, 1],
+    [3, 3, 2],
+    [4, 3, 3],
+    [5, 7, 4],
+    [7, 7, 6],
+    [8, 7, 7],
+  ] as const) {
+    expect(
+      stockExpiryReminder(
+        { ...raw, expiry_date: `2026-12-${String(day).padStart(2, "0")}` },
+        now,
+      ),
+    ).toEqual({ phase, daysLeft });
+  }
+  for (const batch of [
+    { ...raw, expiry_date: "2026-12-09" },
+    { ...raw, expiry_date: "2026-11-30" },
+    { ...raw, quantity: 0 },
+    { ...raw, expiry_date: null },
+    { ...raw, expiry_date: "invalid" },
+  ])
+    expect(stockExpiryReminder(batch, now)).toBeNull();
+});
+
+test("prepared reminders use the earliest valid expiry and stop at the exact use by time", () => {
+  const use_by = "2026-12-03T16:00:00Z"; // 4 December, 00:00 MYT
+  const prepared = { ...raw, expiry_date: null, use_by };
+  expect(stockExpiryReminder(prepared, now)).toEqual({ phase: 3, daysLeft: 3 });
+  expect(
+    stockExpiryReminder({ ...prepared, expiry_date: "2026-12-02" }, now),
+  ).toEqual({ phase: 1, daysLeft: 1 });
+  expect(stockExpiryReminder(prepared, Date.parse(use_by))).toBeNull();
 });
 
 const base = process.env.KITCHENSYNC_TEST_BASE_URL;
@@ -183,6 +220,37 @@ test.describe("stock and expiry browser checks", () => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${base}/codex-stock-expiry-test`);
+      const reminder = page.getByRole("dialog", {
+        name: "Stock expiry reminder",
+      });
+      await expect(reminder).toBeVisible();
+      await expect(reminder.getByRole("listitem")).toHaveCount(4);
+      await expect(
+        reminder.getByRole("region", { name: "Reminder", exact: true }),
+      ).toHaveCount(3);
+      await expect(
+        reminder.getByText("Expires in 3 days", { exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        reminder.getByText("Expires in 4 days", { exact: true }),
+      ).toHaveCount(1);
+      await expect(reminder).toContainText("Expires today");
+      await expect(reminder).toContainText("Cooked rice");
+      await expect(
+        reminder.getByText("Batch -expired", { exact: false }),
+      ).toHaveCount(0);
+      await expect(reminder.getByText("No expiry recorded")).toHaveCount(0);
+      await reminder.screenshot({
+        path: `test-results/stock-reminder-${width}.png`,
+      });
+      await reminder
+        .getByRole("button", { name: "Got it", exact: true })
+        .click();
+      await expect(reminder).not.toBeVisible();
+      await page.reload();
+      await expect(reminder).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(reminder).not.toBeVisible();
       const table = page.getByRole("table", { name: "Stock batches" });
       const rows = table.locator("tbody tr");
       await expect(rows).toHaveCount(6);
@@ -278,6 +346,108 @@ test.describe("stock and expiry browser checks", () => {
         page.getByText("No batches match your filters."),
       ).toBeVisible();
       expect(errors).toEqual([]);
+      await expect(reminder).not.toBeVisible();
     });
   }
+
+  test("a batch advances from seven to three to one day with only one Reminder section", async ({
+    page,
+  }) => {
+    await page.route("**/api/backend/account", (route) =>
+      route.fulfill({ json: { user: null, membership: null, profile: null } }),
+    );
+    await page.route("**/api/backend/workspace", (route) =>
+      route.fulfill({
+        json: {
+          role: "owner",
+          company: {
+            id: "company",
+            name: "Test kitchen",
+            published: true,
+            kitchen_open: true,
+          },
+          orders: [],
+          suppliers: [],
+          receipts: [],
+          employees: [],
+          menu: [],
+          ingredients: [
+            {
+              id: "flour",
+              name: "Anchovy",
+              unit: "kg",
+              currentStock: 5,
+              minimumStock: 0,
+            },
+          ],
+          batches: [{ ...raw, expiry_date: "2026-12-08" }],
+        },
+      }),
+    );
+    for (const [date, days] of [
+      ["2026-12-01", 7],
+      ["2026-12-05", 3],
+      ["2026-12-07", 1],
+    ] as const) {
+      await page.clock.setFixedTime(Date.parse(`${date}T00:30:00+08:00`));
+      await page.goto(`${base}/codex-stock-expiry-test`);
+      const reminder = page.getByRole("dialog", {
+        name: "Stock expiry reminder",
+      });
+      await expect(reminder).toBeVisible();
+      await expect(
+        reminder.getByRole("heading", { name: /^Reminder\b/ }),
+      ).toHaveCount(1);
+      await expect(
+        reminder.getByRole("region", { name: "Reminder", exact: true }),
+      ).toHaveAttribute("data-phase", String(days));
+      await expect(reminder.getByRole("listitem")).toHaveCount(1);
+      await expect(reminder).toContainText(
+        days === 1 ? "Expires tomorrow" : `Expires in ${days} days`,
+      );
+      await expect(reminder.getByText(/(?:7|3|1)-day reminder/)).toHaveCount(0);
+      await reminder.getByRole("button", { name: "Got it" }).click();
+    }
+  });
+
+  test("no popup appears when remaining stock is undated, expired, or more than seven days away", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(now);
+    await page.route("**/api/backend/account", (route) =>
+      route.fulfill({ json: { user: null, membership: null, profile: null } }),
+    );
+    await page.route("**/api/backend/workspace", (route) =>
+      route.fulfill({
+        json: {
+          role: "owner",
+          company: {
+            id: "company",
+            name: "Test kitchen",
+            published: true,
+            kitchen_open: true,
+          },
+          orders: [],
+          ingredients: [],
+          suppliers: [],
+          receipts: [],
+          employees: [],
+          menu: [],
+          batches: [
+            { ...raw, id: "expired", expiry_date: "2026-11-30" },
+            { ...raw, id: "unknown", expiry_date: null },
+            { ...raw, id: "far", expiry_date: "2026-12-09" },
+            { ...raw, id: "empty", quantity: 0 },
+          ],
+        },
+      }),
+    );
+    await page.goto(`${base}/codex-stock-expiry-test`);
+    await expect(
+      page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
+    ).toHaveCount(3);
+    await expect(
+      page.getByRole("dialog", { name: "Stock expiry reminder" }),
+    ).not.toBeVisible();
+  });
 });

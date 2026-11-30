@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Boxes } from "lucide-react";
+import { BellRing, Boxes, X } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Batch, Workspace } from "@/lib/backend/types";
-import { stockExpiry } from "@/lib/stock-expiry";
+import { stockExpiry, stockExpiryReminder } from "@/lib/stock-expiry";
+import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import { formatUnitDisplay } from "@/lib/units";
 
 const stockDate = new Intl.DateTimeFormat("en-MY", {
@@ -115,6 +116,7 @@ export default function StockExpiryTable({
       className="backend-card stock-expiry"
       aria-labelledby="stock-expiry-heading"
     >
+      <ExpiryReminder batches={batches} now={now} />
       <div className="stock-expiry-heading">
         <div>
           <h2 id="stock-expiry-heading">Stock batches &amp; expiry</h2>
@@ -268,6 +270,126 @@ export default function StockExpiryTable({
         </p>
       )}
     </section>
+  );
+}
+
+type ExpiryBatch = {
+  batch: Batch;
+  ingredient?: Workspace["ingredients"][number];
+  expiry: ReturnType<typeof stockExpiry>;
+};
+
+function ExpiryReminder({
+  batches,
+  now,
+}: {
+  batches: ExpiryBatch[];
+  now: number;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const reminders = batches.flatMap((entry) => {
+    const reminder = stockExpiryReminder(entry.batch, now);
+    return reminder ? [{ ...entry, ...reminder }] : [];
+  });
+  const openOnEntry = useRef(reminders.length > 0);
+  const backdrop = useDialogBackdrop(() => dialog.current?.close());
+  useEffect(() => {
+    const element = dialog.current;
+    if (openOnEntry.current && element && !element.open) element.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="stock-reminder-dialog"
+      aria-labelledby="stock-reminder-title"
+      aria-describedby="stock-reminder-description"
+      {...backdrop}
+    >
+      <header className="stock-reminder-heading">
+        <span className="stock-reminder-icon" aria-hidden="true">
+          <BellRing size={23} />
+        </span>
+        <div>
+          <h2 id="stock-reminder-title">Stock expiry reminder</h2>
+          <p id="stock-reminder-description">
+            Check these batches before planning your kitchen stock. Dates follow
+            Malaysia time (MYT).
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close expiry reminder"
+          className="stock-reminder-close"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={19} />
+        </button>
+      </header>
+      <div className="stock-reminder-content">
+        {([1, 3, 7] as const).map((phase) => {
+          const entries = reminders.filter((entry) => entry.phase === phase);
+          if (!entries.length) return null;
+          return (
+            <section
+              key={phase}
+              className="stock-reminder-phase"
+              data-phase={phase}
+              aria-label="Reminder"
+            >
+              <h3>
+                <span>Reminder</span>
+                <small>
+                  {entries.length} {entries.length === 1 ? "batch" : "batches"}
+                </small>
+              </h3>
+              <ul>
+                {entries.map(({ batch, ingredient, expiry, daysLeft }) => (
+                  <li key={batch.id}>
+                    <div>
+                      <strong>{ingredient?.name ?? "Ingredient"}</strong>
+                      <span className="stock-reminder-detail">
+                        {quantityFormat.format(batch.quantity)}{" "}
+                        {ingredient?.kind === "prepared" || batch.use_by
+                          ? "portions"
+                          : formatUnitDisplay(ingredient?.unit)}{" "}
+                        · Batch {batch.id.slice(-8)}
+                      </span>
+                    </div>
+                    <div className="stock-reminder-deadline">
+                      <strong>
+                        {daysLeft === 0
+                          ? "Expires today"
+                          : daysLeft === 1
+                            ? "Expires tomorrow"
+                            : `Expires in ${daysLeft} days`}
+                      </strong>
+                      <time dateTime={expiry.value!}>
+                        {expiry.timed
+                          ? `${stockDateTime.format(Date.parse(expiry.value!))} MYT`
+                          : stockDate.format(Date.parse(expiry.value!))}
+                      </time>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+        {!reminders.length && (
+          <p>No remaining batches are due to expire within 7 days.</p>
+        )}
+      </div>
+      <footer className="stock-reminder-footer">
+        <span>
+          This reminder appears each time you open Stock &amp; expiry.
+        </span>
+        <button type="button" onClick={() => dialog.current?.close()}>
+          Got it
+        </button>
+      </footer>
+    </dialog>
   );
 }
 

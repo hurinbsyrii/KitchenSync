@@ -35,3 +35,18 @@ export function stockExpiry(batch: Batch, now: number) {
     timed,
   };
 }
+
+export function stockExpiryReminder(batch: Batch, now: number) {
+  if (batch.quantity <= 0) return null;
+  const expiry = stockExpiry(batch, now);
+  if (!expiry.value || expiry.status === "Expired") return null;
+  const expiryDay = expiry.timed
+    ? malaysiaDay.format(Date.parse(expiry.value))
+    : expiry.value;
+  const daysLeft = Math.round(
+    (Date.parse(expiryDay) - Date.parse(malaysiaDay.format(now))) / dayMs,
+  );
+  if (daysLeft < 0 || daysLeft > 7) return null;
+  const phase: 1 | 3 | 7 = daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : 7;
+  return { phase, daysLeft };
+}
