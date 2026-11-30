@@ -1,4 +1,5 @@
-import type { Batch } from "./backend/types";
+import type { Batch, Ingredient } from "./backend/types";
+import { lowStockLimit } from "./stock-limits";
 
 const dayMs = 86_400_000;
 const malaysiaDay = new Intl.DateTimeFormat("en-CA", {
@@ -49,4 +50,13 @@ export function stockExpiryReminder(batch: Batch, now: number) {
   if (daysLeft < 0 || daysLeft > 7) return null;
   const phase: 1 | 3 | 7 = daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : 7;
   return { phase, daysLeft };
+}
+
+export function stockLevelReminders(ingredients: Ingredient[]) {
+  return ingredients.flatMap((ingredient) => {
+    const stock = ingredient.currentStock;
+    const limit = lowStockLimit(ingredient.unit, ingredient.minimumStock);
+    const severity = stock <= 0 ? "out" : stock <= limit ? "low" : null;
+    return severity ? [{ ingredient, stock, limit, severity }] : [];
+  });
 }

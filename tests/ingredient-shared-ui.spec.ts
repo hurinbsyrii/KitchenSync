@@ -40,6 +40,11 @@ for (const role of ["owner", "employee"] as const) {
   test(`${role} sees the same ingredient and supplier page`, async ({
     page,
   }) => {
+    const savedIngredients: { minimumStock: number; unit: string }[] = [];
+    await page.route("**/api/backend/ingredients", (route) => {
+      savedIngredients.push(route.request().postDataJSON());
+      return route.fulfill({ json: { id: "new-ingredient" } });
+    });
     await page.route("**/api/backend/account", (route) =>
       route.fulfill({
         json: {
@@ -59,7 +64,7 @@ for (const role of ["owner", "employee"] as const) {
               name: "Flour",
               unitAmount: 1,
               unit: "kg",
-              minimumStock: 2,
+              minimumStock: 3,
               currentStock: 5,
               supplierId: "supplier",
             },
@@ -90,6 +95,7 @@ for (const role of ["owner", "employee"] as const) {
       await expect(addIngredient).toBeEnabled();
       await expect(editIngredient).toBeEnabled();
       await editIngredient.click();
+      await expect(page.getByLabel("Minimum Stock Level")).toHaveValue("3");
       await expect(page.getByLabel("Current Stock Level")).toHaveAttribute(
         "readonly",
         "",
@@ -98,6 +104,39 @@ for (const role of ["owner", "employee"] as const) {
         page.getByRole("dialog").getByRole("link", { name: "Receive stock" }),
       ).toHaveAttribute("href", "/inventory");
       await page.getByRole("button", { name: "Close dialog" }).click();
+      await addIngredient.click();
+      const dialog = page.getByRole("dialog");
+      const measurement = dialog.getByLabel("Measurement", { exact: true });
+      const minimum = dialog.getByLabel("Minimum Stock Level");
+      for (const [unit, limit] of [
+        ["kg", "2"],
+        ["g", "2000"],
+        ["ml", "2000"],
+        ["l", "2"],
+        ["pcs", "10"],
+        ["pack", "5"],
+        ["part", "10"],
+      ]) {
+        await measurement.selectOption(unit);
+        await expect(minimum).toHaveValue(limit);
+        await expect(minimum).toHaveAttribute("min", limit);
+      }
+      await measurement.selectOption("kg");
+      await dialog.getByLabel("Ingredient Name").fill("Rice");
+      await dialog.getByLabel("Amount", { exact: true }).fill("1");
+      await dialog.getByLabel("Supplier Name").selectOption("supplier");
+      await minimum.fill("1");
+      await dialog
+        .getByRole("button", { name: "Add Ingredient", exact: true })
+        .click();
+      await expect(minimum).toHaveAttribute("aria-invalid", "true");
+      expect(savedIngredients).toHaveLength(0);
+      await minimum.fill("3");
+      await dialog
+        .getByRole("button", { name: "Add Ingredient", exact: true })
+        .click();
+      await expect(dialog).not.toBeVisible();
+      expect(savedIngredients).toMatchObject([{ unit: "kg", minimumStock: 3 }]);
       await expect(
         page.getByRole("link", { name: "Team", exact: true }),
       ).toBeVisible();

@@ -201,7 +201,7 @@ for (const width of [1280, 390]) {
     ]);
     await page.goto(`${base}/codex-receive-stock-test?view=stock`);
     await page
-      .getByRole("dialog", { name: "Stock expiry reminder" })
+      .getByRole("dialog", { name: "Stock & expiry reminder" })
       .getByRole("button", { name: "Got it" })
       .click();
     const stockRows = page

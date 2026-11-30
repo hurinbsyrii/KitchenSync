@@ -24,6 +24,7 @@ import { WorkflowHint } from "@/components/workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { IngredientUnit, SavedMenu, Workspace } from "@/lib/backend/types";
+import { defaultLowStockLimit, lowStockLimit } from "@/lib/stock-limits";
 import {
   PREDEFINED_UNITS,
   buildMeasurementUnit,
@@ -187,7 +188,12 @@ export default function IngredientSetup({
 
   function applyWorkspaceData(data: Workspace) {
     setIngredients(
-      (data.ingredients ?? []).filter((i) => i.kind !== "prepared"),
+      (data.ingredients ?? [])
+        .filter((i) => i.kind !== "prepared")
+        .map((ingredient) => ({
+          ...ingredient,
+          minimumStock: lowStockLimit(ingredient.unit, ingredient.minimumStock),
+        })),
     );
     setSuppliers(data.suppliers ?? []);
     const nextMenu = (data.menu ?? [])
@@ -259,8 +265,18 @@ export default function IngredientSetup({
   }
 
   function updateIngredient(field: keyof IngredientValues, value: string) {
-    setIngredientValues((current) => ({ ...current, [field]: value }));
-    setIngredientErrors((current) => ({ ...current, [field]: undefined }));
+    setIngredientValues((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === "unit"
+        ? { minimumStock: value ? String(defaultLowStockLimit(value)) : "" }
+        : {}),
+    }));
+    setIngredientErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      ...(field === "unit" ? { minimumStock: undefined } : {}),
+    }));
     setModalError("");
   }
 
@@ -291,6 +307,11 @@ export default function IngredientSetup({
         "Enter a part name (e.g. drumstick, leg, thigh, breast, whole).";
     if (!validStock(ingredientValues.minimumStock))
       errors.minimumStock = "Enter a valid non-negative number.";
+    else if (
+      Number(ingredientValues.minimumStock) <
+      defaultLowStockLimit(ingredientValues.unit)
+    )
+      errors.minimumStock = `Use at least ${defaultLowStockLimit(ingredientValues.unit)} ${ingredientValues.unit}, the low-stock limit for this unit.`;
     if (
       ingredientValues.currentStock.trim() &&
       !validStock(ingredientValues.currentStock)
@@ -1578,7 +1599,9 @@ export default function IngredientSetup({
                       ingredientErrors.minimumStock,
                       {
                         type: "number",
-                        min: "0",
+                        min: String(
+                          defaultLowStockLimit(ingredientValues.unit),
+                        ),
                         step: "any",
                         placeholder: "0",
                         required: true,
@@ -1599,6 +1622,21 @@ export default function IngredientSetup({
                       },
                     )}
                   </div>
+                  {ingredientValues.unit && (
+                    <p className="inventory-field-help">
+                      Default low-stock limit:{" "}
+                      {defaultLowStockLimit(
+                        ingredientValues.unit,
+                      ).toLocaleString()}{" "}
+                      {formatUnitDisplay(
+                        buildMeasurementUnit(
+                          ingredientValues.unit,
+                          ingredientValues.unitPart,
+                        ),
+                      )}
+                      . You can set a higher minimum for this ingredient.
+                    </p>
+                  )}
                   <p className="inventory-field-help">
                     Stock is updated from deliveries and usage. To add stock,
                     use <Link href="/inventory">Receive stock</Link> and enter

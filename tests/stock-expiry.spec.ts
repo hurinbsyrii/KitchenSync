@@ -1,8 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { stockExpiry, stockExpiryReminder } from "../src/lib/stock-expiry";
-import type { Batch } from "../src/lib/backend/types";
+import {
+  stockExpiry,
+  stockExpiryReminder,
+  stockLevelReminders,
+} from "../src/lib/stock-expiry";
+import type { Batch, Ingredient } from "../src/lib/backend/types";
+import { defaultLowStockLimit, lowStockLimit } from "../src/lib/stock-limits";
 
 test.use({
   channel: "chrome",
@@ -98,6 +103,91 @@ test("prepared reminders use the earliest valid expiry and stop at the exact use
     stockExpiryReminder({ ...prepared, expiry_date: "2026-12-02" }, now),
   ).toEqual({ phase: 1, daysLeft: 1 });
   expect(stockExpiryReminder(prepared, Date.parse(use_by))).toBeNull();
+});
+
+test("stock reminders use actual balances for empty and low-stock boundaries", () => {
+  const ingredient: Ingredient = {
+    id: "flour",
+    name: "Flour",
+    unit: "kg",
+    unitAmount: 1,
+    currentStock: 12,
+    minimumStock: 10,
+    supplierId: "",
+  };
+  expect(stockLevelReminders([ingredient])).toEqual([]);
+  for (const [currentStock, availableStock, severity] of [
+    [0, undefined, "out"],
+    [2, undefined, "low"],
+    [1.5, 0, "low"],
+    [1.21, 0, "low"],
+  ] as const) {
+    expect(
+      stockLevelReminders([{ ...ingredient, currentStock, availableStock }]),
+    ).toMatchObject([{ severity, stock: currentStock }]);
+  }
+  expect(
+    stockLevelReminders([{ ...ingredient, currentStock: 0, minimumStock: 0 }]),
+  ).toMatchObject([{ severity: "out" }]);
+});
+
+test("each measurement uses its own low-stock limit, including equivalent mass and volume units", () => {
+  for (const [unit, limit] of [
+    ["kg", 2],
+    ["g", 2000],
+    ["ml", 2000],
+    ["l", 2],
+    ["pcs", 10],
+    ["pack", 5],
+    ["part (thigh)", 10],
+  ] as const) {
+    const ingredient: Ingredient = {
+      id: unit,
+      name: unit,
+      unit,
+      unitAmount: 1,
+      currentStock: limit,
+      minimumStock: 0,
+      supplierId: "",
+    };
+    expect(stockLevelReminders([ingredient])).toMatchObject([
+      { severity: "low", stock: limit, limit },
+    ]);
+    expect(
+      stockLevelReminders([{ ...ingredient, currentStock: limit + 1 }]),
+    ).toEqual([]);
+    expect(
+      stockLevelReminders([
+        { ...ingredient, minimumStock: limit * 2, currentStock: limit + 1 },
+      ]),
+    ).toMatchObject([{ severity: "low", limit: limit * 2 }]);
+  }
+  expect(defaultLowStockLimit("litre")).toBe(defaultLowStockLimit("l"));
+  expect(defaultLowStockLimit("part (drumstick)")).toBe(10);
+  expect(lowStockLimit("g", 500)).toBe(2000);
+  expect(lowStockLimit("kg", 5)).toBe(5);
+});
+
+test("stock labels follow actual balances even when availability for orders is zero", () => {
+  const ingredient: Ingredient = {
+    id: "anchovy",
+    name: "Anchovy",
+    unit: "kg",
+    unitAmount: 1,
+    currentStock: 1.21,
+    availableStock: 0,
+    minimumStock: 10,
+    supplierId: "",
+  };
+  expect(stockLevelReminders([ingredient])).toMatchObject([
+    { stock: 1.21, limit: 10, severity: "low" },
+  ]);
+  expect(
+    stockLevelReminders([{ ...ingredient, currentStock: 0 }]),
+  ).toMatchObject([{ stock: 0, severity: "out" }]);
+  expect(stockLevelReminders([{ ...ingredient, currentStock: 12 }])).toEqual(
+    [],
+  );
 });
 
 const base = process.env.KITCHENSYNC_TEST_BASE_URL;
@@ -198,6 +288,25 @@ test.describe("stock and expiry browser checks", () => {
                       minimumStock: 0,
                       supplierId: "",
                     },
+                    {
+                      id: "oil",
+                      name: "Cooking oil",
+                      kind: "raw",
+                      unit: "l",
+                      currentStock: 0,
+                      minimumStock: 2,
+                      supplierId: "",
+                    },
+                    {
+                      id: "salt",
+                      name: "Anchovy",
+                      kind: "raw",
+                      unit: "kg",
+                      currentStock: 1.21,
+                      availableStock: 0,
+                      minimumStock: 10,
+                      supplierId: "",
+                    },
                   ],
                   batches,
                 },
@@ -221,13 +330,45 @@ test.describe("stock and expiry browser checks", () => {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${base}/codex-stock-expiry-test`);
       const reminder = page.getByRole("dialog", {
-        name: "Stock expiry reminder",
+        name: "Stock & expiry reminder",
       });
       await expect(reminder).toBeVisible();
+      await expect(reminder.getByRole("listitem")).toHaveCount(3);
+      await expect(
+        reminder.getByRole("tab", { name: "Low stock", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect(reminder.getByRole("tab")).toHaveCount(2);
+      await expect(
+        reminder.getByRole("tabpanel", { name: "Low stock", exact: true }),
+      ).toContainText("Cooking oil");
+      await expect(
+        reminder.getByRole("tabpanel", { name: "Low stock", exact: true }),
+      ).toContainText("0 l in stock");
+      await expect(
+        reminder.getByRole("tabpanel", { name: "Low stock", exact: true }),
+      ).toContainText("1.21 kg in stock");
+      await expect(
+        reminder.getByRole("tabpanel", { name: "Low stock", exact: true }),
+      ).toContainText("Low-stock limit: 10 kg");
+      await expect(reminder.getByText("No usable stock")).toHaveCount(0);
+      await expect(reminder.getByText(/^Available for orders:/)).toHaveCount(0);
+      await expect(
+        reminder.getByRole("tabpanel", { name: "Low stock", exact: true }),
+      ).toContainText("Low-stock limit: 10 portions");
+      await reminder.screenshot({
+        path: `test-results/stock-reminder-${width}.png`,
+      });
+      await reminder
+        .getByRole("tab", { name: "Low stock", exact: true })
+        .focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(
+        reminder.getByRole("tab", { name: "Expiry", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       await expect(reminder.getByRole("listitem")).toHaveCount(4);
       await expect(
-        reminder.getByRole("region", { name: "Reminder", exact: true }),
-      ).toHaveCount(3);
+        reminder.getByRole("tabpanel", { name: "Expiry", exact: true }),
+      ).toBeVisible();
       await expect(
         reminder.getByText("Expires in 3 days", { exact: true }),
       ).toHaveCount(1);
@@ -241,8 +382,12 @@ test.describe("stock and expiry browser checks", () => {
       ).toHaveCount(0);
       await expect(reminder.getByText("No expiry recorded")).toHaveCount(0);
       await reminder.screenshot({
-        path: `test-results/stock-reminder-${width}.png`,
+        path: `test-results/stock-reminder-expiry-${width}.png`,
       });
+      await page.keyboard.press("ArrowLeft");
+      await expect(
+        reminder.getByRole("tab", { name: "Low stock", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       await reminder
         .getByRole("button", { name: "Got it", exact: true })
         .click();
@@ -350,7 +495,7 @@ test.describe("stock and expiry browser checks", () => {
     });
   }
 
-  test("a batch advances from seven to three to one day with only one Reminder section", async ({
+  test("a batch advances from seven to three to one day within the Expiry section", async ({
     page,
   }) => {
     await page.route("**/api/backend/account", (route) =>
@@ -392,14 +537,16 @@ test.describe("stock and expiry browser checks", () => {
       await page.clock.setFixedTime(Date.parse(`${date}T00:30:00+08:00`));
       await page.goto(`${base}/codex-stock-expiry-test`);
       const reminder = page.getByRole("dialog", {
-        name: "Stock expiry reminder",
+        name: "Stock & expiry reminder",
       });
       await expect(reminder).toBeVisible();
       await expect(
-        reminder.getByRole("heading", { name: /^Reminder\b/ }),
-      ).toHaveCount(1);
+        reminder.getByRole("tab", { name: "Expiry", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       await expect(
-        reminder.getByRole("region", { name: "Reminder", exact: true }),
+        reminder
+          .getByRole("tabpanel", { name: "Expiry", exact: true })
+          .locator("[data-phase]"),
       ).toHaveAttribute("data-phase", String(days));
       await expect(reminder.getByRole("listitem")).toHaveCount(1);
       await expect(reminder).toContainText(
@@ -410,7 +557,101 @@ test.describe("stock and expiry browser checks", () => {
     }
   });
 
-  test("no popup appears when remaining stock is undated, expired, or more than seven days away", async ({
+  test("stock-only reminders open even without batches and clear once stock is replenished", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(now);
+    let replenished = false;
+    await page.route("**/api/backend/account", (route) =>
+      route.fulfill({ json: { user: null, membership: null, profile: null } }),
+    );
+    await page.route("**/api/backend/workspace", (route) =>
+      route.fulfill({
+        json: {
+          role: "employee",
+          company: {
+            id: "company",
+            name: "Test kitchen",
+            published: true,
+            kitchen_open: true,
+          },
+          orders: [],
+          suppliers: [],
+          receipts: [],
+          employees: [],
+          menu: [],
+          ingredients: [
+            {
+              id: "flour",
+              name: "Flour",
+              unit: "kg",
+              currentStock: replenished ? 20 : 0,
+              minimumStock: 2,
+            },
+            {
+              id: "cooked",
+              name: "Cooked rice",
+              unit: "pcs",
+              kind: "prepared",
+              currentStock: replenished ? 20 : 5,
+              availableStock: replenished ? 20 : 0,
+              minimumStock: 0,
+            },
+          ],
+          batches: replenished
+            ? [
+                { ...raw, quantity: 20, expiry_date: null },
+                {
+                  ...raw,
+                  id: "cooked-batch",
+                  ingredient_id: "cooked",
+                  quantity: 20,
+                  expiry_date: null,
+                },
+              ]
+            : [],
+        },
+      }),
+    );
+    await page.goto(`${base}/codex-stock-expiry-test`);
+    const reminder = page.getByRole("dialog", {
+      name: "Stock & expiry reminder",
+    });
+    await expect(reminder).toBeVisible();
+    await expect(
+      reminder
+        .getByRole("tabpanel", { name: "Low stock", exact: true })
+        .getByRole("listitem"),
+    ).toHaveCount(2);
+    await expect(reminder).toContainText("5 portions in stock");
+    await expect(reminder.locator('[data-stock="low"]')).toContainText(
+      "Cooked rice",
+    );
+    await expect(reminder.locator('[data-stock="out"]')).toContainText("Flour");
+    await expect(reminder.getByText("No usable stock")).toHaveCount(0);
+    await expect(
+      reminder.getByRole("tabpanel", { name: "Expiry", exact: true }),
+    ).toHaveCount(0);
+    await reminder.getByRole("tab", { name: "Expiry", exact: true }).click();
+    await expect(
+      reminder.getByText("No batches are due to expire within 7 days."),
+    ).toBeVisible();
+    await reminder.getByRole("tab", { name: "Low stock", exact: true }).click();
+    await reminder.getByRole("button", { name: "Got it" }).click();
+    await page.reload();
+    await expect(reminder).toBeVisible();
+    await reminder
+      .getByRole("button", { name: "Close stock reminder" })
+      .click();
+    replenished = true;
+    await page.reload();
+    await expect(
+      page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
+    ).toHaveCount(2);
+    await expect(reminder).not.toBeVisible();
+  });
+
+  test("no popup appears when usable stock is healthy and expiry reminders are absent", async ({
     page,
   }) => {
     await page.clock.setFixedTime(now);
@@ -428,7 +669,16 @@ test.describe("stock and expiry browser checks", () => {
             kitchen_open: true,
           },
           orders: [],
-          ingredients: [],
+          ingredients: [
+            {
+              id: "flour",
+              name: "Flour",
+              unit: "kg",
+              currentStock: 15,
+              availableStock: 10,
+              minimumStock: 2,
+            },
+          ],
           suppliers: [],
           receipts: [],
           employees: [],
@@ -447,7 +697,7 @@ test.describe("stock and expiry browser checks", () => {
       page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
     ).toHaveCount(3);
     await expect(
-      page.getByRole("dialog", { name: "Stock expiry reminder" }),
+      page.getByRole("dialog", { name: "Stock & expiry reminder" }),
     ).not.toBeVisible();
   });
 });
