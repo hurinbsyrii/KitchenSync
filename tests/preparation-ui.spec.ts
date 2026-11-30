@@ -36,6 +36,8 @@ for (const width of [1280, 390]) {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
     let prepared = false;
+    const now = Date.now();
+    const sauce = "55555555-5555-4555-8555-555555555555";
     let role: "owner" | "employee" = "owner";
     const requests: Record<string, unknown>[] = [];
     const workspace = () =>
@@ -80,8 +82,19 @@ for (const width of [1280, 390]) {
             unit: "pcs",
             unitAmount: 1,
             minimumStock: 0,
-            currentStock: prepared ? 48 : 0,
-            availableStock: prepared ? 48 : 0,
+            currentStock: prepared ? 63 : 0,
+            availableStock: prepared ? 42 : 0,
+            kind: "prepared",
+            supplierId: "",
+          },
+          {
+            id: sauce,
+            name: "Curry sauce",
+            unit: "pcs",
+            unitAmount: 1,
+            minimumStock: 0,
+            currentStock: prepared ? 12 : 0,
+            availableStock: prepared ? 12 : 0,
             kind: "prepared",
             supplierId: "",
           },
@@ -128,7 +141,32 @@ for (const width of [1280, 390]) {
                 quantity: 48,
                 received_date: "2026-11-18",
                 expiry_date: null,
-                use_by: new Date(Date.now() + 3600000).toISOString(),
+                use_by: new Date(now + 3600000).toISOString(),
+              },
+              {
+                id: "66666666-6666-4666-8666-666666666666",
+                ingredient_id: cooked,
+                quantity: 10,
+                received_date: "2026-11-18",
+                expiry_date: null,
+                use_by: new Date(now + 4 * 3600000).toISOString(),
+              },
+              {
+                id: "77777777-7777-4777-8777-777777777777",
+                ingredient_id: cooked,
+                quantity: 5,
+                received_date: "2026-11-18",
+                expiry_date: new Date(now - 2 * 86400000)
+                  .toISOString()
+                  .slice(0, 10),
+              },
+              {
+                id: "88888888-8888-4888-8888-888888888888",
+                ingredient_id: sauce,
+                quantity: 12,
+                received_date: "2026-11-18",
+                expiry_date: null,
+                use_by: new Date(now + 6 * 3600000).toISOString(),
               },
             ]
           : [],
@@ -149,16 +187,55 @@ for (const width of [1280, 390]) {
     });
     await page.goto(`${base}/codex-preparation-test`);
     await expect(
-      page.getByRole("heading", { name: "Prepare Cooked rice" }),
+      page.getByRole("combobox", { name: "Search workspace pages" }),
     ).toBeVisible();
-    const usedRice = page.getByLabel(/^Raw rice \(kg\)/);
+    const addBatch = page.getByRole("button", { name: "Add new" });
+    const modal = page.getByRole("dialog", { name: "Add prepared batch" });
+    await expect(
+      page.getByRole("button", { name: "Prepared stock", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("button", { name: "Prepare batches", exact: true }),
+    ).toHaveCount(0);
+    await expect(modal).toHaveCount(0);
+    await addBatch.click();
+    await expect(
+      modal.getByRole("heading", { name: "Batch details" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+    await expect(addBatch).toBeFocused();
+    await addBatch.click();
+    await expect(modal.getByLabel("What are you preparing?")).toHaveValue(
+      cooked,
+    );
+    await modal.getByLabel("Actual portions produced").fill("48");
+    await modal.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(
+      modal.getByRole("heading", { name: "Ingredients used" }),
+    ).toBeFocused();
+    await expect(modal.getByLabel("Actual portions produced")).toHaveCount(0);
+    const usedRice = modal.getByLabel(/^Raw rice \(kg\)/);
+    await expect(usedRice).toHaveValue("5");
     await usedRice.clear();
     await expect(usedRice).toHaveValue("");
     await usedRice.pressSequentially("2.1234");
     await expect(usedRice).toHaveValue("2.1234");
-    await usedRice.fill("5");
-    await page.getByLabel("Actual portions produced").fill("48");
-    await page.getByRole("button", { name: "Review batch" }).click();
+    await usedRice.fill("4.75");
+    await modal.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(modal.getByLabel("Actual portions produced")).toHaveValue(
+      "48",
+    );
+    await modal.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(usedRice).toHaveValue("4.75");
+    await modal.getByRole("button", { name: "Review batch" }).click();
+    await expect(
+      modal.getByRole("heading", { name: "Review preparation" }),
+    ).toBeFocused();
+    await expect(usedRice).toHaveCount(0);
+    await modal.screenshot({
+      path: `test-results/preparation-batch-review-${width}.png`,
+    });
     expect(requests).toHaveLength(0);
     await expect(
       page.getByText("Add 48 portions of Cooked rice"),
@@ -174,13 +251,38 @@ for (const width of [1280, 390]) {
       componentId: cooked,
       portions: 48,
       expectedPortions: 50,
-      ingredients: [{ ingredientId: rice, quantity: 5 }],
+      ingredients: [{ ingredientId: rice, quantity: 4.75 }],
     });
-    await page
-      .getByRole("button", { name: "Prepared stock", exact: true })
-      .click();
+    await expect(modal).toHaveCount(0);
+    await expect(addBatch).toBeFocused();
+    const overview = page.getByLabel("Prepared stock summary");
+    await expect(overview.locator("dd")).toHaveText(["2", "1", "1"]);
+    const summaries = page.locator(".prep-stock-group > summary");
+    await expect(summaries).toHaveCount(2);
+    const riceSummary = summaries.first();
+    await expect(riceSummary).toContainText("Cooked rice");
+    await expect(riceSummary).toContainText("42 portions");
+    await expect(riceSummary.getByText("Expiring soon")).toBeVisible();
+    await expect(summaries.nth(1)).toContainText("Curry sauce");
+    await expect(page.getByText("48 portions left")).toBeHidden();
+    const expired = page.locator(".prep-stock-expired");
+    await expect(expired).not.toHaveAttribute("open", "");
+    await expired.locator("summary").click();
+    await expect(expired.getByText("5 portions left")).toBeVisible();
+    await expired.locator("summary").click();
+    await page.screenshot({ path: `test-results/prepared-stock-${width}.png` });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await riceSummary.click();
     await expect(page.getByText("48 portions left")).toBeVisible();
-    await page.getByRole("button", { name: "Record waste" }).click();
+    await expect(page.getByText("10 portions left")).toBeVisible();
+    const firstBatch = page.getByRole("article", {
+      name: "Cooked rice, batch 33333333",
+    });
+    await firstBatch.getByRole("button", { name: "Record waste" }).click();
     await page.getByLabel("Portions to discard").fill("3");
     await page.getByLabel("Reason", { exact: true }).fill("Unsold at closing");
     await page.getByRole("button", { name: "Confirm waste" }).click();
@@ -192,15 +294,27 @@ for (const width of [1280, 390]) {
       note: "Unsold at closing",
     });
     await page.getByRole("button", { name: "History", exact: true }).click();
+    const run = page.getByText("Cooked rice · 48 portions", { exact: true });
+    await expect(run).toBeVisible();
+    await expect(page.getByText("Planned yield", { exact: true })).toBeHidden();
+    await run.click();
     await expect(
-      page.getByRole("heading", { name: "Cooked rice · 48 portions" }),
+      page.getByText("Planned yield", { exact: true }),
     ).toBeVisible();
+    await page.screenshot({
+      path: `test-results/preparation-history-${width}.png`,
+    });
     await page
       .getByRole("button", { name: "Component recipes", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Cooked rice 48 portions available" })
-      .click();
+    await expect(page.getByLabel("Component name")).toHaveCount(0);
+    const recipeButton = page.getByRole("button", {
+      name: "Cooked rice 42 portions available",
+    });
+    await recipeButton.click();
+    await expect(
+      page.getByRole("heading", { name: "Edit component recipe" }),
+    ).toBeFocused();
     await expect(page.getByLabel("Amount per portion")).toHaveValue("0.1");
     const amount = page.getByLabel("Amount per portion");
     await amount.clear();
@@ -220,6 +334,9 @@ for (const width of [1280, 390]) {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByLabel("Component name")).toHaveCount(0);
+    await expect(recipeButton).toBeFocused();
     await page.goto(`${base}/codex-preparation-test?menu=1`);
     const next = page.getByRole("button", { name: "Next", exact: true });
     const previous = page.getByRole("button", {

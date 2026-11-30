@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -8,8 +7,17 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { ChefHat, ChevronRight, Plus } from "lucide-react";
+import {
+  ChevronRight,
+  CircleAlert,
+  Clock3,
+  PackageCheck,
+  Plus,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+import WorkspaceSearch from "@/components/workspace-search";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { api } from "@/lib/backend/client";
 import type { Batch, Ingredient, Workspace } from "@/lib/backend/types";
@@ -19,21 +27,52 @@ import "./workspace-dashboard.css";
 import "./workspace-modern.css";
 import "./preparation.css";
 
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat("en-MY", {
-    timeZone: "Asia/Kuala_Lumpur",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+const malaysiaZone = "Asia/Kuala_Lumpur";
+const dayInMalaysia = new Intl.DateTimeFormat("en-MY", {
+  timeZone: malaysiaZone,
+  dateStyle: "medium",
+});
+const clockInMalaysia = new Intl.DateTimeFormat("en-MY", {
+  timeZone: malaysiaZone,
+  timeStyle: "short",
+});
+const dateTimeInMalaysia = new Intl.DateTimeFormat("en-MY", {
+  timeZone: malaysiaZone,
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+const dayMs = 24 * 60 * 60 * 1000;
+const expiringSoonMs = 2 * 60 * 60 * 1000;
+
+function formatTime(value: string | number) {
+  return dateTimeInMalaysia.format(
+    typeof value === "string" ? new Date(value) : value,
+  );
 }
+
+function formatUseBy(deadline: number, now: number) {
+  const day = dayInMalaysia.format(deadline);
+  if (day === dayInMalaysia.format(now))
+    return `Today, ${clockInMalaysia.format(deadline)}`;
+  if (day === dayInMalaysia.format(now + dayMs))
+    return `Tomorrow, ${clockInMalaysia.format(deadline)}`;
+  return formatTime(deadline);
+}
+
 function malaysiaTimeInput() {
   const date = new Date(Date.now() + 4 * 60 * 60 * 1000);
   return new Date(date.getTime() + 8 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 16);
 }
-function expired(batch: Batch) {
-  return !!batch.use_by && Date.parse(batch.use_by) <= Date.now();
+function batchDeadline(batch: Batch) {
+  // Date-only expiry includes the entire date in Malaysia, as in stock availability.
+  return Math.min(
+    batch.use_by ? Date.parse(batch.use_by) : Infinity,
+    batch.expiry_date
+      ? Date.parse(`${batch.expiry_date}T00:00:00+08:00`) + dayMs
+      : Infinity,
+  );
 }
 function useMutation(reload: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
@@ -70,21 +109,38 @@ function useMutation(reload: () => Promise<void>) {
 }
 
 export default function PreparationPage() {
-  const [data, setData] = useState<Workspace | null>(null);
+  const [{ data, stockAsOf }, setWorkspace] = useState<{
+    data: Workspace | null;
+    stockAsOf: number;
+  }>({ data: null, stockAsOf: 0 });
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("prepare");
-  const [componentId, setComponentId] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
+  const [tab, setTab] = useState("stock");
+  const [addingBatch, setAddingBatch] = useState(false);
+  const [batchNotice, setBatchNotice] = useState("");
+  const [editing, setEditing] = useState<{ id?: string } | null>(null);
+  const [recipeNotice, setRecipeNotice] = useState("");
+  const recipeTrigger = useRef<HTMLButtonElement>(null);
+
+  function openRecipe(button: HTMLButtonElement, id?: string) {
+    recipeTrigger.current = button;
+    setRecipeNotice("");
+    setEditing({ id });
+  }
+
+  function closeRecipe() {
+    setEditing(null);
+    recipeTrigger.current?.focus();
+  }
   const reload = useCallback(async () => {
     const next = await api<Workspace>("workspace");
-    setData(next);
+    setWorkspace({ data: next, stockAsOf: Date.now() });
     setError("");
   }, []);
   useEffect(() => {
     let active = true;
     void api<Workspace>("workspace")
       .then((next) => {
-        if (active) setData(next);
+        if (active) setWorkspace({ data: next, stockAsOf: Date.now() });
       })
       .catch((cause: Error) => {
         if (active) setError(cause.message);
@@ -103,8 +159,6 @@ export default function PreparationPage() {
   }, [reload]);
   const components =
     data?.ingredients.filter((i) => i.kind === "prepared") ?? [];
-  const selected =
-    components.find((i) => i.id === componentId) ?? components[0];
   return (
     <div className="employee-workspace backend-workspace prep-workspace">
       <a className="employee-skip" href="#preparation-main">
@@ -113,27 +167,37 @@ export default function PreparationPage() {
       <WorkspaceSidebar active="preparation" />
       <div className="employee-body">
         <header className="employee-topbar">
-          <nav aria-label="Breadcrumb">
-            <Link href="/dashboard">Workspace</Link>
-            <ChevronRight size={13} />
-            <strong>Kitchen preparation</strong>
-          </nav>
+          <WorkspaceSearch role={data?.role} />
+          <span className="employee-owner-badge">
+            <ShieldCheck size={14} aria-hidden="true" />
+            {data?.company.name || "Kitchen workspace"}
+          </span>
         </header>
         <main
           className="employee-main backend-main preparation-main"
           id="preparation-main"
         >
-          <div className="employee-heading backend-heading">
+          <div className="dash-header">
             <div>
               <h1>Kitchen preparation</h1>
-              <p>
-                Cook rice, sauces, and soup ahead. Keep chicken and other
-                ingredients ready to cook on demand.
-              </p>
+              <p>Use-by times are shown in Malaysia time.</p>
             </div>
-            <span className="employee-heading-icon">
-              <ChefHat size={28} />
-            </span>
+            {data?.preparationRecipes !== undefined && tab === "stock" && (
+              <div className="dash-header-actions">
+                <button
+                  className="prep-primary"
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={!components.length}
+                  onClick={() => {
+                    setBatchNotice("");
+                    setAddingBatch(true);
+                  }}
+                >
+                  <Plus size={16} aria-hidden="true" /> Add new
+                </button>
+              </div>
+            )}
           </div>
           {error && (
             <p className="backend-message" role="alert">
@@ -161,12 +225,11 @@ export default function PreparationPage() {
               ) : (
                 <>
                   <div
-                    className="prep-tabs"
+                    className="prep-views"
                     role="group"
                     aria-label="Preparation views"
                   >
                     {[
-                      ["prepare", "Prepare batches"],
                       ["stock", "Prepared stock"],
                       ["history", "History"],
                       ...(data.role === "owner"
@@ -183,180 +246,107 @@ export default function PreparationPage() {
                       </button>
                     ))}
                   </div>
-                  {!components.length && (
-                    <div className="backend-card">
-                      <h2>Start with something you cook ahead</h2>
-                      <p>
-                        Create “Cooked rice”, define the raw rice needed for one
-                        portion, then prepare your first batch.
-                      </p>
-                      {data.role === "owner" ? (
-                        <button onClick={() => setTab("components")}>
-                          <Plus size={16} /> Create a component
-                        </button>
-                      ) : (
-                        <p>Ask an owner to add a component recipe first.</p>
-                      )}
-                    </div>
-                  )}
-                  {tab === "prepare" && selected && (
-                    <>
-                      <div className="backend-card">
-                        <label>
-                          What are you preparing?
-                          <select
-                            value={selected.id}
-                            onChange={(e) => setComponentId(e.target.value)}
-                          >
-                            {components.map((i) => (
-                              <option key={i.id} value={i.id}>
-                                {i.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                      <PrepareForm
-                        key={selected.id}
-                        component={selected}
-                        data={data}
-                        reload={reload}
-                      />
-                    </>
-                  )}
-                  {tab === "components" && data.role === "owner" && (
-                    <div className="prep-layout">
-                      <div className="backend-card">
-                        <h2>Component recipes</h2>
-                        <p>
-                          A component is prepared stock, measured in portions.
-                          Its recipe uses raw ingredients only.
-                        </p>
-                        <button type="button" onClick={() => setEditing(null)}>
-                          New component
-                        </button>
-                        {components.map((i) => (
-                          <button
-                            className="prep-component"
-                            type="button"
-                            key={i.id}
-                            aria-pressed={editing === i.id}
-                            onClick={() => setEditing(i.id)}
-                          >
-                            {i.name}
-                            <span>
-                              {i.availableStock ?? 0} portions available
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                      <ComponentForm
-                        key={editing ?? "new"}
-                        onSaved={setEditing}
-                        selected={components.find((i) => i.id === editing)}
-                        data={data}
-                        reload={reload}
-                      />
-                    </div>
-                  )}
                   {tab === "stock" && (
-                    <div className="backend-card">
-                      <h2>Prepared stock</h2>
-                      <p>
-                        Use-by times are shown in Malaysia time. Expired
-                        portions are excluded from menu availability. Record
-                        leftovers as waste or correct a count with a reason.
+                    <section aria-label="Prepared stock">
+                      <p className="prep-batch-notice" role="status">
+                        {batchNotice}
                       </p>
-                      {!data.preparedBatches?.length && (
-                        <p>No prepared batches yet.</p>
-                      )}
-                      {data.preparedBatches?.map((batch) => (
-                        <PreparedBatch
-                          key={batch.id}
-                          batch={batch}
+                      {components.length === 0 ? (
+                        <div className="backend-card prep-empty">
+                          <h2>No component recipes yet</h2>
+                          {data.role === "owner" ? (
+                            <button
+                              type="button"
+                              onClick={() => setTab("components")}
+                            >
+                              View component recipes
+                            </button>
+                          ) : (
+                            <p>
+                              Ask an owner to add a recipe before preparing a
+                              batch.
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <PreparedStock
                           data={data}
+                          now={stockAsOf}
                           reload={reload}
                         />
-                      ))}
-                    </div>
-                  )}
-                  {tab === "history" && (
-                    <div className="backend-card">
-                      <h2>Preparation history</h2>
-                      <p>
-                        Ingredients used, portions produced, waste, and
-                        corrections are recorded separately.
-                      </p>
-                      {!data.preparations?.length && (
-                        <p>No preparation history yet.</p>
                       )}
-                      {data.preparations?.map((run) => (
-                        <article className="prep-history" key={run.id}>
-                          <h3>
-                            {
-                              data.ingredients.find(
-                                (i) => i.id === run.component_id,
-                              )?.name
-                            }{" "}
-                            · {run.portions} portions
-                          </h3>
-                          <p>
-                            {formatTime(run.created_at)} ·{" "}
-                            {run.staff_name || "Staff"} · Use by{" "}
-                            {formatTime(run.use_by)}
-                          </p>
-                          <p>
-                            Planned yield: {run.expected_portions} portions.
-                            Actual yield: {run.portions} portions.
-                          </p>
-                          <ul>
-                            {data.preparationMovements
-                              ?.filter(
-                                (m) =>
-                                  m.preparation_id === run.id && m.quantity < 0,
-                              )
-                              .map((m) => (
-                                <li key={m.id}>
-                                  {
-                                    data.ingredients.find(
-                                      (i) => i.id === m.ingredient_id,
-                                    )?.name
+                      {addingBatch && (
+                        <PrepareForm
+                          components={components}
+                          data={data}
+                          reload={reload}
+                          onClose={() => setAddingBatch(false)}
+                          onSaved={setBatchNotice}
+                        />
+                      )}
+                    </section>
+                  )}
+                  {tab === "history" && <PreparationHistory data={data} />}
+                  {tab === "components" && data.role === "owner" && (
+                    <div className="prep-layout" data-editing={!!editing}>
+                      <section
+                        className="backend-card prep-panel"
+                        aria-labelledby="prep-recipes-title"
+                      >
+                        <div className="prep-panel-heading">
+                          <h2 id="prep-recipes-title">Component recipes</h2>
+                          <button
+                            className="prep-primary"
+                            type="button"
+                            onClick={(event) => openRecipe(event.currentTarget)}
+                          >
+                            <Plus size={16} aria-hidden="true" /> New component
+                          </button>
+                        </div>
+                        <p className="prep-batch-notice" role="status">
+                          {recipeNotice}
+                        </p>
+                        {components.length === 0 ? (
+                          <p>No component recipes yet.</p>
+                        ) : (
+                          <ul className="prep-component-list">
+                            {components.map((item) => (
+                              <li key={item.id}>
+                                <button
+                                  className="prep-component"
+                                  type="button"
+                                  aria-pressed={editing?.id === item.id}
+                                  onClick={(event) =>
+                                    openRecipe(event.currentTarget, item.id)
                                   }
-                                  : {Math.abs(m.quantity)}{" "}
-                                  {formatUnitDisplay(
-                                    data.ingredients.find(
-                                      (i) => i.id === m.ingredient_id,
-                                    )?.unit,
-                                  )}{" "}
-                                  used
-                                </li>
-                              ))}
+                                >
+                                  <strong>{item.name}</strong>
+                                  <span>
+                                    {item.availableStock ?? 0} portions
+                                    available
+                                  </span>
+                                  <ChevronRight size={16} aria-hidden="true" />
+                                </button>
+                              </li>
+                            ))}
                           </ul>
-                        </article>
-                      ))}
-                      <h2>Waste &amp; count corrections</h2>
-                      {data.preparationMovements
-                        ?.filter((m) =>
-                          ["waste", "correction"].includes(m.reason),
-                        )
-                        .map((m) => (
-                          <article className="prep-history" key={m.id}>
-                            <strong>
-                              {
-                                data.ingredients.find(
-                                  (i) => i.id === m.ingredient_id,
-                                )?.name
-                              }{" "}
-                              · {m.quantity > 0 ? "+" : ""}
-                              {m.quantity} portions · {m.reason}
-                            </strong>
-                            <p>
-                              {m.note || "Recorded from stock & expiry"} ·{" "}
-                              {m.staff_name || "Staff"} ·{" "}
-                              {formatTime(m.created_at)}
-                            </p>
-                          </article>
-                        ))}
+                        )}
+                      </section>
+                      {editing && (
+                        <ComponentForm
+                          key={editing.id ?? "new"}
+                          selected={components.find(
+                            (item) => item.id === editing.id,
+                          )}
+                          data={data}
+                          reload={reload}
+                          onClose={closeRecipe}
+                          onSaved={() => {
+                            setRecipeNotice("Component recipe saved.");
+                            closeRecipe();
+                          }}
+                        />
+                      )}
                     </div>
                   )}
                 </>
@@ -369,13 +359,114 @@ export default function PreparationPage() {
   );
 }
 
+function PreparationHistory({ data }: { data: Workspace }) {
+  const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+  const adjustments = (data.preparationMovements ?? []).filter(
+    (movement) =>
+      movement.reason === "waste" || movement.reason === "correction",
+  );
+
+  return (
+    <div className="prep-history-layout">
+      <section
+        className="backend-card prep-panel"
+        aria-labelledby="prep-history-title"
+      >
+        <h2 id="prep-history-title">Preparation history</h2>
+        {!data.preparations?.length && <p>No preparation history yet.</p>}
+        {data.preparations?.map((run) => (
+          <details className="prep-history" key={run.id}>
+            <summary>
+              <ChevronRight size={16} aria-hidden="true" />
+              <h3>
+                {ingredients.get(run.component_id)?.name ?? "Prepared item"} ·{" "}
+                {run.portions} portions
+              </h3>
+              <time dateTime={run.created_at}>
+                {formatTime(run.created_at)}
+              </time>
+            </summary>
+            <div className="prep-history-details">
+              <dl>
+                <div>
+                  <dt>Prepared by</dt>
+                  <dd>{run.staff_name || "Staff"}</dd>
+                </div>
+                <div>
+                  <dt>Planned yield</dt>
+                  <dd>{run.expected_portions} portions</dd>
+                </div>
+                <div>
+                  <dt>Use by</dt>
+                  <dd>
+                    <time dateTime={run.use_by}>{formatTime(run.use_by)}</time>
+                  </dd>
+                </div>
+              </dl>
+              <ul aria-label="Ingredients used">
+                {data.preparationMovements
+                  ?.filter(
+                    (movement) =>
+                      movement.preparation_id === run.id &&
+                      movement.quantity < 0,
+                  )
+                  .map((movement) => {
+                    const item = ingredients.get(movement.ingredient_id);
+                    return (
+                      <li key={movement.id}>
+                        {item?.name ?? "Ingredient"} ·{" "}
+                        {Math.abs(movement.quantity)}{" "}
+                        {formatUnitDisplay(item?.unit)} used
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          </details>
+        ))}
+      </section>
+      <section
+        className="backend-card prep-panel"
+        aria-labelledby="prep-adjustments-title"
+      >
+        <h2 id="prep-adjustments-title">Waste &amp; count corrections</h2>
+        {!adjustments.length && <p>No adjustments recorded.</p>}
+        {adjustments.map((movement) => (
+          <article className="prep-adjustment-entry" key={movement.id}>
+            <div>
+              <strong>
+                {ingredients.get(movement.ingredient_id)?.name ??
+                  "Prepared item"}
+              </strong>
+              <span>
+                {movement.reason === "waste" ? "Waste" : "Count correction"} ·{" "}
+                {movement.quantity > 0 ? "+" : ""}
+                {movement.quantity} portions
+              </span>
+            </div>
+            <p>{movement.note || "Recorded from stock & expiry"}</p>
+            <small>
+              {movement.staff_name || "Staff"} ·{" "}
+              <time dateTime={movement.created_at}>
+                {formatTime(movement.created_at)}
+              </time>
+            </small>
+          </article>
+        ))}
+      </section>
+    </div>
+  );
+}
+
 function ComponentForm({
   selected,
   data,
   reload,
   onSaved,
+  onClose,
 }: {
-  onSaved: (id: string) => void;
+  onSaved: () => void;
+  onClose: () => void;
   selected?: Ingredient;
   data: Workspace;
   reload: () => Promise<void>;
@@ -392,9 +483,13 @@ function ComponentForm({
         })) ?? [],
   );
   const { busy, message, save } = useMutation(reload);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   return (
     <form
-      className="backend-card"
+      className="backend-card prep-panel prep-editor"
       onSubmit={(e) => {
         e.preventDefault();
         void save(
@@ -409,11 +504,13 @@ function ComponentForm({
           },
           "Component recipe saved.",
         ).then((ok) => {
-          if (ok) onSaved(id);
+          if (ok) onSaved();
         });
       }}
     >
-      <h2>{selected ? "Edit" : "New"} component recipe</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {selected ? "Edit" : "New"} component recipe
+      </h2>
       <fieldset disabled={busy}>
         <label>
           Component name
@@ -425,10 +522,7 @@ function ComponentForm({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <p>
-          Enter the raw ingredients for <strong>one prepared portion</strong>.
-          For 5 kg rice yielding 50 portions, use 0.1 kg rice per portion.
-        </p>
+        <p>Enter the raw ingredients needed for one prepared portion.</p>
         {recipes.map((r, index) => (
           <div className="prep-recipe" key={index}>
             <label>
@@ -481,11 +575,14 @@ function ComponentForm({
                 setRecipes((rows) => rows.filter((_, i) => i !== index))
               }
             >
-              Remove
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
         ))}
         <div className="prep-actions">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -507,213 +604,522 @@ function ComponentForm({
   );
 }
 
+const batchSteps = [
+  { label: "Details", heading: "Batch details" },
+  { label: "Ingredients", heading: "Ingredients used" },
+  { label: "Review", heading: "Review preparation" },
+] as const;
+
 function PrepareForm({
-  component,
+  components,
   data,
   reload,
+  onClose,
+  onSaved,
 }: {
-  component: Ingredient;
+  components: Ingredient[];
   data: Workspace;
   reload: () => Promise<void>;
+  onClose: () => void;
+  onSaved: (message: string) => void;
 }) {
-  const recipe = (data.preparationRecipes ?? []).filter(
-    (r) => r.componentId === component.id,
-  );
-  const [planned, setPlanned] = useState(50);
-  const [portions, setPortions] = useState(50);
-  const [ingredients, setIngredients] = useState(() =>
-    recipe.map((r) => ({
-      ingredientId: r.ingredientId,
-      quantity: String(Number((r.quantity * 50).toFixed(4))),
-    })),
-  );
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [componentId, setComponentId] = useState(components[0]?.id ?? "");
+  const [planned, setPlanned] = useState("50");
+  const [portions, setPortions] = useState("50");
   const [useBy, setUseBy] = useState(malaysiaTimeInput);
-  const [review, setReview] = useState(false);
-  const { busy, message, save } = useMutation(reload);
-  const shortage = ingredients.some(
-    (r) =>
-      (data.ingredients.find((i) => i.id === r.ingredientId)?.availableStock ??
-        0) < Number(r.quantity),
+  const [ingredients, setIngredients] = useState(() =>
+    recipeQuantities(componentId, planned),
   );
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!review) {
-      setReview(true);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { busy, message, save } = useMutation(reload);
+  const component = components.find((item) => item.id === componentId);
+  const lines = ingredients.map((row) => ({
+    ...row,
+    item: data.ingredients.find((item) => item.id === row.ingredientId),
+  }));
+  const shortage = lines.some(
+    ({ item, quantity }) => (item?.availableStock ?? 0) < Number(quantity),
+  );
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, [step]);
+
+  function recipeQuantities(id: string, yieldValue: string) {
+    return (data.preparationRecipes ?? [])
+      .filter((row) => row.componentId === id)
+      .map((row) => ({
+        ingredientId: row.ingredientId,
+        quantity: String(
+          Number((row.quantity * Number(yieldValue)).toFixed(4)),
+        ),
+      }));
+  }
+
+  function close() {
+    if (!busy) dialog.current?.close();
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !component) return;
+    if (step === 0) {
+      setStep(1);
       return;
     }
+    if (!ingredients.length) return;
+    if (step === 1) {
+      if (!shortage) setStep(2);
+      return;
+    }
+    const success =
+      "Batch prepared. Ingredients deducted and prepared portions added.";
     if (
       await save(
         "preparation/batches",
         {
-          componentId: component.id,
-          expectedPortions: planned,
-          portions,
+          componentId,
+          expectedPortions: Number(planned),
+          portions: Number(portions),
           useBy: new Date(`${useBy}:00+08:00`).toISOString(),
-          ingredients: ingredients.map((r) => ({
-            ...r,
-            quantity: Number(r.quantity),
+          ingredients: ingredients.map(({ ingredientId, quantity }) => ({
+            ingredientId,
+            quantity: Number(quantity),
           })),
         },
-        "Batch prepared. Ingredients deducted and prepared portions added.",
+        success,
       )
-    )
-      setReview(false);
+    ) {
+      onSaved(success);
+      dialog.current?.close();
+    }
   }
+
   return (
-    <form className="backend-card" onSubmit={submit}>
-      <h2>{review ? "Review preparation" : `Prepare ${component.name}`}</h2>
-      <p>
-        Confirm after cooking. Record the actual ingredient usage and portions
-        produced.
-      </p>
-      <fieldset disabled={busy || review}>
-        <div className="prep-layout">
-          <label>
-            Planned portions
-            <input
-              type="number"
-              min="0.0001"
-              max="1000000"
-              step="0.0001"
-              required
-              value={planned}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setPlanned(n);
-                setPortions(n);
-                setIngredients(
-                  recipe.map((r) => ({
-                    ingredientId: r.ingredientId,
-                    quantity: String(Number((r.quantity * n).toFixed(4))),
-                  })),
-                );
-              }}
-            />
-          </label>
-          <label>
-            Actual portions produced
-            <input
-              type="number"
-              min="0.0001"
-              max="1000000"
-              step="0.0001"
-              required
-              value={portions}
-              onChange={(e) => setPortions(Number(e.target.value))}
-            />
-          </label>
-        </div>
-        <label>
-          Use by (Malaysia time)
-          <input
-            type="datetime-local"
-            required
-            value={useBy}
-            onChange={(e) => setUseBy(e.target.value)}
-          />
-        </label>
-        <h3>Ingredients used</h3>
-        {ingredients.map((r, index) => {
-          const ingredient = data.ingredients.find(
-            (i) => i.id === r.ingredientId,
-          );
-          return (
-            <label key={r.ingredientId}>
-              {ingredient?.name} ({formatUnitDisplay(ingredient?.unit)})
-              <input
+    <dialog
+      ref={dialog}
+      className="prep-batch-dialog"
+      aria-labelledby="prep-batch-title"
+      onClose={onClose}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+      }}
+    >
+      <header className="prep-dialog-heading">
+        <h2 id="prep-batch-title">Add prepared batch</h2>
+        <button
+          type="button"
+          aria-label="Close"
+          disabled={busy}
+          onClick={close}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <ol className="prep-step-list" aria-label="Batch preparation steps">
+        {batchSteps.map(({ label }, index) => (
+          <li key={label} aria-current={step === index ? "step" : undefined}>
+            <span>{index + 1}</span> {label}
+          </li>
+        ))}
+      </ol>
+      <form onSubmit={submit}>
+        <h3 className="prep-step-heading" ref={heading} tabIndex={-1}>
+          {batchSteps[step].heading}
+        </h3>
+        {step === 0 && (
+          <fieldset>
+            <label>
+              What are you preparing?
+              <select
                 required
-                type="number"
-                min="0.0001"
-                max="1000000000"
-                step="0.0001"
-                value={r.quantity}
-                onChange={(e) =>
-                  setIngredients((rows) =>
-                    rows.map((row, i) =>
-                      i === index ? { ...row, quantity: e.target.value } : row,
-                    ),
-                  )
-                }
-              />
-              <small>
-                {ingredient?.availableStock ?? 0}{" "}
-                {formatUnitDisplay(ingredient?.unit)} available after pending
-                orders
-              </small>
+                value={component?.id ?? ""}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setComponentId(id);
+                  setIngredients(recipeQuantities(id, planned));
+                }}
+              >
+                {!component && <option value="">Choose a component</option>}
+                {components.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
             </label>
-          );
-        })}
-      </fieldset>
-      {shortage && (
-        <p className="backend-message" role="alert">
-          Not enough unexpired, unreserved ingredients. Receive stock or reduce
-          this batch.
-        </p>
-      )}
-      {review && (
-        <div className="prep-review">
-          <strong>
-            Add {portions} portions of {component.name}
-          </strong>
-          <p>
-            Use by {formatTime(new Date(`${useBy}:00+08:00`).toISOString())}.
-            Confirmation deducts the ingredients above once.
+            <div className="prep-portion-fields">
+              <label>
+                Planned portions
+                <input
+                  type="number"
+                  min="0.0001"
+                  max="1000000"
+                  step="0.0001"
+                  required
+                  value={planned}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setPlanned(value);
+                    setPortions(value);
+                    setIngredients(recipeQuantities(componentId, value));
+                  }}
+                />
+              </label>
+              <label>
+                Actual portions produced
+                <input
+                  type="number"
+                  min="0.0001"
+                  max="1000000"
+                  step="0.0001"
+                  required
+                  value={portions}
+                  onChange={(event) => setPortions(event.target.value)}
+                />
+              </label>
+            </div>
+            <label>
+              Use by (Malaysia time)
+              <input
+                type="datetime-local"
+                required
+                value={useBy}
+                onChange={(event) => setUseBy(event.target.value)}
+              />
+            </label>
+          </fieldset>
+        )}
+        {step === 1 && (
+          <fieldset>
+            {lines.map(({ ingredientId, item, quantity }) => (
+              <label key={ingredientId}>
+                {item?.name ?? "Ingredient"} ({formatUnitDisplay(item?.unit)})
+                <input
+                  required
+                  type="number"
+                  min="0.0001"
+                  max="1000000000"
+                  step="0.0001"
+                  value={quantity}
+                  onChange={(event) =>
+                    setIngredients((rows) =>
+                      rows.map((row) =>
+                        row.ingredientId === ingredientId
+                          ? { ...row, quantity: event.target.value }
+                          : row,
+                      ),
+                    )
+                  }
+                />
+                <small>
+                  {item?.availableStock ?? 0} {formatUnitDisplay(item?.unit)}{" "}
+                  available
+                </small>
+              </label>
+            ))}
+            {!ingredients.length && (
+              <p className="backend-message">
+                This item needs a component recipe.
+              </p>
+            )}
+            {shortage && (
+              <p className="backend-message" role="alert">
+                Not enough available ingredients. Reduce the batch or check
+                stock.
+              </p>
+            )}
+          </fieldset>
+        )}
+        {step === 2 && (
+          <div className="prep-review">
+            <strong>
+              Add {portions} portions of {component?.name}
+            </strong>
+            <p>Planned: {planned} portions</p>
+            <p>
+              Use by {formatTime(new Date(`${useBy}:00+08:00`).toISOString())}
+            </p>
+            <dl
+              className="prep-review-ingredients"
+              aria-label="Ingredients to deduct"
+            >
+              {lines.map(({ ingredientId, item, quantity }) => (
+                <div key={ingredientId}>
+                  <dt>{item?.name ?? "Ingredient"}</dt>
+                  <dd>
+                    {quantity} {formatUnitDisplay(item?.unit)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p>Confirm after cooking to deduct these ingredients from stock.</p>
+          </div>
+        )}
+        {message && step === 2 && (
+          <p className="backend-message" role="alert">
+            {message}
           </p>
-        </div>
-      )}
-      <div className="prep-actions">
-        {review && (
+        )}
+        <div className="prep-actions prep-dialog-actions">
           <button
             type="button"
             disabled={busy}
-            onClick={() => setReview(false)}
+            onClick={() => {
+              if (step === 0) close();
+              else setStep(step === 2 ? 1 : 0);
+            }}
           >
-            Back to edit
+            {step === 0 ? "Cancel" : "Back"}
           </button>
-        )}
-        <button
-          type="submit"
-          disabled={busy || shortage || !ingredients.length}
-        >
-          {busy
-            ? "Preparing…"
-            : review
-              ? "Confirm preparation"
-              : "Review batch"}
-        </button>
+          <button
+            type="submit"
+            disabled={
+              busy ||
+              !component ||
+              (step === 1 && (shortage || !ingredients.length))
+            }
+          >
+            {step === 0
+              ? "Next"
+              : step === 1
+                ? "Review batch"
+                : busy
+                  ? "Preparing…"
+                  : "Confirm preparation"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function PreparedStock({
+  data,
+  now,
+  reload,
+}: {
+  data: Workspace;
+  now: number;
+  reload: () => Promise<void>;
+}) {
+  const batches = [...(data.preparedBatches ?? [])]
+    .map((batch) => ({ batch, deadline: batchDeadline(batch) }))
+    .sort((a, b) => a.deadline - b.deadline);
+  const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+  const active = new Map<string, { next: number; batches: typeof batches }>();
+  const expired: typeof batches = [];
+
+  for (const entry of batches) {
+    if (entry.deadline <= now) {
+      expired.push(entry);
+      continue;
+    }
+    const id = entry.batch.ingredient_id;
+    const item = active.get(id) ?? { next: Infinity, batches: [] };
+    item.batches.push(entry);
+    if (entry.batch.quantity > 0)
+      item.next = Math.min(item.next, entry.deadline);
+    active.set(id, item);
+  }
+
+  if (!batches.length)
+    return (
+      <div className="backend-card prep-empty">
+        <h2>No prepared batches yet</h2>
       </div>
-      <p role="status">{message}</p>
-    </form>
+    );
+
+  const indicators = [
+    {
+      label: "Items available",
+      value: [...active.keys()].filter(
+        (id) => (ingredients.get(id)?.availableStock ?? 0) > 0,
+      ).length,
+      Icon: PackageCheck,
+    },
+    {
+      label: "Batches due within 2 hours",
+      value: batches.filter(
+        ({ batch, deadline }) =>
+          batch.quantity > 0 &&
+          deadline > now &&
+          deadline - now <= expiringSoonMs,
+      ).length,
+      Icon: Clock3,
+    },
+    {
+      label: "Expired with portions left",
+      value: expired.filter(({ batch }) => batch.quantity > 0).length,
+      Icon: CircleAlert,
+    },
+  ];
+
+  return (
+    <>
+      <dl className="prep-overview" aria-label="Prepared stock summary">
+        {indicators.map(({ label, value, Icon }) => (
+          <div className="prep-overview-card" key={label}>
+            <dt>
+              {label}
+              <span className="prep-overview-icon">
+                <Icon size={16} aria-hidden="true" />
+              </span>
+            </dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="prep-stock-layout" data-has-expired={expired.length > 0}>
+        <section className="prep-stock-list" aria-labelledby="prep-items-title">
+          <h2 id="prep-items-title">Prepared items</h2>
+          {active.size ? (
+            <>
+              <div className="prep-stock-columns" aria-hidden="true">
+                <span>Prepared item</span>
+                <span>Available to use</span>
+                <span>Next use-by</span>
+              </div>
+              {[...active]
+                .sort(
+                  ([a, first], [b, second]) =>
+                    first.next - second.next ||
+                    (ingredients.get(a)?.name ?? "").localeCompare(
+                      ingredients.get(b)?.name ?? "",
+                    ),
+                )
+                .map(([id, item]) => {
+                  const ingredient = ingredients.get(id);
+                  const soon = item.next - now <= expiringSoonMs;
+                  return (
+                    <details className="prep-stock-group" key={id}>
+                      <summary className="prep-stock-columns">
+                        <span className="prep-stock-name">
+                          <ChevronRight size={16} aria-hidden="true" />
+                          <strong>{ingredient?.name ?? "Prepared item"}</strong>
+                        </span>
+                        <span className="prep-stock-available">
+                          <span className="sr-only">Available to use: </span>
+                          {ingredient?.availableStock == null ? (
+                            "—"
+                          ) : (
+                            <>
+                              <strong>{ingredient.availableStock}</strong>{" "}
+                              {ingredient.availableStock === 1
+                                ? "portion"
+                                : "portions"}
+                            </>
+                          )}
+                        </span>
+                        <span
+                          className="prep-stock-deadline"
+                          data-soon={soon || undefined}
+                        >
+                          <span className="sr-only">Next use-by: </span>
+                          {Number.isFinite(item.next) ? (
+                            <time
+                              dateTime={new Date(item.next).toISOString()}
+                              title={formatTime(item.next)}
+                            >
+                              {formatUseBy(item.next, now)}
+                            </time>
+                          ) : (
+                            "—"
+                          )}
+                          {soon && <small>Expiring soon</small>}
+                        </span>
+                      </summary>
+                      <div className="prep-stock-batches">
+                        {item.batches.map(({ batch, deadline }) => (
+                          <PreparedBatch
+                            key={batch.id}
+                            batch={batch}
+                            name={ingredient?.name}
+                            deadline={deadline}
+                            now={now}
+                            reload={reload}
+                          />
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })}
+            </>
+          ) : (
+            <p>No unexpired batches.</p>
+          )}
+        </section>
+        {!!expired.length && (
+          <details className="prep-stock-expired">
+            <summary>
+              <ChevronRight size={16} aria-hidden="true" />
+              <strong>Expired batches</strong>
+              <span>{expired.length}</span>
+            </summary>
+            <div className="prep-stock-batches">
+              {expired.map(({ batch, deadline }) => (
+                <PreparedBatch
+                  key={batch.id}
+                  batch={batch}
+                  name={ingredients.get(batch.ingredient_id)?.name}
+                  deadline={deadline}
+                  now={now}
+                  reload={reload}
+                />
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+    </>
   );
 }
 
 function PreparedBatch({
   batch,
-  data,
+  name = "Prepared item",
+  deadline,
+  now,
   reload,
 }: {
   batch: Batch;
-  data: Workspace;
+  name?: string;
+  deadline: number;
+  now: number;
   reload: () => Promise<void>;
 }) {
   const [mode, setMode] = useState("");
   const [quantity, setQuantity] = useState(0);
   const [note, setNote] = useState("");
   const { busy, message, save } = useMutation(reload);
-  const ingredient = data.ingredients.find((i) => i.id === batch.ingredient_id);
+  const batchId = batch.id.slice(0, 8);
+  const isExpired = deadline <= now;
   return (
-    <article className="prep-batch">
-      <div>
-        <h3>{ingredient?.name}</h3>
-        <p>
-          <strong>{batch.quantity} portions left</strong> ·{" "}
-          {expired(batch) ? "Expired" : "Prepared"} · Use by{" "}
-          {batch.use_by ? formatTime(batch.use_by) : "—"}
-        </p>
-        <small>
-          Batch {batch.id.slice(0, 8)} · {ingredient?.availableStock ?? 0}{" "}
-          portions available across unexpired batches, after pending orders
-        </small>
+    <article className="prep-batch" aria-label={`${name}, batch ${batchId}`}>
+      <div className="prep-batch-info">
+        <strong>
+          {isExpired && `${name} · `}Batch {batchId}
+        </strong>
+        <span>
+          {batch.quantity} {batch.quantity === 1 ? "portion" : "portions"} left
+        </span>
+        {Number.isFinite(deadline) && (
+          <span>
+            {isExpired ? "Expired " : "Use by "}
+            <time
+              dateTime={new Date(deadline).toISOString()}
+              title={formatTime(deadline)}
+            >
+              {formatUseBy(deadline, now)}
+            </time>
+          </span>
+        )}
       </div>
       <div className="prep-actions">
         <button
@@ -773,7 +1179,7 @@ function PreparedBatch({
                 max={
                   mode === "waste"
                     ? batch.quantity
-                    : expired(batch)
+                    : isExpired
                       ? batch.quantity
                       : 1000000000
                 }
@@ -807,7 +1213,9 @@ function PreparedBatch({
           </fieldset>
         </form>
       )}
-      <p role="status">{message}</p>
+      <p className="prep-batch-notice" role="status">
+        {message}
+      </p>
     </article>
   );
 }
