@@ -717,17 +717,41 @@ test(
       "table links route guest orders to the owning restaurant",
       async () => {
         await asUser(ownerA);
-        const table = await rpc("ks_create_table", ["Patio 2"]);
+        await assert.rejects(
+          rpc("ks_create_table", ["Invalid capacity", 0, ""]),
+          /check constraint/,
+        );
+        const table = await rpc("ks_create_table", ["Patio 2", 4, " Patio "]);
         assert.deepEqual(await rpc("ks_tables"), [
-          { id: table, label: "Patio 2", active: true },
+          {
+            id: table,
+            label: "Patio 2",
+            active: true,
+            capacity: 4,
+            area: "Patio",
+          },
         ]);
+        await rpc("ks_update_table_details", [table, 6, " Terrace "]);
         await asUser(ownerB);
         assert.deepEqual(await rpc("ks_tables"), []);
         await assert.rejects(
           rpc("ks_table_status", [table, false]),
           /Table not found/,
         );
+        await assert.rejects(
+          rpc("ks_update_table_details", [table, 2, null]),
+          /Table not found/,
+        );
         const unpublished = await rpc("ks_create_table", ["Patio 2"]);
+        assert.deepEqual(await rpc("ks_tables"), [
+          {
+            id: unpublished,
+            label: "Patio 2",
+            active: true,
+            capacity: null,
+            area: null,
+          },
+        ]);
         await assert.rejects(
           rpc("ks_update_table_visit", [table, randomUUID(), "seat"]),
           /Table not found/,
@@ -736,6 +760,8 @@ test(
         const floorTable = async () =>
           (await rpc("ks_dining_floor")).find((entry) => entry.id === table);
         assert.equal((await floorTable()).status, "available");
+        assert.equal((await floorTable()).capacity, 6);
+        assert.equal((await floorTable()).area, "Terrace");
         await rpc("ks_confirm_receipt", [
           randomUUID(),
           receipt([
@@ -751,6 +777,10 @@ test(
           pinRequired: true,
         });
         await assert.rejects(rpc("ks_tables"), /permission denied/);
+        await assert.rejects(
+          rpc("ks_create_table", ["Guest table", 4, null]),
+          /permission denied/,
+        );
         await assert.rejects(rpc("ks_dining_floor"), /permission denied/);
         await assert.rejects(
           db.query("select pin from public.dining_table_visits"),
@@ -1265,10 +1295,18 @@ test(
         );
         assert.ok(!workspace.orders.some((entry) => entry.id === oldClosed));
         await assert.rejects(rpc("ks_tables"), /access denied/);
+        await assert.rejects(
+          rpc("ks_create_table", ["Staff table", 4, null]),
+          /access denied/,
+        );
         const employeeFloor = await rpc("ks_dining_floor");
         assert.deepEqual(
           employeeFloor.map((entry) => entry.label),
           ["Patio 2"],
+        );
+        await assert.rejects(
+          rpc("ks_update_table_details", [employeeFloor[0].id, 4, null]),
+          /access denied/,
         );
         const employeeVisit = randomUUID();
         await rpc("ks_update_table_visit", [

@@ -1086,6 +1086,17 @@ input[type="checkbox"]:focus-visible {
 .backend-main .table-ordering-grid td {
   padding: 18px 20px;
 }
+.backend-main .table-ordering-meta {
+  display: block;
+  margin-top: 4px;
+  color: #626976;
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.backend-main .table-ordering-row-actions {
+  justify-content: flex-end;
+}
 .backend-main .table-ordering-grid tbody tr:last-child th {
   border-bottom: 0;
 }
@@ -1123,6 +1134,19 @@ input[type="checkbox"]:focus-visible {
 .backend-main .table-ordering-dialog p {
   margin: 12px 0;
   font-size: 14px;
+}
+.backend-main .table-ordering-details-dialog {
+  text-align: left;
+}
+.backend-main .table-ordering-details-dialog fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.backend-main .table-ordering-details-dialog label {
+  margin: 0;
 }
 .backend-main .table-ordering-qr {
   display: block;

@@ -3,6 +3,7 @@ import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
   DiningTable,
+  RestaurantTable,
   TraceOrder,
   TraceOrderAction,
   Workspace,
@@ -22,7 +23,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string}>}) { const { orders, table } = await searchParams; return orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} /> : <TraceOrdersPage />; }',
+    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string; tables?:string}>}) { const { orders, table, tables } = await searchParams; return tables ? <WorkspaceDashboard initialTab="tables" /> : orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} /> : <TraceOrdersPage />; }',
   );
 });
 test.afterAll(async () => {
@@ -1277,6 +1278,81 @@ test("Orders shows active orders on a status board and past orders in an expanda
   }
 });
 
+test("owners can add and edit table seating details", async ({ page }) => {
+  const tableId = "44444444-4444-4444-8444-444444444444";
+  const url = `${base}/customer/restaurants/company?table=${tableId}`;
+  let table: (RestaurantTable & { url: string }) | undefined;
+  await mockBackend(page);
+  await page.route("**/api/backend/workspace", (route) =>
+    route.fulfill({
+      json: {
+        company: {
+          id: "company",
+          name: "Test kitchen",
+          published: true,
+          kitchen_open: true,
+        },
+        role: "owner",
+        suppliers: [],
+        ingredients: [],
+        receipts: [],
+        menu: [],
+        batches: [],
+        employees: [],
+        orders: [],
+      },
+    }),
+  );
+  await page.route("**/api/backend/tables", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: table ? [table] : [] });
+    const body = route.request().postDataJSON();
+    expect(body).toEqual({ label: "Patio 2", capacity: 4, area: "Patio" });
+    table = { ...body, id: tableId, active: true, url };
+    return route.fulfill({ json: { id: tableId } });
+  });
+  await page.route("**/api/backend/tables/details", (route) => {
+    const body = route.request().postDataJSON();
+    expect(body).toEqual({ id: tableId, capacity: 6, area: "" });
+    table = { ...table!, capacity: body.capacity, area: null };
+    return route.fulfill({ json: { ok: true } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`${base}/codex-trace-orders-test?tables=1`);
+  const capacity = page.getByRole("spinbutton", { name: "Seating capacity" });
+  await expect(capacity).toBeVisible();
+  await page.getByLabel("Table label").fill("Patio 2");
+  await capacity.fill("0");
+  await page.getByRole("button", { name: "Add table" }).click();
+  await expect(capacity).toBeFocused();
+  expect(table).toBeUndefined();
+  await capacity.fill("4");
+  await page.getByLabel("Area (optional)").fill("Patio");
+  await page.getByRole("button", { name: "Add table" }).click();
+  await expect(
+    page.getByText("4 seats · Patio", { exact: true }),
+  ).toBeVisible();
+  const edit = page.getByRole("button", {
+    name: "Edit details for table Patio 2",
+  });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Edit table Patio 2" });
+  const editCapacity = dialog.getByRole("spinbutton", {
+    name: "Seating capacity",
+  });
+  await expect(editCapacity).toHaveValue("4");
+  await editCapacity.fill("6");
+  await dialog.getByLabel("Area (optional)").clear();
+  await dialog.getByRole("button", { name: "Save details" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("6 seats", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open menu" })).toHaveAttribute(
+    "href",
+    url,
+  );
+});
+
 test("Active orders shows the table floor and lets staff settle and clear a visit in one view", async ({
   page,
 }) => {
@@ -1285,6 +1361,8 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     id: "44444444-4444-4444-8444-444444444444",
     label: "5",
     active: true,
+    capacity: 4,
+    area: "Patio",
     visitId: null,
     pin: null,
     status: "available",
@@ -1372,6 +1450,9 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     0,
   );
   await expect(floor.getByText("Available", { exact: true })).toBeVisible();
+  await expect(
+    floor.getByText("4 seats · Patio", { exact: true }),
+  ).toBeVisible();
   await expect(floor.getByText("0123", { exact: true })).toHaveCount(0);
   await floor.getByRole("button", { name: "Seat party at Table 5" }).click();
   await expect(floor.getByText("Occupied", { exact: true })).toBeVisible();

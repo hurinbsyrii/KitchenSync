@@ -93,10 +93,15 @@ export type PreparationMovement = {
   staff_name: string;
   preparation_id: string | null;
 };
-export type DiningTable = {
+export type RestaurantTable = {
   id: string;
   label: string;
   active: boolean;
+  capacity: number | null;
+  area: string | null;
+};
+
+export type DiningTable = RestaurantTable & {
   visitId: string | null;
   pin?: string | null;
   status: "available" | "occupied" | "ready-to-clear";

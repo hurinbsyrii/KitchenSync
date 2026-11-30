@@ -7,7 +7,12 @@ import { createClient } from "@/lib/supabase/server";
 import { createEmployee } from "@/lib/backend/create-employee";
 import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
-import type { CustomerTable, TraceOrder, Workspace } from "@/lib/backend/types";
+import type {
+  CustomerTable,
+  RestaurantTable,
+  TraceOrder,
+  Workspace,
+} from "@/lib/backend/types";
 import { mergeOrdersIntoTrace } from "@/lib/backend/trace-orders-source";
 import * as v from "@/lib/backend/validation";
 import { menuSalesLimitError } from "@/lib/menu-quantity";
@@ -535,8 +540,7 @@ async function handle(request: NextRequest, context: Context) {
       result = { ok: true };
     } else if (method === "GET" && path === "tables") {
       const { membership } = await requireWorkspace(true);
-      const tables: { id: string; label: string; active: boolean }[] =
-        await rpc("ks_tables");
+      const tables: RestaurantTable[] = await rpc("ks_tables");
       result = tables.map((table) => {
         const url = new URL(
           `/customer/restaurants/${membership.company_id}`,
@@ -547,10 +551,25 @@ async function handle(request: NextRequest, context: Context) {
       });
     } else if (method === "POST" && path === "tables") {
       await requireWorkspace(true);
-      const { label } = z
-        .object({ label: z.string().trim().min(1).max(20) })
-        .parse(input);
-      result = { id: await rpc("ks_create_table", { p_label: label }) };
+      const { label, capacity, area } = v.tableCreateSchema.parse(input);
+      const args =
+        capacity === undefined && !area
+          ? { p_label: label }
+          : {
+              p_label: label,
+              p_capacity: capacity ?? null,
+              p_area: area || null,
+            };
+      result = { id: await rpc("ks_create_table", args) };
+    } else if (method === "POST" && path === "tables/details") {
+      await requireWorkspace(true);
+      const { id, capacity, area } = v.tableUpdateSchema.parse(input);
+      await rpc("ks_update_table_details", {
+        p_id: id,
+        p_capacity: capacity,
+        p_area: area || null,
+      });
+      result = { ok: true };
     } else if (method === "POST" && path === "tables/status") {
       await requireWorkspace(true);
       const { id, active } = z

@@ -10,6 +10,16 @@ const email = z.email().max(254);
 const password = z.string().min(8).max(128);
 const quantity = z.number().finite().min(0).max(1_000_000_000);
 const id = z.uuid();
+const tableDetailsSchema = z.object({
+  capacity: z.int32().positive(),
+  area: z.string().trim().max(60).optional(),
+});
+export const tableCreateSchema = tableDetailsSchema
+  .partial({ capacity: true })
+  .extend({
+    label: z.string().trim().min(1).max(20),
+  });
+export const tableUpdateSchema = tableDetailsSchema.extend({ id });
 const image = z
   .string()
   .max(maxMenuImageLength)
