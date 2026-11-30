@@ -472,6 +472,7 @@ function CustomerSession({
     const item = restaurants
       .find((restaurant) => restaurant.id === cart[0]?.restaurantId)
       ?.menu.find((menuItem) => menuItem.id === itemId);
+    if (delta > 0 && !item?.available) return;
     setCart((current) =>
       current.map((l) =>
         l.itemId === itemId
@@ -511,9 +512,12 @@ function CustomerSession({
     if (!restaurant?.available)
       throw new Error("Kitchen closed. Please wait until the kitchen reopens.");
     for (const line of cart) {
-      const remaining = restaurant?.menu.find(
-        (item) => item.id === line.itemId,
-      )?.remainingQuantity;
+      const item = restaurant.menu.find((item) => item.id === line.itemId);
+      if (!item?.available)
+        throw new Error(
+          "An item in your cart is temporarily unavailable. Please update your cart.",
+        );
+      const remaining = item.remainingQuantity;
       if (remaining !== undefined && line.quantity > remaining)
         throw new Error(
           "A menu item has fewer portions remaining than your cart requests. Please update your cart.",

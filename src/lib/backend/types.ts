@@ -54,6 +54,7 @@ export type SavedMenu = {
   category: "Main Course" | "Snacks" | "Drinks" | "Dessert";
   price_cents: number;
   available: boolean;
+  sold_out?: boolean;
   remaining_quantity: number | null;
   available_quantity?: number;
   image: string;

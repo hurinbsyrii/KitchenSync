@@ -437,6 +437,17 @@ async function handle(request: NextRequest, context: Context) {
       const { requestId, ...data } = v.preparedAdjustmentSchema.parse(input);
       await rpc("ks_adjust_prepared_batch", { p_id: requestId, p_data: data });
       result = { ok: true };
+    } else if (method === "POST" && path === "menu/sold-out") {
+      await requireWorkspace();
+      const data = z
+        .object({ itemId: z.uuid(), soldOut: z.boolean() })
+        .strict()
+        .parse(input);
+      await rpc("ks_set_menu_sold_out", {
+        p_item: data.itemId,
+        p_sold_out: data.soldOut,
+      });
+      result = { ok: true };
     } else if (method === "POST" && path === "menu/quantity") {
       await requireWorkspace();
       const data = z

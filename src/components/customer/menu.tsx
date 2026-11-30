@@ -230,6 +230,9 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                       key={item.id}
                       className="ks-menu-item"
                       data-kitchen-closed={!restaurant.available}
+                      data-sold-out={
+                        !item.available || item.remainingQuantity === 0
+                      }
                     >
                       <FoodImage
                         src={item.image}
@@ -262,8 +265,12 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                         <span>{item.category}</span>
                         <h2>{item.name}</h2>
                         <p>{item.description}</p>
-                        {item.remainingQuantity === 0 && (
-                          <span className="ks-menu-sold-out">Sold Out</span>
+                        {(!item.available || item.remainingQuantity === 0) && (
+                          <span className="ks-menu-sold-out">
+                            {!item.available
+                              ? "Temporarily unavailable"
+                              : "Sold Out"}
+                          </span>
                         )}
                         <div className="ks-item-rating">
                           {item.reviews ? (
@@ -298,6 +305,8 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                           >
                             {!restaurant.available ? (
                               "Kitchen closed"
+                            ) : !item.available ? (
+                              "Temporarily unavailable"
                             ) : item.remainingQuantity === 0 ? (
                               "Sold Out"
                             ) : (

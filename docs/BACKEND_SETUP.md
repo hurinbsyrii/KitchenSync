@@ -20,6 +20,20 @@ For an existing KitchenSync database, apply any pending migrations in filename o
 
 ## First complete workflow
 
+### Temporary menu sold out toggle
+
+For an existing database, apply pending migrations in order through
+`supabase/migrations/202612010001_menu_sold_out.sql`. Use the generated
+`supabase/setup.sql` only for a new database.
+
+Owners and active employees can switch **Temporarily sold out** **On / Off**
+for each dish on **Menu & recipes**. Sold-out dishes stay visible and greyed out
+on the customer menu. Add and checkout are blocked, and the database rejects
+new orders from stale carts too. Customer pages refresh every five seconds and
+on focus. The toggle preserves recipes, quantities, menu publication, and
+existing orders. Switching the toggle off still respects stock and sales
+limits. Run `node --test tests/preparation.test.mjs` to check database enforcement.
+
 ### Kitchen open/closed toggle
 
 For an existing database, apply pending migrations in order through

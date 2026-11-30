@@ -39,6 +39,11 @@ export function CartView() {
       (item.remainingQuantity !== undefined &&
         quantity > item.remainingQuantity),
   );
+  const availabilityMessage = lines.some(
+    ({ item }) => !item.available || item.remainingQuantity === 0,
+  )
+    ? "Remove unavailable items to continue."
+    : "Reduce item quantities to match available stock.";
   const kitchenClosed = !restaurant?.available;
   if (!ready)
     return (
@@ -92,8 +97,10 @@ export function CartView() {
               <div className="ks-cart-item-main">
                 <h2>{item.name}</h2>
                 <p>{formatMoney(item.priceCents)} each</p>
-                {item.remainingQuantity === 0 && (
-                  <p className="ks-cart-remaining">Sold Out</p>
+                {(!item.available || item.remainingQuantity === 0) && (
+                  <p className="ks-cart-remaining">
+                    {!item.available ? "Temporarily unavailable" : "Sold Out"}
+                  </p>
                 )}
                 <div className="ks-quantity">
                   <button
@@ -150,8 +157,7 @@ export function CartView() {
           ) : (
             hasUnavailableItems && (
               <p className="ks-error" role="alert">
-                An item in your cart is sold out or has fewer portions
-                remaining. Update your cart before checkout.
+                {availabilityMessage}
               </p>
             )
           )}

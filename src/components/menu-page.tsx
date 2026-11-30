@@ -9,10 +9,12 @@ import {
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
+  CircleCheck,
   Coffee,
   Cookie,
   Grid2X2,
@@ -22,6 +24,7 @@ import {
   Plus,
   Search,
   Utensils,
+  X,
 } from "lucide-react";
 import {
   defaultMenuImage,
@@ -70,11 +73,27 @@ export default function MenuPage({
 }) {
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
+  const readVersion = useRef(0);
   const reload = useCallback(async () => {
+    const version = ++readVersion.current;
     const next = await api<Workspace>("workspace");
+    if (version !== readVersion.current) return;
     setData(next);
     setError("");
   }, []);
+  function updateSoldOut(itemId: string, soldOut: boolean) {
+    // A read started before this save must not overwrite the confirmed change.
+    readVersion.current++;
+    setData(
+      (current) =>
+        current && {
+          ...current,
+          menu: current.menu.map((item) =>
+            item.id === itemId ? { ...item, sold_out: soldOut } : item,
+          ),
+        },
+    );
+  }
   useEffect(() => {
     let active = true;
     const update = () =>
@@ -139,6 +158,7 @@ export default function MenuPage({
             <MenuEditor
               data={data}
               reload={reload}
+              onSoldOutSaved={updateSoldOut}
               showComponents={showComponentRecipes && data.role === "owner"}
             />
           )}
@@ -150,15 +170,23 @@ export default function MenuPage({
 function MenuEditor({
   data,
   reload,
+  onSoldOutSaved,
   showComponents,
 }: {
   data: Workspace;
   reload: () => Promise<void>;
+  onSoldOutSaved: (itemId: string, soldOut: boolean) => void;
   showComponents: boolean;
 }) {
   const [editor, setEditor] = useState<SavedMenu | "new" | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [savingItems, setSavingItems] = useState<Set<string>>(new Set());
+  const [toggleMessage, setToggleMessage] = useState<{ text: string } | null>(
+    null,
+  );
+  const [toggleError, setToggleError] = useState("");
+  const toggleLocks = useRef(new Set<string>());
   const heading = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
   const selected =
@@ -172,9 +200,47 @@ function MenuEditor({
     }
   }, [editor]);
 
+  useEffect(() => {
+    if (!toggleMessage) return;
+    const timer = window.setTimeout(() => setToggleMessage(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toggleMessage]);
+
   function show(next: typeof editor) {
     shouldFocus.current = true;
     setEditor(next);
+  }
+
+  async function toggleSoldOut(item: SavedMenu) {
+    if (toggleLocks.current.has(item.id)) return;
+    toggleLocks.current.add(item.id);
+    setSavingItems((current) => new Set(current).add(item.id));
+    setToggleMessage(null);
+    setToggleError("");
+    const itemId = item.id;
+    const soldOut = !item.sold_out;
+    try {
+      await api("menu/sold-out", { itemId, soldOut });
+      onSoldOutSaved(itemId, soldOut);
+      setToggleMessage({
+        text: soldOut
+          ? "Temporarily sold out is on"
+          : "Temporarily sold out is off",
+      });
+    } catch (cause) {
+      setToggleError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not update availability.",
+      );
+    } finally {
+      toggleLocks.current.delete(item.id);
+      setSavingItems((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
+    }
   }
 
   if (editor && !showComponents) {
@@ -212,7 +278,7 @@ function MenuEditor({
           </h1>
           <p>
             {data.role === "employee"
-              ? "View dishes and update sales limits."
+              ? "View dishes, update sales limits, and mark items sold out."
               : "Manage dishes, recipes, and prices for your restaurant."}
           </p>
         </div>
@@ -254,11 +320,19 @@ function MenuEditor({
   }
 
   const query = search.trim().toLowerCase();
-  const filtered = data.menu.filter(
-    (item) =>
-      (category === "All" || item.category === category) &&
-      item.name.toLowerCase().includes(query),
-  );
+  const filtered = data.menu
+    .filter(
+      (item) =>
+        (category === "All" || item.category === category) &&
+        item.name.toLowerCase().includes(query),
+    )
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, "en", {
+          numeric: true,
+          sensitivity: "base",
+        }) || a.id.localeCompare(b.id),
+    );
   return (
     <>
       {menuHeader}
@@ -276,6 +350,35 @@ function MenuEditor({
         </WorkflowHint>
       )}
       <section aria-label="Menu items">
+        <p className={styles.toggleHint}>
+          Turn on Temporarily sold out to pause ordering without changing stock.
+          Turning it off still respects stock limits.
+        </p>
+        {toggleMessage &&
+          createPortal(
+            <div
+              className={styles.notification}
+              role="status"
+              aria-live="polite"
+            >
+              <CircleCheck size={16} aria-hidden="true" />
+              <span>{toggleMessage.text}</span>
+              <button
+                className={styles.notificationDismiss}
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setToggleMessage(null)}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>,
+            document.body,
+          )}
+        {toggleError && (
+          <p className="backend-message" role="alert">
+            {toggleError}
+          </p>
+        )}
         <div className={styles.toolbar}>
           <div
             className={styles.categories}
@@ -309,77 +412,109 @@ function MenuEditor({
             const remaining =
               item.available_quantity ?? item.remaining_quantity;
             return (
-              <button
+              <article
                 className={styles.dish}
                 key={item.id}
-                type="button"
-                onClick={() => show(item)}
+                aria-label={item.name}
+                data-menu-item-id={item.id}
+                data-sold-out={item.sold_out || remaining === 0}
               >
-                <span className={styles.dishTop}>
-                  <Image
-                    className={styles.dishPhoto}
-                    src={item.image || defaultMenuImage}
-                    width={220}
-                    height={220}
-                    alt=""
-                  />
-                  <span
-                    className={styles.availability}
-                    data-available={item.available && remaining !== 0}
-                  >
-                    {!item.available
-                      ? "Unavailable"
-                      : remaining === 0
-                        ? "Sold out"
-                        : "Available"}
-                  </span>
-                </span>
-                <span className={styles.dishBody}>
-                  <span className={styles.category}>{item.category}</span>
-                  <strong className={styles.dishName}>{item.name}</strong>
-                  {item.description && (
-                    <span className={styles.description}>
-                      {item.description}
-                    </span>
-                  )}
-                  <span className={styles.recipeCount}>
-                    {item.recipes.length}{" "}
-                    {item.recipes.length === 1 ? "ingredient" : "ingredients"}{" "}
-                    per serving
-                  </span>
-                </span>
-                <span className={styles.dishBottom}>
-                  <span>
-                    <strong className={styles.price}>
-                      {formatMoney(item.price_cents)}
-                    </strong>
-                    <small
-                      className={styles.quantity}
-                      data-stock={
-                        remaining === 0
-                          ? "empty"
-                          : remaining !== null && remaining <= 5
-                            ? "low"
-                            : undefined
+                <button
+                  className={styles.dishDetails}
+                  type="button"
+                  onClick={() => show(item)}
+                >
+                  <span className={styles.dishTop}>
+                    <Image
+                      className={styles.dishPhoto}
+                      src={item.image || defaultMenuImage}
+                      width={220}
+                      height={220}
+                      alt=""
+                    />
+                    <span
+                      className={styles.availability}
+                      data-available={
+                        item.available && !item.sold_out && remaining !== 0
                       }
                     >
-                      {remaining === null
-                        ? "Quantity not set"
-                        : remaining === 0
-                          ? "0 remaining"
-                          : remaining <= 5
-                            ? `Low stock · ${remaining} remaining`
-                            : `${remaining} remaining`}
-                    </small>
-                  </span>
-                  <span className={styles.editDish}>
-                    <Pencil size={15} aria-hidden="true" />
-                    <span>
-                      {data.role === "owner" ? "Edit" : "Update limit"}
+                      {!item.available
+                        ? "Unavailable"
+                        : item.sold_out
+                          ? "Temporarily sold out"
+                          : remaining === 0
+                            ? "Out of stock"
+                            : "Available"}
                     </span>
                   </span>
-                </span>
-              </button>
+                  <span className={styles.dishBody}>
+                    <span className={styles.category}>{item.category}</span>
+                    <strong className={styles.dishName}>{item.name}</strong>
+                    {item.description && (
+                      <span className={styles.description}>
+                        {item.description}
+                      </span>
+                    )}
+                    <span className={styles.recipeCount}>
+                      {item.recipes.length}{" "}
+                      {item.recipes.length === 1 ? "ingredient" : "ingredients"}{" "}
+                      per serving
+                    </span>
+                  </span>
+                  <span className={styles.dishBottom}>
+                    <span>
+                      <strong className={styles.price}>
+                        {formatMoney(item.price_cents)}
+                      </strong>
+                      <small
+                        className={styles.quantity}
+                        data-stock={
+                          remaining === 0
+                            ? "empty"
+                            : remaining !== null && remaining <= 5
+                              ? "low"
+                              : undefined
+                        }
+                      >
+                        {remaining === null
+                          ? "Quantity not set"
+                          : remaining === 0
+                            ? "0 remaining"
+                            : remaining <= 5
+                              ? `Low stock · ${remaining} remaining`
+                              : `${remaining} remaining`}
+                      </small>
+                    </span>
+                    <span className={styles.editDish}>
+                      <Pencil size={15} aria-hidden="true" />
+                      <span>
+                        {data.role === "owner" ? "Edit" : "Update limit"}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label={`Temporarily sold out for ${item.name}`}
+                  aria-checked={!!item.sold_out}
+                  className={styles.soldOutToggle}
+                  disabled={savingItems.has(item.id)}
+                  onClick={() => void toggleSoldOut(item)}
+                >
+                  <span>
+                    Temporarily sold out —{" "}
+                    {savingItems.has(item.id)
+                      ? "Saving..."
+                      : item.sold_out
+                        ? "On"
+                        : "Off"}
+                  </span>
+                  <span className={styles.toggleTrack} aria-hidden="true">
+                    <span />
+                  </span>
+                </button>
+              </article>
             );
           })}
         </div>

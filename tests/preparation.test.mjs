@@ -211,6 +211,120 @@ test(
     });
     const order = randomUUID();
     await t.test(
+      "temporary sold out is reversible, tenant-safe, and blocks stale carts without changing stock",
+      async () => {
+        const before = (await workspace()).menu.find((m) => m.id === dish);
+        const saved = randomUUID();
+        await user();
+        await rpc("ks_place_order", [saved, key, payload(1)]);
+        await assert.rejects(
+          rpc("ks_set_menu_sold_out", [dish, true]),
+          /permission denied/,
+        );
+        await user(b.id);
+        await assert.rejects(
+          rpc("ks_set_menu_sold_out", [dish, true]),
+          /not found/,
+        );
+        await user(a.id);
+        await rpc("ks_set_menu_sold_out", [dish, true]);
+        await rpc("ks_set_menu_sold_out", [dish, true]);
+        const paused = (await workspace()).menu.find((m) => m.id === dish);
+        assert.equal(paused.sold_out, true);
+        assert.equal(
+          (await workspace()).menu.find((m) => m.id === other).sold_out,
+          false,
+        );
+        assert.equal(paused.remaining_quantity, before.remaining_quantity);
+        assert.deepEqual(paused.recipes, before.recipes);
+        assert.equal(paused.available, true);
+        assert.equal(await total(component), 50);
+        assert.equal(await total(chicken), 6);
+        const snapshot = await rpc("ks_read_snapshot", ["catalog", null]);
+        const visible = snapshot.data
+          .find((r) => r.id === a.company)
+          .menu.find((m) => m.id === dish);
+        assert.equal(visible.available, false);
+        assert.equal(
+          snapshot.data
+            .find((r) => r.id === a.company)
+            .menu.find((m) => m.id === other).available,
+          true,
+        );
+        assert.ok(visible.remainingQuantity > 0);
+        await user();
+        await assert.rejects(
+          rpc("ks_place_order", [randomUUID(), key, payload(1)]),
+          /temporarily sold out/,
+        );
+        // A retry of an order saved before the toggle is still safe.
+        assert.equal(
+          await rpc("ks_place_order", [saved, key, payload(1)]),
+          saved,
+        );
+        await user(a.id);
+        await rpc("ks_order_status", [saved, "REJECTED"]);
+        await db.exec("reset role");
+        const employee = randomUUID();
+        await db.query(
+          "insert into auth.users(id,email,email_confirmed_at) values($1,'soldout-staff@test.example',now())",
+          [employee],
+        );
+        await db.query(
+          "insert into public.company_memberships(user_id,company_id,role) values($1,$2,'employee')",
+          [employee, a.company],
+        );
+        await user(employee);
+        await rpc("ks_set_menu_sold_out", [dish, false]);
+        assert.equal(
+          (await workspace()).menu.find((m) => m.id === dish).sold_out,
+          false,
+        );
+        const resumed = await rpc("ks_read_snapshot", [
+          "catalog",
+          snapshot.revision,
+        ]);
+        assert.notEqual(resumed.revision, snapshot.revision);
+        assert.equal(
+          resumed.data
+            .find((r) => r.id === a.company)
+            .menu.find((m) => m.id === dish).available,
+          true,
+        );
+        await rpc("ks_set_menu_quantity", [dish, 0]);
+        await rpc("ks_set_menu_sold_out", [dish, true]);
+        await rpc("ks_set_menu_sold_out", [dish, false]);
+        const empty = (await rpc("ks_catalog"))
+          .find((r) => r.id === a.company)
+          .menu.find((m) => m.id === dish);
+        assert.equal(empty.remainingQuantity, 0);
+        await user();
+        await assert.rejects(
+          rpc("ks_place_order", [randomUUID(), key, payload(1)]),
+          /Only 0 portions/,
+        );
+        await user(employee);
+        await rpc("ks_set_menu_quantity", [dish, null]);
+        await user();
+        const resumedOrder = randomUUID();
+        await rpc("ks_place_order", [resumedOrder, key, payload(1)]);
+        await user(a.id);
+        await rpc("ks_order_status", [resumedOrder, "REJECTED"]);
+        await db.exec("reset role");
+        await db.query(
+          "update public.company_memberships set active=false where user_id=$1",
+          [employee],
+        );
+        await user(employee);
+        await assert.rejects(
+          rpc("ks_set_menu_sold_out", [dish, true]),
+          /access denied/,
+        );
+        await user(a.id);
+        assert.equal(await availability(dish), 30);
+      },
+    );
+    await t.test(
       "shared stock determines availability; pending orders reserve both component and raw stock",
       async () => {
         assert.equal(await availability(dish), 30);

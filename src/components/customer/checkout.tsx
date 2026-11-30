@@ -54,6 +54,11 @@ export function CheckoutView() {
       (item.remainingQuantity !== undefined &&
         quantity > item.remainingQuantity),
   );
+  const availabilityMessage = lines.some(
+    ({ item }) => !item.available || item.remainingQuantity === 0,
+  )
+    ? "Remove unavailable items to continue."
+    : "Reduce item quantities to match available stock.";
   async function submit() {
     if (submitted.current) return;
     setError("");
@@ -62,9 +67,7 @@ export function CheckoutView() {
       return;
     }
     if (exceedsQuantity) {
-      setError(
-        "A dish is sold out or has fewer portions remaining. Update your cart.",
-      );
+      setError(availabilityMessage);
       return;
     }
     if (!tableCode || !table) {
@@ -157,8 +160,7 @@ export function CheckoutView() {
           )}
           {restaurant?.available && exceedsQuantity && !error && (
             <p className="ks-error" role="alert">
-              A dish is sold out or has fewer portions remaining. Update your
-              cart.
+              {availabilityMessage}
             </p>
           )}
           {waitingForStaff && (

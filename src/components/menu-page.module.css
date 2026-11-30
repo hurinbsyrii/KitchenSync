@@ -18,6 +18,56 @@
   margin-bottom: 24px;
 }
 
+.notification {
+  position: fixed;
+  z-index: 1000;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px;
+  border: 1px solid #d8e5dc;
+  border-radius: 10px;
+  background: #fff;
+  color: #203833;
+  box-shadow: 0 4px 16px #24433814;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.notification > svg {
+  flex-shrink: 0;
+  color: #245a50;
+}
+
+.notification .notificationDismiss {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #566761;
+  cursor: pointer;
+}
+
+.notificationDismiss:hover {
+  background: #eaf3ef;
+}
+
+.notificationDismiss:focus-visible {
+  outline: 2px solid #245a50;
+  outline-offset: 3px;
+}
+
 .main .title {
   margin: 0;
   color: var(--menu-ink);
@@ -150,7 +200,7 @@
   display: none;
 }
 
-.main button.dish {
+.main .dish {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -166,10 +216,114 @@
   box-shadow: 0 10px 22px #2443380a;
 }
 
-.main button.dish:hover {
-  border-color: #a9c5b9;
+.main button.dishDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.main button.dishDetails:is(:hover, :active, :focus-visible) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--menu-ink);
+}
+
+.main button.dishDetails:focus-visible,
+.main button.soldOutToggle:focus-visible {
+  outline: 2px solid var(--menu-green);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .main .dish:has(.dishDetails:hover) {
+    border-color: #b2c9be;
+    box-shadow: 0 8px 20px #24433812;
+  }
+
+  .dishDetails:hover .editDish {
+    background: var(--menu-ink);
+  }
+
+  .main button.soldOutToggle:hover:enabled {
+    border-color: #b2c9be;
+    background: #e0eee7;
+  }
+
+  .main button.soldOutToggle[aria-checked="true"]:hover:enabled {
+    border-color: #cfc2a9;
+    background: #ebe6dc;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main .dish {
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .editDish {
+    transition: background-color 160ms ease;
+  }
+}
+
+.main .toggleHint {
+  color: var(--menu-muted);
+  font-size: 13px;
+}
+
+.main button.soldOutToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: 10px;
+  background: var(--menu-wash);
+  color: var(--menu-green);
+  font-size: 13px;
+}
+
+.main button.soldOutToggle[aria-checked="true"] {
+  background: #f2f0ec;
+  color: #635745;
+}
+
+.toggleTrack {
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #a5ada5;
+}
+
+.toggleTrack > span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
   background: #fff;
-  box-shadow: 0 12px 24px #24433816;
+}
+
+[aria-checked="true"] .toggleTrack {
+  background: #815519;
+}
+
+[aria-checked="true"] .toggleTrack > span {
+  transform: translateX(14px);
 }
 
 .dishTop {
