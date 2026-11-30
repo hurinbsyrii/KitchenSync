@@ -9,42 +9,27 @@ import type { RestaurantTable } from "@/lib/backend/types";
 
 type TableWithQr = RestaurantTable & { url: string };
 
-function TableDetailsFields({ table }: { table?: RestaurantTable }) {
+function SeatingCapacityField({ capacity }: { capacity?: number | null }) {
   return (
-    <>
-      <label>
-        Seating capacity
-        <input
-          name="capacity"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={2_147_483_647}
-          step={1}
-          defaultValue={table?.capacity ?? ""}
-          placeholder="e.g. 4"
-          required
-        />
-      </label>
-      <label>
-        Area (optional)
-        <input
-          name="area"
-          defaultValue={table?.area ?? ""}
-          placeholder="e.g. Patio"
-          maxLength={60}
-        />
-      </label>
-    </>
+    <label>
+      Seating capacity
+      <input
+        name="capacity"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={2_147_483_647}
+        step={1}
+        defaultValue={capacity ?? ""}
+        placeholder="e.g. 4"
+        required
+      />
+    </label>
   );
 }
 
-function readTableDetails(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return {
-    capacity: Number(data.get("capacity")),
-    area: String(data.get("area") ?? "").trim(),
-  };
+function readCapacity(form: HTMLFormElement) {
+  return Number(new FormData(form).get("capacity"));
 }
 
 function TableQrPreview({ table }: { table: TableWithQr }) {
@@ -153,7 +138,7 @@ export function TableOrdering({ published }: { published: boolean }) {
     const form = event.currentTarget;
     if (
       label.trim() &&
-      (await update("tables", { label, ...readTableDetails(form) }))
+      (await update("tables", { label, capacity: readCapacity(form) }))
     ) {
       form.reset();
       setLabel("");
@@ -166,7 +151,9 @@ export function TableOrdering({ published }: { published: boolean }) {
       editingTable &&
       (await update("tables/details", {
         id: editingTable.id,
-        ...readTableDetails(event.currentTarget),
+        capacity: readCapacity(event.currentTarget),
+        // The update endpoint replaces all seating details.
+        area: editingTable.area ?? undefined,
       }))
     )
       detailsDialog.current?.close();
@@ -197,8 +184,8 @@ export function TableOrdering({ published }: { published: boolean }) {
     <section className="backend-card">
       <h2>Table ordering</h2>
       <p>
-        Set a label, seating capacity, and optional area for each table. Guests
-        can scan its QR code to open your menu and order.
+        Set a label and seating capacity for each table. Guests can scan its QR
+        code to open your menu and order.
       </p>
       {!published && (
         <p>Publish your restaurant in Settings to activate table links.</p>
@@ -209,12 +196,12 @@ export function TableOrdering({ published }: { published: boolean }) {
           <input
             value={label}
             onChange={(event) => setLabel(event.target.value)}
-            placeholder="e.g. 5 or Patio 2"
+            placeholder="e.g. 5 or A2"
             maxLength={20}
             required
           />
         </label>
-        <TableDetailsFields />
+        <SeatingCapacityField />
         <button type="submit" disabled={busy || !tables || !label.trim()}>
           {busy ? "Loading…" : "Add table"}
         </button>
@@ -259,7 +246,6 @@ export function TableOrdering({ published }: { published: boolean }) {
                       {table.capacity == null
                         ? "Capacity not set"
                         : `${table.capacity} ${table.capacity === 1 ? "seat" : "seats"}`}
-                      {table.area && ` · ${table.area}`}
                     </small>
                   </th>
                   <td>
@@ -345,7 +331,7 @@ export function TableOrdering({ published }: { published: boolean }) {
             <h2 id="table-details-heading">Edit table {editingTable.label}</h2>
             <form className="backend-form" onSubmit={editDetails}>
               <fieldset disabled={busy}>
-                <TableDetailsFields table={editingTable} />
+                <SeatingCapacityField capacity={editingTable.capacity} />
                 <div className="table-ordering-actions">
                   <button type="submit">
                     {busy ? "Saving…" : "Save details"}

@@ -1307,14 +1307,14 @@ test("owners can add and edit table seating details", async ({ page }) => {
     if (route.request().method() === "GET")
       return route.fulfill({ json: table ? [table] : [] });
     const body = route.request().postDataJSON();
-    expect(body).toEqual({ label: "Patio 2", capacity: 4, area: "Patio" });
-    table = { ...body, id: tableId, active: true, url };
+    expect(body).toEqual({ label: "A2", capacity: 4 });
+    table = { ...body, id: tableId, active: true, area: null, url };
     return route.fulfill({ json: { id: tableId } });
   });
   await page.route("**/api/backend/tables/details", (route) => {
     const body = route.request().postDataJSON();
-    expect(body).toEqual({ id: tableId, capacity: 6, area: "" });
-    table = { ...table!, capacity: body.capacity, area: null };
+    expect(body).toEqual({ id: tableId, capacity: 6 });
+    table = { ...table!, capacity: body.capacity };
     return route.fulfill({ json: { ok: true } });
   });
 
@@ -1322,28 +1322,26 @@ test("owners can add and edit table seating details", async ({ page }) => {
   await page.goto(`${base}/codex-trace-orders-test?tables=1`);
   const capacity = page.getByRole("spinbutton", { name: "Seating capacity" });
   await expect(capacity).toBeVisible();
-  await page.getByLabel("Table label").fill("Patio 2");
+  await expect(page.getByLabel("Area (optional)")).toHaveCount(0);
+  await page.getByLabel("Table label").fill("A2");
   await capacity.fill("0");
   await page.getByRole("button", { name: "Add table" }).click();
   await expect(capacity).toBeFocused();
   expect(table).toBeUndefined();
   await capacity.fill("4");
-  await page.getByLabel("Area (optional)").fill("Patio");
   await page.getByRole("button", { name: "Add table" }).click();
-  await expect(
-    page.getByText("4 seats · Patio", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("4 seats", { exact: true })).toBeVisible();
   const edit = page.getByRole("button", {
-    name: "Edit details for table Patio 2",
+    name: "Edit details for table A2",
   });
   await edit.click();
-  const dialog = page.getByRole("dialog", { name: "Edit table Patio 2" });
+  const dialog = page.getByRole("dialog", { name: "Edit table A2" });
   const editCapacity = dialog.getByRole("spinbutton", {
     name: "Seating capacity",
   });
   await expect(editCapacity).toHaveValue("4");
   await editCapacity.fill("6");
-  await dialog.getByLabel("Area (optional)").clear();
+  await expect(dialog.getByLabel("Area (optional)")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Save details" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("6 seats", { exact: true })).toBeVisible();
@@ -1451,9 +1449,8 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     0,
   );
   await expect(floor.getByText("Available", { exact: true })).toBeVisible();
-  await expect(
-    floor.getByText("4 seats · Patio", { exact: true }),
-  ).toBeVisible();
+  await expect(floor.getByText("4 seats", { exact: true })).toBeVisible();
+  await expect(floor.getByText(/Patio/)).toHaveCount(0);
   const tableColor = (label: string) =>
     floor
       .getByText(`Table ${label}`, { exact: true })

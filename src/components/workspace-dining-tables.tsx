@@ -167,16 +167,10 @@ export default function WorkspaceDiningTables({
                       <span className={styles.floorStatus}>
                         {statuses[table.status]}
                       </span>
-                      {(table.capacity != null || table.area) && (
+                      {table.capacity != null && (
                         <span className={styles.tableOrderCount}>
-                          {[
-                            table.capacity != null
-                              ? `${table.capacity} ${table.capacity === 1 ? "seat" : "seats"}`
-                              : null,
-                            table.area,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
+                          {table.capacity}{" "}
+                          {table.capacity === 1 ? "seat" : "seats"}
                         </span>
                       )}
                       {table.active && table.visitId && table.pin && (
