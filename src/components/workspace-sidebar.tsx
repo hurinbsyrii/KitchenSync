@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import BrandLogo from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
 import {
@@ -26,6 +27,7 @@ type SignedInUser = {
   email: string;
   name: string;
   role: string | null;
+  profilePicture: string | null;
 };
 
 /* Collapsed/expanded preference, remembered in this browser only. */
@@ -85,12 +87,40 @@ function roleLabel(role: string | null) {
   return "Signed in";
 }
 
+function WorkspaceAvatar({
+  name,
+  picture,
+}: {
+  name: string;
+  picture: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="workspace-avatar" aria-hidden="true">
+      {picture && !failed ? (
+        <Image
+          src={picture}
+          width={36}
+          height={36}
+          alt=""
+          unoptimized
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        initialsFor(name)
+      )}
+    </span>
+  );
+}
+
 export default function WorkspaceSidebar({
   active,
   section = "overview",
+  accountRevision = 0,
 }: {
   section?: string;
   active: WorkspaceArea;
+  accountRevision?: number;
 }) {
   const router = useRouter();
   const [user, setUser] = useState<SignedInUser | null>(null);
@@ -125,10 +155,10 @@ export default function WorkspaceSidebar({
   useEffect(() => {
     let active = true;
     let requestNumber = 0;
-    function refreshRole() {
+    function refreshAccount() {
       const currentRequest = ++requestNumber;
       void api<Account>("account")
-        .then(({ user, membership, profile }) => {
+        .then(({ user, membership, profile, profilePicture }) => {
           if (!active || currentRequest !== requestNumber) return;
           setUser(
             user
@@ -136,6 +166,7 @@ export default function WorkspaceSidebar({
                   email: user.email,
                   name: profile?.full_name?.trim() || user.email.split("@")[0],
                   role: membership?.role ?? null,
+                  profilePicture: profilePicture ?? null,
                 }
               : null,
           );
@@ -144,13 +175,13 @@ export default function WorkspaceSidebar({
           if (active && currentRequest === requestNumber) setUser(null);
         });
     }
-    refreshRole();
-    window.addEventListener("focus", refreshRole);
+    refreshAccount();
+    window.addEventListener("focus", refreshAccount);
     return () => {
       active = false;
-      window.removeEventListener("focus", refreshRole);
+      window.removeEventListener("focus", refreshAccount);
     };
-  }, []);
+  }, [accountRevision]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -277,9 +308,11 @@ export default function WorkspaceSidebar({
             aria-controls={menuOpen ? menuId : undefined}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span className="workspace-avatar" aria-hidden="true">
-              {initialsFor(user.name)}
-            </span>
+            <WorkspaceAvatar
+              key={user.profilePicture}
+              name={user.name}
+              picture={user.profilePicture}
+            />
             <span className="workspace-account-text">
               <strong>{user.name}</strong>
               <small>{user.email}</small>

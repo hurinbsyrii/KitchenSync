@@ -128,11 +128,22 @@ async function handle(request: NextRequest, context: Context) {
     const input: unknown = text ? JSON.parse(text) : {};
     let result: unknown;
     if (method === "GET" && path === "account") {
-      const { user, membership, profile } = await account();
+      const { db, user, membership, profile } = await account();
+      const picture =
+        user && membership
+          ? await db
+              .from("company_memberships")
+              .select("profile_picture")
+              .eq("user_id", user.id)
+              .eq("company_id", membership.company_id)
+              .eq("active", true)
+              .maybeSingle()
+          : null;
       result = {
         user: user ? { id: user.id, email: user.email } : null,
         membership,
         profile,
+        profilePicture: picture?.data?.profile_picture ?? null,
       };
     } else if (method === "POST" && path === "auth/register") {
       const data = v.registerSchema.parse(input);

@@ -23,7 +23,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string; tables?:string}>}) { const { orders, table, tables } = await searchParams; return tables ? <WorkspaceDashboard initialTab="tables" /> : orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} /> : <TraceOrdersPage />; }',
+    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string; tables?:string; team?:string}>}) { const { orders, table, tables, team } = await searchParams; return team ? <WorkspaceDashboard initialTab="team" currentUserId="owner" /> : tables ? <WorkspaceDashboard initialTab="tables" /> : orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} /> : <TraceOrdersPage />; }',
   );
 });
 test.afterAll(async () => {
@@ -200,6 +200,94 @@ test("Trace Orders navigation is only shown for employees", async ({
   await expect(
     page.getByRole("link", { name: "Trace orders", exact: true }),
   ).toHaveCount(0);
+});
+
+test("the sidebar shows the saved account photo and falls back to initials", async ({
+  page,
+}) => {
+  const photo =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jX6kAAAAASUVORK5CYII=";
+  let profilePicture: string | null = photo;
+  const owner = {
+    id: "owner",
+    name: "Kitchen Owner",
+    email: "owner@example.test",
+    role: "owner",
+    active: true,
+  };
+  await page.route("**/api/backend/account", (route) =>
+    route.fulfill({
+      json: {
+        user: { id: owner.id, email: owner.email },
+        membership: { role: "owner", company_id: "company" },
+        profile: { full_name: owner.name },
+        profilePicture,
+      },
+    }),
+  );
+  await page.route("**/api/backend/workspace", (route) =>
+    route.fulfill({
+      json: {
+        company: {
+          id: "company",
+          name: "Test kitchen",
+          published: true,
+          kitchen_open: true,
+        },
+        role: "owner",
+        suppliers: [],
+        ingredients: [],
+        receipts: [],
+        menu: [],
+        batches: [],
+        employees: [owner],
+        orders: [],
+      },
+    }),
+  );
+  await page.route("**/api/backend/employees/photos", (route) =>
+    route.fulfill({ json: { [owner.id]: profilePicture } }),
+  );
+  await page.route("**/api/backend/employees/details**", (route) => {
+    if (route.request().method() === "POST") {
+      profilePicture = route.request().postDataJSON().profilePicture;
+      expect(profilePicture).toBeNull();
+    }
+    return route.fulfill({
+      json: { fullName: owner.name, phone: "", profilePicture },
+    });
+  });
+
+  await page.goto(`${base}/codex-trace-orders-test?team=1`);
+  const avatar = page
+    .getByRole("button", { name: /Account menu/ })
+    .locator(".workspace-avatar");
+  const image = avatar.locator("img");
+  await expect(image).toHaveAttribute("src", photo);
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Edit Kitchen Owner" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit your profile" });
+  await editor.getByRole("button", { name: "Remove photo" }).click();
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(avatar).toHaveText("KO");
+  await expect(image).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  profilePicture = photo;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(image).toBeVisible();
+
+  profilePicture = "/broken-profile.jpg";
+  await page.route("**/broken-profile.jpg", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  const brokenPhoto = page.waitForResponse("**/broken-profile.jpg");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await brokenPhoto;
+  await expect(avatar).toHaveText("KO");
 });
 
 test("accepted orders link employees to Trace Orders while owners retain their Orders flow", async ({

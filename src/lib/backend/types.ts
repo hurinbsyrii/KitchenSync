@@ -149,6 +149,7 @@ export type Account = {
   user: { id: string; email: string } | null;
   membership: { company_id: string; role: string } | null;
   profile: { full_name: string; phone: string; address: string } | null;
+  profilePicture: string | null;
 };
 
 export type TraceOrder = {

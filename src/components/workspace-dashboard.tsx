@@ -90,6 +90,7 @@ export default function WorkspaceDashboard({
   const [orderTable, setOrderTable] = useState(initialTable);
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
+  const [accountRevision, setAccountRevision] = useState(0);
   const { playOrderSound } = useOrderSound();
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
   const kitchenTogglePending = useRef(false);
@@ -172,7 +173,11 @@ export default function WorkspaceDashboard({
       <a className="employee-skip" href="#dashboard-main">
         Skip to main content
       </a>
-      <WorkspaceSidebar active="dashboard" section={tab} />
+      <WorkspaceSidebar
+        active="dashboard"
+        section={tab}
+        accountRevision={accountRevision}
+      />
       <div className="employee-body">
         <header className="employee-topbar">
           <WorkspaceSearch role={data?.role} />
@@ -373,7 +378,9 @@ export default function WorkspaceDashboard({
                   onAccessChange={(id, active) =>
                     void action("employees/status", { id, active })
                   }
-                  onNameChange={(id, name) =>
+                  onNameChange={(id, name) => {
+                    if (id === currentUserId)
+                      setAccountRevision((revision) => revision + 1);
                     setData(
                       (current) =>
                         current && {
@@ -384,8 +391,8 @@ export default function WorkspaceDashboard({
                               : employee,
                           ),
                         },
-                    )
-                  }
+                    );
+                  }}
                 />
               )}
             </>
