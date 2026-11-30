@@ -17,7 +17,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test:receipts": "playwright test tests/receipts.spec.ts --workers=1",
-    "test:database": "node --test tests/database.test.mjs tests/preparation.test.mjs tests/trace-orders.test.mjs tests/invoices.test.mjs",
+    "test:database": "node --test tests/database.test.mjs tests/preparation.test.mjs tests/trace-orders.test.mjs tests/invoices.test.mjs tests/order-cancellation.test.mjs",
     "test:invoices": "playwright test tests/invoices.spec.ts --workers=1",
     "test:backend": "playwright test tests/backend-validation.spec.ts --workers=1",
     "test:kitchen": "playwright test tests/kitchen-status.spec.ts --workers=1",

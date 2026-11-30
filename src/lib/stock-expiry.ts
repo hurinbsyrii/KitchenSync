@@ -1,0 +1,37 @@
+import type { Batch } from "./backend/types";
+
+const dayMs = 86_400_000;
+const malaysiaDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kuala_Lumpur",
+});
+
+export function stockExpiry(batch: Batch, now: number) {
+  // Raw stock is usable through the whole expiry date in Malaysia.
+  const dateEnd = batch.expiry_date
+    ? Date.parse(`${batch.expiry_date}T00:00:00+08:00`) + dayMs
+    : Infinity;
+  const useBy = batch.use_by ? Date.parse(batch.use_by) : Infinity;
+  const deadline = Math.min(dateEnd, useBy);
+  const timed = useBy <= dateEnd;
+  const value = timed ? batch.use_by : batch.expiry_date;
+  if (!Number.isFinite(deadline))
+    return {
+      status: "Date unknown",
+      deadline: Infinity,
+      value: null,
+      timed: false,
+    };
+  if (deadline <= now) return { status: "Expired", deadline, value, timed };
+
+  // Prepared stock uses the same two-hour warning as Kitchen preparation.
+  const soon = timed
+    ? deadline - now <= 2 * 60 * 60 * 1000
+    : Date.parse(batch.expiry_date!) - Date.parse(malaysiaDay.format(now)) <=
+      3 * dayMs;
+  return {
+    status: soon ? "Expiring soon" : "Available",
+    deadline,
+    value,
+    timed,
+  };
+}

@@ -770,6 +770,23 @@ function OrderCard({
               <ArrowRight size={14} aria-hidden="true" />
             </button>
           ))}
+        {step && (
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Cancel order #${order.id.slice(0, 8)}? Deducted ingredients will be returned to their original stock batches.`,
+                )
+              )
+                onStatusChange(order.id, "CANCELLED");
+            }}
+          >
+            Cancel order
+          </button>
+        )}
         {awaitingPayment ? (
           <button
             type="button"

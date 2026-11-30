@@ -557,6 +557,7 @@ export default function IngredientSetup({
       min?: string;
       step?: string;
       multiline?: boolean;
+      readOnly?: boolean;
     } = {},
   ) {
     return (
@@ -586,6 +587,7 @@ export default function IngredientSetup({
             placeholder={options.placeholder}
             min={options.min}
             step={options.step}
+            readOnly={options.readOnly}
             aria-invalid={!!error}
             aria-describedby={error ? `inventory-${name}-error` : undefined}
             maxLength={options.type === "email" ? 254 : 120}
@@ -1391,7 +1393,7 @@ export default function IngredientSetup({
                 <div className="inventory-dialog-content">
                   <p className="inventory-dialog-description">
                     {modal.item
-                      ? "Update this ingredient's details and stock. Its measurement is fixed to preserve existing stock and recipe quantities."
+                      ? "Update this ingredient's details. Its measurement is fixed to preserve existing stock and recipe quantities."
                       : "Add the details your kitchen needs to monitor stock."}
                   </p>
                   {field(
@@ -1593,9 +1595,15 @@ export default function IngredientSetup({
                         min: "0",
                         step: "any",
                         placeholder: "0 (default)",
+                        readOnly: true,
                       },
                     )}
                   </div>
+                  <p className="inventory-field-help">
+                    Stock is updated from deliveries and usage. To add stock,
+                    use <Link href="/inventory">Receive stock</Link> and enter
+                    the received date and expiry date for each delivery batch.
+                  </p>
                   {modalError && (
                     <p className="inventory-modal-error" role="alert">
                       {modalError}

@@ -193,6 +193,35 @@ test(
         data.receipt.supplier_id = supplier;
         await rpc("ks_confirm_receipt", [id, data]);
         await rpc("ks_confirm_receipt", [id, data]);
+        const receivedBatches = (await rpc("ks_workspace")).batches
+          .filter((batch) => batch.ingredient_id === ingredient)
+          .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+        assert.equal(receivedBatches.length, 2);
+        assert.deepEqual(
+          receivedBatches.map((batch) => ({
+            received: batch.received_date,
+            expires: batch.expiry_date,
+            quantity: Number(batch.quantity),
+          })),
+          [
+            { received: date, expires: earlier, quantity: 2 },
+            { received: date, expires: future, quantity: 5 },
+          ],
+        );
+        for (const dates of [
+          { expiry_date: null },
+          { expiry_date: "" },
+          { received_date: null, expiry_date: future },
+          { received_date: future, expiry_date: earlier },
+        ]) {
+          await assert.rejects(
+            rpc("ks_confirm_receipt", [
+              randomUUID(),
+              receipt([{ quantity: "1", ...dates }]),
+            ]),
+            /Invalid receipt|date/,
+          );
+        }
         assert.deepEqual(await rpc("ks_receipt_aliases"), [
           {
             supplierId: supplier,

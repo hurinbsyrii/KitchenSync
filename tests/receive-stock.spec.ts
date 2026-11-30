@@ -1,0 +1,213 @@
+import { expect, test } from "@playwright/test";
+import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { Batch } from "../src/lib/backend/types";
+import type { InventoryTransaction } from "../src/lib/inventory";
+
+const base = process.env.KITCHENSYNC_TEST_BASE_URL;
+const fixtureDir = path.join(process.cwd(), "src/app/codex-receive-stock-test");
+const ingredientId = "11111111-1111-4111-8111-111111111111";
+const supplierId = "22222222-2222-4222-8222-222222222222";
+let created = false;
+test.use({
+  channel: "chrome",
+  timezoneId: "America/Los_Angeles",
+  actionTimeout: 15000,
+});
+test.skip(!base, "Set KITCHENSYNC_TEST_BASE_URL for browser checks.");
+test.beforeAll(async () => {
+  await mkdir(fixtureDir);
+  created = true;
+  await writeFile(
+    path.join(fixtureDir, "page.tsx"),
+    `import InventoryPage from "@/components/inventory-page";
+import Dashboard from "@/components/workspace-dashboard";
+import "@/app/inventory/inventory.css";
+export default async function Page({searchParams}:{searchParams:Promise<{view?:string}>}){const {view}=await searchParams;return view === "stock" ? <Dashboard initialTab="expiry"/> : <InventoryPage/>;}`,
+  );
+  await expect
+    .poll(
+      async () => (await fetch(`${base}/codex-receive-stock-test`)).status,
+      { timeout: 30000 },
+    )
+    .toBe(200);
+});
+test.afterAll(async () => {
+  if (!created) return;
+  await unlink(path.join(fixtureDir, "page.tsx"));
+  await rmdir(fixtureDir);
+});
+
+for (const width of [1280, 390]) {
+  test(`supplier delivery dates reach Stock & expiry as separate batches at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.setFixedTime(Date.parse("2026-11-30T16:30:00Z"));
+    const batches: Batch[] = [];
+    const receipts: InventoryTransaction[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/api/backend/account", (route) =>
+      route.fulfill({
+        json: {
+          user: { id: "owner", email: "owner@example.test" },
+          membership: { company_id: "company", role: "owner" },
+          profile: null,
+        },
+      }),
+    );
+    await page.route("**/api/backend/receipt-aliases", (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route("**/api/backend/workspace", (route) =>
+      route.fulfill({
+        json: {
+          role: "owner",
+          company: {
+            id: "company",
+            name: "Test kitchen",
+            published: true,
+            kitchen_open: true,
+          },
+          orders: [],
+          employees: [],
+          menu: [],
+          batches,
+          receipts,
+          suppliers: [{ id: supplierId, name: "Flour Supplier" }],
+          ingredients: [
+            {
+              id: ingredientId,
+              name: "Flour",
+              unit: "kg",
+              unitAmount: 1,
+              currentStock: batches.reduce(
+                (sum, batch) => sum + batch.quantity,
+                0,
+              ),
+              minimumStock: 2,
+              supplierId,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/backend/receipts", async (route) => {
+      const transaction = route
+        .request()
+        .postDataJSON() as InventoryTransaction;
+      receipts.push({ ...transaction, confirmed_at: "2026-11-30T16:30:00Z" });
+      for (const item of transaction.items)
+        batches.push({
+          id: item.id,
+          ingredient_id: item.ingredient_id!,
+          quantity: Number(item.quantity),
+          received_date: item.received_date,
+          expiry_date: item.expiry_date,
+        });
+      await route.fulfill({ json: { id: transaction.id } });
+    });
+    await page.goto(`${base}/codex-receive-stock-test`);
+    await expect
+      .poll(async () =>
+        page
+          .locator(".inventory-body")
+          .evaluate((element) => element.clientWidth),
+      )
+      .toBeGreaterThan(width > 640 ? 900 : 300);
+    await page.getByRole("button", { name: "Enter delivery manually" }).click();
+    await page
+      .getByLabel("Receipt supplier", { exact: false })
+      .selectOption(supplierId);
+    await page.getByLabel("Purchase date (if known)").fill("2026-11-30");
+    const row1 = page.getByRole("listitem", {
+      name: "Ingredient 1",
+      exact: true,
+    });
+    await row1
+      .getByLabel("Stock ingredient", { exact: false })
+      .selectOption(ingredientId);
+    await row1.getByLabel("Quantity", { exact: false }).fill("5");
+    await row1.getByLabel("Unit price", { exact: false }).fill("3");
+    await expect(
+      row1.getByLabel("Received date", { exact: false }),
+    ).toHaveValue("2026-12-01");
+    await page
+      .getByRole("button", { name: "Review update", exact: true })
+      .click();
+    await expect(
+      row1.getByLabel("Expiry date", { exact: false }),
+    ).toHaveAttribute("aria-invalid", "true");
+    expect(receipts).toHaveLength(0);
+    await row1.getByLabel("Expiry date", { exact: false }).fill("2026-11-30");
+    await page
+      .getByRole("button", { name: "Review update", exact: true })
+      .click();
+    await expect(
+      row1.getByLabel("Expiry date", { exact: false }),
+    ).toHaveAttribute("aria-invalid", "true");
+    await row1.getByLabel("Expiry date", { exact: false }).fill("2026-12-03");
+    await page
+      .getByRole("button", { name: "Add ingredient", exact: true })
+      .click();
+    const row2 = page.getByRole("listitem", {
+      name: "Ingredient 2",
+      exact: true,
+    });
+    await row2
+      .getByLabel("Stock ingredient", { exact: false })
+      .selectOption(ingredientId);
+    await row2.getByLabel("Quantity", { exact: false }).fill("2");
+    await row2.getByLabel("Unit price", { exact: false }).fill("3");
+    await row2.getByLabel("Expiry date", { exact: false }).fill("2026-12-10");
+    await expect
+      .poll(async () =>
+        page
+          .locator(".inventory-body")
+          .evaluate((element) => element.clientWidth),
+      )
+      .toBeGreaterThan(width > 640 ? 900 : 300);
+    await page.screenshot({
+      path: `test-results/receive-stock-${width}.png`,
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page
+      .getByRole("button", { name: "Review update", exact: true })
+      .click();
+    const summary = page.getByRole("region", { name: "Confirmation summary" });
+    await expect(summary).toContainText("2026-12-03");
+    await expect(summary).toContainText("2026-12-10");
+    await page
+      .getByRole("button", { name: "Confirm stock update", exact: true })
+      .click();
+    await expect(
+      page.getByText("Delivery saved.", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "View Stock & expiry" }),
+    ).toHaveAttribute("href", "/dashboard?tab=expiry");
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0].receipt.supplier_id).toBe(supplierId);
+    expect(receipts[0].items.map((item) => item.expiry_date)).toEqual([
+      "2026-12-03",
+      "2026-12-10",
+    ]);
+    await page.goto(`${base}/codex-receive-stock-test?view=stock`);
+    const stockRows = page
+      .getByRole("table", { name: "Stock batches" })
+      .locator("tbody tr");
+    await expect(stockRows).toHaveCount(2);
+    await expect(stockRows.nth(0)).toContainText("3 Dec 2026");
+    await expect(stockRows.nth(0)).toContainText("Expiring soon");
+    await expect(stockRows.nth(1)).toContainText("10 Dec 2026");
+    await expect(stockRows.nth(1)).toContainText("Available");
+    expect(errors).toEqual([]);
+  });
+}

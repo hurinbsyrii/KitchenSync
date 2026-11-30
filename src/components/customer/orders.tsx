@@ -315,7 +315,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         <div className="ks-rejected-card">
           <XCircle size={34} />
           <h2>Order Cancelled</h2>
-          <p>This order was cancelled before confirmation.</p>
+          <p>This order has been cancelled by the restaurant.</p>
           <Link
             href={menuHref}
             className="ks-customer-button ks-button-primary"

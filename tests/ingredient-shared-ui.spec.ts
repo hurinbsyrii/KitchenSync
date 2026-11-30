@@ -89,6 +89,15 @@ for (const role of ["owner", "employee"] as const) {
     if (role === "owner") {
       await expect(addIngredient).toBeEnabled();
       await expect(editIngredient).toBeEnabled();
+      await editIngredient.click();
+      await expect(page.getByLabel("Current Stock Level")).toHaveAttribute(
+        "readonly",
+        "",
+      );
+      await expect(
+        page.getByRole("dialog").getByRole("link", { name: "Receive stock" }),
+      ).toHaveAttribute("href", "/inventory");
+      await page.getByRole("button", { name: "Close dialog" }).click();
       await expect(
         page.getByRole("link", { name: "Team", exact: true }),
       ).toBeVisible();

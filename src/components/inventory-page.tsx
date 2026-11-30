@@ -482,7 +482,9 @@ export default function InventoryPage() {
         notes: transaction.notes,
       });
       setStage("confirmed");
-      setMessage("Receipt saved and stock updated.");
+      setMessage(
+        "Delivery saved. Stock and expiry dates are now updated in Stock & expiry.",
+      );
       await Promise.all([
         api<Workspace>("workspace")
           .then(setWorkspace)
@@ -553,9 +555,9 @@ export default function InventoryPage() {
           <div className="inventory-heading">
             <div>
               <h1>
-                Inventory <em>update.</em>
+                Receive <em>stock.</em>
               </h1>
-              <p>From purchase receipt to a well-stocked kitchen.</p>
+              <p>Record supplier deliveries with received and expiry dates.</p>
             </div>
             <span className="inventory-heading-mark">
               <Leaf size={31} strokeWidth={1.2} />
@@ -845,8 +847,10 @@ export default function InventoryPage() {
                 </span>
                 <div>
                   <h2 id="items-heading">
-                    Extracted items{" "}
-                    <span className="inventory-ai-tag">OCR</span>
+                    Delivery items{" "}
+                    {recognizedText && (
+                      <span className="inventory-ai-tag">OCR</span>
+                    )}
                   </h2>
                   <p>Check the details. Make them yours.</p>
                 </div>
@@ -924,6 +928,17 @@ export default function InventoryPage() {
                       <br />
                       You can also enter them yourself.
                     </p>
+                    <button
+                      type="button"
+                      className="inventory-button inventory-button-light"
+                      disabled={locked}
+                      onClick={() => {
+                        edit();
+                        setItems([{ ...blankItem(), choice: "new" }]);
+                      }}
+                    >
+                      <Plus size={15} /> Enter delivery manually
+                    </button>
                   </div>
                 )}
                 {missing && (
@@ -1273,15 +1288,28 @@ export default function InventoryPage() {
                                   </small>
                                 )}
                               </div>
-                              {field("received_date", "Received date *", {
-                                type: "date",
-                                max: localDate(),
-                                min: details.purchase_date || undefined,
-                              })}
-                              {field("expiry_date", "Expiry date *", {
-                                type: "date",
-                                min: item.received_date || undefined,
-                              })}
+                              <div
+                                className="inventory-batch-dates"
+                                role="group"
+                                aria-label={`Batch dates for ingredient ${index + 1}`}
+                              >
+                                {field("received_date", "Received date *", {
+                                  type: "date",
+                                  max: localDate(),
+                                  min: details.purchase_date || undefined,
+                                })}
+                                {field("expiry_date", "Expiry date *", {
+                                  type: "date",
+                                  min: item.received_date || undefined,
+                                })}
+                                <p className="inventory-help">
+                                  Enter the expiry date on the packaging, or an
+                                  estimated use-by date based on supplier
+                                  guidance. Each delivery is saved as a separate
+                                  batch in Stock &amp; expiry. Use separate
+                                  lines for packs with different expiry dates.
+                                </p>
+                              </div>
                             </div>
                           )}
                           {choice !== "skip" &&
@@ -1412,6 +1440,14 @@ export default function InventoryPage() {
                     <ShieldCheck size={14} />
                     You have the final say.
                   </span>
+                  {stage === "confirmed" && (
+                    <Link
+                      href="/dashboard?tab=expiry"
+                      className="inventory-button inventory-button-light"
+                    >
+                      View Stock &amp; expiry <ArrowRight size={15} />
+                    </Link>
+                  )}
                   {stage === "confirmed" ? (
                     <button
                       type="button"
@@ -1453,10 +1489,10 @@ export default function InventoryPage() {
                 <History size={21} />
               </span>
               <div>
-                <h2 id="history-heading">Your kitchen, this session</h2>
-                <p>Local stock &amp; simulated transaction history</p>
+                <h2 id="history-heading">Saved stock &amp; deliveries</h2>
+                <p>Company stock and confirmed delivery history</p>
               </div>
-              <span className="inventory-badge">Memory only</span>
+              <span className="inventory-badge">Saved to workspace</span>
             </div>
             <div className="inventory-history-content">
               {!transactions.length ? (
@@ -1495,8 +1531,7 @@ export default function InventoryPage() {
                               {new Date(
                                 transaction.confirmed_at,
                               ).toLocaleString()}{" "}
-                              · {transaction.items.length} ingredients · Locally
-                              confirmed
+                              · {transaction.items.length} ingredients · Saved
                             </small>
                           </span>
                           <strong>

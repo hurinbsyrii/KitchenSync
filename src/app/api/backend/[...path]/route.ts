@@ -1,4 +1,4 @@
-import { randomBytes, createHash, randomUUID } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -331,6 +331,15 @@ async function handle(request: NextRequest, context: Context) {
       };
       const key = path as keyof typeof schemas;
       const data = schemas[key].parse(input);
+      // Supplier deliveries must go through receipts, where every batch has dates.
+      if (key === "ingredients" && "currentStock" in data) {
+        const ws = (await rpc("ks_workspace")) as Workspace;
+        const existing = ws.ingredients.find((item) => item.id === data.id);
+        if (data.currentStock !== (existing?.currentStock ?? 0))
+          throw new ApiError(
+            "Use Receive stock to add a delivery with received and expiry dates, or Stock & expiry to record waste. Reload if the stock balance has changed.",
+          );
+      }
       if ("recipes" in data && data.remainingQuantity !== null) {
         const ws = (await rpc("ks_workspace")) as Workspace;
         const error = menuSalesLimitError(
@@ -362,84 +371,6 @@ async function handle(request: NextRequest, context: Context) {
               p_data: { ...data, name: encoded.name, unit: encoded.unit },
             }),
           };
-        } else if (
-          key === "ingredients" &&
-          "currentStock" in data &&
-          data.id &&
-          msg.includes("Use receipts or waste records")
-        ) {
-          const ws = (await rpc("ks_workspace")) as Workspace;
-          const existing = ws.ingredients.find((i) => i.id === data.id);
-          if (!existing) throw err;
-          const savedId = await rpc("ks_save_ingredient", {
-            p_data: {
-              ...data,
-              currentStock: existing.currentStock,
-              unit: existing.unit,
-              unitAmount: existing.unitAmount,
-            },
-          });
-          const diff = Number(
-            (data.currentStock - existing.currentStock).toFixed(4),
-          );
-          if (diff > 0) {
-            const today = new Date().toLocaleDateString("en-CA", {
-              timeZone: "Asia/Kuala_Lumpur",
-            });
-            const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
-            const supName =
-              ws.suppliers.find((s) => s.id === data.supplierId)?.name ||
-              ws.suppliers.find((s) => s.id === existing.supplierId)?.name ||
-              "Manual Stock Adjustment";
-            await rpc("ks_confirm_receipt", {
-              p_id: randomUUID(),
-              p_data: {
-                receipt: {
-                  receipt_number: `ADJ-${Date.now()}`,
-                  supplier: supName,
-                  purchase_date: today,
-                  currency: "MYR",
-                  total_amount: "0",
-                },
-                items: [
-                  {
-                    id: randomUUID(),
-                    ingredient_name: data.name,
-                    supplier: supName,
-                    quantity: String(diff),
-                    unit: existing.unit,
-                    unit_price: "0",
-                    total_price: 0,
-                    received_date: today,
-                    expiry_date: nextYear,
-                  },
-                ],
-                notes: "Stock adjustment from Ingredient Setup",
-              },
-            });
-          } else if (diff < 0) {
-            let remaining = Math.abs(diff);
-            const batches = ws.batches
-              .filter((b) => b.ingredient_id === existing.id && b.quantity > 0)
-              .sort((a, b) =>
-                (a.expiry_date || "9999-12-31").localeCompare(
-                  b.expiry_date || "9999-12-31",
-                ),
-              );
-            for (const batch of batches) {
-              const taken = Math.min(remaining, batch.quantity);
-              if (taken > 0) {
-                await rpc("ks_record_waste", {
-                  p_id: batch.id,
-                  p_quantity: taken,
-                  p_request_id: randomUUID(),
-                });
-                remaining = Number((remaining - taken).toFixed(4));
-              }
-              if (remaining <= 0) break;
-            }
-          }
-          result = { id: savedId };
         } else {
           throw err;
         }
@@ -744,6 +675,7 @@ async function handle(request: NextRequest, context: Context) {
           status: z.enum([
             "CONFIRMED",
             "REJECTED",
+            "CANCELLED",
             "PREPARING",
             "READY",
             "COMPLETED",

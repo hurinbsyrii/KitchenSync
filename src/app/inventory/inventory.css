@@ -636,6 +636,25 @@
 .inventory-item-grid > :nth-child(8) {
   grid-column: span 3;
 }
+.inventory-item-grid > .inventory-batch-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column: 1 / -1;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d7e0d3;
+  border-radius: 6px;
+  background: #f7faf5;
+}
+.inventory-batch-dates > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 500px) {
+  .inventory-item-grid > .inventory-batch-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .inventory-line-total {
   display: flex;
   flex-direction: column;
@@ -702,6 +721,7 @@
 }
 .inventory-footer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1073,6 +1093,9 @@
   .inventory-item-grid > :first-child,
   .inventory-item-grid > :nth-child(2) {
     grid-column: span 2;
+  }
+  .inventory-item-grid > .inventory-batch-dates {
+    grid-column: 1 / -1;
   }
   .inventory-footer-actions > span {
     max-width: 90px;

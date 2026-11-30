@@ -386,13 +386,90 @@
 .stock-expiry {
   container: stock-expiry / inline-size;
 }
+.stock-expiry-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.stock-expiry-heading h2 {
+  margin-bottom: 4px;
+}
+.stock-expiry-heading p {
+  margin: 0;
+  color: #626b66;
+}
+.stock-expiry-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+.stock-expiry-summary > div {
+  padding: 14px;
+  border: 1px solid #e9e9e6;
+  border-radius: 10px;
+  background: #f8f9f6;
+}
+.stock-expiry-summary dt {
+  color: #626b66;
+  font-size: 12px;
+}
+.stock-expiry-summary dd {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+.stock-expiry-filters {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) repeat(2, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+.stock-expiry-filters > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #626b66;
+  font-size: 13px;
+}
+.stock-expiry-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.backend-main .stock-expiry-filters label {
+  margin: 0;
+  font-size: 13px;
+}
+.backend-main .stock-expiry-help {
+  color: #626b66;
+  font-size: 12px;
+}
+.stock-expiry-feedback,
+.stock-expiry-error {
+  padding: 12px;
+  border-radius: 8px;
+  background: #eaf3e8;
+  color: #315839;
+}
+.stock-expiry-error {
+  background: #fff2f1;
+  color: #a23535;
+}
+@container stock-expiry (width < 530px) {
+  .stock-expiry-filters {
+    grid-template-columns: 1fr;
+  }
+}
 .backend-main .stock-expiry > h2 {
   margin-bottom: 4px;
 }
 .stock-expiry-scroll-hint {
   display: none;
 }
-@container stock-expiry (width < 730px) {
+@container stock-expiry (width < 900px) {
   .stock-expiry-scroll-hint {
     display: block;
   }
@@ -405,7 +482,7 @@
   outline-offset: -2px;
 }
 .backend-main .stock-expiry-table {
-  min-width: 730px;
+  min-width: 900px;
   margin: 0;
 }
 .backend-main .stock-expiry-table :is(th, td) {
