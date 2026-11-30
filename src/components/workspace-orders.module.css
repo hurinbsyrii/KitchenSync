@@ -173,6 +173,22 @@
   scroll-margin-top: 72px;
 }
 
+.boardSection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.orders .boardSection > .sectionHeading {
+  margin: 0;
+}
+
+.boardSection > :is(.empty, .boardContent) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 .tableSetup {
   display: flex;
   flex-wrap: wrap;
@@ -198,27 +214,44 @@
 }
 
 .tableFilter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  gap: 6px 10px;
-  margin-bottom: 12px;
   color: var(--order-muted);
-  font-size: 13px;
-  font-weight: 600;
+  position: relative;
+  width: min(156px, 45vw);
+}
+
+.tableFilterIcon,
+.tableFilterChevron {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.tableFilterIcon {
+  left: 10px;
+}
+
+.tableFilterChevron {
+  right: 10px;
 }
 
 .orders .tableFilter select {
-  width: min(210px, 100%);
+  appearance: none;
+  width: 100%;
   min-height: 36px;
-  padding: 5px 8px;
-  border: 1px solid var(--order-line-strong);
+  padding: 5px 30px 5px 32px;
+  border: 1px solid var(--order-line);
   border-radius: var(--order-control-radius);
-  background: var(--order-card);
+  background: var(--order-surface);
   color: var(--ks-dark-green);
-  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.orders .tableFilter select:hover {
+  border-color: var(--order-line-strong);
 }
 
 .orders .tableFilter select:focus-visible,
@@ -1221,6 +1254,11 @@
     flex: 1;
     justify-content: center;
     min-height: 40px;
+  }
+
+  .orders .tableFilter select {
+    min-height: 44px;
+    font-size: 16px;
   }
 
   .orders .orderFinder > input {

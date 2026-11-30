@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Close,
   DeliveryTruck,
+  Filter,
   Receipt,
   Restaurant,
   Search,
@@ -172,7 +173,10 @@ export default function WorkspaceOrders({
           }}
         />
       )}
-      <section aria-label={viewLabels[view]}>
+      <section
+        aria-label={viewLabels[view]}
+        className={view === "active" ? styles.boardSection : undefined}
+      >
         {view === "active" && (
           <h2
             ref={boardHeading}
@@ -244,7 +248,12 @@ function ActiveOrders({
     <>
       {labels.size > 0 && (
         <label className={styles.tableFilter}>
-          <span>Filter by table</span>
+          <span className={styles.visuallyHidden}>Filter by table</span>
+          <Filter
+            size={16}
+            className={styles.tableFilterIcon}
+            aria-hidden="true"
+          />
           <select
             value={selectedKey}
             aria-controls="active-order-board"
@@ -261,9 +270,14 @@ function ActiveOrders({
                 </option>
               ))}
           </select>
+          <ChevronDown
+            size={14}
+            className={styles.tableFilterChevron}
+            aria-hidden="true"
+          />
         </label>
       )}
-      <div id="active-order-board">
+      <div id="active-order-board" className={styles.boardContent}>
         {selected && (
           <p className={styles.visuallyHidden} role="status">
             Showing orders for {tableLabel(selected)}
