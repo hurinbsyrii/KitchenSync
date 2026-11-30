@@ -4,7 +4,12 @@ import { protectPage } from "@/lib/backend/server";
 
 export const metadata: Metadata = { title: "Menu & recipes | KitchenSync" };
 
-export default async function Menu() {
+export default async function Menu({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string | string[] }>;
+}) {
   await protectPage();
-  return <MenuPage />;
+  const { view } = await searchParams;
+  return <MenuPage showComponentRecipes={view === "components"} />;
 }

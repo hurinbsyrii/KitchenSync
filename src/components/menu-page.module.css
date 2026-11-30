@@ -52,6 +52,35 @@
   background: var(--menu-ink);
 }
 
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.main .views a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--menu-line);
+  border-radius: 10px;
+  color: var(--menu-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.main .views a:hover,
+.main .views a[aria-current="page"] {
+  background: var(--menu-wash);
+  color: var(--menu-green);
+}
+
+.main .views a[aria-current="page"] {
+  border-color: var(--menu-green);
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -396,6 +425,101 @@
 
 .main .panel > p {
   margin: 0;
+}
+
+.componentLayout {
+  --menu-panel-padding: clamp(12px, 3cqi, 20px);
+  --menu-form-radius: 10px;
+  display: grid;
+  align-items: start;
+  gap: 14px;
+}
+
+.componentHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.componentNotice:empty {
+  position: absolute;
+}
+
+.componentList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.componentList li {
+  border-top: 1px solid var(--menu-line);
+}
+
+.main .componentList button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 8px;
+  border-color: transparent;
+  color: var(--menu-ink);
+  text-align: left;
+}
+
+.main .componentList button:hover,
+.main .componentList button[aria-pressed="true"] {
+  background: var(--menu-wash);
+}
+
+.componentList strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.componentList small {
+  margin-inline-start: auto;
+  color: var(--menu-muted);
+}
+
+.componentList svg {
+  flex-shrink: 0;
+}
+
+.componentFields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.main .componentFields p {
+  margin: 0;
+}
+
+.componentRecipeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+@container menu-page (width >= 700px) {
+  .componentLayout[data-editing="true"] {
+    grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr);
+  }
+}
+
+@container menu-page (width < 490px) {
+  .componentRecipeRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .componentRecipeRow label:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .main .panel label {

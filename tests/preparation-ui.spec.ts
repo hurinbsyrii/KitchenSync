@@ -17,7 +17,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import PreparationPage from "@/components/preparation-page"; import MenuPage from "@/components/menu-page"; export default async function Page({searchParams}:{searchParams:Promise<{menu?:string}>}) { return (await searchParams).menu ? <MenuPage/> : <PreparationPage/>; }',
+    'import PreparationPage from "@/components/preparation-page"; import MenuPage from "@/components/menu-page"; export default async function Page({searchParams}:{searchParams:Promise<{menu?:string;view?:string}>}) { const {menu, view} = await searchParams; return menu || view ? <MenuPage showComponentRecipes={view === "components"}/> : <PreparationPage/>; }',
   );
   await expect
     .poll(async () => (await fetch(`${base}/codex-preparation-test`)).status, {
@@ -40,6 +40,7 @@ for (const width of [1280, 390]) {
     const sauce = "55555555-5555-4555-8555-555555555555";
     let role: "owner" | "employee" = "owner";
     const requests: Record<string, unknown>[] = [];
+    const componentRequests: Record<string, unknown>[] = [];
     const workspace = () =>
       ({
         role,
@@ -119,6 +120,8 @@ for (const width of [1280, 390]) {
         batches: [],
         preparationRecipes: [
           { componentId: cooked, ingredientId: rice, quantity: 0.1 },
+          { componentId: sauce, ingredientId: rice, quantity: 0.4 },
+          { componentId: sauce, ingredientId: chicken, quantity: 0.3 },
         ],
         preparations: prepared
           ? [
@@ -181,6 +184,10 @@ for (const width of [1280, 390]) {
           json: { user: { id: rice }, membership: { role } },
         });
       const body = route.request().postDataJSON();
+      if (endpoint.endsWith("/preparation/components")) {
+        componentRequests.push(body);
+        return route.fulfill({ json: { id: body.id } });
+      }
       requests.push(body);
       if (endpoint.endsWith("/preparation/batches")) prepared = true;
       return route.fulfill({ json: { id: batch, ok: true } });
@@ -197,6 +204,21 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByRole("button", { name: "Prepare batches", exact: true }),
     ).toHaveCount(0);
+    const canPrepare = page.getByRole("region", {
+      name: "What can I prepare?",
+    });
+    const cookedCapacity = canPrepare.getByText("Up to 100 portions", {
+      exact: true,
+    });
+    await expect(cookedCapacity).toBeVisible();
+    await expect(canPrepare.getByText("Up to 20 portions")).toBeVisible();
+    await canPrepare.getByText("Curry sauce", { exact: true }).click();
+    await expect(
+      canPrepare.getByText("6 kg available · 0.3 kg per portion"),
+    ).toBeVisible();
+    await expect(
+      canPrepare.getByText("10 kg available · 0.4 kg per portion"),
+    ).toBeVisible();
     await expect(modal).toHaveCount(0);
     await addBatch.click();
     await expect(
@@ -208,6 +230,9 @@ for (const width of [1280, 390]) {
     await addBatch.click();
     await expect(modal.getByLabel("What are you preparing?")).toHaveValue(
       cooked,
+    );
+    await expect(modal.locator(`option[value="${cooked}"]`)).toHaveText(
+      "Cooked rice — Up to 100 portions",
     );
     await modal.getByLabel("Actual portions produced").fill("48");
     await modal.getByRole("button", { name: "Next", exact: true }).click();
@@ -242,9 +267,15 @@ for (const width of [1280, 390]) {
     ).toBeVisible();
     await page.getByRole("button", { name: "Confirm preparation" }).click();
     await expect(
-      page.getByText(
-        "Batch prepared. Ingredients deducted and prepared portions added.",
-      ),
+      page.getByRole("status").filter({
+        hasText:
+          "Batch prepared. Ingredients deducted and prepared portions added.",
+      }),
+    ).toBeVisible();
+    await expect(canPrepare.getByText("Up to 50 portions")).toBeVisible();
+    await expect(canPrepare.getByText("Up to 12 portions")).toBeVisible();
+    await expect(
+      canPrepare.getByText("5 kg available · 0.4 kg per portion"),
     ).toBeVisible();
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
@@ -257,7 +288,9 @@ for (const width of [1280, 390]) {
     await expect(addBatch).toBeFocused();
     const overview = page.getByLabel("Prepared stock summary");
     await expect(overview.locator("dd")).toHaveText(["2", "1", "1"]);
-    const summaries = page.locator(".prep-stock-group > summary");
+    const summaries = page
+      .getByRole("region", { name: "Prepared items" })
+      .locator(".prep-stock-group > summary");
     await expect(summaries).toHaveCount(2);
     const riceSummary = summaries.first();
     await expect(riceSummary).toContainText("Cooked rice");
@@ -304,16 +337,41 @@ for (const width of [1280, 390]) {
     await page.screenshot({
       path: `test-results/preparation-history-${width}.png`,
     });
-    await page
-      .getByRole("button", { name: "Component recipes", exact: true })
-      .click();
-    await expect(page.getByLabel("Component name")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Production Recipes", exact: true }),
+    ).toHaveCount(0);
+    await page.goto(`${base}/codex-preparation-test?menu=1`);
+    const menuItemsTab = page.getByRole("link", {
+      name: "Menu items",
+      exact: true,
+    });
+    const componentRecipesTab = page.getByRole("link", {
+      name: "Production Recipes",
+      exact: true,
+    });
+    await expect(menuItemsTab).toHaveAttribute("aria-current", "page");
+    await componentRecipesTab.click();
+    await expect(page).toHaveURL(/\?view=components$/);
+    await expect(componentRecipesTab).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("region", { name: "Menu items" })).toHaveCount(
+      0,
+    );
+    const newComponent = page.getByRole("button", {
+      name: "New production recipe",
+    });
+    await newComponent.click();
+    await expect(
+      page.getByRole("heading", { name: "New production recipe" }),
+    ).toBeFocused();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(newComponent).toBeFocused();
+    await expect(page.getByLabel("Prepared item name")).toHaveCount(0);
     const recipeButton = page.getByRole("button", {
       name: "Cooked rice 42 portions available",
     });
     await recipeButton.click();
     await expect(
-      page.getByRole("heading", { name: "Edit component recipe" }),
+      page.getByRole("heading", { name: "Edit production recipe" }),
     ).toBeFocused();
     await expect(page.getByLabel("Amount per portion")).toHaveValue("0.1");
     const amount = page.getByLabel("Amount per portion");
@@ -335,9 +393,23 @@ for (const width of [1280, 390]) {
       ),
     ).toBe(true);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(page.getByLabel("Component name")).toHaveCount(0);
+    await expect(page.getByLabel("Prepared item name")).toHaveCount(0);
     await expect(recipeButton).toBeFocused();
-    await page.goto(`${base}/codex-preparation-test?menu=1`);
+    await recipeButton.click();
+    await page.getByRole("button", { name: "Save production recipe" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Production recipe saved." }),
+    ).toBeVisible();
+    expect(componentRequests).toMatchObject([
+      {
+        id: cooked,
+        name: "Cooked rice",
+        recipes: [{ ingredientId: rice, quantity: 0.1 }],
+      },
+    ]);
+    await expect(recipeButton).toBeFocused();
+    await menuItemsTab.click();
+    await expect(menuItemsTab).toHaveAttribute("aria-current", "page");
     const next = page.getByRole("button", { name: "Next", exact: true });
     const previous = page.getByRole("button", {
       name: "Previous",
@@ -428,7 +500,13 @@ for (const width of [1280, 390]) {
       ],
     });
     role = "employee";
-    await page.goto(`${base}/codex-preparation-test?menu=1`);
+    await page.goto(`${base}/codex-preparation-test`);
+    await expect(canPrepare.getByText("Up to 50 portions")).toBeVisible();
+    await page.goto(`${base}/codex-preparation-test?view=components`);
+    await expect(
+      page.getByRole("region", { name: "Menu items" }),
+    ).toBeVisible();
+    await expect(componentRecipesTab).toHaveCount(0);
     await page
       .getByRole("button", { name: /Chicken rice.*30 remaining/ })
       .click();

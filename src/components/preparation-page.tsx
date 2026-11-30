@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import Link from "next/link";
 import {
   ChevronRight,
   CircleAlert,
@@ -20,6 +21,7 @@ import WorkspaceSidebar from "@/components/workspace-sidebar";
 import WorkspaceSearch from "@/components/workspace-search";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { api } from "@/lib/backend/client";
+import { usePreparationMutation } from "@/lib/backend/use-preparation-mutation";
 import type { Batch, Ingredient, Workspace } from "@/lib/backend/types";
 import { formatUnitDisplay } from "@/lib/units";
 import "@/app/employees/new/employee.css";
@@ -43,6 +45,9 @@ const dateTimeInMalaysia = new Intl.DateTimeFormat("en-MY", {
 });
 const dayMs = 24 * 60 * 60 * 1000;
 const expiringSoonMs = 2 * 60 * 60 * 1000;
+const stockQuantity = new Intl.NumberFormat("en-MY", {
+  maximumFractionDigits: 4,
+});
 
 function formatTime(value: string | number) {
   return dateTimeInMalaysia.format(
@@ -74,38 +79,89 @@ function batchDeadline(batch: Batch) {
       : Infinity,
   );
 }
-function useMutation(reload: () => Promise<void>) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const lock = useRef(false);
-  const request = useRef({ key: "", id: "" });
-  async function save(path: string, data: object, success: string) {
-    if (lock.current) return false;
-    lock.current = true;
-    setBusy(true);
-    setMessage("");
-    const key = JSON.stringify({ path, data });
-    if (request.current.key !== key)
-      request.current = { key, id: crypto.randomUUID() };
-    try {
-      await api(path, { ...data, requestId: request.current.id });
-      await reload();
-      request.current = { key: "", id: "" };
-      setMessage(success);
-      return true;
-    } catch (cause) {
-      setMessage(
-        cause instanceof Error
-          ? cause.message
-          : "Could not save. Please try again.",
+
+function preparationAvailability(data: Workspace, components: Ingredient[]) {
+  const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+  return components.map((component) => {
+    const recipe = (data.preparationRecipes ?? [])
+      .filter((row) => row.componentId === component.id)
+      .map((row) => ({ ...row, item: ingredients.get(row.ingredientId) }));
+    let maxPortions = null;
+    if (
+      recipe.length &&
+      recipe.every(({ item }) => item?.availableStock != null)
+    ) {
+      // Compare at the stock and recipe precision before rounding down to whole portions.
+      maxPortions = Math.min(
+        ...recipe.map(({ item, quantity }) =>
+          Math.floor(
+            Math.round((item?.availableStock ?? 0) * 10_000) /
+              Math.round(quantity * 10_000),
+          ),
+        ),
       );
-      return false;
-    } finally {
-      lock.current = false;
-      setBusy(false);
     }
-  }
-  return { busy, message, save };
+    return { component, recipe, maxPortions };
+  });
+}
+
+type PreparationAvailability = ReturnType<
+  typeof preparationAvailability
+>[number];
+
+function availabilityLabel({ recipe, maxPortions }: PreparationAvailability) {
+  if (!recipe.length) return "Recipe needed";
+  if (maxPortions === null) return "Stock unavailable";
+  if (maxPortions === 0) return "Less than 1 portion";
+  return `Up to ${stockQuantity.format(maxPortions)} ${maxPortions === 1 ? "portion" : "portions"}`;
+}
+
+function RecipeAvailability({ items }: { items: PreparationAvailability[] }) {
+  return (
+    <section
+      className="prep-stock-list prep-availability"
+      aria-labelledby="prep-availability-title"
+    >
+      <h2 id="prep-availability-title">What can I prepare?</h2>
+      <p>
+        Estimates use available ingredients. Recipes can share the same stock.
+      </p>
+      {items.map((entry) => (
+        <details className="prep-stock-group" key={entry.component.id}>
+          <summary className="prep-availability-row">
+            <span className="prep-stock-name">
+              <ChevronRight size={16} aria-hidden="true" />
+              <strong>{entry.component.name}</strong>
+            </span>
+            <span>{availabilityLabel(entry)}</span>
+          </summary>
+          {entry.recipe.length ? (
+            <dl className="prep-availability-ingredients">
+              {entry.recipe.map(({ ingredientId, item, quantity }) => {
+                const unit = formatUnitDisplay(item?.unit);
+                return (
+                  <div key={ingredientId}>
+                    <dt>{item?.name ?? "Ingredient"}</dt>
+                    <dd>
+                      {item?.availableStock == null
+                        ? "Stock unavailable"
+                        : `${stockQuantity.format(item.availableStock)} ${unit} available`}
+                      {" · "}
+                      {stockQuantity.format(quantity)} {unit} per portion
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          ) : (
+            <p className="prep-availability-ingredients">
+              This item has no production recipe yet.
+            </p>
+          )}
+        </details>
+      ))}
+    </section>
+  );
 }
 
 export default function PreparationPage() {
@@ -117,20 +173,6 @@ export default function PreparationPage() {
   const [tab, setTab] = useState("stock");
   const [addingBatch, setAddingBatch] = useState(false);
   const [batchNotice, setBatchNotice] = useState("");
-  const [editing, setEditing] = useState<{ id?: string } | null>(null);
-  const [recipeNotice, setRecipeNotice] = useState("");
-  const recipeTrigger = useRef<HTMLButtonElement>(null);
-
-  function openRecipe(button: HTMLButtonElement, id?: string) {
-    recipeTrigger.current = button;
-    setRecipeNotice("");
-    setEditing({ id });
-  }
-
-  function closeRecipe() {
-    setEditing(null);
-    recipeTrigger.current?.focus();
-  }
   const reload = useCallback(async () => {
     const next = await api<Workspace>("workspace");
     setWorkspace({ data: next, stockAsOf: Date.now() });
@@ -159,6 +201,8 @@ export default function PreparationPage() {
   }, [reload]);
   const components =
     data?.ingredients.filter((i) => i.kind === "prepared") ?? [];
+  const availability =
+    data && tab === "stock" ? preparationAvailability(data, components) : [];
   return (
     <div className="employee-workspace backend-workspace prep-workspace">
       <a className="employee-skip" href="#preparation-main">
@@ -232,9 +276,6 @@ export default function PreparationPage() {
                     {[
                       ["stock", "Prepared stock"],
                       ["history", "History"],
-                      ...(data.role === "owner"
-                        ? [["components", "Component recipes"]]
-                        : []),
                     ].map(([value, label]) => (
                       <button
                         key={value}
@@ -253,14 +294,11 @@ export default function PreparationPage() {
                       </p>
                       {components.length === 0 ? (
                         <div className="backend-card prep-empty">
-                          <h2>No component recipes yet</h2>
+                          <h2>No production recipes yet</h2>
                           {data.role === "owner" ? (
-                            <button
-                              type="button"
-                              onClick={() => setTab("components")}
-                            >
-                              View component recipes
-                            </button>
+                            <Link href="/menu?view=components">
+                              View Production Recipes
+                            </Link>
                           ) : (
                             <p>
                               Ask an owner to add a recipe before preparing a
@@ -269,15 +307,18 @@ export default function PreparationPage() {
                           )}
                         </div>
                       ) : (
-                        <PreparedStock
-                          data={data}
-                          now={stockAsOf}
-                          reload={reload}
-                        />
+                        <>
+                          <RecipeAvailability items={availability} />
+                          <PreparedStock
+                            data={data}
+                            now={stockAsOf}
+                            reload={reload}
+                          />
+                        </>
                       )}
                       {addingBatch && (
                         <PrepareForm
-                          components={components}
+                          availability={availability}
                           data={data}
                           reload={reload}
                           onClose={() => setAddingBatch(false)}
@@ -287,68 +328,6 @@ export default function PreparationPage() {
                     </section>
                   )}
                   {tab === "history" && <PreparationHistory data={data} />}
-                  {tab === "components" && data.role === "owner" && (
-                    <div className="prep-layout" data-editing={!!editing}>
-                      <section
-                        className="backend-card prep-panel"
-                        aria-labelledby="prep-recipes-title"
-                      >
-                        <div className="prep-panel-heading">
-                          <h2 id="prep-recipes-title">Component recipes</h2>
-                          <button
-                            className="prep-primary"
-                            type="button"
-                            onClick={(event) => openRecipe(event.currentTarget)}
-                          >
-                            <Plus size={16} aria-hidden="true" /> New component
-                          </button>
-                        </div>
-                        <p className="prep-batch-notice" role="status">
-                          {recipeNotice}
-                        </p>
-                        {components.length === 0 ? (
-                          <p>No component recipes yet.</p>
-                        ) : (
-                          <ul className="prep-component-list">
-                            {components.map((item) => (
-                              <li key={item.id}>
-                                <button
-                                  className="prep-component"
-                                  type="button"
-                                  aria-pressed={editing?.id === item.id}
-                                  onClick={(event) =>
-                                    openRecipe(event.currentTarget, item.id)
-                                  }
-                                >
-                                  <strong>{item.name}</strong>
-                                  <span>
-                                    {item.availableStock ?? 0} portions
-                                    available
-                                  </span>
-                                  <ChevronRight size={16} aria-hidden="true" />
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </section>
-                      {editing && (
-                        <ComponentForm
-                          key={editing.id ?? "new"}
-                          selected={components.find(
-                            (item) => item.id === editing.id,
-                          )}
-                          data={data}
-                          reload={reload}
-                          onClose={closeRecipe}
-                          onSaved={() => {
-                            setRecipeNotice("Component recipe saved.");
-                            closeRecipe();
-                          }}
-                        />
-                      )}
-                    </div>
-                  )}
                 </>
               )}
             </>
@@ -458,152 +437,6 @@ function PreparationHistory({ data }: { data: Workspace }) {
   );
 }
 
-function ComponentForm({
-  selected,
-  data,
-  reload,
-  onSaved,
-  onClose,
-}: {
-  onSaved: () => void;
-  onClose: () => void;
-  selected?: Ingredient;
-  data: Workspace;
-  reload: () => Promise<void>;
-}) {
-  const [id] = useState(() => selected?.id ?? crypto.randomUUID());
-  const [name, setName] = useState(selected?.name ?? "");
-  const [recipes, setRecipes] = useState(
-    () =>
-      data.preparationRecipes
-        ?.filter((r) => r.componentId === selected?.id)
-        .map((r) => ({
-          ingredientId: r.ingredientId,
-          quantity: String(r.quantity),
-        })) ?? [],
-  );
-  const { busy, message, save } = useMutation(reload);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
-  return (
-    <form
-      className="backend-card prep-panel prep-editor"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save(
-          "preparation/components",
-          {
-            id,
-            name,
-            recipes: recipes.map((r) => ({
-              ...r,
-              quantity: Number(r.quantity),
-            })),
-          },
-          "Component recipe saved.",
-        ).then((ok) => {
-          if (ok) onSaved();
-        });
-      }}
-    >
-      <h2 ref={heading} tabIndex={-1}>
-        {selected ? "Edit" : "New"} component recipe
-      </h2>
-      <fieldset disabled={busy}>
-        <label>
-          Component name
-          <input
-            required
-            maxLength={120}
-            value={name}
-            placeholder="e.g. Cooked rice"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <p>Enter the raw ingredients needed for one prepared portion.</p>
-        {recipes.map((r, index) => (
-          <div className="prep-recipe" key={index}>
-            <label>
-              Raw ingredient {index + 1}
-              <select
-                required
-                value={r.ingredientId}
-                onChange={(e) =>
-                  setRecipes((rows) =>
-                    rows.map((row, i) =>
-                      i === index
-                        ? { ...row, ingredientId: e.target.value }
-                        : row,
-                    ),
-                  )
-                }
-              >
-                <option value="">Choose raw ingredient</option>
-                {data.ingredients
-                  .filter((i) => i.kind !== "prepared")
-                  .map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name} ({formatUnitDisplay(i.unit)})
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              Amount per portion
-              <input
-                type="number"
-                min="0.0001"
-                max="1000000000"
-                step="0.0001"
-                required
-                value={r.quantity}
-                onChange={(e) =>
-                  setRecipes((rows) =>
-                    rows.map((row, i) =>
-                      i === index ? { ...row, quantity: e.target.value } : row,
-                    ),
-                  )
-                }
-              />
-            </label>
-            <button
-              type="button"
-              aria-label={`Remove raw ingredient ${index + 1}`}
-              onClick={() =>
-                setRecipes((rows) => rows.filter((_, i) => i !== index))
-              }
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-        <div className="prep-actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setRecipes((rows) => [
-                ...rows,
-                { ingredientId: "", quantity: "" },
-              ])
-            }
-          >
-            Add raw ingredient
-          </button>
-          <button type="submit" disabled={!recipes.length}>
-            {busy ? "Saving…" : "Save component recipe"}
-          </button>
-        </div>
-      </fieldset>
-      <p role="status">{message}</p>
-    </form>
-  );
-}
-
 const batchSteps = [
   { label: "Details", heading: "Batch details" },
   { label: "Ingredients", heading: "Ingredients used" },
@@ -611,20 +444,22 @@ const batchSteps = [
 ] as const;
 
 function PrepareForm({
-  components,
+  availability,
   data,
   reload,
   onClose,
   onSaved,
 }: {
-  components: Ingredient[];
+  availability: PreparationAvailability[];
   data: Workspace;
   reload: () => Promise<void>;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [componentId, setComponentId] = useState(components[0]?.id ?? "");
+  const [componentId, setComponentId] = useState(
+    availability[0]?.component.id ?? "",
+  );
   const [planned, setPlanned] = useState("50");
   const [portions, setPortions] = useState("50");
   const [useBy, setUseBy] = useState(malaysiaTimeInput);
@@ -633,8 +468,11 @@ function PrepareForm({
   );
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { busy, message, save } = useMutation(reload);
-  const component = components.find((item) => item.id === componentId);
+  const { busy, message, save } = usePreparationMutation(reload);
+  const selected = availability.find(
+    ({ component }) => component.id === componentId,
+  );
+  const component = selected?.component;
   const lines = ingredients.map((row) => ({
     ...row,
     item: data.ingredients.find((item) => item.id === row.ingredientId),
@@ -652,14 +490,12 @@ function PrepareForm({
   }, [step]);
 
   function recipeQuantities(id: string, yieldValue: string) {
-    return (data.preparationRecipes ?? [])
-      .filter((row) => row.componentId === id)
-      .map((row) => ({
-        ingredientId: row.ingredientId,
-        quantity: String(
-          Number((row.quantity * Number(yieldValue)).toFixed(4)),
-        ),
-      }));
+    const recipe =
+      availability.find(({ component }) => component.id === id)?.recipe ?? [];
+    return recipe.map((row) => ({
+      ingredientId: row.ingredientId,
+      quantity: String(Number((row.quantity * Number(yieldValue)).toFixed(4))),
+    }));
   }
 
   function close() {
@@ -747,9 +583,9 @@ function PrepareForm({
                 }}
               >
                 {!component && <option value="">Choose a component</option>}
-                {components.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
+                {availability.map((entry) => (
+                  <option key={entry.component.id} value={entry.component.id}>
+                    {entry.component.name} — {availabilityLabel(entry)}
                   </option>
                 ))}
               </select>
@@ -826,7 +662,7 @@ function PrepareForm({
             ))}
             {!ingredients.length && (
               <p className="backend-message">
-                This item needs a component recipe.
+                This item needs a production recipe.
               </p>
             )}
             {shortage && (
@@ -1097,7 +933,7 @@ function PreparedBatch({
   const [mode, setMode] = useState("");
   const [quantity, setQuantity] = useState(0);
   const [note, setNote] = useState("");
-  const { busy, message, save } = useMutation(reload);
+  const { busy, message, save } = usePreparationMutation(reload);
   const batchId = batch.id.slice(0, 8);
   const isExpired = deadline <= now;
   return (

@@ -37,6 +37,7 @@ import { calculateMenuPricing, evaluateMenuPrice } from "@/lib/menu-pricing";
 import type { Workspace, SavedMenu } from "@/lib/backend/types";
 import { formatUnitDisplay } from "@/lib/units";
 import { formatMoney } from "./customer/catalog";
+import ComponentRecipes from "./component-recipes";
 import WorkspaceSidebar from "./workspace-sidebar";
 import { WorkflowHint } from "./workspace-guide";
 import "@/app/employees/new/employee.css";
@@ -62,7 +63,11 @@ function quantityInputValue(value: string) {
   return normalized;
 }
 
-export default function MenuPage() {
+export default function MenuPage({
+  showComponentRecipes = false,
+}: {
+  showComponentRecipes?: boolean;
+}) {
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const reload = useCallback(async () => {
@@ -131,7 +136,11 @@ export default function MenuPage() {
               <LoadingIndicator />
             )
           ) : (
-            <MenuEditor data={data} reload={reload} />
+            <MenuEditor
+              data={data}
+              reload={reload}
+              showComponents={showComponentRecipes && data.role === "owner"}
+            />
           )}
         </main>
       </div>
@@ -141,9 +150,11 @@ export default function MenuPage() {
 function MenuEditor({
   data,
   reload,
+  showComponents,
 }: {
   data: Workspace;
   reload: () => Promise<void>;
+  showComponents: boolean;
 }) {
   const [editor, setEditor] = useState<SavedMenu | "new" | null>(null);
   const [search, setSearch] = useState("");
@@ -166,7 +177,7 @@ function MenuEditor({
     setEditor(next);
   }
 
-  if (editor) {
+  if (editor && !showComponents) {
     return (
       <div className={styles.editor}>
         <button
@@ -192,13 +203,7 @@ function MenuEditor({
     );
   }
 
-  const query = search.trim().toLowerCase();
-  const filtered = data.menu.filter(
-    (item) =>
-      (category === "All" || item.category === category) &&
-      item.name.toLowerCase().includes(query),
-  );
-  return (
+  const menuHeader = (
     <>
       <header className={styles.heading}>
         <div>
@@ -211,7 +216,7 @@ function MenuEditor({
               : "Manage dishes, recipes, and prices for your restaurant."}
           </p>
         </div>
-        {data.role === "owner" && (
+        {data.role === "owner" && !showComponents && (
           <button
             type="button"
             className={styles.primary}
@@ -221,6 +226,42 @@ function MenuEditor({
           </button>
         )}
       </header>
+      {data.role === "owner" && (
+        <nav className={styles.views} aria-label="Menu and recipe views">
+          <Link
+            href="?view=items"
+            aria-current={!showComponents ? "page" : undefined}
+          >
+            Menu items
+          </Link>
+          <Link
+            href="?view=components"
+            aria-current={showComponents ? "page" : undefined}
+          >
+            Production Recipes
+          </Link>
+        </nav>
+      )}
+    </>
+  );
+  if (showComponents) {
+    return (
+      <>
+        {menuHeader}
+        <ComponentRecipes data={data} reload={reload} />
+      </>
+    );
+  }
+
+  const query = search.trim().toLowerCase();
+  const filtered = data.menu.filter(
+    (item) =>
+      (category === "All" || item.category === category) &&
+      item.name.toLowerCase().includes(query),
+  );
+  return (
+    <>
+      {menuHeader}
       {data.role === "owner" && data.ingredients.length === 0 && (
         <WorkflowHint
           step="BEFORE YOU CREATE A DISH"
