@@ -36,9 +36,6 @@ export default function StockExpiryTable({
   reload: () => Promise<void>;
 }) {
   const [now, setNow] = useState(() => Date.now());
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("All statuses");
-  const [kind, setKind] = useState("all");
   const [saving, setSaving] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [message, setMessage] = useState("");
@@ -63,16 +60,6 @@ export default function StockExpiryTable({
         a.batch.received_date.localeCompare(b.batch.received_date) ||
         a.batch.id.localeCompare(b.batch.id),
     );
-  const filtered = batches.filter(({ batch, ingredient, expiry }) => {
-    const prepared = ingredient?.kind === "prepared" || !!batch.use_by;
-    return (
-      `${ingredient?.name ?? "Ingredient"} ${batch.id}`
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()) &&
-      (status === "All statuses" || expiry.status === status) &&
-      (kind === "all" || (kind === "prepared" ? prepared : !prepared))
-    );
-  });
   const disabled = busy || saving || needsRefresh;
 
   async function refresh() {
@@ -188,89 +175,39 @@ export default function StockExpiryTable({
         </button>
       )}
       {batches.length > 0 ? (
-        <>
-          <div className="stock-expiry-filters">
-            <div>
-              <label htmlFor="stock-search">Search stock</label>
-              <input
-                id="stock-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Ingredient or batch ID"
-              />
-            </div>
-            <div>
-              <label htmlFor="stock-kind">Stock type</label>
-              <select
-                id="stock-kind"
-                value={kind}
-                onChange={(event) => setKind(event.target.value)}
-              >
-                <option value="all">All stock</option>
-                <option value="raw">Raw stock</option>
-                <option value="prepared">Prepared stock</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="stock-status">Expiry status</label>
-              <select
-                id="stock-status"
-                value={status}
-                onChange={(event) => setStatus(event.target.value)}
-              >
-                {[
-                  "All statuses",
-                  "Expired",
-                  "Expiring soon",
-                  "Available",
-                  "Date unknown",
-                ].map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          {filtered.length ? (
-            <div
-              className="stock-expiry-scroll"
-              role="region"
-              aria-labelledby="stock-expiry-heading"
-              tabIndex={0}
-            >
-              <table className="stock-expiry-table" aria-label="Stock batches">
-                <thead>
-                  <tr>
-                    <th scope="col">Ingredient / batch</th>
-                    <th scope="col">Remaining</th>
-                    <th scope="col">Received</th>
-                    <th scope="col">Expiry / use by</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Discard stock</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(({ batch, ingredient, expiry }) => (
-                    <WasteRow
-                      key={batch.id}
-                      batch={batch}
-                      name={ingredient?.name ?? "Ingredient"}
-                      unit={ingredient?.unit}
-                      prepared={
-                        ingredient?.kind === "prepared" || !!batch.use_by
-                      }
-                      expiry={expiry}
-                      disabled={disabled}
-                      discard={discard}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="stock-expiry-empty">No batches match your filters.</p>
-          )}
-        </>
+        <div
+          className="stock-expiry-scroll"
+          role="region"
+          aria-labelledby="stock-expiry-heading"
+          tabIndex={0}
+        >
+          <table className="stock-expiry-table" aria-label="Stock batches">
+            <thead>
+              <tr>
+                <th scope="col">Ingredient / batch</th>
+                <th scope="col">Remaining</th>
+                <th scope="col">Received</th>
+                <th scope="col">Expiry / use by</th>
+                <th scope="col">Status</th>
+                <th scope="col">Discard stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {batches.map(({ batch, ingredient, expiry }) => (
+                <WasteRow
+                  key={batch.id}
+                  batch={batch}
+                  name={ingredient?.name ?? "Ingredient"}
+                  unit={ingredient?.unit}
+                  prepared={ingredient?.kind === "prepared" || !!batch.use_by}
+                  expiry={expiry}
+                  disabled={disabled}
+                  discard={discard}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="stock-expiry-empty">
           No stock batches on hand. Receive stock from a receipt or record a

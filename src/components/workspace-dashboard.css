@@ -740,32 +740,6 @@
   font-size: 26px;
   font-weight: 600;
 }
-.stock-expiry-filters {
-  display: grid;
-  grid-template-columns: minmax(180px, 280px) repeat(2, minmax(120px, 150px));
-  gap: 10px;
-  margin: 16px 0 18px;
-}
-.stock-expiry-filters > div {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  color: #626b66;
-  font-size: 13px;
-}
-.backend-main .stock-expiry-filters :is(input, select) {
-  width: 100%;
-  min-width: 0;
-  min-height: 36px;
-  height: 36px;
-  margin: 0;
-  padding: 6px 10px;
-  font-size: 13px;
-}
-.backend-main .stock-expiry-filters label {
-  margin: 0;
-  font-size: 13px;
-}
 .stock-expiry-feedback,
 .stock-expiry-error {
   padding: 12px;
@@ -776,11 +750,6 @@
 .stock-expiry-error {
   background: #fff2f1;
   color: #a23535;
-}
-@container stock-expiry (width < 530px) {
-  .stock-expiry-filters {
-    grid-template-columns: 1fr;
-  }
 }
 .backend-main .stock-expiry > h2 {
   margin-bottom: 4px;

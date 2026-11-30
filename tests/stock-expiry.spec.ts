@@ -217,7 +217,7 @@ test.describe("stock and expiry browser checks", () => {
   });
 
   for (const width of [1280, 390]) {
-    test(`statuses, filters, batch identity and safe waste at ${width}px`, async ({
+    test(`statuses, batch identity and safe waste at ${width}px`, async ({
       page,
     }) => {
       test.setTimeout(90000);
@@ -423,30 +423,23 @@ test.describe("stock and expiry browser checks", () => {
         path: `test-results/stock-expiry-${width}.png`,
         fullPage: true,
       });
-      await page
-        .getByLabel("Expiry status", { exact: true })
-        .selectOption("Expired");
-      await expect(rows).toHaveCount(1);
-      await page
-        .getByLabel("Expiry status", { exact: true })
-        .selectOption("All statuses");
-      await page
-        .getByLabel("Stock type", { exact: true })
-        .selectOption("prepared");
-      await expect(rows).toHaveCount(1);
+      await expect(
+        page.getByRole("searchbox", { name: "Search stock" }),
+      ).toHaveCount(0);
+      await expect(page.getByLabel("Stock type", { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByLabel("Expiry status", { exact: true }),
+      ).toHaveCount(0);
       await expect(
         page.getByRole("link", { name: "Manage prepared stock" }),
       ).toHaveAttribute("href", "/preparation");
-      await page.getByLabel("Stock type", { exact: true }).selectOption("raw");
-      await page
-        .getByRole("searchbox", { name: "Search stock" })
-        .fill("raw-expired");
-      await expect(rows).toHaveCount(1);
       const input = page.getByRole("spinbutton", {
         name: "Discard quantity for Flour, batch raw-expired",
         exact: true,
       });
-      const submit = page.getByRole("button", {
+      const submit = rows.first().getByRole("button", {
         name: "Record waste",
         exact: true,
       });
@@ -484,12 +477,6 @@ test.describe("stock and expiry browser checks", () => {
         .click();
       await expect(submit).toBeEnabled();
       await expect(rows.first()).toContainText("3.75");
-      await page
-        .getByRole("searchbox", { name: "Search stock" })
-        .fill("missing");
-      await expect(
-        page.getByText("No batches match your filters."),
-      ).toBeVisible();
       expect(errors).toEqual([]);
       await expect(reminder).not.toBeVisible();
     });
