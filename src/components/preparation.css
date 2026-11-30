@@ -6,7 +6,6 @@
   align-items: center;
 }
 body .prep-workspace {
-  --prep-canvas: color-mix(in srgb, var(--ks-alabaster) 48%, white);
   --prep-line: var(--ks-platinum);
   --prep-surface: color-mix(in srgb, var(--ks-platinum) 24%, white);
   --prep-muted: color-mix(in srgb, var(--ks-jet) 73%, var(--ks-sage));
@@ -18,11 +17,9 @@ body .prep-workspace {
   --prep-radius: 11px;
   --prep-card-shadow: 0 2px 5px
     color-mix(in srgb, var(--ks-dark-green) 5%, transparent);
-  background: color-mix(in srgb, var(--ks-alabaster) 75%, white);
 }
 
 .prep-workspace .employee-body {
-  background: var(--prep-canvas);
   border-radius: 14px;
   box-shadow: 0 0 0 1px var(--prep-line);
 }
