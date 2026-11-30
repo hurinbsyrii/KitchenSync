@@ -14,6 +14,10 @@ body .trace-workspace > .employee-skip:focus {
   --trace-line: #d9ddd5;
   --trace-muted: #6b7268;
 }
+body .trace-main .trace-card[data-focused="true"] {
+  outline: 2px solid var(--trace-green);
+  outline-offset: 2px;
+}
 .trace-toolbar,
 .trace-filters {
   display: flex;

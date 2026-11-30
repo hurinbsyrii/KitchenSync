@@ -23,7 +23,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string; tables?:string; team?:string}>}) { const { orders, table, tables, team } = await searchParams; return team ? <WorkspaceDashboard initialTab="team" currentUserId="owner" /> : tables ? <WorkspaceDashboard initialTab="tables" /> : orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} /> : <TraceOrdersPage />; }',
+    'import TraceOrdersPage from "@/components/trace-orders-page"; import WorkspaceDashboard from "@/components/workspace-dashboard"; export default async function Page({searchParams}:{searchParams:Promise<{orders?:string; table?:string; tables?:string; team?:string; view?:string; order?:string}>}) { const { orders, table, tables, team, view, order } = await searchParams; return team ? <WorkspaceDashboard initialTab="team" currentUserId="owner" /> : tables ? <WorkspaceDashboard initialTab="tables" /> : orders ? <WorkspaceDashboard initialTab="orders" initialTable={table} initialOrderView={view === "kitchen" ? "kitchen" : "active"} initialOrderId={order} /> : <TraceOrdersPage />; }',
   );
 });
 test.afterAll(async () => {
@@ -328,7 +328,10 @@ test("accepted orders link employees to Trace Orders while owners retain their O
   await page.goto(`${base}/codex-trace-orders-test?orders=1`);
   await expect(
     page.getByRole("link", { name: "Trace order", exact: true }),
-  ).toHaveAttribute("href", "/trace-orders");
+  ).toHaveAttribute(
+    "href",
+    `/dashboard?tab=orders&view=kitchen&order=${orderId}`,
+  );
   await expect(
     page.getByRole("button", { name: "Start preparing", exact: true }),
   ).toHaveCount(0);
@@ -348,6 +351,111 @@ test("accepted orders link employees to Trace Orders while owners retain their O
   await expect(
     page.getByRole("link", { name: "Trace order", exact: true }),
   ).toHaveCount(0);
+});
+
+test("Trace order jumps to the selected card in its current Kitchen status", async ({
+  page,
+}) => {
+  const secondId = "44444444-4444-4444-8444-444444444444";
+  const readyId = "55555555-5555-4555-8555-555555555555";
+  const { state } = await mockBackend(page, [
+    order(),
+    order({ id: secondId, tableNumber: "6" }),
+    order({ id: readyId, tableNumber: "7", status: "READY", stage: "ready" }),
+  ]);
+  await page.route("**/api/backend/workspace", (route) =>
+    route.fulfill({
+      json: {
+        company: {
+          id: "company",
+          name: "Test kitchen",
+          published: true,
+          kitchen_open: true,
+        },
+        role: state.role,
+        suppliers: [],
+        ingredients: [],
+        receipts: [],
+        menu: [],
+        batches: [],
+        employees: [],
+        orders: state.orders.map((item) => ({
+          id: item.id,
+          status: item.status,
+          fulfilment: item.fulfilment,
+          tableNumber: item.tableNumber,
+          totalCents: item.totalCents,
+          createdAt: item.createdAt,
+          lines: item.lines.map((line) => ({
+            name: line.name,
+            quantity: line.quantity,
+          })),
+        })),
+      },
+    }),
+  );
+
+  await page.goto(`${base}/codex-trace-orders-test?orders=1`);
+  await expect(
+    page.getByRole("link", { name: "Trace order", exact: true }).nth(1),
+  ).toHaveAttribute(
+    "href",
+    `/dashboard?tab=orders&view=kitchen&order=${secondId}`,
+  );
+
+  await page.goto(
+    `${base}/codex-trace-orders-test?orders=1&view=kitchen&order=${secondId}`,
+  );
+  const selectedCard = page.getByRole("article", {
+    name: `Order #${secondId}`,
+    exact: true,
+  });
+  await expect(selectedCard).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /^In progress/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("article", { name: `Order #${orderId}` }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("article", { name: `Order #${readyId}` }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: /^All\s/ }).click();
+  await expect(
+    page.getByRole("article", { name: `Order #${readyId}` }),
+  ).toBeVisible();
+  await expect(selectedCard).toBeVisible();
+
+  await page.goto(
+    `${base}/codex-trace-orders-test?orders=1&view=kitchen&order=${readyId}`,
+  );
+  const readyCard = page.getByRole("article", {
+    name: `Order #${readyId}`,
+    exact: true,
+  });
+  await expect(readyCard).toBeFocused();
+  await expect(readyCard).toHaveAttribute("data-focused", "true");
+  await expect(
+    page.getByRole("button", { name: /^Ready to serve/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedCard).toHaveCount(0);
+
+  // Refreshing keeps the selected order visible in its current status view.
+  await page.reload();
+  await expect(readyCard).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /^Ready to serve/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  // A background refresh must preserve a filter chosen by staff afterwards.
+  await page.getByRole("button", { name: /^In progress/ }).click();
+  const nextRead = page.waitForResponse("**/api/backend/trace-orders");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await nextRead;
+  await expect(
+    page.getByRole("button", { name: /^In progress/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(readyCard).toHaveCount(0);
 });
 
 test("Trace Orders API requires a workspace session and rejects cross-origin writes", async ({

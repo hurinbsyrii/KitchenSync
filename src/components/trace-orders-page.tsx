@@ -114,8 +114,10 @@ const timeFormat = new Intl.DateTimeFormat("en-MY", {
 
 export default function TraceOrdersPage({
   embedded = false,
+  focusedOrderId,
 }: {
   embedded?: boolean;
+  focusedOrderId?: string;
 }) {
   const [orders, setOrders] = useState<TraceOrder[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -129,6 +131,9 @@ export default function TraceOrdersPage({
   const mutationLock = useRef(false);
   const reading = useRef(false);
   const readVersion = useRef(0);
+  const focusedCard = useRef<HTMLElement>(null);
+  const scrolledToOrder = useRef<string | null>(null);
+  const openedOrder = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
     if (mutationLock.current || reading.current) return;
@@ -137,6 +142,15 @@ export default function TraceOrdersPage({
     try {
       const next = await api<TraceOrder[]>("trace-orders");
       if (!mounted.current || version !== readVersion.current) return;
+      if (focusedOrderId && openedOrder.current !== focusedOrderId) {
+        const selected = next.find((order) => order.id === focusedOrderId);
+        if (selected) {
+          setFilter(
+            selected.status === "COMPLETED" ? "completed" : selected.stage,
+          );
+          openedOrder.current = focusedOrderId;
+        }
+      }
       setOrders(next);
       setNow(Date.now());
       setLoadError("");
@@ -150,7 +164,7 @@ export default function TraceOrdersPage({
     } finally {
       reading.current = false;
     }
-  }, []);
+  }, [focusedOrderId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -166,6 +180,16 @@ export default function TraceOrdersPage({
       window.removeEventListener("focus", refresh);
     };
   }, [reload]);
+
+  useEffect(() => {
+    if (!focusedOrderId || scrolledToOrder.current === focusedOrderId) return;
+    if (!orders?.some((order) => order.id === focusedOrderId)) return;
+    const card = focusedCard.current;
+    if (!card) return;
+    scrolledToOrder.current = focusedOrderId;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "center" });
+  }, [focusedOrderId, orders, filter]);
 
   async function sendAction(intent: TraceIntent) {
     if (mutationLock.current) return;
@@ -443,10 +467,19 @@ export default function TraceOrdersPage({
                         );
                         return (
                           <article
+                            ref={
+                              focusedOrderId === order.id
+                                ? focusedCard
+                                : undefined
+                            }
                             className="backend-card trace-card"
                             data-stage={stage}
+                            data-focused={focusedOrderId === order.id}
                             key={order.id}
                             aria-label={`Order #${order.id}`}
+                            tabIndex={
+                              focusedOrderId === order.id ? -1 : undefined
+                            }
                           >
                             <div className="trace-card-heading">
                               <h3 title={order.id}>

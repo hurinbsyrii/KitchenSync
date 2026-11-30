@@ -95,13 +95,13 @@ type OrderActions = {
   busy: boolean;
   onStatusChange: (id: string, status: Status) => void;
   onConfirmPayment: (id: string) => void;
-  onTraceOrder: () => void;
 };
 
 export default function WorkspaceOrders({
   orders,
   tables,
   selectedTable,
+  initialOrderId,
   published,
   view,
   onViewChange,
@@ -111,12 +111,22 @@ export default function WorkspaceOrders({
   orders: Order[];
   tables?: Workspace["tables"];
   selectedTable?: string;
+  initialOrderId?: string;
   published: boolean;
   view: OrderView;
   onViewChange: (view: OrderView) => void;
   onTableChange: (label?: string) => void;
-} & Omit<OrderActions, "onTraceOrder">) {
+} & OrderActions) {
   const boardHeading = useRef<HTMLHeadingElement>(null);
+  const [focusedOrderId, setFocusedOrderId] = useState(initialOrderId);
+  function clearFocusedOrder() {
+    setFocusedOrderId(undefined);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("order")) {
+      url.searchParams.delete("order");
+      window.history.replaceState(null, "", url);
+    }
+  }
   const byStatus: Record<OrderGroup, Order[]> = {
     pending: [],
     active: [],
@@ -153,7 +163,10 @@ export default function WorkspaceOrders({
               type="button"
               className={styles.filter}
               aria-pressed={view === id}
-              onClick={() => onViewChange(id)}
+              onClick={() => {
+                clearFocusedOrder();
+                onViewChange(id);
+              }}
             >
               <span>{viewLabels[id]}</span>
               {id !== "kitchen" && (
@@ -187,7 +200,7 @@ export default function WorkspaceOrders({
           </h2>
         )}
         {view === "kitchen" && actions.role === "employee" ? (
-          <TraceOrdersPage embedded />
+          <TraceOrdersPage embedded focusedOrderId={focusedOrderId} />
         ) : showEmpty ? (
           <div className={styles.empty} role="status">
             <Receipt size={24} aria-hidden="true" />
@@ -206,7 +219,6 @@ export default function WorkspaceOrders({
             tables={tables}
             selectedTable={selectedTable}
             onTableChange={onTableChange}
-            onTraceOrder={() => onViewChange("kitchen")}
             {...actions}
           />
         ) : (
@@ -646,7 +658,6 @@ function OrderCard({
   busy,
   onStatusChange,
   onConfirmPayment,
-  onTraceOrder,
 }: {
   order: Order;
   showStatus?: boolean;
@@ -749,11 +760,7 @@ function OrderCard({
           (role === "employee" ? (
             <Link
               className={styles.secondary}
-              href="/dashboard?tab=orders&view=kitchen"
-              onNavigate={(event) => {
-                event.preventDefault();
-                onTraceOrder();
-              }}
+              href={`/dashboard?tab=orders&view=kitchen&order=${encodeURIComponent(order.id)}`}
             >
               Trace order <ArrowUpRight size={16} aria-hidden="true" />
             </Link>

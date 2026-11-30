@@ -74,11 +74,13 @@ function greetingFor(now: Date) {
 export default function WorkspaceDashboard({
   initialTab = "overview",
   initialTable,
+  initialOrderId,
   initialOrderView = "active",
   currentUserId,
 }: {
   initialTab?: Tab;
   initialTable?: string;
+  initialOrderId?: string;
   initialOrderView?: OrderView;
   currentUserId?: string;
 }) {
@@ -346,6 +348,7 @@ export default function WorkspaceDashboard({
                   orders={data.orders}
                   tables={data.tables}
                   selectedTable={orderTable}
+                  initialOrderId={initialOrderId}
                   published={data.company.published}
                   role={data.role}
                   view={orderView}
