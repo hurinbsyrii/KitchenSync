@@ -151,11 +151,6 @@ export default function StockExpiryTable({
           </div>
         ))}
       </dl>
-      <p className="stock-expiry-help">
-        Expiry warnings: raw stock within 3 days; prepared stock within 2 hours.
-        Expired stock remains on hand until discarded and cannot fulfil orders.
-        Check undated stock before use.
-      </p>
       {message && (
         <p className="stock-expiry-feedback" role="status">
           {message}
@@ -226,12 +221,6 @@ export default function StockExpiryTable({
               </select>
             </div>
           </div>
-          <p className="stock-expiry-help" aria-live="polite">
-            Showing {filtered.length} of {batches.length} batches.
-            <span className="stock-expiry-scroll-hint">
-              Scroll sideways to see all columns.
-            </span>
-          </p>
           {filtered.length ? (
             <div
               className="stock-expiry-scroll"

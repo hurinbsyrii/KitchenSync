@@ -423,9 +423,9 @@
 }
 .stock-expiry-filters {
   display: grid;
-  grid-template-columns: minmax(160px, 2fr) repeat(2, minmax(140px, 1fr));
-  gap: 12px;
-  margin: 20px 0 12px;
+  grid-template-columns: minmax(180px, 280px) repeat(2, minmax(120px, 150px));
+  gap: 10px;
+  margin: 16px 0 18px;
 }
 .stock-expiry-filters > div {
   display: grid;
@@ -434,18 +434,18 @@
   color: #626b66;
   font-size: 13px;
 }
-.stock-expiry-filters :is(input, select) {
+.backend-main .stock-expiry-filters :is(input, select) {
   width: 100%;
   min-width: 0;
+  min-height: 36px;
+  height: 36px;
   margin: 0;
+  padding: 6px 10px;
+  font-size: 13px;
 }
 .backend-main .stock-expiry-filters label {
   margin: 0;
   font-size: 13px;
-}
-.backend-main .stock-expiry-help {
-  color: #626b66;
-  font-size: 12px;
 }
 .stock-expiry-feedback,
 .stock-expiry-error {
@@ -465,14 +465,6 @@
 }
 .backend-main .stock-expiry > h2 {
   margin-bottom: 4px;
-}
-.stock-expiry-scroll-hint {
-  display: none;
-}
-@container stock-expiry (width < 900px) {
-  .stock-expiry-scroll-hint {
-    display: block;
-  }
 }
 .backend-main .stock-expiry-scroll {
   overflow-x: auto;
