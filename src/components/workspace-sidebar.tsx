@@ -16,10 +16,13 @@ import type { Account } from "@/lib/backend/types";
 import {
   ChevronSort,
   Logout,
+  Password,
   SidePanelClose,
   SidePanelOpen,
 } from "@carbon/icons-react";
+import { Eye, EyeOff, X } from "lucide-react";
 import { navForRole, type WorkspaceArea } from "./workspace-nav";
+import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import "./workspace-sidebar.css";
 import "./workspace-modern.css";
 
@@ -28,6 +31,7 @@ type SignedInUser = {
   name: string;
   role: string | null;
   profilePicture: string | null;
+  mustChangePassword?: boolean;
 };
 
 /* Collapsed/expanded preference, remembered in this browser only. */
@@ -127,6 +131,7 @@ export default function WorkspaceSidebar({
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const logoutLock = useRef(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -167,6 +172,7 @@ export default function WorkspaceSidebar({
                   name: profile?.full_name?.trim() || user.email.split("@")[0],
                   role: membership?.role ?? null,
                   profilePicture: profilePicture ?? null,
+                  mustChangePassword: Boolean(user.mustChangePassword),
                 }
               : null,
           );
@@ -289,7 +295,21 @@ export default function WorkspaceSidebar({
         <div className="workspace-account" ref={accountRef}>
           {menuOpen && (
             <div className="workspace-account-menu" id={menuId}>
-              <p>{roleLabel(user.role)}</p>
+              <p>
+                {roleLabel(user.role)}
+                {user.mustChangePassword && " · Temp password"}
+              </p>
+              <button
+                type="button"
+                className="workspace-logout"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPasswordDialogOpen(true);
+                }}
+              >
+                <Password size={16} aria-hidden="true" />
+                Change password
+              </button>
               <button
                 type="button"
                 className="workspace-logout"
@@ -322,6 +342,196 @@ export default function WorkspaceSidebar({
           </button>
         </div>
       )}
+      <ChangePasswordDialog
+        open={passwordDialogOpen}
+        mustChangePassword={Boolean(user?.mustChangePassword)}
+        onClose={() => setPasswordDialogOpen(false)}
+        onChanged={() =>
+          setUser((current) =>
+            current ? { ...current, mustChangePassword: false } : current,
+          )
+        }
+      />
     </aside>
+  );
+}
+
+function ChangePasswordDialog({
+  open,
+  mustChangePassword,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  mustChangePassword: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
+  const fieldId = useId();
+  const backdrop = useDialogBackdrop(onClose);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [isError, setIsError] = useState(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  function handleClose() {
+    setNewPassword("");
+    setConfirmPassword("");
+    setStatus("");
+    setIsError(false);
+    setShowPassword(false);
+    onClose();
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="workspace-password-dialog"
+      aria-labelledby={headingId}
+      onCancel={handleClose}
+      onClose={handleClose}
+      {...backdrop}
+    >
+      <div className="workspace-password-head">
+        <h2 id={headingId}>Change password</h2>
+        <button
+          type="button"
+          className="workspace-password-close"
+          onClick={handleClose}
+          aria-label="Close change password dialog"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <p className="workspace-password-copy">
+        {mustChangePassword
+          ? "You signed in with a temporary password. Set a new personal password of at least 8 characters."
+          : "Enter a new password of at least 8 characters for your KitchenSync account."}
+      </p>
+      <form
+        className="workspace-password-form"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (busy) return;
+          if (newPassword.length < 8) {
+            setStatus("Use at least 8 characters for your new password.");
+            setIsError(true);
+            return;
+          }
+          if (newPassword !== confirmPassword) {
+            setStatus("Passwords do not match.");
+            setIsError(true);
+            return;
+          }
+          setBusy(true);
+          setStatus("");
+          setIsError(false);
+          try {
+            const res = await api<{ ok: boolean; message: string }>(
+              "auth/change-password",
+              { newPassword },
+            );
+            setStatus(res.message);
+            setIsError(false);
+            setNewPassword("");
+            setConfirmPassword("");
+            onChanged();
+          } catch (error) {
+            setStatus(
+              error instanceof Error
+                ? error.message
+                : "Could not update password.",
+            );
+            setIsError(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label htmlFor={`${fieldId}-new`}>
+          New password
+          <div className="workspace-password-input-wrap">
+            <input
+              id={`${fieldId}-new`}
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => {
+                setNewPassword(event.target.value);
+                setStatus("");
+              }}
+              minLength={8}
+              maxLength={128}
+              placeholder="At least 8 characters"
+              required
+            />
+            <button
+              type="button"
+              className="workspace-password-eye"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+        </label>
+        <label htmlFor={`${fieldId}-confirm`}>
+          Confirm new password
+          <input
+            id={`${fieldId}-confirm`}
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(event) => {
+              setConfirmPassword(event.target.value);
+              setStatus("");
+            }}
+            minLength={8}
+            maxLength={128}
+            placeholder="Re-enter your new password"
+            required
+          />
+        </label>
+        {status && (
+          <p
+            role={isError ? "alert" : "status"}
+            className={
+              isError
+                ? "workspace-password-status is-error"
+                : "workspace-password-status"
+            }
+          >
+            {status}
+          </p>
+        )}
+        <div className="workspace-password-actions">
+          <button
+            type="button"
+            className="workspace-password-cancel"
+            onClick={handleClose}
+          >
+            Close
+          </button>
+          <button
+            type="submit"
+            className="workspace-password-save"
+            disabled={busy}
+          >
+            {busy ? "Saving…" : "Update password"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }

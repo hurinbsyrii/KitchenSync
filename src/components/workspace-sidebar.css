@@ -242,6 +242,140 @@
   cursor: wait;
   opacity: 0.6;
 }
+.workspace-password-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid #e7eaf0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #252a34;
+  box-shadow: 0 20px 60px #00000028;
+}
+.workspace-password-dialog::backdrop {
+  background: #14201966;
+  backdrop-filter: blur(4px);
+}
+.workspace-password-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.workspace-password-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #252a34;
+}
+.workspace-password-close {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #667080;
+  cursor: pointer;
+}
+.workspace-password-close:hover {
+  background: #f5f5f5;
+}
+.workspace-password-copy {
+  margin: 0 0 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #667080;
+}
+.workspace-password-form {
+  display: grid;
+  gap: 14px;
+}
+.workspace-password-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #414956;
+}
+.workspace-password-form input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #d5dae3;
+  border-radius: 6px;
+  background: #fcfcfe;
+  font-size: 13px;
+  color: #252a34;
+}
+.workspace-password-input-wrap {
+  position: relative;
+}
+.workspace-password-input-wrap input {
+  padding-right: 38px;
+}
+.workspace-password-eye {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #667080;
+  cursor: pointer;
+}
+.workspace-password-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #eef6ef;
+  border: 1px solid #c5dec8;
+  color: #2c5e34;
+  font-size: 12px;
+}
+.workspace-password-status.is-error {
+  background: #fbeeed;
+  border-color: #e4bcb8;
+  color: #8f2d22;
+}
+.workspace-password-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.workspace-password-cancel,
+.workspace-password-save {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.workspace-password-cancel {
+  border: 1px solid #d5dae3;
+  background: #ffffff;
+  color: #414956;
+}
+.workspace-password-save {
+  border: 1px solid #426b47;
+  background: #426b47;
+  color: #ffffff;
+}
+.workspace-password-save:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
 .workspace-sr-only {
   position: absolute;
   width: 1px;

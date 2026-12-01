@@ -38,6 +38,10 @@ export const loginSchema = z.object({
   email,
   password: z.string().min(1).max(128),
 });
+export const forgotPasswordSchema = z.object({ email });
+export const changePasswordSchema = z.object({
+  newPassword: password,
+});
 export const employeeSchema = z.object({
   fullName: name,
   email,

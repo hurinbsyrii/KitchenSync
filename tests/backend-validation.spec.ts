@@ -4,11 +4,19 @@ import {
   ingredientSchema,
   menuSchema,
   registerSchema,
+  forgotPasswordSchema,
+  changePasswordSchema,
   employeeCreationSchema,
   kitchenStatusSchema,
   traceOrderActionSchema,
 } from "../src/lib/backend/validation";
 import { createEmployee } from "../src/lib/backend/create-employee";
+import {
+  ForgotPasswordError,
+  buildTemporaryPasswordEmail,
+  generateTemporaryPassword,
+  resetPasswordWithTemporaryEmail,
+} from "../src/lib/backend/forgot-password";
 import { createCustomerVisitClient } from "../src/lib/backend/customer-visit";
 import { isVisitToken } from "../src/lib/customer-visit";
 import {
@@ -455,4 +463,155 @@ test("menu pricing suggestion computes raw ingredient, prepared component, overh
   expect(
     evaluateMenuPrice(suggestion.recommendedPriceCents, suggestion).status,
   ).toBe("optimal");
+});
+
+test("forgot password validates inputs, generates strong temporary passwords, and resets via email", async () => {
+  expect(
+    forgotPasswordSchema.safeParse({ email: "owner@example.com" }).success,
+  ).toBe(true);
+  expect(
+    forgotPasswordSchema.safeParse({ email: "not-an-email" }).success,
+  ).toBe(false);
+  expect(changePasswordSchema.safeParse({ newPassword: "short" }).success).toBe(
+    false,
+  );
+  expect(
+    changePasswordSchema.safeParse({ newPassword: "NewSecurePassword1!" })
+      .success,
+  ).toBe(true);
+
+  const generated = new Set<string>();
+  for (let i = 0; i < 10; i += 1) {
+    const temp = generateTemporaryPassword();
+    expect(temp.length).toBeGreaterThanOrEqual(12);
+    expect(/[A-Z]/.test(temp)).toBe(true);
+    expect(/[a-z]/.test(temp)).toBe(true);
+    expect(/[0-9]/.test(temp)).toBe(true);
+    expect(/[^A-Za-z0-9]/.test(temp)).toBe(true);
+    generated.add(temp);
+  }
+  expect(generated.size).toBe(10);
+
+  const emailContent = buildTemporaryPasswordEmail({
+    temporaryPassword: "TempPass99!abc",
+    loginUrl: "http://localhost:3000/login",
+  });
+  expect(emailContent.text).toContain("TempPass99!abc");
+  expect(emailContent.html).toContain("TempPass99!abc");
+  expect(emailContent.html).toContain("http://localhost:3000/login");
+
+  const calls: string[] = [];
+  let sentPassword = "";
+  let updatedPassword = "";
+  let updatedMetadata: Record<string, unknown> | undefined;
+  const cooldowns = new Map<string, number>();
+
+  const mockAdmin = {
+    auth: {
+      admin: {
+        listUsers: async () => ({
+          data: {
+            users: [
+              {
+                id: "user-123",
+                email: "chef@example.com",
+                email_confirmed_at: "2026-11-01T00:00:00Z",
+                user_metadata: { full_name: "Chef" },
+              },
+              {
+                id: "user-unconfirmed",
+                email: "pending@example.com",
+                email_confirmed_at: null,
+                confirmed_at: null,
+              },
+            ],
+            nextPage: null,
+          },
+          error: null,
+        }),
+        updateUserById: async (
+          uid: string,
+          attrs: { password: string; user_metadata?: Record<string, unknown> },
+        ) => {
+          calls.push(`update:${uid}`);
+          updatedPassword = attrs.password;
+          updatedMetadata = attrs.user_metadata;
+          return { data: { user: { id: uid } }, error: null };
+        },
+      },
+    },
+  } as unknown as SupabaseClient;
+
+  // Resets confirmed user, sends email before updating password, sets must_change_password
+  const okResult = await resetPasswordWithTemporaryEmail({
+    admin: mockAdmin,
+    email: "  Chef@Example.com  ",
+    cooldowns,
+    now: () => 1_000,
+    sendEmail: async ({ to, temporaryPassword }) => {
+      calls.push(`email:${to}`);
+      sentPassword = temporaryPassword;
+    },
+  });
+  expect(okResult.ok).toBe(true);
+  expect(calls).toEqual(["email:chef@example.com", "update:user-123"]);
+  expect(sentPassword).toBe(updatedPassword);
+  expect(sentPassword.length).toBeGreaterThanOrEqual(12);
+  expect(updatedMetadata).toMatchObject({
+    full_name: "Chef",
+    must_change_password: true,
+  });
+
+  // Cooldown blocks rapid repeat requests for the same email
+  await expect(
+    resetPasswordWithTemporaryEmail({
+      admin: mockAdmin,
+      email: "chef@example.com",
+      cooldowns,
+      now: () => 30_000,
+      sendEmail: async () => {
+        throw new Error("Should not send during cooldown");
+      },
+    }),
+  ).rejects.toBeInstanceOf(ForgotPasswordError);
+
+  // Unknown or unconfirmed emails still return the generic message without sending
+  calls.length = 0;
+  const unknownResult = await resetPasswordWithTemporaryEmail({
+    admin: mockAdmin,
+    email: "missing@example.com",
+    cooldowns,
+    now: () => 1_000,
+    sendEmail: async () => {
+      calls.push("unexpected-email");
+    },
+  });
+  expect(unknownResult.ok).toBe(true);
+  expect(calls).toEqual([]);
+
+  const unconfirmedResult = await resetPasswordWithTemporaryEmail({
+    admin: mockAdmin,
+    email: "pending@example.com",
+    cooldowns,
+    now: () => 1_000,
+    sendEmail: async () => {
+      calls.push("unexpected-email");
+    },
+  });
+  expect(unconfirmedResult.ok).toBe(true);
+  expect(calls).toEqual([]);
+
+  // Email delivery failure prevents password overwrite
+  await expect(
+    resetPasswordWithTemporaryEmail({
+      admin: mockAdmin,
+      email: "chef@example.com",
+      cooldowns,
+      now: () => 100_000,
+      sendEmail: async () => {
+        throw new Error("SMTP error");
+      },
+    }),
+  ).rejects.toThrow("SMTP error");
+  expect(calls).toEqual([]);
 });

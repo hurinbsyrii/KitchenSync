@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { api } from "@/lib/backend/client";
 import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
-import { ArrowRight, Coffee, Eye, EyeOff, X } from "lucide-react";
+import { ArrowRight, Coffee, Eye, EyeOff, KeyRound, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 export function SignInContent({
@@ -14,9 +14,99 @@ export function SignInContent({
   onRegister?: () => void;
 }) {
   const fieldId = useId();
+  const [mode, setMode] = useState<"signin" | "forgot">("signin");
+  const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
+  const [noticeError, setNoticeError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  if (mode === "forgot") {
+    return (
+      <>
+        <KeyRound className="dialog-coffee" size={28} />
+        <p className="eyebrow">PASSWORD RESET</p>
+        <h2 id={headingId}>Reset your password.</h2>
+        <p className="dialog-description">
+          Enter your account email. We will reset your password directly and
+          email you a randomized temporary password.
+        </p>
+        <form
+          className="signin-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (busy) return;
+            setBusy(true);
+            setNotice("");
+            setNoticeError(false);
+            try {
+              const result = await api<{ ok: boolean; message: string }>(
+                "auth/forgot-password",
+                { email: email.trim() },
+              );
+              setNotice(result.message);
+              setNoticeError(false);
+            } catch (error) {
+              setNotice(
+                error instanceof Error
+                  ? error.message
+                  : "Could not reset your password.",
+              );
+              setNoticeError(true);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label htmlFor={`${fieldId}-forgot-email`}>
+            Email address
+            <input
+              id={`${fieldId}-forgot-email`}
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@yourbusiness.com"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setNotice("");
+                setNoticeError(false);
+              }}
+              maxLength={254}
+              required
+            />
+          </label>
+          <button type="submit" className="create-button" disabled={busy}>
+            {busy ? "Sending temporary password…" : "Send temporary password"}{" "}
+            <ArrowRight size={17} />
+          </button>
+          {notice && (
+            <p
+              role={noticeError ? "alert" : "status"}
+              className={
+                noticeError
+                  ? "registration-notice is-error"
+                  : "registration-notice"
+              }
+            >
+              {notice}
+            </p>
+          )}
+        </form>
+        <button
+          className="dialog-back"
+          type="button"
+          onClick={() => {
+            setMode("signin");
+            setNotice("");
+            setNoticeError(false);
+          }}
+        >
+          Back to sign in
+        </button>
+      </>
+    );
+  }
 
   return (
     <>
@@ -34,9 +124,10 @@ export function SignInContent({
           const form = new FormData(event.currentTarget);
           setBusy(true);
           setNotice("");
+          setNoticeError(false);
           try {
             const result = await api<{ redirect: string }>("auth/login", {
-              email: String(form.get("email")),
+              email: email.trim(),
               password: String(form.get("password")),
             });
             window.location.assign(result.redirect);
@@ -44,11 +135,15 @@ export function SignInContent({
             setNotice(
               error instanceof Error ? error.message : "Sign-in failed.",
             );
+            setNoticeError(true);
           } finally {
             setBusy(false);
           }
         }}
-        onChange={() => setNotice("")}
+        onChange={() => {
+          setNotice("");
+          setNoticeError(false);
+        }}
       >
         <label htmlFor={`${fieldId}-email`}>
           Email address
@@ -58,11 +153,26 @@ export function SignInContent({
             type="email"
             autoComplete="email"
             placeholder="you@yourbusiness.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
             maxLength={254}
             required
           />
         </label>
-        <label htmlFor={`${fieldId}-password`}>Password</label>
+        <div className="signin-password-header">
+          <label htmlFor={`${fieldId}-password`}>Password</label>
+          <button
+            type="button"
+            className="signin-forgot-link"
+            onClick={() => {
+              setMode("forgot");
+              setNotice("");
+              setNoticeError(false);
+            }}
+          >
+            Forgot password?
+          </button>
+        </div>
         <div className="signin-password-wrap">
           <input
             id={`${fieldId}-password`}
@@ -87,7 +197,14 @@ export function SignInContent({
           Sign in <ArrowRight size={17} />
         </button>
         {notice && (
-          <p role="status" className="registration-notice">
+          <p
+            role={noticeError ? "alert" : "status"}
+            className={
+              noticeError
+                ? "registration-notice is-error"
+                : "registration-notice"
+            }
+          >
             {notice}
           </p>
         )}
