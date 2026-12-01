@@ -6,6 +6,7 @@ import {
   registerSchema,
   forgotPasswordSchema,
   changePasswordSchema,
+  splitPreparationSchema,
   employeeCreationSchema,
   kitchenStatusSchema,
   traceOrderActionSchema,
@@ -17,6 +18,7 @@ import {
   generateTemporaryPassword,
   resetPasswordWithTemporaryEmail,
 } from "../src/lib/backend/forgot-password";
+import { buildSplitPartDrafts } from "../src/lib/preparation-split";
 import { createCustomerVisitClient } from "../src/lib/backend/customer-visit";
 import { isVisitToken } from "../src/lib/customer-visit";
 import {
@@ -614,4 +616,107 @@ test("forgot password validates inputs, generates strong temporary passwords, an
     }),
   ).rejects.toThrow("SMTP error");
   expect(calls).toEqual([]);
+});
+
+test("split preparation validates cut parts, allocates equal cost from kg receipts, and feeds menu pricing", () => {
+  expect(
+    splitPreparationSchema.safeParse({
+      requestId: id,
+      sourceIngredientId: item,
+      sourceQuantity: 10,
+      useBy: "2026-12-03T12:00:00+08:00",
+      parts: [
+        { partName: "drumstick", quantity: 10, unitPrice: 3 },
+        { partName: "thigh", quantity: 10, unitPrice: 3 },
+      ],
+    }).success,
+  ).toBe(true);
+
+  expect(
+    splitPreparationSchema.safeParse({
+      requestId: id,
+      sourceIngredientId: item,
+      sourceQuantity: 10,
+      useBy: "2026-12-03T12:00:00+08:00",
+      parts: [
+        { partName: "drumstick", quantity: 10, unitPrice: 3 },
+        { partName: "Drumstick", quantity: 10, unitPrice: 3 },
+      ],
+    }).success,
+  ).toBe(false);
+
+  const wholeChickenId = "33333333-3333-4333-8333-333333333333";
+  const drumstickCompId = "44444444-4444-4444-8444-444444444444";
+  const ws = {
+    company: { id, name: "Chicken House", cuisine: "Local" },
+    role: "owner",
+    suppliers: [],
+    ingredients: [
+      {
+        id: wholeChickenId,
+        name: "Whole Chicken",
+        unit: "kg",
+        unitAmount: 1,
+        minimumStock: 0,
+        currentStock: 10,
+        availableStock: 10,
+        supplierId: id,
+        kind: "raw",
+      },
+      {
+        id: drumstickCompId,
+        name: "Whole Chicken · part (drumstick)",
+        unit: "part (drumstick)",
+        unitAmount: 1,
+        minimumStock: 0,
+        currentStock: 10,
+        availableStock: 10,
+        supplierId: "",
+        kind: "prepared",
+      },
+    ],
+    batches: [
+      {
+        id: "b-whole",
+        ingredient_id: wholeChickenId,
+        quantity: 10,
+        unit_price: 12,
+        received_date: "2026-12-01",
+        expiry_date: "2026-12-10",
+      },
+    ],
+    preparedBatches: [
+      {
+        id: "b-drum",
+        ingredient_id: drumstickCompId,
+        quantity: 10,
+        unit_price: 3.5,
+        received_date: "2026-12-01",
+        expiry_date: null,
+        use_by: "2026-12-03T12:00:00+08:00",
+      },
+    ],
+    preparationRecipes: [
+      {
+        componentId: drumstickCompId,
+        ingredientId: wholeChickenId,
+        quantity: 0.25,
+      },
+    ],
+    receipts: [],
+  } as unknown as Workspace;
+
+  const draft = buildSplitPartDrafts(ws, ws.ingredients[0], 10);
+  expect(draft.totalCostCents).toBe(12000);
+  expect(draft.rows).toHaveLength(4);
+  expect(draft.rows[0].unitPrice).toBe("3.00");
+
+  // Menu pricing prefers the actual stored per-part batch unit_price (RM 3.50 = 350c)
+  const menuSuggestion = calculateMenuPricing(
+    ws,
+    [{ ingredientId: drumstickCompId, quantity: 1 }],
+    "Main Course",
+  );
+  expect(menuSuggestion.ingredientCostCents).toBe(350);
+  expect(menuSuggestion.lines[0].unitLabel).toBe("part (drumstick)");
 });

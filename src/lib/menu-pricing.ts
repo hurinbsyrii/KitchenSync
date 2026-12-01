@@ -139,6 +139,36 @@ export function resolvePreparedComponentPortionCost(
   workspace: Workspace,
   component: Ingredient,
 ): { unitCostCents: number; source: IngredientCostSource } {
+  const candidateBatches = [
+    ...(workspace.preparedBatches ?? []),
+    ...(workspace.batches ?? []),
+  ];
+  const seenBatchIds = new Set<string>();
+  let batchTotalCents = 0;
+  let batchTotalQty = 0;
+  for (const batch of candidateBatches) {
+    if (seenBatchIds.has(batch.id)) continue;
+    seenBatchIds.add(batch.id);
+    const unitPrice = Number(batch.unit_price ?? 0);
+    const qty = Number(batch.quantity ?? 0);
+    if (
+      batch.ingredient_id === component.id &&
+      Number.isFinite(unitPrice) &&
+      unitPrice > 0 &&
+      Number.isFinite(qty) &&
+      qty > 0
+    ) {
+      batchTotalCents += unitPrice * 100 * qty;
+      batchTotalQty += qty;
+    }
+  }
+  if (batchTotalQty > 0) {
+    return {
+      unitCostCents: batchTotalCents / batchTotalQty,
+      source: "receipt",
+    };
+  }
+
   const prepLines = (workspace.preparationRecipes ?? []).filter(
     (r) => r.componentId === component.id,
   );
@@ -230,7 +260,11 @@ export function calculateMenuPricing(
       kind,
       quantity: recipe.quantity,
       unitLabel:
-        kind === "prepared" ? "portions" : formatUnitDisplay(ingredient.unit),
+        kind === "prepared"
+          ? ingredient.unit?.startsWith("part")
+            ? formatUnitDisplay(ingredient.unit)
+            : "portions"
+          : formatUnitDisplay(ingredient.unit),
       unitCostCents: Math.round(unitCostCents * 100) / 100,
       lineCostCents,
       source,

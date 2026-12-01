@@ -978,7 +978,9 @@ function MenuForm({
                         <option key={i.id} value={i.id}>
                           {i.name} (
                           {kind === "prepared"
-                            ? "portions"
+                            ? i.unit?.startsWith("part")
+                              ? formatUnitDisplay(i.unit)
+                              : "portions"
                             : formatUnitDisplay(i.unit)}
                           )
                         </option>

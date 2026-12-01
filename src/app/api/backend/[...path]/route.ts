@@ -505,6 +505,12 @@ async function handle(request: NextRequest, context: Context) {
       result = {
         id: await rpc("ks_prepare_batch", { p_id: requestId, p_data: data }),
       };
+    } else if (method === "POST" && path === "preparation/split") {
+      await requireWorkspace();
+      const { requestId, ...data } = v.splitPreparationSchema.parse(input);
+      result = {
+        id: await rpc("ks_prepare_split", { p_id: requestId, p_data: data }),
+      };
     } else if (method === "POST" && path === "preparation/adjustments") {
       await requireWorkspace();
       const { requestId, ...data } = v.preparedAdjustmentSchema.parse(input);

@@ -262,3 +262,34 @@ export const preparedAdjustmentSchema = z.object({
   reason: z.enum(["waste", "correction"]),
   note: z.string().trim().min(1).max(500),
 });
+export const splitPreparationSchema = z
+  .object({
+    requestId: id,
+    sourceIngredientId: id,
+    sourceQuantity: quantity.positive(),
+    useBy: z.iso.datetime({ offset: true }),
+    parts: z
+      .array(
+        z.object({
+          partName: z
+            .string()
+            .trim()
+            .min(1)
+            .max(60)
+            .regex(/^[^()]+$/, "Part name cannot contain parentheses."),
+          quantity: quantity.positive(),
+          unitPrice: quantity,
+        }),
+      )
+      .min(1)
+      .max(24),
+  })
+  .refine(
+    (value) =>
+      new Set(
+        value.parts.map((part) =>
+          part.partName.trim().replace(/\s+/g, " ").toLowerCase(),
+        ),
+      ).size === value.parts.length,
+    "Combine duplicate part names.",
+  );

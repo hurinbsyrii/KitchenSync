@@ -600,5 +600,91 @@ test(
         await assert.rejects(rpc("ks_workspace"), /permission denied/);
       },
     );
+    await t.test(
+      "splitting whole chicken in kg creates counted part batches, saves presets, and supports orders/cancellation",
+      async () => {
+        await user(a.id);
+        const beforeChicken = await total(chicken);
+        const splitExpiry = new Date(Date.now() + 48 * 3600000).toISOString();
+        const splitId = randomUUID();
+        await rpc("ks_prepare_split", [
+          splitId,
+          {
+            sourceIngredientId: chicken,
+            sourceQuantity: 4,
+            useBy: splitExpiry,
+            parts: [
+              { partName: "drumstick", quantity: 8, unitPrice: 3.25 },
+              { partName: "thigh", quantity: 8, unitPrice: 3.5 },
+              { partName: "breast", quantity: 8, unitPrice: 4.0 },
+              { partName: "wing", quantity: 8, unitPrice: 2.25 },
+            ],
+          },
+        ]);
+
+        // Raw chicken deducted by exact 4 kg
+        assert.equal(
+          await total(chicken),
+          Number((beforeChicken - 4).toFixed(4)),
+        );
+
+        const ws = await workspace();
+        const drumstick = ws.ingredients.find(
+          (i) => i.name === "Raw chicken · part (drumstick)",
+        );
+        assert.ok(drumstick);
+        assert.equal(drumstick.kind, "prepared");
+        assert.equal(drumstick.unit, "part (drumstick)");
+        assert.equal(drumstick.currentStock, 8);
+        assert.equal(drumstick.availableStock, 8);
+
+        const drumBatch = ws.preparedBatches.find(
+          (b) => b.ingredient_id === drumstick.id,
+        );
+        assert.equal(Number(drumBatch.unit_price), 3.25);
+
+        // Saved preset is persisted for next Whole Chicken delivery
+        const preset = ws.splitPresets.find(
+          (p) => p.sourceIngredientId === chicken,
+        );
+        assert.ok(preset);
+        assert.equal(preset.parts.length, 4);
+        assert.equal(preset.parts[0].partName, "drumstick");
+
+        // Menu item using 2 drumsticks has capacity 4 (8 / 2), deducts on accept, restores on cancel
+        const friedDrumstickId = await rpc("ks_save_menu", [
+          {
+            name: "Fried Drumsticks",
+            description: "2 pcs",
+            category: "Main Course",
+            priceCents: 1500,
+            available: true,
+            remainingQuantity: null,
+            recipes: [{ ingredientId: drumstick.id, quantity: 2 }],
+          },
+        ]);
+        assert.equal(await availability(friedDrumstickId), 4);
+
+        const guestOrderId = randomUUID();
+        await user();
+        await rpc("ks_place_order", [
+          guestOrderId,
+          "a".repeat(64),
+          {
+            restaurantId: a.company,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            customerName: "Guest",
+            lines: [{ itemId: friedDrumstickId, quantity: 1 }],
+          },
+        ]);
+        await user(a.id);
+        await rpc("ks_order_status", [guestOrderId, "CONFIRMED"]);
+        assert.equal(await total(drumstick.id), 6);
+        await rpc("ks_order_status", [guestOrderId, "CANCELLED"]);
+        assert.equal(await total(drumstick.id), 8);
+      },
+    );
   },
 );

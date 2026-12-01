@@ -14,7 +14,9 @@ import {
   Clock3,
   PackageCheck,
   Plus,
+  Scissors,
   ShieldCheck,
+  Trash2,
   X,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
@@ -23,6 +25,11 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import { api } from "@/lib/backend/client";
 import { usePreparationMutation } from "@/lib/backend/use-preparation-mutation";
 import type { Batch, Ingredient, Workspace } from "@/lib/backend/types";
+import {
+  allocateEqualPartPrices,
+  buildSplitPartDrafts,
+  type SplitPartDraft,
+} from "@/lib/preparation-split";
 import { formatUnitDisplay } from "@/lib/units";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
@@ -64,11 +71,15 @@ function formatUseBy(deadline: number, now: number) {
   return formatTime(deadline);
 }
 
-function malaysiaTimeInput() {
-  const date = new Date(Date.now() + 4 * 60 * 60 * 1000);
+function malaysiaTimeInput(hoursAhead = 4) {
+  const date = new Date(Date.now() + hoursAhead * 60 * 60 * 1000);
   return new Date(date.getTime() + 8 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 16);
+}
+function preparedUnitLabel(unit: string | null | undefined, quantity?: number) {
+  if (unit?.startsWith("part")) return formatUnitDisplay(unit);
+  return quantity === 1 ? "portion" : "portions";
 }
 function batchDeadline(batch: Batch) {
   // Date-only expiry includes the entire date in Malaysia, as in stock availability.
@@ -172,6 +183,7 @@ export default function PreparationPage() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("stock");
   const [addingBatch, setAddingBatch] = useState(false);
+  const [splittingRaw, setSplittingRaw] = useState(false);
   const [batchNotice, setBatchNotice] = useState("");
   const reload = useCallback(async () => {
     const next = await api<Workspace>("workspace");
@@ -201,6 +213,8 @@ export default function PreparationPage() {
   }, [reload]);
   const components =
     data?.ingredients.filter((i) => i.kind === "prepared") ?? [];
+  const rawIngredients =
+    data?.ingredients.filter((i) => (i.kind ?? "raw") === "raw") ?? [];
   const availability =
     data && tab === "stock" ? preparationAvailability(data, components) : [];
   return (
@@ -228,6 +242,18 @@ export default function PreparationPage() {
             </div>
             {data?.preparationRecipes !== undefined && tab === "stock" && (
               <div className="dash-header-actions">
+                <button
+                  className="prep-secondary-action"
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={!rawIngredients.length}
+                  onClick={() => {
+                    setBatchNotice("");
+                    setSplittingRaw(true);
+                  }}
+                >
+                  <Scissors size={16} aria-hidden="true" /> Split into parts
+                </button>
                 <button
                   className="prep-primary"
                   type="button"
@@ -295,6 +321,22 @@ export default function PreparationPage() {
                       {components.length === 0 ? (
                         <div className="backend-card prep-empty">
                           <h2>No production recipes yet</h2>
+                          {rawIngredients.length > 0 && (
+                            <p>
+                              Buying whole items in kg? Use{" "}
+                              <button
+                                type="button"
+                                className="prep-inline-link"
+                                onClick={() => {
+                                  setBatchNotice("");
+                                  setSplittingRaw(true);
+                                }}
+                              >
+                                Split into parts
+                              </button>{" "}
+                              to cut raw stock into counted parts.
+                            </p>
+                          )}
                           {data.role === "owner" ? (
                             <Link href="/menu?view=components">
                               View Production Recipes
@@ -322,6 +364,15 @@ export default function PreparationPage() {
                           data={data}
                           reload={reload}
                           onClose={() => setAddingBatch(false)}
+                          onSaved={setBatchNotice}
+                        />
+                      )}
+                      {splittingRaw && (
+                        <SplitIntoPartsDialog
+                          data={data}
+                          rawIngredients={rawIngredients}
+                          reload={reload}
+                          onClose={() => setSplittingRaw(false)}
                           onSaved={setBatchNotice}
                         />
                       )}
@@ -353,56 +404,64 @@ function PreparationHistory({ data }: { data: Workspace }) {
       >
         <h2 id="prep-history-title">Preparation history</h2>
         {!data.preparations?.length && <p>No preparation history yet.</p>}
-        {data.preparations?.map((run) => (
-          <details className="prep-history" key={run.id}>
-            <summary>
-              <ChevronRight size={16} aria-hidden="true" />
-              <h3>
-                {ingredients.get(run.component_id)?.name ?? "Prepared item"} ·{" "}
-                {run.portions} portions
-              </h3>
-              <time dateTime={run.created_at}>
-                {formatTime(run.created_at)}
-              </time>
-            </summary>
-            <div className="prep-history-details">
-              <dl>
-                <div>
-                  <dt>Prepared by</dt>
-                  <dd>{run.staff_name || "Staff"}</dd>
-                </div>
-                <div>
-                  <dt>Planned yield</dt>
-                  <dd>{run.expected_portions} portions</dd>
-                </div>
-                <div>
-                  <dt>Use by</dt>
-                  <dd>
-                    <time dateTime={run.use_by}>{formatTime(run.use_by)}</time>
-                  </dd>
-                </div>
-              </dl>
-              <ul aria-label="Ingredients used">
-                {data.preparationMovements
-                  ?.filter(
-                    (movement) =>
-                      movement.preparation_id === run.id &&
-                      movement.quantity < 0,
-                  )
-                  .map((movement) => {
-                    const item = ingredients.get(movement.ingredient_id);
-                    return (
-                      <li key={movement.id}>
-                        {item?.name ?? "Ingredient"} ·{" "}
-                        {Math.abs(movement.quantity)}{" "}
-                        {formatUnitDisplay(item?.unit)} used
-                      </li>
-                    );
-                  })}
-              </ul>
-            </div>
-          </details>
-        ))}
+        {data.preparations?.map((run) => {
+          const comp = ingredients.get(run.component_id);
+          return (
+            <details className="prep-history" key={run.id}>
+              <summary>
+                <ChevronRight size={16} aria-hidden="true" />
+                <h3>
+                  {comp?.name ?? "Prepared item"} · {run.portions}{" "}
+                  {preparedUnitLabel(comp?.unit, run.portions)}
+                </h3>
+                <time dateTime={run.created_at}>
+                  {formatTime(run.created_at)}
+                </time>
+              </summary>
+              <div className="prep-history-details">
+                <dl>
+                  <div>
+                    <dt>Prepared by</dt>
+                    <dd>{run.staff_name || "Staff"}</dd>
+                  </div>
+                  <div>
+                    <dt>Planned yield</dt>
+                    <dd>
+                      {run.expected_portions}{" "}
+                      {preparedUnitLabel(comp?.unit, run.expected_portions)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Use by</dt>
+                    <dd>
+                      <time dateTime={run.use_by}>
+                        {formatTime(run.use_by)}
+                      </time>
+                    </dd>
+                  </div>
+                </dl>
+                <ul aria-label="Ingredients used">
+                  {data.preparationMovements
+                    ?.filter(
+                      (movement) =>
+                        movement.preparation_id === run.id &&
+                        movement.quantity < 0,
+                    )
+                    .map((movement) => {
+                      const item = ingredients.get(movement.ingredient_id);
+                      return (
+                        <li key={movement.id}>
+                          {item?.name ?? "Ingredient"} ·{" "}
+                          {Math.abs(movement.quantity)}{" "}
+                          {formatUnitDisplay(item?.unit)} used
+                        </li>
+                      );
+                    })}
+                </ul>
+              </div>
+            </details>
+          );
+        })}
       </section>
       <section
         className="backend-card prep-panel"
@@ -847,9 +906,10 @@ function PreparedStock({
                           ) : (
                             <>
                               <strong>{ingredient.availableStock}</strong>{" "}
-                              {ingredient.availableStock === 1
-                                ? "portion"
-                                : "portions"}
+                              {preparedUnitLabel(
+                                ingredient.unit,
+                                ingredient.availableStock,
+                              )}
                             </>
                           )}
                         </span>
@@ -877,6 +937,7 @@ function PreparedStock({
                             key={batch.id}
                             batch={batch}
                             name={ingredient?.name}
+                            unit={ingredient?.unit}
                             deadline={deadline}
                             now={now}
                             reload={reload}
@@ -899,16 +960,20 @@ function PreparedStock({
               <span>{expired.length}</span>
             </summary>
             <div className="prep-stock-batches">
-              {expired.map(({ batch, deadline }) => (
-                <PreparedBatch
-                  key={batch.id}
-                  batch={batch}
-                  name={ingredients.get(batch.ingredient_id)?.name}
-                  deadline={deadline}
-                  now={now}
-                  reload={reload}
-                />
-              ))}
+              {expired.map(({ batch, deadline }) => {
+                const comp = ingredients.get(batch.ingredient_id);
+                return (
+                  <PreparedBatch
+                    key={batch.id}
+                    batch={batch}
+                    name={comp?.name}
+                    unit={comp?.unit}
+                    deadline={deadline}
+                    now={now}
+                    reload={reload}
+                  />
+                );
+              })}
             </div>
           </details>
         )}
@@ -920,12 +985,14 @@ function PreparedStock({
 function PreparedBatch({
   batch,
   name = "Prepared item",
+  unit = "pcs",
   deadline,
   now,
   reload,
 }: {
   batch: Batch;
   name?: string;
+  unit?: string;
   deadline: number;
   now: number;
   reload: () => Promise<void>;
@@ -943,7 +1010,7 @@ function PreparedBatch({
           {isExpired && `${name} · `}Batch {batchId}
         </strong>
         <span>
-          {batch.quantity} {batch.quantity === 1 ? "portion" : "portions"} left
+          {batch.quantity} {preparedUnitLabel(unit, batch.quantity)} left
         </span>
         {Number.isFinite(deadline) && (
           <span>
@@ -1053,5 +1120,408 @@ function PreparedBatch({
         {message}
       </p>
     </article>
+  );
+}
+
+function SplitIntoPartsDialog({
+  data,
+  rawIngredients,
+  reload,
+  onClose,
+  onSaved,
+}: {
+  data: Workspace;
+  rawIngredients: Ingredient[];
+  reload: () => Promise<void>;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const preferred =
+    rawIngredients.find((i) => /chicken|duck|poultry|ayam/i.test(i.name)) ??
+    rawIngredients.find((i) => i.unit === "kg") ??
+    rawIngredients[0];
+
+  const [sourceId, setSourceId] = useState(preferred?.id ?? "");
+  const selectedSource =
+    rawIngredients.find((i) => i.id === sourceId) ?? preferred;
+  const available = selectedSource?.availableStock ?? 0;
+  const [sourceQuantity, setSourceQuantity] = useState(() =>
+    available > 0 ? String(Math.min(10, available)) : "1",
+  );
+  const [useBy, setUseBy] = useState(() => malaysiaTimeInput(48));
+  const [rows, setRows] = useState<SplitPartDraft[]>(() =>
+    selectedSource
+      ? buildSplitPartDrafts(
+          data,
+          selectedSource,
+          available > 0 ? Math.min(10, available) : 1,
+        ).rows
+      : [],
+  );
+  const [validationError, setValidationError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { busy, message, save } = usePreparationMutation(reload);
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    heading.current?.focus();
+  }, []);
+
+  const parsedSourceQty = Number(sourceQuantity);
+  const pricingInfo = selectedSource
+    ? buildSplitPartDrafts(data, selectedSource, parsedSourceQty)
+    : {
+        unitCostCents: 0,
+        unitCostSource: "estimated" as const,
+        totalCostCents: 0,
+      };
+
+  const totalPartsCount = rows.reduce((sum, row) => {
+    const q = Number(row.quantity);
+    return Number.isFinite(q) && q > 0 ? sum + q : sum;
+  }, 0);
+  const allocatedCostCents = rows.reduce((sum, row) => {
+    const q = Number(row.quantity);
+    const p = Number(row.unitPrice);
+    if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(p) || p < 0)
+      return sum;
+    return sum + Math.round(q * p * 100);
+  }, 0);
+  const shortage =
+    !selectedSource ||
+    !Number.isFinite(parsedSourceQty) ||
+    parsedSourceQty <= 0 ||
+    parsedSourceQty > available;
+
+  function reselectIngredient(nextId: string) {
+    const nextIng = rawIngredients.find((i) => i.id === nextId);
+    setSourceId(nextId);
+    setValidationError("");
+    if (!nextIng) return;
+    const nextQty =
+      (nextIng.availableStock ?? 0) > 0
+        ? Math.min(10, nextIng.availableStock ?? 1)
+        : 1;
+    setSourceQuantity(String(nextQty));
+    setRows(buildSplitPartDrafts(data, nextIng, nextQty).rows);
+  }
+
+  function updateSourceQty(nextQtyStr: string) {
+    setSourceQuantity(nextQtyStr);
+    setValidationError("");
+    if (!selectedSource) return;
+    const nextTotalCents = Math.round(
+      pricingInfo.unitCostCents *
+        (Number.isFinite(Number(nextQtyStr)) && Number(nextQtyStr) > 0
+          ? Number(nextQtyStr)
+          : 0),
+    );
+    setRows((current) => allocateEqualPartPrices(current, nextTotalCents));
+  }
+
+  function updatePartRow(
+    id: string,
+    patch: Partial<
+      Pick<
+        SplitPartDraft,
+        "partName" | "quantity" | "unitPrice" | "customPrice"
+      >
+    >,
+  ) {
+    setValidationError("");
+    setRows((current) => {
+      const updated = current.map((row) =>
+        row.id === id ? { ...row, ...patch } : row,
+      );
+      if (patch.quantity !== undefined) {
+        return allocateEqualPartPrices(updated, pricingInfo.totalCostCents);
+      }
+      return updated;
+    });
+  }
+
+  function addPartRow() {
+    setValidationError("");
+    setRows((current) =>
+      allocateEqualPartPrices(
+        [
+          ...current,
+          {
+            id: crypto.randomUUID(),
+            partName: "",
+            quantity: "1",
+            unitPrice: "0.00",
+            customPrice: false,
+          },
+        ],
+        pricingInfo.totalCostCents,
+      ),
+    );
+  }
+
+  function removePartRow(id: string) {
+    setValidationError("");
+    setRows((current) =>
+      allocateEqualPartPrices(
+        current.filter((row) => row.id !== id),
+        pricingInfo.totalCostCents,
+      ),
+    );
+  }
+
+  function resetEqualCosts() {
+    setValidationError("");
+    setRows((current) =>
+      allocateEqualPartPrices(
+        current.map((row) => ({ ...row, customPrice: false })),
+        pricingInfo.totalCostCents,
+      ),
+    );
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedSource) return;
+    if (shortage) {
+      setValidationError(
+        `Not enough available ${selectedSource.name}. Available: ${stockQuantity.format(available)} ${formatUnitDisplay(selectedSource.unit)}.`,
+      );
+      return;
+    }
+    const cleanNames = rows.map((r) => r.partName.trim().replace(/\s+/g, " "));
+    if (cleanNames.some((n) => !n || /[()]/.test(n))) {
+      setValidationError(
+        "Enter a part name (without parentheses) for every cut.",
+      );
+      return;
+    }
+    if (
+      new Set(cleanNames.map((n) => n.toLowerCase())).size !== cleanNames.length
+    ) {
+      setValidationError("Combine duplicate part names.");
+      return;
+    }
+    const success = `Split ${stockQuantity.format(parsedSourceQty)} ${formatUnitDisplay(selectedSource.unit)} of ${selectedSource.name} into ${stockQuantity.format(totalPartsCount)} counted parts.`;
+    if (
+      await save(
+        "preparation/split",
+        {
+          sourceIngredientId: selectedSource.id,
+          sourceQuantity: parsedSourceQty,
+          useBy: new Date(`${useBy}:00+08:00`).toISOString(),
+          parts: rows.map((row, index) => ({
+            partName: cleanNames[index],
+            quantity: Number(row.quantity),
+            unitPrice: Number(row.unitPrice),
+          })),
+        },
+        success,
+      )
+    ) {
+      onSaved(success);
+      dialog.current?.close();
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="prep-batch-dialog prep-split-dialog"
+      aria-labelledby="prep-split-title"
+      onClose={onClose}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+      }}
+    >
+      <header className="prep-dialog-heading">
+        <h2 id="prep-split-title" ref={heading} tabIndex={-1}>
+          Split raw stock into parts
+        </h2>
+        <button
+          type="button"
+          aria-label="Close"
+          disabled={busy}
+          onClick={() => {
+            if (!busy) dialog.current?.close();
+          }}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <p className="prep-split-intro">
+        Convert a bulk raw ingredient (such as whole chicken in kg) into counted
+        sellable parts with automatic cost per part and saved presets.
+      </p>
+      <form onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="prep-portion-fields">
+            <label>
+              Raw ingredient
+              <select
+                required
+                value={selectedSource?.id ?? ""}
+                onChange={(e) => reselectIngredient(e.target.value)}
+              >
+                {rawIngredients.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} (
+                    {stockQuantity.format(item.availableStock ?? 0)}{" "}
+                    {formatUnitDisplay(item.unit)} available)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Quantity to cut ({formatUnitDisplay(selectedSource?.unit)})
+              <input
+                type="number"
+                min="0.0001"
+                max={available > 0 ? available : 1000000}
+                step="0.0001"
+                required
+                value={sourceQuantity}
+                onChange={(e) => updateSourceQty(e.target.value)}
+              />
+            </label>
+          </div>
+          <label>
+            Chilled use by (Malaysia time · defaults to 48 hours)
+            <input
+              type="datetime-local"
+              required
+              value={useBy}
+              onChange={(e) => setUseBy(e.target.value)}
+            />
+          </label>
+
+          <div className="prep-split-summary">
+            <div>
+              <span>
+                Raw batch cost (
+                {pricingInfo.unitCostSource === "receipt"
+                  ? "from receipts"
+                  : "baseline est."}
+                )
+              </span>
+              <strong>
+                RM {(pricingInfo.totalCostCents / 100).toFixed(2)}
+              </strong>
+            </div>
+            <div>
+              <span>Total output</span>
+              <strong>{stockQuantity.format(totalPartsCount)} parts</strong>
+            </div>
+            <div>
+              <span>Allocated parts value</span>
+              <strong>RM {(allocatedCostCents / 100).toFixed(2)}</strong>
+            </div>
+          </div>
+
+          <div className="prep-split-header">
+            <strong>Parts produced</strong>
+            <div className="prep-split-header-actions">
+              <button
+                type="button"
+                className="prep-inline-btn"
+                onClick={resetEqualCosts}
+              >
+                Equalize costs
+              </button>
+              <button
+                type="button"
+                className="prep-inline-btn"
+                disabled={rows.length >= 24}
+                onClick={addPartRow}
+              >
+                <Plus size={14} aria-hidden="true" /> Add part
+              </button>
+            </div>
+          </div>
+
+          <div className="prep-split-rows">
+            {rows.map((row, index) => (
+              <div className="prep-split-row" key={row.id}>
+                <label>
+                  <span>Part {index + 1}</span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    placeholder="e.g. drumstick"
+                    value={row.partName}
+                    onChange={(e) =>
+                      updatePartRow(row.id, { partName: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Pieces</span>
+                  <input
+                    type="number"
+                    min="0.0001"
+                    max="1000000"
+                    step="0.0001"
+                    required
+                    value={row.quantity}
+                    onChange={(e) =>
+                      updatePartRow(row.id, { quantity: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Cost / part (RM)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="1000000"
+                    step="0.01"
+                    required
+                    value={row.unitPrice}
+                    onChange={(e) =>
+                      updatePartRow(row.id, {
+                        unitPrice: e.target.value,
+                        customPrice: true,
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="prep-split-remove"
+                  aria-label={`Remove part ${row.partName || index + 1}`}
+                  disabled={rows.length <= 1}
+                  onClick={() => removePartRow(row.id)}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+        {(validationError || message) && (
+          <p className="backend-message" role="alert">
+            {validationError || message}
+          </p>
+        )}
+        <div className="prep-actions prep-dialog-actions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (!busy) dialog.current?.close();
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy || shortage || rows.length === 0}
+          >
+            {busy ? "Splitting…" : "Confirm split"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }

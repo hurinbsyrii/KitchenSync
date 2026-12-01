@@ -64,10 +64,15 @@ export type Batch = {
   id: string;
   ingredient_id: string;
   quantity: number;
+  unit_price?: number;
   received_date: string;
   expiry_date: string | null;
   use_by?: string | null;
   preparation_id?: string | null;
+};
+export type RawSplitPreset = {
+  sourceIngredientId: string;
+  parts: { partName: string; ratio: number }[];
 };
 export type PreparationRecipe = {
   componentId: string;
@@ -123,6 +128,7 @@ export type Workspace = {
   preparations?: PreparationRun[];
   preparedBatches?: Batch[];
   preparationMovements?: PreparationMovement[];
+  splitPresets?: RawSplitPreset[];
   company: Company;
   role: "owner" | "employee";
   suppliers: Supplier[];
