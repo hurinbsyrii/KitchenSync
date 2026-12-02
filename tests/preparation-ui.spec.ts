@@ -289,7 +289,11 @@ for (const width of [1280, 390]) {
     await expect(modal).toHaveCount(0);
     await expect(addBatch).toBeFocused();
     const overview = page.getByLabel("Prepared stock summary");
-    await expect(overview.locator("dd")).toHaveText(["2", "1", "1"]);
+    await expect(overview.locator("dd.prep-overview-value")).toHaveText([
+      "2",
+      "1",
+      "1",
+    ]);
     const summaries = page
       .getByRole("region", { name: "Prepared items" })
       .locator(".prep-stock-group > summary");

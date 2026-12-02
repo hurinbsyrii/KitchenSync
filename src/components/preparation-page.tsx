@@ -56,6 +56,7 @@ const dateTimeInMalaysia = new Intl.DateTimeFormat("en-MY", {
 });
 const dayMs = 24 * 60 * 60 * 1000;
 const expiringSoonMs = 2 * 60 * 60 * 1000;
+const METER_BARS = 14;
 const stockQuantity = new Intl.NumberFormat("en-MY", {
   maximumFractionDigits: 4,
 });
@@ -980,46 +981,77 @@ function PreparedStock({
     active.set(id, item);
   }
 
-  const dueSoon = batches.filter(
-    ({ batch, deadline }) =>
-      batch.quantity > 0 && deadline > now && deadline - now <= expiringSoonMs,
-  ).length;
-  const expiredLeft = expired.filter(({ batch }) => batch.quantity > 0).length;
+  const withPortions = batches.filter(({ batch }) => batch.quantity > 0);
+  const soonBatches = withPortions.filter(
+    ({ deadline }) => deadline > now && deadline - now <= expiringSoonMs,
+  );
+  const expiredBatches = withPortions.filter(({ deadline }) => deadline <= now);
+  const preparedItems = data.ingredients.filter(
+    (item) => item.kind === "prepared",
+  );
+  const readyItems = [...active.keys()].filter(
+    (id) => (ingredients.get(id)?.availableStock ?? 0) > 0,
+  );
+  const readyPortions = readyItems.reduce(
+    (sum, id) => sum + (ingredients.get(id)?.availableStock ?? 0),
+    0,
+  );
+  const portionsOf = (list: typeof batches) =>
+    list.reduce((sum, { batch }) => sum + batch.quantity, 0);
+  const portionLabel = (count: number) =>
+    `${stockQuantity.format(count)} ${count === 1 ? "portion" : "portions"}`;
   const indicators = [
     {
       label: "Ready to use",
-      value: [...active.keys()].filter(
-        (id) => (ingredients.get(id)?.availableStock ?? 0) > 0,
-      ).length,
+      value: readyItems.length,
       Icon: PackageCheck,
       tone: "ok",
+      meta: portionLabel(readyPortions),
+      share: readyItems.length / Math.max(preparedItems.length, 1),
     },
     {
       label: "Expiring in 2h",
-      value: dueSoon,
+      value: soonBatches.length,
       Icon: Clock3,
-      tone: dueSoon ? "warn" : "neutral",
+      tone: soonBatches.length ? "warn" : "neutral",
+      meta: portionLabel(portionsOf(soonBatches)),
+      share: soonBatches.length / Math.max(withPortions.length, 1),
     },
     {
       label: "Expired",
-      value: expiredLeft,
+      value: expiredBatches.length,
       Icon: CircleAlert,
-      tone: expiredLeft ? "danger" : "neutral",
+      tone: expiredBatches.length ? "danger" : "neutral",
+      meta: portionLabel(portionsOf(expiredBatches)),
+      share: expiredBatches.length / Math.max(withPortions.length, 1),
     },
   ];
 
   return (
     <>
       <dl className="prep-overview" aria-label="Prepared stock summary">
-        {indicators.map(({ label, value, Icon, tone }) => (
+        {indicators.map(({ label, value, Icon, tone, meta, share }) => (
           <div className="prep-overview-card" data-tone={tone} key={label}>
             <dt>
-              <span className="prep-overview-icon">
-                <Icon size={16} aria-hidden="true" />
-              </span>
               {label}
+              <span className="prep-overview-icon">
+                <Icon size={15} aria-hidden="true" />
+              </span>
             </dt>
-            <dd>{value}</dd>
+            <dd className="prep-overview-value">{value}</dd>
+            <dd className="prep-overview-foot">
+              <span>{meta}</span>
+              <span className="prep-meter" aria-hidden="true">
+                {Array.from({ length: METER_BARS }, (_, index) => (
+                  <i
+                    key={index}
+                    data-on={
+                      index < Math.round(share * METER_BARS) || undefined
+                    }
+                  />
+                ))}
+              </span>
+            </dd>
           </div>
         ))}
       </dl>
