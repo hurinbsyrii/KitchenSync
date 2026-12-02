@@ -648,8 +648,8 @@ function MenuEditor({
                     role="tooltip"
                     className={styles.soldOutTip}
                   >
-                    Pauses ordering without changing stock. Turning it off
-                    still respects stock limits.
+                    Pauses ordering without changing stock. Turning it off still
+                    respects stock limits.
                   </span>
                 </div>
               </article>
