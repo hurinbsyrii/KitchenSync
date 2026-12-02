@@ -327,46 +327,6 @@ details[open] > summary .prep-chevron {
   font-weight: 600;
 }
 
-.prep-alert {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border: 1px solid #efc9c2;
-  border-radius: var(--prep-radius);
-  background: var(--prep-danger-bg);
-  color: var(--prep-danger-ink);
-  font-size: 13px;
-}
-
-.prep-alert > svg {
-  flex: none;
-}
-
-.preparation-main .prep-alert p {
-  flex: 1 1 260px;
-  margin: 0;
-  color: inherit;
-}
-
-body .prep-workspace .prep-alert button {
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid currentColor;
-  border-radius: var(--prep-radius);
-  background: transparent;
-  color: var(--prep-danger-ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-body .prep-workspace .prep-alert button:hover {
-  border-color: currentColor;
-  background: #fff;
-}
-
 /* ---------- Summary cards ---------- */
 
 .prep-overview {

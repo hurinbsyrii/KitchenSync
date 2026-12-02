@@ -960,7 +960,6 @@ function PreparedStock({
   availability: PreparationAvailability[];
   onPrepare: (componentId?: string) => void;
 }) {
-  const expiredRef = useRef<HTMLDetailsElement>(null);
   const batches = [...(data.preparedBatches ?? [])]
     .map((batch) => ({ batch, deadline: batchDeadline(batch) }))
     .sort((a, b) => a.deadline - b.deadline);
@@ -1009,14 +1008,6 @@ function PreparedStock({
     },
   ];
 
-  function reviewExpired() {
-    const panel = expiredRef.current;
-    if (!panel) return;
-    panel.open = true;
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    panel.querySelector("summary")?.focus({ preventScroll: true });
-  }
-
   return (
     <>
       <dl className="prep-overview" aria-label="Prepared stock summary">
@@ -1032,21 +1023,6 @@ function PreparedStock({
           </div>
         ))}
       </dl>
-
-      {expiredLeft > 0 && (
-        <div className="prep-alert" role="note">
-          <CircleAlert size={18} aria-hidden="true" />
-          <p>
-            <strong>
-              {expiredLeft} expired{" "}
-              {expiredLeft === 1 ? "batch has" : "batches have"} portions left
-            </strong>
-          </p>
-          <button type="button" onClick={reviewExpired}>
-            Review
-          </button>
-        </div>
-      )}
 
       <div className="prep-grid">
         <div className="prep-grid-main">
@@ -1155,7 +1131,7 @@ function PreparedStock({
           </section>
 
           {!!expired.length && (
-            <details className="prep-card prep-stock-expired" ref={expiredRef}>
+            <details className="prep-card prep-stock-expired">
               <summary>
                 <ChevronRight
                   className="prep-chevron"
