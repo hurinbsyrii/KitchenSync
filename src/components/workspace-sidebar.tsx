@@ -35,6 +35,52 @@ type SignedInUser = {
   mustChangePassword?: boolean;
 };
 
+/* Last known account, so every page's sidebar renders the right menu (owner
+   sections included) straight away instead of popping them in after the
+   account request finishes. The request still runs and refreshes it. */
+const ACCOUNT_KEY = "ks-sidebar-account";
+const ACCOUNT_EVENT = "ks-sidebar-account";
+let cachedAccount: SignedInUser | null | undefined;
+
+function readAccount(): SignedInUser | null {
+  if (cachedAccount === undefined) {
+    try {
+      const raw = window.localStorage.getItem(ACCOUNT_KEY);
+      cachedAccount = raw ? (JSON.parse(raw) as SignedInUser) : null;
+    } catch {
+      cachedAccount = null;
+    }
+  }
+  return cachedAccount;
+}
+
+function subscribeAccount(onChange: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key !== ACCOUNT_KEY) return;
+    cachedAccount = undefined;
+    onChange();
+  }
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(ACCOUNT_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(ACCOUNT_EVENT, onChange);
+  };
+}
+
+function writeAccount(user: SignedInUser | null) {
+  const current = cachedAccount;
+  if (JSON.stringify(current ?? null) === JSON.stringify(user)) return;
+  cachedAccount = user;
+  try {
+    if (user) window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify(user));
+    else window.localStorage.removeItem(ACCOUNT_KEY);
+  } catch {
+    // Storage can be unavailable; the in-memory copy still covers navigation.
+  }
+  window.dispatchEvent(new Event(ACCOUNT_EVENT));
+}
+
 /* Collapsed/expanded preference, remembered in this browser only. */
 const COLLAPSE_KEY = "ks-sidebar-collapsed";
 const COLLAPSE_EVENT = "ks-sidebar-collapse";
@@ -128,7 +174,7 @@ export default function WorkspaceSidebar({
   accountRevision?: number;
 }) {
   const router = useRouter();
-  const [user, setUser] = useState<SignedInUser | null>(null);
+  const user = useSyncExternalStore(subscribeAccount, readAccount, () => null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -171,7 +217,7 @@ export default function WorkspaceSidebar({
       void api<Account>("account")
         .then(({ user, membership, profile, profilePicture }) => {
           if (!active || currentRequest !== requestNumber) return;
-          setUser(
+          writeAccount(
             user
               ? {
                   email: user.email,
@@ -184,7 +230,7 @@ export default function WorkspaceSidebar({
           );
         })
         .catch(() => {
-          if (active && currentRequest === requestNumber) setUser(null);
+          if (active && currentRequest === requestNumber) writeAccount(null);
         });
     }
     refreshAccount();
@@ -244,7 +290,7 @@ export default function WorkspaceSidebar({
     setLogoutError("");
     try {
       await api("auth/logout", {});
-      setUser(null);
+      writeAccount(null);
       setMenuOpen(false);
       router.replace("/");
       router.refresh();
@@ -381,11 +427,10 @@ export default function WorkspaceSidebar({
         open={passwordDialogOpen}
         mustChangePassword={Boolean(user?.mustChangePassword)}
         onClose={() => setPasswordDialogOpen(false)}
-        onChanged={() =>
-          setUser((current) =>
-            current ? { ...current, mustChangePassword: false } : current,
-          )
-        }
+        onChanged={() => {
+          const current = readAccount();
+          if (current) writeAccount({ ...current, mustChangePassword: false });
+        }}
       />
     </aside>
   );
