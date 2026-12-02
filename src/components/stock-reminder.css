@@ -7,6 +7,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 12px;
+  perspective: 1400px;
   pointer-events: none;
 }
 
@@ -17,8 +18,8 @@
 .stock-reminder-fab {
   position: relative;
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   padding: 0;
   place-items: center;
   border: 1px solid #dce6d4;
@@ -28,27 +29,53 @@
   box-shadow: 0 12px 32px #15281c29;
   cursor: pointer;
   transition:
-    transform 0.16s ease,
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.24s ease,
+    border-color 0.24s ease,
+    color 0.24s ease,
+    box-shadow 0.28s ease;
+}
+
+.stock-reminder-fab::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid #53774640;
+  opacity: 0;
+  transform: scale(0.82);
+  pointer-events: none;
+  transition:
+    opacity 0.32s ease,
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .stock-reminder-fab:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px) scale(1.05);
   border-color: #c7d8bc;
   background: #eaf0e2;
-  box-shadow: 0 16px 36px #15281c33;
+  box-shadow: 0 18px 40px #15281c36;
+}
+
+.stock-reminder-fab:hover::before {
+  opacity: 1;
+  transform: scale(1.06);
 }
 
 .stock-reminder-fab:active {
-  transform: translateY(0);
+  transform: scale(0.91);
+  transition-duration: 0.1s;
 }
 
 .stock-reminder-fab[data-open="true"] {
   border-color: #365431;
   background: #365431;
   color: #fff;
+  box-shadow: 0 14px 36px #1f361c42;
+}
+
+.stock-reminder-fab[data-open="true"]::before {
+  border-color: #36543138;
 }
 
 .stock-reminder-fab[data-open="true"]:hover {
@@ -59,6 +86,58 @@
 .stock-reminder-fab:focus-visible {
   outline: 2px solid #537746;
   outline-offset: 3px;
+}
+
+.stock-reminder-fab-icon {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 0.38s ease,
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stock-reminder-fab-icon.is-bell {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.stock-reminder-fab[data-open="false"]:hover .stock-reminder-fab-icon.is-bell {
+  animation: stock-reminder-bell-wiggle 0.65s ease;
+}
+
+.stock-reminder-fab[data-open="true"] .stock-reminder-fab-icon.is-bell {
+  opacity: 0;
+  transform: scale(0.35) rotate(135deg);
+}
+
+.stock-reminder-fab-icon.is-close {
+  opacity: 0;
+  transform: scale(0.35) rotate(-135deg);
+}
+
+.stock-reminder-fab[data-open="true"] .stock-reminder-fab-icon.is-close {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+@keyframes stock-reminder-bell-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-12deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-5deg);
+  }
 }
 
 .stock-reminder-fab-badge {
@@ -77,6 +156,16 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.2s ease;
+}
+
+.stock-reminder-fab[data-open="true"] .stock-reminder-fab-badge {
+  transform: scale(0);
+  opacity: 0;
 }
 
 .stock-reminder-fab-badge[data-urgent="true"] {
@@ -84,6 +173,7 @@
 }
 
 .stock-reminder-dialog {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(560px, calc(100vw - 48px));
@@ -95,20 +185,107 @@
   border-radius: 22px;
   background: #f7f7f2;
   color: #25352b;
-  box-shadow: 0 24px 80px #15281c33;
+  box-shadow: 0 6px 20px #15281c14;
   transform-origin: bottom right;
-  animation: stock-reminder-pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform, opacity, filter;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(16px, 40px, 0) scale(0.84) rotateX(10deg);
+  filter: blur(10px);
+  transition:
+    opacity 0.44s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 0.42s ease,
+    box-shadow 0.44s ease,
+    visibility 0s linear 0.5s;
 }
 
-@keyframes stock-reminder-pop {
+.stock-reminder-dialog::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 48%,
+    transparent 72%
+  );
+  transform: translateX(-130%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.stock-reminder-dialog[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1) rotateX(0deg);
+  filter: blur(0);
+  box-shadow: 0 28px 90px #15281c3a;
+  transition:
+    opacity 0.52s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.72s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.56s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.72s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0s;
+}
+
+.stock-reminder-dialog[data-open="true"]::after {
+  animation: stock-reminder-sheen 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.14s
+    forwards;
+}
+
+@keyframes stock-reminder-sheen {
   from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
+    transform: translateX(-130%);
   }
   to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateX(130%);
   }
+}
+
+.stock-reminder-dialog > .stock-reminder-heading,
+.stock-reminder-dialog > .stock-reminder-tabs,
+.stock-reminder-dialog > .stock-reminder-content,
+.stock-reminder-dialog > .stock-reminder-footer {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.28s ease,
+    transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stock-reminder-dialog[data-open="true"] > .stock-reminder-heading {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.1s,
+    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.1s;
+}
+
+.stock-reminder-dialog[data-open="true"] > .stock-reminder-tabs {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.18s,
+    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.18s;
+}
+
+.stock-reminder-dialog[data-open="true"] > .stock-reminder-content {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.26s,
+    transform 0.66s cubic-bezier(0.16, 1, 0.3, 1) 0.26s;
+}
+
+.stock-reminder-dialog[data-open="true"] > .stock-reminder-footer {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.34s,
+    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.34s;
 }
 
 .stock-reminder-heading {
@@ -181,6 +358,7 @@ button.stock-reminder-close:hover {
 }
 
 .stock-reminder-tabs {
+  position: relative;
   display: grid;
   flex: none;
   grid-template-columns: 1fr 1fr;
@@ -192,7 +370,33 @@ button.stock-reminder-close:hover {
   background: #eaede3;
 }
 
+.stock-reminder-tabs::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow:
+    0 4px 12px #2b3f2018,
+    0 1px 3px #2b3f200d;
+  transform: translateX(0);
+  transition:
+    transform 0.52s cubic-bezier(0.34, 1.38, 0.64, 1),
+    box-shadow 0.35s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.stock-reminder-tabs[data-active="expiry"]::before {
+  transform: translateX(calc(100% + 4px));
+}
+
 .stock-reminder-tabs button {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,12 +410,42 @@ button.stock-reminder-close:hover {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    color 0.36s ease,
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.stock-reminder-tabs button:hover:not([aria-selected="true"]) {
+  color: #3f573b;
+}
+
+.stock-reminder-tabs button:active {
+  transform: scale(0.96);
+}
+
+.stock-reminder-tabs button svg {
+  transition: transform 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .stock-reminder-tabs button[aria-selected="true"] {
-  background: #fff;
+  background: transparent;
   color: #345130;
-  box-shadow: 0 2px 5px #2b3f2010;
+}
+
+.stock-reminder-tabs button[aria-selected="true"] svg {
+  animation: stock-reminder-tab-icon-pop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes stock-reminder-tab-icon-pop {
+  0% {
+    transform: scale(0.75) rotate(-14deg);
+  }
+  55% {
+    transform: scale(1.22) rotate(8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
 }
 
 .stock-reminder-tabs button > span {
@@ -224,11 +458,28 @@ button.stock-reminder-close:hover {
   background: #dfe4d6;
   color: #64715a;
   font-size: 11px;
+  transition:
+    background-color 0.38s ease,
+    color 0.38s ease,
+    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .stock-reminder-tabs button[aria-selected="true"] > span {
   background: #395b35;
   color: #fff;
+  animation: stock-reminder-badge-pop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes stock-reminder-badge-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .stock-reminder-content {
@@ -241,6 +492,74 @@ button.stock-reminder-close:hover {
 
 .stock-reminder-group {
   margin: 0;
+}
+
+#stock-reminder-stock-panel:not([hidden]) {
+  animation: stock-reminder-panel-from-left 0.54s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#stock-reminder-expiry-panel:not([hidden]) {
+  animation: stock-reminder-panel-from-right 0.54s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes stock-reminder-panel-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes stock-reminder-panel-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0);
+  }
+}
+
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li {
+  animation: stock-reminder-card-rise 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(1) {
+  animation-delay: 0.05s;
+}
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(2) {
+  animation-delay: 0.11s;
+}
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(3) {
+  animation-delay: 0.17s;
+}
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(4) {
+  animation-delay: 0.23s;
+}
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(5) {
+  animation-delay: 0.29s;
+}
+.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(n + 6) {
+  animation-delay: 0.34s;
+}
+
+@keyframes stock-reminder-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .stock-reminder-group h3 {
@@ -457,8 +776,23 @@ button.stock-reminder-close:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .stock-reminder-fab,
-  .stock-reminder-dialog {
+  .stock-reminder-fab::before,
+  .stock-reminder-fab-icon,
+  .stock-reminder-fab-badge,
+  .stock-reminder-dialog,
+  .stock-reminder-dialog::after,
+  .stock-reminder-dialog > .stock-reminder-heading,
+  .stock-reminder-dialog > .stock-reminder-tabs,
+  .stock-reminder-dialog > .stock-reminder-content,
+  .stock-reminder-dialog > .stock-reminder-footer,
+  .stock-reminder-tabs::before,
+  .stock-reminder-tabs button,
+  .stock-reminder-tabs button svg,
+  .stock-reminder-tabs button > span,
+  .stock-reminder-group,
+  .stock-reminder-phase li {
     transition: none;
     animation: none;
+    filter: none;
   }
 }

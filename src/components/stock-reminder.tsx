@@ -159,253 +159,250 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
 
   return (
     <div className="stock-reminder-widget" ref={rootRef}>
-      {open && (
-        <div
-          id="stock-reminder-popover"
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="stock-reminder-title"
-          aria-describedby="stock-reminder-description"
-          className="stock-reminder-dialog"
-        >
-          <header className="stock-reminder-heading">
-            <span className="stock-reminder-icon" aria-hidden="true">
-              <BellRing size={23} />
-            </span>
-            <div>
-              <span className="stock-reminder-eyebrow">Kitchen check-in</span>
-              <h2 id="stock-reminder-title">Stock &amp; expiry reminder</h2>
-              <p id="stock-reminder-description">
-                Review what needs restocking and what to use next.
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label="Close stock reminder"
-              className="stock-reminder-close"
-              onClick={() => setOpen(false)}
-            >
-              <X size={19} />
-            </button>
-          </header>
-          <div
-            className="stock-reminder-tabs"
-            role="tablist"
-            aria-label="Reminder categories"
-            onKeyDown={(event) => {
-              if (
-                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-              )
-                return;
-              event.preventDefault();
-              const next =
-                event.key === "Home"
-                  ? "stock"
-                  : event.key === "End"
-                    ? "expiry"
-                    : activeTab === "stock"
-                      ? "expiry"
-                      : "stock";
-              setUserTab(next);
-              event.currentTarget
-                .querySelector<HTMLButtonElement>(
-                  `[data-reminder-tab="${next}"]`,
-                )
-                ?.focus();
-            }}
+      <div
+        id="stock-reminder-popover"
+        role="dialog"
+        aria-modal="false"
+        aria-hidden={!open}
+        inert={!open}
+        aria-labelledby="stock-reminder-title"
+        aria-describedby="stock-reminder-description"
+        className="stock-reminder-dialog"
+        data-open={open ? "true" : "false"}
+      >
+        <header className="stock-reminder-heading">
+          <span className="stock-reminder-icon" aria-hidden="true">
+            <BellRing size={23} />
+          </span>
+          <div>
+            <span className="stock-reminder-eyebrow">Kitchen check-in</span>
+            <h2 id="stock-reminder-title">Stock &amp; expiry reminder</h2>
+            <p id="stock-reminder-description">
+              Review what needs restocking and what to use next.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close stock reminder"
+            className="stock-reminder-close"
+            onClick={() => setOpen(false)}
           >
-            <button
-              type="button"
-              role="tab"
-              id="stock-reminder-stock-tab"
-              aria-controls="stock-reminder-stock-panel"
-              aria-selected={activeTab === "stock"}
-              tabIndex={activeTab === "stock" ? 0 : -1}
-              data-reminder-tab="stock"
-              onClick={() => setUserTab("stock")}
-            >
-              <Boxes size={16} aria-hidden="true" />
-              Low stock<span aria-hidden="true">{stockReminders.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="stock-reminder-expiry-tab"
-              aria-controls="stock-reminder-expiry-panel"
-              aria-selected={activeTab === "expiry"}
-              tabIndex={activeTab === "expiry" ? 0 : -1}
-              data-reminder-tab="expiry"
-              onClick={() => setUserTab("expiry")}
-            >
-              <Clock3 size={16} aria-hidden="true" />
-              Expiry<span aria-hidden="true">{reminders.length}</span>
-            </button>
-          </div>
-          <div className="stock-reminder-content">
-            <section
-              className="stock-reminder-group"
-              role="tabpanel"
-              id="stock-reminder-stock-panel"
-              aria-labelledby="stock-reminder-stock-tab"
-              hidden={activeTab !== "stock"}
-              tabIndex={0}
-            >
-              <h3>
-                <span>Stock to replenish</span>
-                <small>
-                  {stockReminders.length}{" "}
-                  {stockReminders.length === 1 ? "ingredient" : "ingredients"}
-                </small>
-              </h3>
-              {stockReminders.length > 0 ? (
-                <>
-                  <p className="stock-reminder-section-note">
-                    Restock these ingredients. Out-of-stock items come first.
-                  </p>
-                  {(["out", "low"] as const).map((severity) => {
-                    const entries = stockReminders.filter(
-                      (entry) => entry.severity === severity,
-                    );
-                    if (!entries.length) return null;
-                    const label =
-                      severity === "out" ? "Out of stock" : "Low stock";
-                    return (
-                      <div
-                        key={severity}
-                        className="stock-reminder-phase"
-                        data-stock={severity}
-                      >
-                        <ul>
-                          {entries.map(({ ingredient, stock, limit }) => {
-                            const unit =
-                              ingredient.kind === "prepared"
-                                ? "portions"
-                                : formatUnitDisplay(ingredient.unit);
-                            return (
-                              <li key={ingredient.id}>
-                                <span
-                                  className="stock-reminder-item-icon"
-                                  aria-hidden="true"
-                                >
-                                  <Boxes size={18} />
-                                </span>
-                                <div>
-                                  <strong>{ingredient.name}</strong>
-                                  <span className="stock-reminder-detail">
-                                    {ingredient.kind === "prepared"
-                                      ? "Prepared stock"
-                                      : "Raw stock"}
-                                  </span>
-                                </div>
-                                <div className="stock-reminder-deadline">
-                                  <span className="stock-reminder-row-status">
-                                    {label}
-                                  </span>
-                                  <strong>
-                                    {quantityFormat.format(stock)} {unit} in
-                                    stock
-                                  </strong>
-                                  <span className="stock-reminder-detail">
-                                    Low-stock limit:{" "}
-                                    {quantityFormat.format(limit)} {unit}
-                                  </span>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </>
-              ) : (
-                <p className="stock-reminder-empty">
-                  Stock levels look good. Nothing to replenish.
-                </p>
-              )}
-            </section>
-            <section
-              className="stock-reminder-group"
-              role="tabpanel"
-              id="stock-reminder-expiry-panel"
-              aria-labelledby="stock-reminder-expiry-tab"
-              hidden={activeTab !== "expiry"}
-              tabIndex={0}
-            >
-              <h3>
-                <span>Batches to use first</span>
-                <small>
-                  {reminders.length}{" "}
-                  {reminders.length === 1 ? "batch" : "batches"}
-                </small>
-              </h3>
-              {([1, 3, 7] as const).map((phase) => {
-                const entries = reminders.filter(
-                  (entry) => entry.phase === phase,
-                );
-                if (!entries.length) return null;
-                return (
-                  <div
-                    key={phase}
-                    className="stock-reminder-phase"
-                    data-phase={phase}
-                  >
-                    <ul>
-                      {entries.map(
-                        ({ batch, ingredient, expiry, daysLeft }) => (
-                          <li key={batch.id}>
-                            <span
-                              className="stock-reminder-item-icon"
-                              aria-hidden="true"
-                            >
-                              <Clock3 size={18} />
-                            </span>
-                            <div>
-                              <strong>{ingredient?.name ?? "Ingredient"}</strong>
-                              <span className="stock-reminder-detail">
-                                {quantityFormat.format(batch.quantity)}{" "}
-                                {ingredient?.kind === "prepared" || batch.use_by
-                                  ? "portions"
-                                  : formatUnitDisplay(ingredient?.unit)}{" "}
-                                · Batch {batch.id.slice(-8)}
-                              </span>
-                            </div>
-                            <div className="stock-reminder-deadline">
-                              <strong className="stock-reminder-expiry-badge">
-                                {daysLeft === 0
-                                  ? "Expires today"
-                                  : daysLeft === 1
-                                    ? "Expires tomorrow"
-                                    : `Expires in ${daysLeft} days`}
-                              </strong>
-                              <time dateTime={expiry.value!}>
-                                {expiry.timed
-                                  ? `${stockDateTime.format(Date.parse(expiry.value!))} MYT`
-                                  : stockDate.format(Date.parse(expiry.value!))}
-                              </time>
-                            </div>
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  </div>
-                );
-              })}
-              {!reminders.length && (
-                <p className="stock-reminder-empty">
-                  No batches are due to expire within 7 days.
-                </p>
-              )}
-            </section>
-          </div>
-          <footer className="stock-reminder-footer">
-            <span>Dates shown in Malaysia time (MYT).</span>
-            <button type="button" onClick={() => setOpen(false)}>
-              Got it <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </footer>
+            <X size={19} />
+          </button>
+        </header>
+        <div
+          className="stock-reminder-tabs"
+          role="tablist"
+          aria-label="Reminder categories"
+          data-active={activeTab}
+          onKeyDown={(event) => {
+            if (
+              !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+            )
+              return;
+            event.preventDefault();
+            const next =
+              event.key === "Home"
+                ? "stock"
+                : event.key === "End"
+                  ? "expiry"
+                  : activeTab === "stock"
+                    ? "expiry"
+                    : "stock";
+            setUserTab(next);
+            event.currentTarget
+              .querySelector<HTMLButtonElement>(`[data-reminder-tab="${next}"]`)
+              ?.focus();
+          }}
+        >
+          <button
+            type="button"
+            role="tab"
+            id="stock-reminder-stock-tab"
+            aria-controls="stock-reminder-stock-panel"
+            aria-selected={activeTab === "stock"}
+            tabIndex={activeTab === "stock" ? 0 : -1}
+            data-reminder-tab="stock"
+            onClick={() => setUserTab("stock")}
+          >
+            <Boxes size={16} aria-hidden="true" />
+            Low stock<span aria-hidden="true">{stockReminders.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="stock-reminder-expiry-tab"
+            aria-controls="stock-reminder-expiry-panel"
+            aria-selected={activeTab === "expiry"}
+            tabIndex={activeTab === "expiry" ? 0 : -1}
+            data-reminder-tab="expiry"
+            onClick={() => setUserTab("expiry")}
+          >
+            <Clock3 size={16} aria-hidden="true" />
+            Expiry<span aria-hidden="true">{reminders.length}</span>
+          </button>
         </div>
-      )}
+        <div className="stock-reminder-content">
+          <section
+            className="stock-reminder-group"
+            role="tabpanel"
+            id="stock-reminder-stock-panel"
+            aria-labelledby="stock-reminder-stock-tab"
+            hidden={activeTab !== "stock"}
+            tabIndex={0}
+          >
+            <h3>
+              <span>Stock to replenish</span>
+              <small>
+                {stockReminders.length}{" "}
+                {stockReminders.length === 1 ? "ingredient" : "ingredients"}
+              </small>
+            </h3>
+            {stockReminders.length > 0 ? (
+              <>
+                <p className="stock-reminder-section-note">
+                  Restock these ingredients. Out-of-stock items come first.
+                </p>
+                {(["out", "low"] as const).map((severity) => {
+                  const entries = stockReminders.filter(
+                    (entry) => entry.severity === severity,
+                  );
+                  if (!entries.length) return null;
+                  const label =
+                    severity === "out" ? "Out of stock" : "Low stock";
+                  return (
+                    <div
+                      key={severity}
+                      className="stock-reminder-phase"
+                      data-stock={severity}
+                    >
+                      <ul>
+                        {entries.map(({ ingredient, stock, limit }) => {
+                          const unit =
+                            ingredient.kind === "prepared"
+                              ? "portions"
+                              : formatUnitDisplay(ingredient.unit);
+                          return (
+                            <li key={ingredient.id}>
+                              <span
+                                className="stock-reminder-item-icon"
+                                aria-hidden="true"
+                              >
+                                <Boxes size={18} />
+                              </span>
+                              <div>
+                                <strong>{ingredient.name}</strong>
+                                <span className="stock-reminder-detail">
+                                  {ingredient.kind === "prepared"
+                                    ? "Prepared stock"
+                                    : "Raw stock"}
+                                </span>
+                              </div>
+                              <div className="stock-reminder-deadline">
+                                <span className="stock-reminder-row-status">
+                                  {label}
+                                </span>
+                                <strong>
+                                  {quantityFormat.format(stock)} {unit} in stock
+                                </strong>
+                                <span className="stock-reminder-detail">
+                                  Low-stock limit:{" "}
+                                  {quantityFormat.format(limit)} {unit}
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </>
+            ) : (
+              <p className="stock-reminder-empty">
+                Stock levels look good. Nothing to replenish.
+              </p>
+            )}
+          </section>
+          <section
+            className="stock-reminder-group"
+            role="tabpanel"
+            id="stock-reminder-expiry-panel"
+            aria-labelledby="stock-reminder-expiry-tab"
+            hidden={activeTab !== "expiry"}
+            tabIndex={0}
+          >
+            <h3>
+              <span>Batches to use first</span>
+              <small>
+                {reminders.length}{" "}
+                {reminders.length === 1 ? "batch" : "batches"}
+              </small>
+            </h3>
+            {([1, 3, 7] as const).map((phase) => {
+              const entries = reminders.filter(
+                (entry) => entry.phase === phase,
+              );
+              if (!entries.length) return null;
+              return (
+                <div
+                  key={phase}
+                  className="stock-reminder-phase"
+                  data-phase={phase}
+                >
+                  <ul>
+                    {entries.map(({ batch, ingredient, expiry, daysLeft }) => (
+                      <li key={batch.id}>
+                        <span
+                          className="stock-reminder-item-icon"
+                          aria-hidden="true"
+                        >
+                          <Clock3 size={18} />
+                        </span>
+                        <div>
+                          <strong>{ingredient?.name ?? "Ingredient"}</strong>
+                          <span className="stock-reminder-detail">
+                            {quantityFormat.format(batch.quantity)}{" "}
+                            {ingredient?.kind === "prepared" || batch.use_by
+                              ? "portions"
+                              : formatUnitDisplay(ingredient?.unit)}{" "}
+                            · Batch {batch.id.slice(-8)}
+                          </span>
+                        </div>
+                        <div className="stock-reminder-deadline">
+                          <strong className="stock-reminder-expiry-badge">
+                            {daysLeft === 0
+                              ? "Expires today"
+                              : daysLeft === 1
+                                ? "Expires tomorrow"
+                                : `Expires in ${daysLeft} days`}
+                          </strong>
+                          <time dateTime={expiry.value!}>
+                            {expiry.timed
+                              ? `${stockDateTime.format(Date.parse(expiry.value!))} MYT`
+                              : stockDate.format(Date.parse(expiry.value!))}
+                          </time>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+            {!reminders.length && (
+              <p className="stock-reminder-empty">
+                No batches are due to expire within 7 days.
+              </p>
+            )}
+          </section>
+        </div>
+        <footer className="stock-reminder-footer">
+          <span>Dates shown in Malaysia time (MYT).</span>
+          <button type="button" onClick={() => setOpen(false)}>
+            Got it <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </footer>
+      </div>
 
       <button
         ref={triggerRef}
@@ -419,16 +416,23 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
               : "Open stock & expiry reminder"
         }
         aria-expanded={open}
-        aria-controls={open ? "stock-reminder-popover" : undefined}
-        data-open={open ? "true" : undefined}
+        aria-controls="stock-reminder-popover"
+        data-open={open ? "true" : "false"}
         onClick={toggleOpen}
       >
-        {open ? (
-          <X size={21} aria-hidden="true" />
-        ) : (
-          <BellRing size={21} aria-hidden="true" />
-        )}
-        {!open && totalCount > 0 && (
+        <span
+          className="stock-reminder-fab-icon is-bell"
+          aria-hidden="true"
+        >
+          <BellRing size={21} />
+        </span>
+        <span
+          className="stock-reminder-fab-icon is-close"
+          aria-hidden="true"
+        >
+          <X size={21} />
+        </span>
+        {totalCount > 0 && (
           <span
             className="stock-reminder-fab-badge"
             data-urgent={hasUrgent ? "true" : undefined}
