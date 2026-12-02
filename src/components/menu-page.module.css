@@ -791,7 +791,48 @@
 }
 
 .recipeRow {
-  grid-template-columns: minmax(0, 1fr) minmax(64px, 84px) auto;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(64px, 84px) minmax(76px, 96px)
+    auto;
+}
+
+.recipeEntry {
+  display: grid;
+  gap: 6px;
+}
+
+.recipeConversion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-form-radius);
+  background: var(--menu-wash);
+  font-size: 12px;
+  color: var(--menu-ink);
+}
+
+.main .panel .recipeRateLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.main .panel .recipeRateLabel input {
+  width: 78px;
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.recipeConversionPreview {
+  color: var(--menu-muted);
+  font-size: 12px;
 }
 
 .main .recipeRow button {
@@ -930,12 +971,12 @@
   }
 }
 
-@container menu-page (width < 390px) {
+@container menu-page (width < 440px) {
   .recipeRow {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(72px, 92px) auto;
   }
 
-  .recipeRow select {
+  .recipeRow .recipeIngredient {
     grid-column: 1 / -1;
   }
 }

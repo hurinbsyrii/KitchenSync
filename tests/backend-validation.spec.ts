@@ -19,6 +19,11 @@ import {
   resetPasswordWithTemporaryEmail,
 } from "../src/lib/backend/forgot-password";
 import { buildSplitPartDrafts } from "../src/lib/preparation-split";
+import {
+  convertRecipeQuantityToStock,
+  convertStockQuantityToRecipe,
+  recipeUnitOptions,
+} from "../src/lib/recipe-units";
 import { createCustomerVisitClient } from "../src/lib/backend/customer-visit";
 import { isVisitToken } from "../src/lib/customer-visit";
 import {
@@ -719,4 +724,54 @@ test("split preparation validates cut parts, allocates equal cost from kg receip
   );
   expect(menuSuggestion.ingredientCostCents).toBe(350);
   expect(menuSuggestion.lines[0].unitLabel).toBe("part (drumstick)");
+});
+
+test("menu recipe unit conversion lets kg stock like nuggets be sold in pcs or grams", () => {
+  const nugget = {
+    id: "55555555-5555-4555-8555-555555555555",
+    name: "Nugget",
+    unit: "kg",
+    unitAmount: 1,
+    minimumStock: 1,
+    currentStock: 5,
+    supplierId: id,
+    kind: "raw",
+  } as Workspace["ingredients"][number];
+
+  expect(recipeUnitOptions(nugget)).toEqual(["kg", "g", "pcs"]);
+  expect(convertRecipeQuantityToStock(7, "pcs", "kg", 50)).toBe(0.14);
+  expect(convertStockQuantityToRecipe(0.14, "pcs", "kg", 50)).toBe(7);
+  expect(convertRecipeQuantityToStock(250, "g", "kg", 0)).toBe(0.25);
+
+  const ws = {
+    company: { id, name: "Snack Bar", cuisine: "Snacks" },
+    role: "owner",
+    suppliers: [],
+    ingredients: [nugget],
+    batches: [
+      {
+        id: "b-nug",
+        ingredient_id: nugget.id,
+        quantity: 5,
+        unit_price: 13,
+        received_date: "2026-12-01",
+        expiry_date: "2026-12-30",
+      },
+    ],
+    receipts: [],
+  } as unknown as Workspace;
+
+  // 7 pcs at 50 pcs/kg = 0.14 kg * RM13 = RM1.82 (182 cents)
+  const pricing = calculateMenuPricing(
+    ws,
+    [
+      {
+        ingredientId: nugget.id,
+        quantity: convertRecipeQuantityToStock(7, "pcs", "kg", 50),
+      },
+    ],
+    "Snacks",
+  );
+  expect(pricing.ingredientCostCents).toBe(182);
+  expect(pricing.minimumProfitPriceCents).toBeLessThan(1000);
 });

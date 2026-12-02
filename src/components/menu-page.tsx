@@ -37,6 +37,16 @@ import {
   menuSalesLimitError,
 } from "@/lib/menu-quantity";
 import { calculateMenuPricing, evaluateMenuPrice } from "@/lib/menu-pricing";
+import {
+  convertRecipeQuantityToStock,
+  convertStockQuantityToRecipe,
+  isPcsConversionNeeded,
+  loadIngredientPcsRate,
+  loadMenuRecipeUnits,
+  recipeUnitOptions,
+  saveMenuRecipeUnits,
+  stockUnitForIngredient,
+} from "@/lib/recipe-units";
 import type { Workspace, SavedMenu } from "@/lib/backend/types";
 import { formatUnitDisplay } from "@/lib/units";
 import { formatMoney } from "./customer/catalog";
@@ -677,13 +687,43 @@ function MenuForm({
   const [step, setStep] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const nextFocus = useRef<MenuField | "heading" | null>(null);
-  const [recipes, setRecipes] = useState(
-    () =>
-      selected?.recipes.map((r) => ({
-        ...r,
-        quantity: String(r.quantity),
-      })) ?? [{ ingredientId: "", quantity: "" }],
+  const ingredientsById = new Map(
+    data.ingredients.map((item) => [item.id, item]),
   );
+  const [recipes, setRecipes] = useState(() => {
+    const savedUnits = loadMenuRecipeUnits(selected?.id);
+    return (
+      selected?.recipes.map((r) => {
+        const ing = ingredientsById.get(r.ingredientId);
+        const stockUnit = stockUnitForIngredient(ing);
+        const savedPref = savedUnits[r.ingredientId];
+        const recipeUnit = savedPref?.recipeUnit || stockUnit;
+        const pcsPerStockUnit =
+          savedPref?.pcsPerStockUnit || loadIngredientPcsRate(r.ingredientId);
+        const displayQty = convertStockQuantityToRecipe(
+          r.quantity,
+          recipeUnit,
+          stockUnit,
+          Number(pcsPerStockUnit),
+        );
+        return {
+          ingredientId: r.ingredientId,
+          recipeUnit,
+          pcsPerStockUnit,
+          quantity: Number.isFinite(displayQty)
+            ? String(displayQty)
+            : String(r.quantity),
+        };
+      }) ?? [
+        {
+          ingredientId: "",
+          recipeUnit: "",
+          pcsPerStockUnit: "",
+          quantity: "",
+        },
+      ]
+    );
+  });
   const [automatic, setAutomatic] = useState(
     selected?.remaining_quantity == null,
   );
@@ -703,10 +743,21 @@ function MenuForm({
   const [dishCategory, setDishCategory] = useState<SavedMenu["category"]>(
     selected?.category ?? "Main Course",
   );
-  const parsedRecipes = recipes.map((r) => ({
-    ...r,
-    quantity: Number(r.quantity),
-  }));
+  const parsedRecipes = recipes.map((r) => {
+    const ing = ingredientsById.get(r.ingredientId);
+    const stockUnit = stockUnitForIngredient(ing);
+    const effectiveUnit = r.recipeUnit || stockUnit;
+    const stockQty = convertRecipeQuantityToStock(
+      Number(r.quantity),
+      effectiveUnit,
+      stockUnit,
+      Number(r.pcsPerStockUnit),
+    );
+    return {
+      ingredientId: r.ingredientId,
+      quantity: stockQty,
+    };
+  });
   const pricing = calculateMenuPricing(data, parsedRecipes, dishCategory);
   const enteredPriceNumber = Number(price);
   const enteredPriceCents =
@@ -776,6 +827,15 @@ function MenuForm({
       setMessage("Add at least one ingredient to continue.");
       return;
     }
+    if (
+      step >= 1 &&
+      parsedRecipes.some((r) => !Number.isFinite(r.quantity) || r.quantity <= 0)
+    ) {
+      setMessage(
+        "Enter valid ingredient quantities and piece conversions above zero.",
+      );
+      return;
+    }
     if (step < lastMenuStep) {
       goToStep(step + 1);
       return;
@@ -807,6 +867,7 @@ function MenuForm({
         recipes: parsedRecipes,
       });
       setId(result.id);
+      saveMenuRecipeUnits(result.id, recipes);
       await reload();
       try {
         localStorage.setItem("ks-catalog-sync", crypto.randomUUID());
@@ -946,75 +1007,168 @@ function MenuForm({
           Recipe per serving
         </h2>
         <div className={styles.recipeRows}>
-          {recipes.map((r, index) => (
-            <div className={styles.recipeRow} key={index}>
-              <select
-                aria-label={`Recipe ingredient ${index + 1}`}
-                required
-                value={r.ingredientId}
-                onChange={(event) =>
-                  setRecipes((rows) =>
-                    rows.map((v, i) =>
-                      i === index
-                        ? { ...v, ingredientId: event.target.value }
-                        : v,
-                    ),
-                  )
-                }
-              >
-                <option value="">Choose ingredient</option>
-                {["raw", "prepared"].map((kind) => (
-                  <optgroup
-                    key={kind}
-                    label={
-                      kind === "raw"
-                        ? "Raw ingredients · cooked on demand"
-                        : "Prepared components · already cooked"
+          {recipes.map((r, index) => {
+            const ing = ingredientsById.get(r.ingredientId);
+            const stockUnit = stockUnitForIngredient(ing);
+            const unitOptions = recipeUnitOptions(ing);
+            const activeUnit = unitOptions.includes(r.recipeUnit)
+              ? r.recipeUnit
+              : stockUnit;
+            const needsPcsRate = isPcsConversionNeeded(activeUnit, stockUnit);
+            const convertedQty = parsedRecipes[index]?.quantity;
+            const showConversion =
+              !!ing &&
+              (needsPcsRate || (activeUnit && activeUnit !== stockUnit));
+
+            return (
+              <div className={styles.recipeEntry} key={index}>
+                <div className={styles.recipeRow}>
+                  <select
+                    className={styles.recipeIngredient}
+                    aria-label={`Recipe ingredient ${index + 1}`}
+                    required
+                    value={r.ingredientId}
+                    onChange={(event) => {
+                      const nextId = event.target.value;
+                      const nextIng = ingredientsById.get(nextId);
+                      const nextStockUnit = stockUnitForIngredient(nextIng);
+                      const savedRate = loadIngredientPcsRate(nextId);
+                      setRecipes((rows) =>
+                        rows.map((v, i) =>
+                          i === index
+                            ? {
+                                ...v,
+                                ingredientId: nextId,
+                                recipeUnit: nextStockUnit,
+                                pcsPerStockUnit: savedRate,
+                              }
+                            : v,
+                        ),
+                      );
+                    }}
+                  >
+                    <option value="">Choose ingredient</option>
+                    {["raw", "prepared"].map((kind) => (
+                      <optgroup
+                        key={kind}
+                        label={
+                          kind === "raw"
+                            ? "Raw ingredients · cooked on demand"
+                            : "Prepared components · already cooked"
+                        }
+                      >
+                        {data.ingredients
+                          .filter((i) => (i.kind ?? "raw") === kind)
+                          .map((i) => (
+                            <option key={i.id} value={i.id}>
+                              {i.name} (
+                              {kind === "prepared"
+                                ? i.unit?.startsWith("part")
+                                  ? formatUnitDisplay(i.unit)
+                                  : "portions"
+                                : formatUnitDisplay(i.unit)}
+                              )
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <input
+                    aria-label={`Quantity per serving ${index + 1}`}
+                    placeholder="Qty"
+                    type="number"
+                    min={activeUnit === "pcs" ? "1" : "0.0001"}
+                    step={activeUnit === "pcs" ? "1" : "any"}
+                    inputMode={activeUnit === "pcs" ? "numeric" : "decimal"}
+                    max="1000000000"
+                    required
+                    value={r.quantity}
+                    onChange={(event) =>
+                      setRecipes((rows) =>
+                        rows.map((v, i) =>
+                          i === index
+                            ? { ...v, quantity: event.target.value }
+                            : v,
+                        ),
+                      )
+                    }
+                  />
+                  <select
+                    className={styles.recipeUnit}
+                    aria-label={`Recipe unit ${index + 1}`}
+                    disabled={!ing || unitOptions.length <= 1}
+                    value={activeUnit}
+                    onChange={(event) => {
+                      const nextUnit = event.target.value;
+                      setRecipes((rows) =>
+                        rows.map((v, i) =>
+                          i === index ? { ...v, recipeUnit: nextUnit } : v,
+                        ),
+                      );
+                    }}
+                  >
+                    {!ing ? (
+                      <option value="">Unit</option>
+                    ) : (
+                      unitOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecipes((rows) => rows.filter((_, i) => i !== index))
                     }
                   >
-                    {data.ingredients
-                      .filter((i) => (i.kind ?? "raw") === kind)
-                      .map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.name} (
-                          {kind === "prepared"
-                            ? i.unit?.startsWith("part")
-                              ? formatUnitDisplay(i.unit)
-                              : "portions"
-                            : formatUnitDisplay(i.unit)}
-                          )
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-              <input
-                aria-label={`Quantity per serving ${index + 1}`}
-                placeholder="Qty"
-                type="number"
-                min="0.0001"
-                step="0.0001"
-                max="1000000000"
-                required
-                value={r.quantity}
-                onChange={(event) =>
-                  setRecipes((rows) =>
-                    rows.map((v, i) =>
-                      i === index ? { ...v, quantity: event.target.value } : v,
-                    ),
-                  )
-                }
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setRecipes((rows) => rows.filter((_, i) => i !== index))
-                }
-              >
-                Remove
-              </button>
-            </div>
-          ))}
+                    Remove
+                  </button>
+                </div>
+                {showConversion && (
+                  <div className={styles.recipeConversion}>
+                    {needsPcsRate && (
+                      <label className={styles.recipeRateLabel}>
+                        <span>1 {stockUnit} =</span>
+                        <input
+                          type="number"
+                          aria-label={`Pieces per ${stockUnit} for ingredient ${index + 1}`}
+                          min="1"
+                          step="1"
+                          inputMode="numeric"
+                          max="1000000"
+                          required
+                          placeholder="e.g. 45"
+                          value={r.pcsPerStockUnit}
+                          onChange={(event) =>
+                            setRecipes((rows) =>
+                              rows.map((v, i) =>
+                                i === index
+                                  ? {
+                                      ...v,
+                                      pcsPerStockUnit: event.target.value,
+                                    }
+                                  : v,
+                              ),
+                            )
+                          }
+                        />
+                        <span>pcs</span>
+                      </label>
+                    )}
+                    <small className={styles.recipeConversionPreview}>
+                      {Number.isFinite(convertedQty) && convertedQty > 0
+                        ? `Deducts ${convertedQty} ${stockUnit} per serving`
+                        : needsPcsRate
+                          ? `Enter how many pcs are in 1 ${stockUnit}`
+                          : ""}
+                    </small>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className={styles.recipeActions}>
           <button
@@ -1022,7 +1176,12 @@ function MenuForm({
             onClick={() =>
               setRecipes((rows) => [
                 ...rows,
-                { ingredientId: "", quantity: "" },
+                {
+                  ingredientId: "",
+                  recipeUnit: "",
+                  pcsPerStockUnit: "",
+                  quantity: "",
+                },
               ])
             }
           >
