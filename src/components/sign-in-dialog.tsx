@@ -3,17 +3,21 @@
 import Link from "next/link";
 import { api } from "@/lib/backend/client";
 import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
-import { ArrowRight, Coffee, Eye, EyeOff, KeyRound, X } from "lucide-react";
+import { ArrowRight, AtSign, Eye, EyeOff, KeyRound, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import styles from "./sign-in-dialog.module.css";
 
 export function SignInContent({
   headingId,
   onRegister,
+  standalone = false,
 }: {
   headingId: string;
   onRegister?: () => void;
+  standalone?: boolean;
 }) {
   const fieldId = useId();
+  const Heading = standalone ? "h1" : "h2";
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
@@ -23,16 +27,13 @@ export function SignInContent({
 
   if (mode === "forgot") {
     return (
-      <>
-        <KeyRound className="dialog-coffee" size={28} />
-        <p className="eyebrow">PASSWORD RESET</p>
-        <h2 id={headingId}>Reset your password.</h2>
-        <p className="dialog-description">
-          Enter your account email. We will reset your password directly and
-          email you a randomized temporary password.
-        </p>
+      <div className={styles.content}>
+        <header className={styles.intro}>
+          <Heading id={headingId}>Reset your password</Heading>
+          <p>Enter your account email to receive a temporary password.</p>
+        </header>
         <form
-          className="signin-form"
+          className={styles.form}
           onSubmit={async (event) => {
             event.preventDefault();
             if (busy) return;
@@ -58,28 +59,47 @@ export function SignInContent({
             }
           }}
         >
-          <label htmlFor={`${fieldId}-forgot-email`}>
-            Email address
-            <input
-              id={`${fieldId}-forgot-email`}
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@yourbusiness.com"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
+          <label className={styles.field} htmlFor={`${fieldId}-forgot-email`}>
+            <AtSign className={styles.fieldIcon} aria-hidden="true" />
+            <span className={styles.fieldText}>
+              <span>Email address</span>
+              <input
+                id={`${fieldId}-forgot-email`}
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@yourbusiness.com"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setNotice("");
+                  setNoticeError(false);
+                }}
+                maxLength={254}
+                required
+              />
+            </span>
+          </label>
+          <div className={styles.actions}>
+            <button
+              className={styles.secondary}
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMode("signin");
                 setNotice("");
                 setNoticeError(false);
               }}
-              maxLength={254}
-              required
-            />
-          </label>
-          <button type="submit" className="create-button" disabled={busy}>
-            {busy ? "Sending temporary password…" : "Send temporary password"}{" "}
-            <ArrowRight size={17} />
-          </button>
+            >
+              Back to sign in
+            </button>
+            <button type="submit" className={styles.submit} disabled={busy}>
+              {busy ? "Sending…" : "Send temporary password"}
+              <span className={styles.submitIcon}>
+                <ArrowRight size={17} aria-hidden="true" />
+              </span>
+            </button>
+          </div>
           {notice && (
             <p
               role={noticeError ? "alert" : "status"}
@@ -93,31 +113,18 @@ export function SignInContent({
             </p>
           )}
         </form>
-        <button
-          className="dialog-back"
-          type="button"
-          onClick={() => {
-            setMode("signin");
-            setNotice("");
-            setNoticeError(false);
-          }}
-        >
-          Back to sign in
-        </button>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
-      <Coffee className="dialog-coffee" size={28} />
-      <p className="eyebrow">WELCOME BACK</p>
-      <h2 id={headingId}>Back to your kitchen.</h2>
-      <p className="dialog-description">
-        Sign in to your KitchenSync workspace.
-      </p>
+    <div className={styles.content}>
+      <header className={styles.intro}>
+        <Heading id={headingId}>Sign in</Heading>
+        <p>Welcome back to your KitchenSync workspace.</p>
+      </header>
       <form
-        className="signin-form"
+        className={styles.form}
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy) return;
@@ -145,46 +152,39 @@ export function SignInContent({
           setNoticeError(false);
         }}
       >
-        <label htmlFor={`${fieldId}-email`}>
-          Email address
-          <input
-            id={`${fieldId}-email`}
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@yourbusiness.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            maxLength={254}
-            required
-          />
+        <label className={styles.field} htmlFor={`${fieldId}-email`}>
+          <AtSign className={styles.fieldIcon} aria-hidden="true" />
+          <span className={styles.fieldText}>
+            <span>Email address</span>
+            <input
+              id={`${fieldId}-email`}
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@yourbusiness.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              maxLength={254}
+              required
+            />
+          </span>
         </label>
-        <div className="signin-password-header">
-          <label htmlFor={`${fieldId}-password`}>Password</label>
+        <div className={styles.field}>
+          <KeyRound className={styles.fieldIcon} aria-hidden="true" />
+          <div className={styles.fieldText}>
+            <label htmlFor={`${fieldId}-password`}>Password</label>
+            <input
+              id={`${fieldId}-password`}
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              maxLength={128}
+              required
+            />
+          </div>
           <button
-            type="button"
-            className="signin-forgot-link"
-            onClick={() => {
-              setMode("forgot");
-              setNotice("");
-              setNoticeError(false);
-            }}
-          >
-            Forgot password?
-          </button>
-        </div>
-        <div className="signin-password-wrap">
-          <input
-            id={`${fieldId}-password`}
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            placeholder="Your password"
-            maxLength={128}
-            required
-          />
-          <button
-            className="password-toggle"
+            className={styles.passwordToggle}
             type="button"
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
@@ -193,9 +193,26 @@ export function SignInContent({
             {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </div>
-        <button type="submit" className="create-button" disabled={busy}>
-          Sign in <ArrowRight size={17} />
-        </button>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={busy}
+            onClick={() => {
+              setMode("forgot");
+              setNotice("");
+              setNoticeError(false);
+            }}
+          >
+            Forgot password?
+          </button>
+          <button type="submit" className={styles.submit} disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
+            <span className={styles.submitIcon}>
+              <ArrowRight size={17} aria-hidden="true" />
+            </span>
+          </button>
+        </div>
         {notice && (
           <p
             role={noticeError ? "alert" : "status"}
@@ -213,12 +230,12 @@ export function SignInContent({
         <button className="dialog-back" type="button" onClick={onRegister}>
           New here? Register your business
         </button>
-      ) : (
+      ) : !standalone ? (
         <Link className="dialog-back" href="/register">
           New here? Register your business
         </Link>
-      )}
-    </>
+      ) : null}
+    </div>
   );
 }
 

@@ -1,0 +1,107 @@
+.scene {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: clamp(24px, 6vw, 88px) clamp(16px, 5vw, 64px);
+  color: var(--ks-dark-green);
+  background:
+    linear-gradient(120deg, #243b27cc, #243b274d 54%, #243b27a6),
+    url("/images/cafe-storefront.jpg") center / cover no-repeat,
+    var(--ks-dark-green);
+  font-family: var(--font-brand), Arial, sans-serif;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 470px) minmax(0, 420px);
+  align-items: stretch;
+  gap: 18px;
+  width: min(100%, 908px);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(22px, 4vw, 42px);
+  border: 1px solid #fffaf2c9;
+  border-radius: 30px;
+  background: #f7f6f0;
+  box-shadow: 0 24px 68px #14201955;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .card {
+    background: linear-gradient(155deg, #f7f6f0f5, #e8e6daf0);
+    backdrop-filter: blur(20px) saturate(125%);
+  }
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: clamp(28px, 5vw, 56px);
+}
+
+.cardHeader .brand {
+  --brand-size: clamp(17px, 2.5vw, 22px);
+}
+
+.signUp,
+.cardFooter a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.signUp {
+  padding: 0 16px;
+  border: 1px solid #426b4759;
+  border-radius: 999px;
+}
+
+.signUp:hover,
+.cardFooter a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cardFooter {
+  margin-top: 22px;
+  border-top: 1px solid #426b4733;
+  padding-top: 12px;
+}
+
+.photo {
+  position: relative;
+  min-height: 550px;
+  overflow: hidden;
+  border: 8px solid #f7f6f0;
+  border-radius: 30px;
+  background: var(--ks-dark-green);
+  box-shadow: 0 24px 68px #14201955;
+}
+
+.photo img {
+  object-fit: cover;
+  object-position: 54% 50%;
+}
+
+@media (max-width: 759px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 470px;
+  }
+
+  .photo {
+    display: none;
+  }
+}

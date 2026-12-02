@@ -9,13 +9,13 @@
   background: #fff;
 }
 
+.main:global(.employee-main):global(.backend-main) {
+  padding-block: clamp(16px, 2vw, 24px) clamp(24px, 3vw, 40px);
+  padding-inline: clamp(16px, 2.5vw, 32px);
+}
+
 .heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 24px;
+  margin-block-end: clamp(20px, 3cqi, 28px);
 }
 
 .notification {
@@ -105,30 +105,36 @@
 .views {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 16px;
+  column-gap: 8px;
+  margin-block-end: clamp(16px, 2.5cqi, 24px);
+  border-bottom: 1px solid var(--menu-line);
 }
 
 .main .views a {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 6px 12px;
-  border: 1px solid var(--menu-line);
-  border-radius: 10px;
-  color: var(--menu-ink);
+  margin-bottom: -1px;
+  padding: 8px clamp(8px, 1.5cqi, 12px);
+  border-bottom: 2px solid transparent;
+  color: var(--menu-muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
-.main .views a:hover,
-.main .views a[aria-current="page"] {
-  background: var(--menu-wash);
+.views a svg {
+  flex: none;
+}
+
+.main .views a:hover {
   color: var(--menu-green);
 }
 
 .main .views a[aria-current="page"] {
-  border-color: var(--menu-green);
+  border-bottom-color: var(--menu-green);
+  color: var(--menu-green);
+  font-weight: 600;
 }
 
 .toolbar {
@@ -136,21 +142,21 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-block: 12px 18px;
+  gap: 12px 16px;
+  padding-block: 12px 20px;
   border-top: 1px solid var(--menu-line);
 }
 
 .categories {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .main .categories button {
   gap: 6px;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-color: var(--menu-line);
   border-radius: 10px;
   color: var(--menu-ink);
@@ -167,9 +173,24 @@
   color: #fff;
 }
 
+.searchActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.searchActions > button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .main .search {
   position: relative;
-  width: min(100%, 255px);
+  flex: 1 1 224px;
+  width: 224px;
+  min-width: 0;
   margin: 0;
   color: var(--menu-muted);
 }
@@ -183,6 +204,8 @@
 }
 
 .main .search input {
+  min-height: 44px;
+  padding-block: 8px;
   padding-inline-start: 36px;
   border-color: var(--menu-line);
   border-radius: 10px;
@@ -190,10 +213,13 @@
 }
 
 .dishes {
+  --dish-photo-overlap: 16px;
+  --dish-grid-gap: clamp(16px, 2cqi, 24px);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 50px 18px;
-  padding-block: 30px 28px;
+  gap: calc(var(--dish-grid-gap) + var(--dish-photo-overlap))
+    var(--dish-grid-gap);
+  padding-block-start: var(--dish-photo-overlap);
 }
 
 .dishes:empty {
@@ -207,7 +233,7 @@
   justify-content: flex-start;
   gap: 0;
   min-width: 0;
-  padding: 0 16px 15px;
+  padding: 0 16px 16px;
   border: 1px solid var(--menu-line);
   border-radius: 18px;
   background: #fff;
@@ -277,6 +303,7 @@
 }
 
 .main .toggleHint {
+  margin: 0 0 12px;
   color: var(--menu-muted);
   font-size: 13px;
 }
@@ -285,6 +312,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
   min-height: 44px;
   margin-top: 12px;
@@ -303,6 +331,7 @@
 
 .toggleTrack {
   display: inline-flex;
+  flex: none;
   align-items: center;
   width: 36px;
   height: 22px;
@@ -337,7 +366,7 @@
 .dishPhoto {
   width: 108px;
   height: 108px;
-  margin-top: -31px;
+  margin-block-start: calc(-1 * var(--dish-photo-overlap));
   border: 4px solid #fff;
   border-radius: 50%;
   background: var(--menu-wash);
@@ -377,7 +406,7 @@
   gap: 4px;
   flex: 1;
   align-content: start;
-  margin-block: 12px 14px;
+  margin-block: 12px 16px;
   overflow-wrap: anywhere;
 }
 
@@ -413,7 +442,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px 10px;
-  padding-top: 11px;
+  padding-block-start: 12px;
   border-top: 1px solid var(--menu-line);
 }
 
@@ -582,11 +611,15 @@
 }
 
 .componentLayout {
-  --menu-panel-padding: clamp(12px, 3cqi, 20px);
+  --menu-panel-padding: clamp(16px, 2.5cqi, 24px);
   --menu-form-radius: 10px;
   display: grid;
   align-items: start;
-  gap: 14px;
+  gap: clamp(16px, 2cqi, 24px);
+}
+
+.componentLayout > .panel {
+  gap: 16px;
 }
 
 .componentHeading {
@@ -594,7 +627,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px 16px;
 }
 
 .componentNotice:empty {
@@ -615,7 +648,8 @@
   width: 100%;
   min-height: 44px;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 12px;
+  padding: 10px 8px;
   border-color: transparent;
   color: var(--menu-ink);
   text-align: left;
@@ -624,6 +658,7 @@
 .main .componentList button:hover,
 .main .componentList button[aria-pressed="true"] {
   background: var(--menu-wash);
+  color: var(--menu-ink);
 }
 
 .componentList strong {
@@ -642,7 +677,7 @@
 
 .componentFields {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -657,7 +692,22 @@
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
   align-items: end;
-  gap: 8px;
+  gap: 12px;
+}
+
+.main .componentRecipeRow :is(input, select, button) {
+  min-height: 48px;
+}
+
+.main .componentRecipeRow button {
+  width: 44px;
+  padding: 0;
+}
+
+.componentFields .recipeActions {
+  margin-block-start: 4px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--menu-line);
 }
 
 @container menu-page (width >= 700px) {
@@ -673,6 +723,10 @@
 
   .componentRecipeRow label:first-child {
     grid-column: 1 / -1;
+  }
+
+  .componentFields .recipeActions > button[type="submit"] {
+    flex-basis: 100%;
   }
 }
 
@@ -927,6 +981,12 @@
   margin-top: 0;
 }
 
+@container menu-page (width < 860px) {
+  .searchActions {
+    width: 100%;
+  }
+}
+
 @container menu-page (width < 760px) {
   .dishes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -936,10 +996,6 @@
 @container menu-page (width < 490px) {
   .dishes {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .main .search {
-    width: 100%;
   }
 
   .editor {
@@ -978,5 +1034,15 @@
 
   .recipeRow .recipeIngredient {
     grid-column: 1 / -1;
+  }
+}
+
+@container menu-page (width < 320px) {
+  .searchActions {
+    display: grid;
+  }
+
+  .main .search {
+    width: 100%;
   }
 }

@@ -13,9 +13,9 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  ChevronRight,
   CircleCheck,
   Coffee,
+  CookingPot,
   Cookie,
   Grid2X2,
   IceCreamCone,
@@ -135,13 +135,6 @@ export default function MenuPage({
       </a>
       <WorkspaceSidebar active="menu" />
       <div className="employee-body">
-        <header className="employee-topbar">
-          <nav aria-label="Breadcrumb">
-            <Link href="/dashboard">Workspace</Link>
-            <ChevronRight size={13} />
-            <strong>Menu &amp; recipes</strong>
-          </nav>
-        </header>
         <main
           className={`employee-main backend-main ${styles.main}`}
           id="menu-main"
@@ -281,43 +274,32 @@ function MenuEditor({
 
   const menuHeader = (
     <>
-      <header className={styles.heading}>
-        <div>
-          <h1 ref={heading} tabIndex={-1} className={styles.title}>
-            Menu &amp; recipes
-          </h1>
-          <p>
-            {data.role === "employee"
-              ? "View dishes, update sales limits, and mark items sold out."
-              : "Manage dishes, recipes, and prices for your restaurant."}
-          </p>
-        </div>
-        {data.role === "owner" && !showComponents && (
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={() => show("new")}
-          >
-            <Plus size={18} aria-hidden="true" /> New dish
-          </button>
-        )}
-      </header>
       {data.role === "owner" && (
         <nav className={styles.views} aria-label="Menu and recipe views">
           <Link
             href="?view=items"
             aria-current={!showComponents ? "page" : undefined}
           >
-            Menu items
+            <Utensils size={17} aria-hidden="true" /> Menu items
           </Link>
           <Link
             href="?view=components"
             aria-current={showComponents ? "page" : undefined}
           >
-            Production Recipes
+            <CookingPot size={17} aria-hidden="true" /> Production Recipes
           </Link>
         </nav>
       )}
+      <header className={styles.heading}>
+        <h1 ref={heading} tabIndex={-1} className={styles.title}>
+          Menu &amp; recipes
+        </h1>
+        <p>
+          {data.role === "employee"
+            ? "View dishes, update sales limits, and mark items sold out."
+            : "Manage dishes, recipes, and prices for your restaurant."}
+        </p>
+      </header>
     </>
   );
   if (showComponents) {
@@ -406,16 +388,27 @@ function MenuEditor({
               </button>
             ))}
           </div>
-          <label className={styles.search}>
-            <Search size={17} aria-hidden="true" />
-            <input
-              aria-label="Find a dish"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search your menu…"
-              type="search"
-            />
-          </label>
+          <div className={styles.searchActions}>
+            <label className={styles.search}>
+              <Search size={17} aria-hidden="true" />
+              <input
+                aria-label="Find a dish"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search your menu…"
+                type="search"
+              />
+            </label>
+            {data.role === "owner" && (
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={() => show("new")}
+              >
+                <Plus size={18} aria-hidden="true" /> New dish
+              </button>
+            )}
+          </div>
         </div>
         <div className={styles.dishes}>
           {filtered.map((item) => {

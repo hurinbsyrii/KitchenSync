@@ -418,7 +418,21 @@ for (const width of [1280, 390]) {
     const dishName = page.getByRole("textbox", { name: "Name", exact: true });
     const recipe = page.getByRole("region", { name: "Recipe per serving" });
     const availability = page.getByRole("region", { name: "Availability" });
-    await page.getByRole("button", { name: "New dish" }).click();
+    const newDish = page.getByRole("button", { name: "New dish" });
+    const search = page.getByRole("searchbox", { name: "Find a dish" });
+    await expect(newDish).toBeVisible();
+    const searchBounds = await search.boundingBox();
+    const newDishBounds = await newDish.boundingBox();
+    if (!searchBounds || !newDishBounds)
+      throw new Error("Menu search and New dish must both be visible.");
+    expect(newDishBounds.x).toBeGreaterThan(
+      searchBounds.x + searchBounds.width,
+    );
+    expect(newDishBounds.y + newDishBounds.height / 2).toBeCloseTo(
+      searchBounds.y + searchBounds.height / 2,
+      0,
+    );
+    await newDish.click();
     await expect(previous).toBeDisabled();
     await dishName.fill("   ");
     await next.click();

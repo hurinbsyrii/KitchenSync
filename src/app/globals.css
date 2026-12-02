@@ -719,38 +719,8 @@ input[type="checkbox"]:focus-visible {
   text-align: center;
   text-decoration: none;
 }
-.signin-password-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.signin-forgot-link {
-  font-size: 11px;
-  font-weight: 600;
-  color: #426b47;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.signin-forgot-link:hover {
-  color: #243b27;
-}
-.signin-password-wrap {
-  position: relative;
-  margin-top: -12px;
-}
-.signin-password-wrap input {
-  width: 100%;
-  padding-right: 44px;
-}
-.signin-password-wrap .password-toggle {
-  position: absolute;
-  right: 14px;
-  top: 6px;
-}
 .signin-glass {
   --coffee: #d9efd4;
-  --coffee-dark: #edf8e8;
   color-scheme: dark;
   border-color: #ffffff73;
   border-radius: 24px;
@@ -772,31 +742,12 @@ input[type="checkbox"]:focus-visible {
   background: #0d181452;
   backdrop-filter: none;
 }
-.signin-glass
-  :is(.dialog-coffee, .dialog-close, .dialog-back, .password-toggle) {
+.signin-glass :is(.dialog-close, .dialog-back) {
   color: var(--coffee);
 }
-.signin-glass .dialog-description {
-  color: #e2eee2;
-}
-.signin-glass .signin-form input {
-  border-color: #ffffff59;
-  border-radius: 10px;
-  background: #0c1c1459;
-}
-.signin-glass .signin-form input::placeholder {
-  color: #d1ded4;
-}
-.signin-glass :is(input, button, a):focus-visible {
+.signin-glass .dialog-close:focus-visible {
   outline: 2px solid var(--coffee);
   outline-offset: 2px;
-}
-.signin-glass .password-toggle:hover {
-  background: #ffffff26;
-}
-.signin-glass .create-button {
-  border-radius: 10px;
-  color: #203725;
 }
 .policy-content {
   font-size: 13px;

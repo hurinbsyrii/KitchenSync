@@ -1,0 +1,182 @@
+.content {
+  --ink: var(--ks-dark-green);
+  --muted-ink: #425646;
+  --field-surface: #fbfaf4;
+  --field-border: #a1b09b;
+  --icon-ink: var(--ks-dark-green);
+  --icon-surface: #dfe9dc;
+  --action-ink: #fffaf2;
+  --action-surface: var(--ks-dark-green);
+  --action-hover: var(--ks-hunter);
+  --arrow-surface: #ffffff25;
+  --focus: var(--ks-hunter);
+  color: var(--ink);
+  font-family: var(--font-brand), Arial, sans-serif;
+}
+
+:global(.signin-glass) .content {
+  --ink: #fffaf2;
+  --muted-ink: #e2eee2;
+  --field-surface: #102218b8;
+  --field-border: #b5d0ae80;
+  --icon-ink: #e2eee2;
+  --icon-surface: #d9efd428;
+  --action-ink: var(--ks-dark-green);
+  --action-surface: var(--ks-sage);
+  --action-hover: #d9efd4;
+  --arrow-surface: #243b271f;
+  --focus: var(--ks-sage);
+}
+
+.content .intro :is(h1, h2) {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(36px, 4vw, 55px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.intro p {
+  margin-top: 10px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 7px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 32px;
+  background: var(--field-surface);
+}
+
+.field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.fieldIcon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 11px;
+  border-radius: 50%;
+  background: var(--icon-surface);
+  color: var(--icon-ink);
+}
+
+.fieldText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fieldText input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.fieldText input::placeholder {
+  color: var(--muted-ink);
+  opacity: 1;
+}
+
+.passwordToggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--icon-ink);
+}
+
+.passwordToggle:hover {
+  background: var(--icon-surface);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+
+.secondary,
+.submit {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.secondary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+  padding: 4px 4px 4px 16px;
+  border-radius: 999px;
+  color: var(--action-ink);
+  background: var(--action-surface);
+  text-align: start;
+}
+
+.submit:hover {
+  background: var(--action-hover);
+}
+
+.actions button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.submitIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--arrow-surface);
+}
+
+.content :is(button, a):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:global(.signin-glass) .intro {
+  padding-inline-end: 18px;
+}
+
+:global(.signin-glass) .content .intro h2 {
+  font-size: clamp(32px, 4vw, 46px);
+}
