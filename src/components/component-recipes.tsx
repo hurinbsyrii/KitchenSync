@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,8 +27,8 @@ import styles from "./component-recipes.module.css";
 type RecipeRow = { ingredientId: string; quantity: string };
 
 const SAVED_MESSAGE = "Production recipe saved.";
-// Keep in sync with the drawer exit animation in component-recipes.module.css.
-const DRAWER_EXIT_MS = 240;
+const MORPH_IN_MS = 480;
+const MORPH_OUT_MS = 380;
 
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
@@ -276,6 +277,8 @@ function ComponentDrawer({
   data: Workspace;
   reload: () => Promise<void>;
 }) {
+  const panelRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [id] = useState(() => selected?.id ?? crypto.randomUUID());
   const [name, setName] = useState(selected?.name ?? "");
   const [rows, setRows] = useState<RecipeRow[]>(() => {
@@ -307,21 +310,72 @@ function ComponentDrawer({
     };
   }, []);
 
-  // Play the slide-out animation before the drawer unmounts.
+  // Morph: the panel stays full height and grows sideways out of the right
+  // edge of the screen; its leading edge starts rounded and flattens as it
+  // settles. Closing plays the same shape change back into the edge.
+  function morphFrames(): Keyframe[] | null {
+    const panel = panelRef.current;
+    if (!panel) return null;
+    // Measure the panel's resting box, not a frame of a running morph.
+    panel.getAnimations().forEach((animation) => animation.cancel());
+    const to = panel.getBoundingClientRect();
+    const edge = window.innerWidth;
+    const frame = (width: number, radius: number) => ({
+      top: `${to.top}px`,
+      left: `${edge - width}px`,
+      width: `${width}px`,
+      height: `${to.height}px`,
+      right: "auto",
+      bottom: "auto",
+      borderRadius: `${radius}px 0 0 ${radius}px`,
+    });
+    return [frame(0, 48), frame(to.width, 0)];
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  useLayoutEffect(() => {
+    if (prefersReducedMotion()) return;
+    const frames = morphFrames();
+    if (!frames) return;
+    panelRef.current?.animate(frames, {
+      duration: MORPH_IN_MS,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+    });
+    formRef.current?.animate(
+      [{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }],
+      { duration: MORPH_IN_MS, easing: "ease-out" },
+    );
+    // Runs once when the drawer opens.
+  }, []);
+
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   function dismiss(after: () => void) {
     if (closingRef.current) return;
     closingRef.current = true;
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (reduceMotion) {
+    const frames = prefersReducedMotion() ? null : morphFrames();
+    if (!frames) {
       after();
       return;
     }
     setClosing(true);
-    window.setTimeout(after, DRAWER_EXIT_MS);
+    formRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 120,
+      fill: "forwards",
+    });
+    const animation = panelRef.current?.animate(frames.reverse(), {
+      duration: MORPH_OUT_MS,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      fill: "forwards",
+    });
+    if (!animation) {
+      after();
+      return;
+    }
+    animation.finished.then(after, after);
   }
   const requestClose = () => {
     if (!busy) dismiss(onClose);
@@ -380,12 +434,14 @@ function ComponentDrawer({
         onClick={requestClose}
       />
       <aside
+        ref={panelRef}
         className={styles.drawer}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
       >
         <form
+          ref={formRef}
           className={styles.drawerForm}
           onSubmit={submit}
           noValidate={false}
