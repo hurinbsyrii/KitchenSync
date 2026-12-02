@@ -3,23 +3,24 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
+  ChevronDown,
   CircleCheck,
-  Coffee,
   CookingPot,
-  Cookie,
-  Grid2X2,
-  IceCreamCone,
   ImagePlus,
+  ListFilter,
   Pencil,
   Plus,
   Search,
@@ -59,16 +60,149 @@ import "@/components/workspace-modern.css";
 import styles from "./menu-page.module.css";
 
 const categories = [
-  { name: "All", icon: Grid2X2 },
-  { name: "Main Course", icon: Utensils },
-  { name: "Snacks", icon: Cookie },
-  { name: "Drinks", icon: Coffee },
-  { name: "Dessert", icon: IceCreamCone },
+  { name: "All" },
+  { name: "Main Course" },
+  { name: "Snacks" },
+  { name: "Drinks" },
+  { name: "Dessert" },
+] as const;
+
+const menuViews = [
+  { id: "items", label: "Menu items", icon: Utensils },
+  { id: "components", label: "Production Recipes", icon: CookingPot },
 ] as const;
 
 const menuSteps = ["Dish details", "Recipe", "Availability"] as const;
 const lastMenuStep = menuSteps.length - 1;
 type MenuField = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+function categoryLabel(name: string) {
+  return name === "All" ? "All categories" : name;
+}
+
+function CategoryDropdown({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (name: string) => void;
+}) {
+  const listId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const selectedIndex = Math.max(
+    categories.findIndex(({ name }) => name === value),
+    0,
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.focus();
+    function handlePointerDown(event: PointerEvent) {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [open]);
+
+  function openList() {
+    setActive(selectedIndex);
+    setOpen(true);
+  }
+
+  function choose(index: number) {
+    onChange(categories[index].name);
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  return (
+    <div className={styles.categoryDropdown} ref={wrapRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={styles.categoryTrigger}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label={`Menu category: ${categoryLabel(value)}`}
+        data-active={value !== "All" || undefined}
+        onClick={() => (open ? setOpen(false) : openList())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            openList();
+          }
+        }}
+      >
+        <ListFilter size={16} aria-hidden="true" />
+        <span>{categoryLabel(value)}</span>
+        <ChevronDown
+          className={styles.categoryChevron}
+          size={16}
+          aria-hidden="true"
+        />
+      </button>
+      {open && (
+        <ul
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          tabIndex={-1}
+          aria-label="Menu category"
+          aria-activedescendant={`${listId}-${active}`}
+          className={styles.categoryList}
+          onBlur={(event) => {
+            if (!wrapRef.current?.contains(event.relatedTarget as Node)) {
+              setOpen(false);
+            }
+          }}
+          onKeyDown={(event) => {
+            const last = categories.length - 1;
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              setActive((index) => Math.min(index + 1, last));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setActive((index) => Math.max(index - 1, 0));
+            } else if (event.key === "Home") {
+              event.preventDefault();
+              setActive(0);
+            } else if (event.key === "End") {
+              event.preventDefault();
+              setActive(last);
+            } else if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              choose(active);
+            } else if (event.key === "Escape" || event.key === "Tab") {
+              if (event.key === "Escape") event.preventDefault();
+              setOpen(false);
+              if (event.key === "Escape") buttonRef.current?.focus();
+            }
+          }}
+        >
+          {categories.map(({ name }, index) => (
+            <li
+              key={name}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={name === value}
+              data-active={index === active || undefined}
+              onPointerEnter={() => setActive(index)}
+              onClick={() => choose(index)}
+            >
+              <span>{categoryLabel(name)}</span>
+              {name === value && <Check size={15} aria-hidden="true" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function quantityInputValue(value: string) {
   if (!/^\d+$/.test(value)) return "1";
@@ -76,11 +210,9 @@ function quantityInputValue(value: string) {
   return normalized;
 }
 
-export default function MenuPage({
-  showComponentRecipes = false,
-}: {
-  showComponentRecipes?: boolean;
-}) {
+export default function MenuPage() {
+  const views = useSearchParams().getAll("view");
+  const showComponentRecipes = views.length === 1 && views[0] === "components";
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const readVersion = useRef(0);
@@ -276,18 +408,29 @@ function MenuEditor({
     <>
       {data.role === "owner" && (
         <nav className={styles.views} aria-label="Menu and recipe views">
-          <Link
-            href="?view=items"
-            aria-current={!showComponents ? "page" : undefined}
-          >
-            <Utensils size={17} aria-hidden="true" /> Menu items
-          </Link>
-          <Link
-            href="?view=components"
-            aria-current={showComponents ? "page" : undefined}
-          >
-            <CookingPot size={17} aria-hidden="true" /> Production Recipes
-          </Link>
+          {menuViews.map(({ id, label, icon: Icon }) => {
+            const href = `?view=${id}`;
+            return (
+              <Link
+                key={id}
+                href={href}
+                prefetch={false}
+                aria-current={
+                  id === (showComponents ? "components" : "items")
+                    ? "page"
+                    : undefined
+                }
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  if (window.location.search !== href || window.location.hash) {
+                    window.history.pushState(null, "", href);
+                  }
+                }}
+              >
+                <Icon size={17} aria-hidden="true" /> {label}
+              </Link>
+            );
+          })}
         </nav>
       )}
       <header className={styles.heading}>
@@ -342,10 +485,6 @@ function MenuEditor({
         </WorkflowHint>
       )}
       <section aria-label="Menu items">
-        <p className={styles.toggleHint}>
-          Turn on Temporarily sold out to pause ordering without changing stock.
-          Turning it off still respects stock limits.
-        </p>
         {toggleMessage &&
           createPortal(
             <div
@@ -372,22 +511,7 @@ function MenuEditor({
           </p>
         )}
         <div className={styles.toolbar}>
-          <div
-            className={styles.categories}
-            role="group"
-            aria-label="Menu categories"
-          >
-            {categories.map(({ name, icon: Icon }) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={category === name}
-                onClick={() => setCategory(name)}
-              >
-                <Icon size={16} aria-hidden="true" /> {name}
-              </button>
-            ))}
-          </div>
+          <CategoryDropdown value={category} onChange={setCategory} />
           <div className={styles.searchActions}>
             <label className={styles.search}>
               <Search size={17} aria-hidden="true" />
@@ -405,7 +529,7 @@ function MenuEditor({
                 className={styles.primary}
                 onClick={() => show("new")}
               >
-                <Plus size={18} aria-hidden="true" /> New dish
+                <Plus size={16} aria-hidden="true" /> New dish
               </button>
             )}
           </div>
@@ -496,27 +620,38 @@ function MenuEditor({
                     </span>
                   </span>
                 </button>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-label={`Temporarily sold out for ${item.name}`}
-                  aria-checked={!!item.sold_out}
-                  className={styles.soldOutToggle}
-                  disabled={savingItems.has(item.id)}
-                  onClick={() => void toggleSoldOut(item)}
-                >
-                  <span>
-                    Temporarily sold out —{" "}
-                    {savingItems.has(item.id)
-                      ? "Saving..."
-                      : item.sold_out
-                        ? "On"
-                        : "Off"}
+                <div className={styles.soldOutWrap}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label={`Temporarily sold out for ${item.name}`}
+                    aria-checked={!!item.sold_out}
+                    aria-describedby={`sold-out-tip-${item.id}`}
+                    className={styles.soldOutToggle}
+                    disabled={savingItems.has(item.id)}
+                    onClick={() => void toggleSoldOut(item)}
+                  >
+                    <span>
+                      Temporarily sold out —{" "}
+                      {savingItems.has(item.id)
+                        ? "Saving..."
+                        : item.sold_out
+                          ? "On"
+                          : "Off"}
+                    </span>
+                    <span className={styles.toggleTrack} aria-hidden="true">
+                      <span />
+                    </span>
+                  </button>
+                  <span
+                    id={`sold-out-tip-${item.id}`}
+                    role="tooltip"
+                    className={styles.soldOutTip}
+                  >
+                    Pauses ordering without changing stock. Turning it off
+                    still respects stock limits.
                   </span>
-                  <span className={styles.toggleTrack} aria-hidden="true">
-                    <span />
-                  </span>
-                </button>
+                </div>
               </article>
             );
           })}

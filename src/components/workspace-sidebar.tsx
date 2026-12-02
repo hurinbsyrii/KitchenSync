@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -131,6 +132,11 @@ export default function WorkspaceSidebar({
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{
+    left: number;
+    bottom: number;
+    width: number;
+  } | null>(null);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const logoutLock = useRef(false);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -205,6 +211,30 @@ export default function WorkspaceSidebar({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
+  }, [menuOpen]);
+
+  // On the side rail the sidebar clips overflow (it animates its width), so a
+  // 200px menu inside the 76px rail gets cut off. Pin the menu to the viewport,
+  // just above the account button, so nothing can clip or cover it.
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const query = window.matchMedia("(min-width: 641px)");
+    function place() {
+      const anchor = accountRef.current;
+      if (!anchor || !query.matches) {
+        setMenuPosition(null);
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      setMenuPosition({
+        left: rect.left,
+        bottom: window.innerHeight - rect.top + 6,
+        width: Math.max(rect.width, 200),
+      });
+    }
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [menuOpen]);
 
   async function logout() {
@@ -294,7 +324,12 @@ export default function WorkspaceSidebar({
       {user && (
         <div className="workspace-account" ref={accountRef}>
           {menuOpen && (
-            <div className="workspace-account-menu" id={menuId}>
+            <div
+              className="workspace-account-menu"
+              id={menuId}
+              data-pinned={menuPosition ? "" : undefined}
+              style={menuPosition ?? undefined}
+            >
               <p>
                 {roleLabel(user.role)}
                 {user.mustChangePassword && " · Temp password"}

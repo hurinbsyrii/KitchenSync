@@ -17,7 +17,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import PreparationPage from "@/components/preparation-page"; import MenuPage from "@/components/menu-page"; export default async function Page({searchParams}:{searchParams:Promise<{menu?:string;view?:string}>}) { const {menu, view} = await searchParams; return menu || view ? <MenuPage showComponentRecipes={view === "components"}/> : <PreparationPage/>; }',
+    'import PreparationPage from "@/components/preparation-page"; import MenuPage from "@/components/menu-page"; export default async function Page({searchParams}:{searchParams:Promise<{menu?:string;view?:string}>}) { const {menu, view} = await searchParams; return menu || view ? <MenuPage /> : <PreparationPage/>; }',
   );
   await expect
     .poll(async () => (await fetch(`${base}/codex-preparation-test`)).status, {
@@ -350,12 +350,24 @@ for (const width of [1280, 390]) {
       exact: true,
     });
     await expect(menuItemsTab).toHaveAttribute("aria-current", "page");
+    // Same-page tabs should work even when the router cannot fetch a new page.
+    const menuRoute = "**/codex-preparation-test?*";
+    await page.route(menuRoute, (route) => route.abort());
     await componentRecipesTab.click();
     await expect(page).toHaveURL(/\?view=components$/);
     await expect(componentRecipesTab).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("region", { name: "Menu items" })).toHaveCount(
       0,
     );
+    await page.goBack();
+    await expect(page).toHaveURL(/\?menu=1$/);
+    await expect(menuItemsTab).toHaveAttribute("aria-current", "page");
+    await expect(
+      page.getByRole("region", { name: "Menu items" }),
+    ).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\?view=components$/);
+    await expect(componentRecipesTab).toHaveAttribute("aria-current", "page");
     const newComponent = page.getByRole("button", {
       name: "New production recipe",
     });
@@ -380,9 +392,9 @@ for (const width of [1280, 390]) {
     await amount.pressSequentially("2.1234");
     await expect(amount).toHaveValue("2.1234");
     await amount.fill("0.1");
-    await page.getByRole("button", { name: "Add raw ingredient" }).click();
+    await page.getByRole("button", { name: "Add ingredient" }).click();
     await expect(page.getByLabel("Amount per portion").nth(1)).toHaveValue("");
-    await page.getByRole("button", { name: "Remove raw ingredient 2" }).click();
+    await page.getByRole("button", { name: "Remove ingredient 2" }).click();
     await page.screenshot({
       path: `test-results/preparation-${width}.png`,
       fullPage: true,
@@ -396,7 +408,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByLabel("Prepared item name")).toHaveCount(0);
     await expect(recipeButton).toBeFocused();
     await recipeButton.click();
-    await page.getByRole("button", { name: "Save production recipe" }).click();
+    await page.getByRole("button", { name: "Save recipe" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Production recipe saved." }),
     ).toBeVisible();
@@ -410,6 +422,7 @@ for (const width of [1280, 390]) {
     await expect(recipeButton).toBeFocused();
     await menuItemsTab.click();
     await expect(menuItemsTab).toHaveAttribute("aria-current", "page");
+    await page.unroute(menuRoute);
     const next = page.getByRole("button", { name: "Next", exact: true });
     const previous = page.getByRole("button", {
       name: "Previous",

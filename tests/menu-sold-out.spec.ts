@@ -15,7 +15,7 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixture, "page.tsx"),
-    'import MenuPage from "@/components/menu-page"; export default function Page() { return <MenuPage />; }',
+    'import { Suspense } from "react"; import MenuPage from "@/components/menu-page"; export default function Page() { return <Suspense><MenuPage /></Suspense>; }',
   );
 });
 test.afterAll(async () => {

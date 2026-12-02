@@ -605,3 +605,12 @@
     height: 52px;
   }
 }
+
+/* Menu pinned to the viewport (desktop and rail) so the sidebar's
+   overflow clipping can't cut it off; left/bottom/width are set inline. */
+.workspace-account-menu[data-pinned] {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 1000;
+}

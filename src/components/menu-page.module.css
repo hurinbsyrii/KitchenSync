@@ -138,45 +138,133 @@
 }
 
 .toolbar {
+  /* Sharper corners and stronger outlines for the toolbar controls */
+  --toolbar-radius: 4px;
+  --toolbar-line: #bfcec6;
+  --toolbar-icon: #3d524b;
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  padding-block: 12px 20px;
-  border-top: 1px solid var(--menu-line);
+  /* Sit 16px under the page description (cancels the heading's larger margin) */
+  margin-block-start: calc(16px - clamp(20px, 3cqi, 28px));
+  padding-block: 0 20px;
 }
 
-.categories {
-  display: flex;
-  flex-wrap: wrap;
+/* Custom category filter dropdown, styled to match the search field */
+.categoryDropdown {
+  position: relative;
+  flex: none;
+}
+
+.main button.categoryTrigger[type] {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-}
-
-.main .categories button {
-  gap: 6px;
+  min-width: 172px;
   min-height: 44px;
   padding: 8px 12px;
-  border-color: var(--menu-line);
-  border-radius: 10px;
+  border: 1px solid var(--toolbar-line);
+  border-radius: var(--toolbar-radius);
+  background: #fff;
   color: var(--menu-ink);
   font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.main .categories button:hover {
+.main button.categoryTrigger[type] > svg:first-child {
+  color: var(--toolbar-icon);
+}
+
+.main button.categoryTrigger[type][data-active] > svg:first-child {
+  color: var(--menu-green);
+}
+
+.main button.categoryTrigger[type]:hover:enabled,
+.main button.categoryTrigger[type][aria-expanded="true"] {
+  border-color: #b2c9be;
   background: var(--menu-wash);
 }
 
-.main .categories button[aria-pressed="true"] {
-  border-color: var(--menu-green);
-  background: var(--menu-green);
-  color: #fff;
+.main button.categoryTrigger[type]:focus-visible {
+  outline: 2px solid var(--menu-green);
+  outline-offset: 2px;
 }
 
+.categoryChevron {
+  margin-inline-start: auto;
+  color: var(--toolbar-icon);
+}
+
+[aria-expanded="true"] > .categoryChevron {
+  transform: rotate(180deg);
+}
+
+.main .categoryList {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--toolbar-line);
+  border-radius: var(--toolbar-radius);
+  background: #fff;
+  box-shadow: 0 12px 28px #2443381f;
+  list-style: none;
+  outline: none;
+}
+
+.main .categoryList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: 2px;
+  color: var(--menu-ink);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.main .categoryList li[data-active] {
+  background: var(--menu-wash);
+}
+
+.main .categoryList li[aria-selected="true"] {
+  color: var(--menu-green);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .categoryChevron {
+    transition: transform 160ms ease;
+  }
+
+  .main .categoryList {
+    animation: categoryListIn 140ms ease;
+  }
+}
+
+@keyframes categoryListIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* Search + New dish always sit on the right of the toolbar */
 .searchActions {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-inline-start: auto;
   min-width: 0;
   max-width: 100%;
 }
@@ -186,13 +274,22 @@
   white-space: nowrap;
 }
 
+/* Match the category buttons and search field beside it */
+.main .searchActions > button.primary[type] {
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--toolbar-radius);
+  font-size: 13px;
+}
+
 .main .search {
   position: relative;
   flex: 1 1 224px;
   width: 224px;
   min-width: 0;
   margin: 0;
-  color: var(--menu-muted);
+  color: var(--toolbar-icon);
 }
 
 .search svg {
@@ -207,9 +304,22 @@
   min-height: 44px;
   padding-block: 8px;
   padding-inline-start: 36px;
-  border-color: var(--menu-line);
-  border-radius: 10px;
+  border-color: var(--toolbar-line);
+  border-radius: var(--toolbar-radius);
   background: #fff;
+  color: var(--menu-ink);
+}
+
+/* No focus highlight on the search field; it keeps its normal look */
+.main .search input:is(:focus, :focus-visible) {
+  border-color: var(--toolbar-line);
+  outline: none;
+  box-shadow: none;
+}
+
+.main .search input::placeholder {
+  color: var(--menu-muted);
+  opacity: 1;
 }
 
 .dishes {
@@ -302,10 +412,61 @@
   }
 }
 
-.main .toggleHint {
-  margin: 0 0 12px;
-  color: var(--menu-muted);
-  font-size: 13px;
+.soldOutWrap {
+  position: relative;
+  margin-top: 12px;
+}
+
+.main .soldOutWrap button.soldOutToggle {
+  margin-top: 0;
+}
+
+/* Hover/focus tooltip explaining the sold-out switch */
+.soldOutTip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: min(260px, 100%);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--menu-ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 6px 16px #24433829;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+}
+
+.soldOutTip::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 6px solid transparent;
+  border-top-color: var(--menu-ink);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.soldOutWrap:hover .soldOutTip,
+.soldOutWrap:focus-within .soldOutTip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .soldOutTip {
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease,
+      visibility 140ms;
+  }
 }
 
 .main button.soldOutToggle {
@@ -608,126 +769,6 @@
 
 .main .panel > p {
   margin: 0;
-}
-
-.componentLayout {
-  --menu-panel-padding: clamp(16px, 2.5cqi, 24px);
-  --menu-form-radius: 10px;
-  display: grid;
-  align-items: start;
-  gap: clamp(16px, 2cqi, 24px);
-}
-
-.componentLayout > .panel {
-  gap: 16px;
-}
-
-.componentHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-}
-
-.componentNotice:empty {
-  position: absolute;
-}
-
-.componentList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.componentList li {
-  border-top: 1px solid var(--menu-line);
-}
-
-.main .componentList button {
-  width: 100%;
-  min-height: 44px;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 10px 8px;
-  border-color: transparent;
-  color: var(--menu-ink);
-  text-align: left;
-}
-
-.main .componentList button:hover,
-.main .componentList button[aria-pressed="true"] {
-  background: var(--menu-wash);
-  color: var(--menu-ink);
-}
-
-.componentList strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.componentList small {
-  margin-inline-start: auto;
-  color: var(--menu-muted);
-}
-
-.componentList svg {
-  flex-shrink: 0;
-}
-
-.componentFields {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.main .componentFields p {
-  margin: 0;
-}
-
-.componentRecipeRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-}
-
-.main .componentRecipeRow :is(input, select, button) {
-  min-height: 48px;
-}
-
-.main .componentRecipeRow button {
-  width: 44px;
-  padding: 0;
-}
-
-.componentFields .recipeActions {
-  margin-block-start: 4px;
-  padding-block-start: 16px;
-  border-block-start: 1px solid var(--menu-line);
-}
-
-@container menu-page (width >= 700px) {
-  .componentLayout[data-editing="true"] {
-    grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr);
-  }
-}
-
-@container menu-page (width < 490px) {
-  .componentRecipeRow {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .componentRecipeRow label:first-child {
-    grid-column: 1 / -1;
-  }
-
-  .componentFields .recipeActions > button[type="submit"] {
-    flex-basis: 100%;
-  }
 }
 
 .main .panel label {
