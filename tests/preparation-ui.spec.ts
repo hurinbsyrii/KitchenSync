@@ -271,8 +271,7 @@ for (const width of [1280, 390]) {
     await page.getByRole("button", { name: "Confirm preparation" }).click();
     await expect(
       page.getByRole("status").filter({
-        hasText:
-          "Batch prepared. Ingredients deducted and prepared portions added.",
+        hasText: "Batch prepared.",
       }),
     ).toBeVisible();
     await expect(canPrepare.getByText("Up to 50 portions")).toBeVisible();

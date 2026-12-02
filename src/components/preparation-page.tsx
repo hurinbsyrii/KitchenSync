@@ -146,7 +146,6 @@ function RecipeAvailability({
       <header className="prep-card-head">
         <div>
           <h2 id="prep-availability-title">What can I prepare?</h2>
-          <p>Based on ingredients in stock. Recipes can share ingredients.</p>
         </div>
       </header>
       <ul className="prep-avail-list">
@@ -289,10 +288,6 @@ export default function PreparationPage() {
           <div className="prep-header">
             <div>
               <h1>Kitchen preparation</h1>
-              <p>
-                See what&apos;s ready, what you can make next, and what needs
-                attention. Times are in Malaysia time.
-              </p>
             </div>
             {ready && tab === "stock" && (
               <div className="prep-header-actions">
@@ -374,23 +369,6 @@ export default function PreparationPage() {
                     <CookingPot size={24} />
                   </span>
                   <h2>No production recipes yet</h2>
-                  <p>
-                    Production recipes tell the kitchen what goes into prepped
-                    items like cooked rice or sauces.
-                  </p>
-                  {rawIngredients.length > 0 && (
-                    <p>
-                      Buying whole items in kg? Use{" "}
-                      <button
-                        type="button"
-                        className="prep-inline-link"
-                        onClick={openSplit}
-                      >
-                        Split into parts
-                      </button>{" "}
-                      to cut raw stock into counted parts.
-                    </p>
-                  )}
                   {data.role === "owner" ? (
                     <Link
                       className="prep-button"
@@ -499,7 +477,6 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
       <header className="prep-card-head">
         <div>
           <h2 id="prep-history-title">Preparation history</h2>
-          <p>Every batch prepared, and every waste or count correction.</p>
         </div>
         <div className="prep-filters" role="group" aria-label="Filter history">
           {filters.map(([value, label, count]) => (
@@ -746,8 +723,7 @@ function PrepareForm({
       if (!shortage) setStep(2);
       return;
     }
-    const success =
-      "Batch prepared. Ingredients deducted and prepared portions added.";
+    const success = "Batch prepared.";
     if (
       await save(
         "preparation/batches",
@@ -1012,7 +988,7 @@ function PreparedStock({
   const expiredLeft = expired.filter(({ batch }) => batch.quantity > 0).length;
   const indicators = [
     {
-      label: "Items ready to use",
+      label: "Ready to use",
       value: [...active.keys()].filter(
         (id) => (ingredients.get(id)?.availableStock ?? 0) > 0,
       ).length,
@@ -1020,13 +996,13 @@ function PreparedStock({
       tone: "ok",
     },
     {
-      label: "Use within 2 hours",
+      label: "Expiring in 2h",
       value: dueSoon,
       Icon: Clock3,
       tone: dueSoon ? "warn" : "neutral",
     },
     {
-      label: "Expired with portions left",
+      label: "Expired",
       value: expiredLeft,
       Icon: CircleAlert,
       tone: expiredLeft ? "danger" : "neutral",
@@ -1063,10 +1039,8 @@ function PreparedStock({
           <p>
             <strong>
               {expiredLeft} expired{" "}
-              {expiredLeft === 1 ? "batch still has" : "batches still have"}{" "}
-              portions.
-            </strong>{" "}
-            Record waste or correct the count so stock stays accurate.
+              {expiredLeft === 1 ? "batch has" : "batches have"} portions left
+            </strong>
           </p>
           <button type="button" onClick={reviewExpired}>
             Review
@@ -1083,7 +1057,6 @@ function PreparedStock({
             <header className="prep-card-head">
               <div>
                 <h2 id="prep-items-title">Prepared items</h2>
-                <p>Soonest use-by first. Open an item to manage its batches.</p>
               </div>
             </header>
             {active.size ? (
@@ -1168,10 +1141,7 @@ function PreparedStock({
               </>
             ) : (
               <div className="prep-card-empty">
-                <p>
-                  <strong>Nothing prepared right now.</strong> Prepared batches
-                  show up here with their use-by times.
-                </p>
+                <p>Nothing prepared yet.</p>
                 <button
                   type="button"
                   className="prep-button"
@@ -1196,7 +1166,6 @@ function PreparedStock({
                 <span className="prep-count" data-tone="danger">
                   {expired.length}
                 </span>
-                <small>Past their use-by. Don&apos;t serve these.</small>
               </summary>
               <div className="prep-stock-batches">
                 {expired.map(({ batch, deadline }) => {
@@ -1613,8 +1582,7 @@ function SplitIntoPartsDialog({
         </button>
       </header>
       <p className="prep-split-intro">
-        Convert a bulk raw ingredient (such as whole chicken in kg) into counted
-        sellable parts with automatic cost per part and saved presets.
+        Cut bulk stock, like whole chicken, into counted parts.
       </p>
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
