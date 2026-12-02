@@ -196,9 +196,7 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
           aria-label="Reminder categories"
           data-active={activeTab}
           onKeyDown={(event) => {
-            if (
-              !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-            )
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
               return;
             event.preventDefault();
             const next =
@@ -420,16 +418,10 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
         data-open={open ? "true" : "false"}
         onClick={toggleOpen}
       >
-        <span
-          className="stock-reminder-fab-icon is-bell"
-          aria-hidden="true"
-        >
+        <span className="stock-reminder-fab-icon is-bell" aria-hidden="true">
           <BellRing size={21} />
         </span>
-        <span
-          className="stock-reminder-fab-icon is-close"
-          aria-hidden="true"
-        >
+        <span className="stock-reminder-fab-icon is-close" aria-hidden="true">
           <X size={21} />
         </span>
         {totalCount > 0 && (
