@@ -61,16 +61,16 @@ export const workspaceNav: WorkspaceNavGroup[] = [
     label: "Kitchen",
     items: [
       {
-        href: "/preparation",
-        label: "Kitchen preparation",
-        icon: Restaurant,
-        isCurrent: (area) => area === "preparation",
-      },
-      {
         href: "/menu",
         label: "Menu & recipes",
         icon: Book,
         isCurrent: (area) => area === "menu",
+      },
+      {
+        href: "/preparation",
+        label: "Kitchen preparation",
+        icon: Restaurant,
+        isCurrent: (area) => area === "preparation",
       },
     ],
   },
