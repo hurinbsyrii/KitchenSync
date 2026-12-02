@@ -196,7 +196,10 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByRole("combobox", { name: "Search workspace pages" }),
     ).toBeVisible();
-    const addBatch = page.getByRole("button", { name: "Add new" });
+    const addBatch = page.getByRole("button", {
+      name: "Prepare batch",
+      exact: true,
+    });
     const modal = page.getByRole("dialog", { name: "Add prepared batch" });
     await expect(
       page.getByRole("button", { name: "Prepared stock", exact: true }),

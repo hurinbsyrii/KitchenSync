@@ -11,8 +11,12 @@ import Link from "next/link";
 import {
   ChevronRight,
   CircleAlert,
+  CircleCheck,
   Clock3,
+  CookingPot,
+  History,
   PackageCheck,
+  Pencil,
   Plus,
   Scissors,
   ShieldCheck,
@@ -127,50 +131,85 @@ function availabilityLabel({ recipe, maxPortions }: PreparationAvailability) {
   return `Up to ${stockQuantity.format(maxPortions)} ${maxPortions === 1 ? "portion" : "portions"}`;
 }
 
-function RecipeAvailability({ items }: { items: PreparationAvailability[] }) {
+function RecipeAvailability({
+  items,
+  onPrepare,
+}: {
+  items: PreparationAvailability[];
+  onPrepare: (componentId: string) => void;
+}) {
   return (
     <section
-      className="prep-stock-list prep-availability"
+      className="prep-card prep-availability"
       aria-labelledby="prep-availability-title"
     >
-      <h2 id="prep-availability-title">What can I prepare?</h2>
-      <p>
-        Estimates use available ingredients. Recipes can share the same stock.
-      </p>
-      {items.map((entry) => (
-        <details className="prep-stock-group" key={entry.component.id}>
-          <summary className="prep-availability-row">
-            <span className="prep-stock-name">
-              <ChevronRight size={16} aria-hidden="true" />
-              <strong>{entry.component.name}</strong>
-            </span>
-            <span>{availabilityLabel(entry)}</span>
-          </summary>
-          {entry.recipe.length ? (
-            <dl className="prep-availability-ingredients">
-              {entry.recipe.map(({ ingredientId, item, quantity }) => {
-                const unit = formatUnitDisplay(item?.unit);
-                return (
-                  <div key={ingredientId}>
-                    <dt>{item?.name ?? "Ingredient"}</dt>
-                    <dd>
-                      {item?.availableStock == null
-                        ? "Stock unavailable"
-                        : `${stockQuantity.format(item.availableStock)} ${unit} available`}
-                      {" · "}
-                      {stockQuantity.format(quantity)} {unit} per portion
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-          ) : (
-            <p className="prep-availability-ingredients">
-              This item has no production recipe yet.
-            </p>
-          )}
-        </details>
-      ))}
+      <header className="prep-card-head">
+        <div>
+          <h2 id="prep-availability-title">What can I prepare?</h2>
+          <p>Based on ingredients in stock. Recipes can share ingredients.</p>
+        </div>
+      </header>
+      <ul className="prep-avail-list">
+        {items.map((entry) => {
+          const canMake = (entry.maxPortions ?? 0) > 0;
+          return (
+            <li key={entry.component.id}>
+              <details className="prep-avail-item">
+                <summary>
+                  <ChevronRight
+                    className="prep-chevron"
+                    size={16}
+                    aria-hidden="true"
+                  />
+                  <span className="prep-avail-name">
+                    {entry.component.name}
+                  </span>
+                  <span
+                    className="prep-capacity"
+                    data-tone={canMake ? "ok" : "none"}
+                  >
+                    {availabilityLabel(entry)}
+                  </span>
+                </summary>
+                {entry.recipe.length ? (
+                  <dl className="prep-availability-ingredients">
+                    {entry.recipe.map(({ ingredientId, item, quantity }) => {
+                      const unit = formatUnitDisplay(item?.unit);
+                      return (
+                        <div key={ingredientId}>
+                          <dt>{item?.name ?? "Ingredient"}</dt>
+                          <dd>
+                            {item?.availableStock == null
+                              ? "Stock unavailable"
+                              : `${stockQuantity.format(item.availableStock)} ${unit} available`}
+                            {" · "}
+                            {stockQuantity.format(quantity)} {unit} per portion
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                ) : (
+                  <p className="prep-availability-ingredients">
+                    This item has no production recipe yet.
+                  </p>
+                )}
+              </details>
+              {canMake && (
+                <button
+                  type="button"
+                  className="prep-row-action"
+                  aria-haspopup="dialog"
+                  aria-label={`Prepare ${entry.component.name}`}
+                  onClick={() => onPrepare(entry.component.id)}
+                >
+                  Prepare
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -182,7 +221,7 @@ export default function PreparationPage() {
   }>({ data: null, stockAsOf: 0 });
   const [error, setError] = useState("");
   const [tab, setTab] = useState("stock");
-  const [addingBatch, setAddingBatch] = useState(false);
+  const [addingBatch, setAddingBatch] = useState<string | null>(null);
   const [splittingRaw, setSplittingRaw] = useState(false);
   const [batchNotice, setBatchNotice] = useState("");
   const reload = useCallback(async () => {
@@ -217,6 +256,18 @@ export default function PreparationPage() {
     data?.ingredients.filter((i) => (i.kind ?? "raw") === "raw") ?? [];
   const availability =
     data && tab === "stock" ? preparationAvailability(data, components) : [];
+  const ready = data?.preparationRecipes !== undefined;
+
+  function openPrepare(componentId = "") {
+    setBatchNotice("");
+    setAddingBatch(componentId);
+  }
+
+  function openSplit() {
+    setBatchNotice("");
+    setSplittingRaw(true);
+  }
+
   return (
     <div className="employee-workspace backend-workspace prep-workspace">
       <a className="employee-skip" href="#preparation-main">
@@ -235,40 +286,60 @@ export default function PreparationPage() {
           className="employee-main backend-main preparation-main"
           id="preparation-main"
         >
-          <div className="dash-header">
+          <div className="prep-header">
             <div>
               <h1>Kitchen preparation</h1>
-              <p>Use-by times are shown in Malaysia time.</p>
+              <p>
+                See what&apos;s ready, what you can make next, and what needs
+                attention. Times are in Malaysia time.
+              </p>
             </div>
-            {data?.preparationRecipes !== undefined && tab === "stock" && (
-              <div className="dash-header-actions">
+            {ready && tab === "stock" && (
+              <div className="prep-header-actions">
                 <button
-                  className="prep-secondary-action"
+                  className="prep-button"
                   type="button"
                   aria-haspopup="dialog"
                   disabled={!rawIngredients.length}
-                  onClick={() => {
-                    setBatchNotice("");
-                    setSplittingRaw(true);
-                  }}
+                  onClick={openSplit}
                 >
                   <Scissors size={16} aria-hidden="true" /> Split into parts
                 </button>
                 <button
-                  className="prep-primary"
+                  className="prep-button"
+                  data-variant="primary"
                   type="button"
                   aria-haspopup="dialog"
                   disabled={!components.length}
-                  onClick={() => {
-                    setBatchNotice("");
-                    setAddingBatch(true);
-                  }}
+                  onClick={() => openPrepare()}
                 >
-                  <Plus size={16} aria-hidden="true" /> Add new
+                  <Plus size={16} aria-hidden="true" /> Prepare batch
                 </button>
               </div>
             )}
           </div>
+          {ready && (
+            <div
+              className="prep-views"
+              role="group"
+              aria-label="Preparation views"
+            >
+              {[
+                ["stock", "Prepared stock", PackageCheck],
+                ["history", "History", History],
+              ].map(([value, label, Icon]) => (
+                <button
+                  key={value as string}
+                  type="button"
+                  aria-pressed={tab === value}
+                  onClick={() => setTab(value as string)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {label as string}
+                </button>
+              ))}
+            </div>
+          )}
           {error && (
             <p className="backend-message" role="alert">
               {error}{" "}
@@ -282,106 +353,90 @@ export default function PreparationPage() {
             </p>
           )}
           {!data && !error && <LoadingIndicator />}
-          {data && (
-            <>
-              {data.preparationRecipes === undefined ? (
-                <div className="backend-card">
-                  <h2>Kitchen preparation needs database setup</h2>
+          {data && !ready && (
+            <div className="prep-card prep-empty">
+              <h2>Kitchen preparation needs database setup</h2>
+              <p>
+                The kitchen preparation database migration must be applied
+                before this feature can be used.
+              </p>
+            </div>
+          )}
+          {data && ready && tab === "stock" && (
+            <section className="prep-stock-tab" aria-label="Prepared stock">
+              <p className="prep-batch-notice" role="status">
+                {batchNotice && <CircleCheck size={16} aria-hidden="true" />}
+                {batchNotice}
+              </p>
+              {components.length === 0 ? (
+                <div className="prep-card prep-empty">
+                  <span className="prep-empty-icon" aria-hidden="true">
+                    <CookingPot size={24} />
+                  </span>
+                  <h2>No production recipes yet</h2>
                   <p>
-                    The kitchen preparation database migration must be applied
-                    before this feature can be used.
+                    Production recipes tell the kitchen what goes into prepped
+                    items like cooked rice or sauces.
                   </p>
+                  {rawIngredients.length > 0 && (
+                    <p>
+                      Buying whole items in kg? Use{" "}
+                      <button
+                        type="button"
+                        className="prep-inline-link"
+                        onClick={openSplit}
+                      >
+                        Split into parts
+                      </button>{" "}
+                      to cut raw stock into counted parts.
+                    </p>
+                  )}
+                  {data.role === "owner" ? (
+                    <Link
+                      className="prep-button"
+                      data-variant="primary"
+                      href="/menu?view=components"
+                    >
+                      View Production Recipes
+                    </Link>
+                  ) : (
+                    <p>
+                      Ask an owner to add a recipe before preparing a batch.
+                    </p>
+                  )}
                 </div>
               ) : (
-                <>
-                  <div
-                    className="prep-views"
-                    role="group"
-                    aria-label="Preparation views"
-                  >
-                    {[
-                      ["stock", "Prepared stock"],
-                      ["history", "History"],
-                    ].map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={tab === value}
-                        onClick={() => setTab(value)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  {tab === "stock" && (
-                    <section aria-label="Prepared stock">
-                      <p className="prep-batch-notice" role="status">
-                        {batchNotice}
-                      </p>
-                      {components.length === 0 ? (
-                        <div className="backend-card prep-empty">
-                          <h2>No production recipes yet</h2>
-                          {rawIngredients.length > 0 && (
-                            <p>
-                              Buying whole items in kg? Use{" "}
-                              <button
-                                type="button"
-                                className="prep-inline-link"
-                                onClick={() => {
-                                  setBatchNotice("");
-                                  setSplittingRaw(true);
-                                }}
-                              >
-                                Split into parts
-                              </button>{" "}
-                              to cut raw stock into counted parts.
-                            </p>
-                          )}
-                          {data.role === "owner" ? (
-                            <Link href="/menu?view=components">
-                              View Production Recipes
-                            </Link>
-                          ) : (
-                            <p>
-                              Ask an owner to add a recipe before preparing a
-                              batch.
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <>
-                          <RecipeAvailability items={availability} />
-                          <PreparedStock
-                            data={data}
-                            now={stockAsOf}
-                            reload={reload}
-                          />
-                        </>
-                      )}
-                      {addingBatch && (
-                        <PrepareForm
-                          availability={availability}
-                          data={data}
-                          reload={reload}
-                          onClose={() => setAddingBatch(false)}
-                          onSaved={setBatchNotice}
-                        />
-                      )}
-                      {splittingRaw && (
-                        <SplitIntoPartsDialog
-                          data={data}
-                          rawIngredients={rawIngredients}
-                          reload={reload}
-                          onClose={() => setSplittingRaw(false)}
-                          onSaved={setBatchNotice}
-                        />
-                      )}
-                    </section>
-                  )}
-                  {tab === "history" && <PreparationHistory data={data} />}
-                </>
+                <PreparedStock
+                  data={data}
+                  now={stockAsOf}
+                  reload={reload}
+                  availability={availability}
+                  onPrepare={openPrepare}
+                />
               )}
-            </>
+              {addingBatch !== null && (
+                <PrepareForm
+                  availability={availability}
+                  initialComponentId={addingBatch}
+                  data={data}
+                  reload={reload}
+                  onClose={() => setAddingBatch(null)}
+                  onSaved={setBatchNotice}
+                />
+              )}
+              {splittingRaw && (
+                <SplitIntoPartsDialog
+                  data={data}
+                  rawIngredients={rawIngredients}
+                  reload={reload}
+                  onClose={() => setSplittingRaw(false)}
+                  onSaved={setBatchNotice}
+                />
+              )}
+            </section>
+          )}
+          {data && ready && tab === "history" && (
+            <PreparationHistory data={data} now={stockAsOf} />
           )}
         </main>
       </div>
@@ -389,110 +444,226 @@ export default function PreparationPage() {
   );
 }
 
-function PreparationHistory({ data }: { data: Workspace }) {
+type ActivityFilter = "all" | "prepared" | "adjustments";
+
+function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
+  const [filter, setFilter] = useState<ActivityFilter>("all");
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+  const runs = data.preparations ?? [];
   const adjustments = (data.preparationMovements ?? []).filter(
     (movement) =>
       movement.reason === "waste" || movement.reason === "correction",
   );
+  const entries = [
+    ...(filter === "adjustments"
+      ? []
+      : runs.map((run) => ({
+          kind: "run" as const,
+          at: run.created_at,
+          run,
+        }))),
+    ...(filter === "prepared"
+      ? []
+      : adjustments.map((movement) => ({
+          kind: "adjustment" as const,
+          at: movement.created_at,
+          movement,
+        }))),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
+  const groups: { day: string; items: typeof entries }[] = [];
+  for (const entry of entries) {
+    const day = dayInMalaysia.format(new Date(entry.at));
+    const label =
+      day === dayInMalaysia.format(now)
+        ? "Today"
+        : day === dayInMalaysia.format(now - dayMs)
+          ? "Yesterday"
+          : day;
+    const last = groups[groups.length - 1];
+    if (last?.day === label) last.items.push(entry);
+    else groups.push({ day: label, items: [entry] });
+  }
+
+  const filters: [ActivityFilter, string, number][] = [
+    ["all", "All", runs.length + adjustments.length],
+    ["prepared", "Prepared", runs.length],
+    ["adjustments", "Waste & corrections", adjustments.length],
+  ];
 
   return (
-    <div className="prep-history-layout">
-      <section
-        className="backend-card prep-panel"
-        aria-labelledby="prep-history-title"
-      >
-        <h2 id="prep-history-title">Preparation history</h2>
-        {!data.preparations?.length && <p>No preparation history yet.</p>}
-        {data.preparations?.map((run) => {
-          const comp = ingredients.get(run.component_id);
-          return (
-            <details className="prep-history" key={run.id}>
-              <summary>
-                <ChevronRight size={16} aria-hidden="true" />
-                <h3>
-                  {comp?.name ?? "Prepared item"} · {run.portions}{" "}
-                  {preparedUnitLabel(comp?.unit, run.portions)}
-                </h3>
-                <time dateTime={run.created_at}>
-                  {formatTime(run.created_at)}
-                </time>
-              </summary>
-              <div className="prep-history-details">
-                <dl>
-                  <div>
-                    <dt>Prepared by</dt>
-                    <dd>{run.staff_name || "Staff"}</dd>
-                  </div>
-                  <div>
-                    <dt>Planned yield</dt>
-                    <dd>
-                      {run.expected_portions}{" "}
-                      {preparedUnitLabel(comp?.unit, run.expected_portions)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Use by</dt>
-                    <dd>
-                      <time dateTime={run.use_by}>
-                        {formatTime(run.use_by)}
-                      </time>
-                    </dd>
-                  </div>
-                </dl>
-                <ul aria-label="Ingredients used">
-                  {data.preparationMovements
-                    ?.filter(
-                      (movement) =>
-                        movement.preparation_id === run.id &&
-                        movement.quantity < 0,
-                    )
-                    .map((movement) => {
-                      const item = ingredients.get(movement.ingredient_id);
-                      return (
-                        <li key={movement.id}>
-                          {item?.name ?? "Ingredient"} ·{" "}
-                          {Math.abs(movement.quantity)}{" "}
-                          {formatUnitDisplay(item?.unit)} used
-                        </li>
-                      );
-                    })}
-                </ul>
-              </div>
-            </details>
-          );
-        })}
-      </section>
-      <section
-        className="backend-card prep-panel"
-        aria-labelledby="prep-adjustments-title"
-      >
-        <h2 id="prep-adjustments-title">Waste &amp; count corrections</h2>
-        {!adjustments.length && <p>No adjustments recorded.</p>}
-        {adjustments.map((movement) => (
-          <article className="prep-adjustment-entry" key={movement.id}>
-            <div>
-              <strong>
-                {ingredients.get(movement.ingredient_id)?.name ??
-                  "Prepared item"}
-              </strong>
-              <span>
-                {movement.reason === "waste" ? "Waste" : "Count correction"} ·{" "}
-                {movement.quantity > 0 ? "+" : ""}
-                {movement.quantity} portions
-              </span>
-            </div>
-            <p>{movement.note || "Recorded from stock & expiry"}</p>
-            <small>
-              {movement.staff_name || "Staff"} ·{" "}
-              <time dateTime={movement.created_at}>
-                {formatTime(movement.created_at)}
-              </time>
-            </small>
-          </article>
-        ))}
-      </section>
-    </div>
+    <section
+      className="prep-card prep-history-feed"
+      aria-labelledby="prep-history-title"
+    >
+      <header className="prep-card-head">
+        <div>
+          <h2 id="prep-history-title">Preparation history</h2>
+          <p>Every batch prepared, and every waste or count correction.</p>
+        </div>
+        <div className="prep-filters" role="group" aria-label="Filter history">
+          {filters.map(([value, label, count]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {label}
+              <span className="prep-filter-count">{count}</span>
+            </button>
+          ))}
+        </div>
+      </header>
+      {groups.length === 0 ? (
+        <p className="prep-card-empty">
+          {filter === "adjustments"
+            ? "No waste or count corrections recorded."
+            : "No preparation history yet."}
+        </p>
+      ) : (
+        groups.map((group) => (
+          <div className="prep-feed-day" key={group.day}>
+            <h3 className="prep-feed-date">{group.day}</h3>
+            <ul className="prep-feed">
+              {group.items.map((entry) =>
+                entry.kind === "run" ? (
+                  <li key={entry.run.id}>
+                    <HistoryRun
+                      data={data}
+                      ingredients={ingredients}
+                      run={entry.run}
+                    />
+                  </li>
+                ) : (
+                  <li key={entry.movement.id}>
+                    <article className="prep-adjustment-entry">
+                      <span
+                        className="prep-feed-icon"
+                        data-kind={entry.movement.reason}
+                        aria-hidden="true"
+                      >
+                        {entry.movement.reason === "waste" ? (
+                          <Trash2 size={15} />
+                        ) : (
+                          <Pencil size={15} />
+                        )}
+                      </span>
+                      <div className="prep-feed-body">
+                        <div className="prep-feed-line">
+                          <strong>
+                            {ingredients.get(entry.movement.ingredient_id)
+                              ?.name ?? "Prepared item"}
+                          </strong>
+                          <span
+                            className="prep-feed-tag"
+                            data-kind={entry.movement.reason}
+                          >
+                            {entry.movement.reason === "waste"
+                              ? "Waste"
+                              : "Count correction"}
+                          </span>
+                          <span className="prep-feed-qty">
+                            {entry.movement.quantity > 0 ? "+" : ""}
+                            {entry.movement.quantity} portions
+                          </span>
+                        </div>
+                        <p>
+                          {entry.movement.note ||
+                            "Recorded from stock & expiry"}
+                        </p>
+                        <small>
+                          {entry.movement.staff_name || "Staff"} ·{" "}
+                          <time dateTime={entry.movement.created_at}>
+                            {clockInMalaysia.format(
+                              new Date(entry.movement.created_at),
+                            )}
+                          </time>
+                        </small>
+                      </div>
+                    </article>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
+
+function HistoryRun({
+  data,
+  ingredients,
+  run,
+}: {
+  data: Workspace;
+  ingredients: Map<string, Ingredient>;
+  run: NonNullable<Workspace["preparations"]>[number];
+}) {
+  const comp = ingredients.get(run.component_id);
+  const used = (data.preparationMovements ?? []).filter(
+    (movement) => movement.preparation_id === run.id && movement.quantity < 0,
+  );
+  return (
+    <details className="prep-history">
+      <summary>
+        <span
+          className="prep-feed-icon"
+          data-kind="prepared"
+          aria-hidden="true"
+        >
+          <CookingPot size={15} />
+        </span>
+        <span className="prep-feed-body">
+          <h4>
+            {comp?.name ?? "Prepared item"} · {run.portions}{" "}
+            {preparedUnitLabel(comp?.unit, run.portions)}
+          </h4>
+          <small>
+            Prepared by {run.staff_name || "Staff"} ·{" "}
+            <time dateTime={run.created_at}>
+              {clockInMalaysia.format(new Date(run.created_at))}
+            </time>
+          </small>
+        </span>
+        <ChevronRight className="prep-chevron" size={16} aria-hidden="true" />
+      </summary>
+      <div className="prep-history-details">
+        <dl>
+          <div>
+            <dt>Planned yield</dt>
+            <dd>
+              {run.expected_portions}{" "}
+              {preparedUnitLabel(comp?.unit, run.expected_portions)}
+            </dd>
+          </div>
+          <div>
+            <dt>Use by</dt>
+            <dd>
+              <time dateTime={run.use_by}>{formatTime(run.use_by)}</time>
+            </dd>
+          </div>
+        </dl>
+        {used.length > 0 && (
+          <ul aria-label="Ingredients used">
+            {used.map((movement) => {
+              const item = ingredients.get(movement.ingredient_id);
+              return (
+                <li key={movement.id}>
+                  <span>{item?.name ?? "Ingredient"}</span>
+                  <span>
+                    {Math.abs(movement.quantity)}{" "}
+                    {formatUnitDisplay(item?.unit)} used
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -504,12 +675,14 @@ const batchSteps = [
 
 function PrepareForm({
   availability,
+  initialComponentId,
   data,
   reload,
   onClose,
   onSaved,
 }: {
   availability: PreparationAvailability[];
+  initialComponentId?: string;
   data: Workspace;
   reload: () => Promise<void>;
   onClose: () => void;
@@ -517,7 +690,7 @@ function PrepareForm({
 }) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [componentId, setComponentId] = useState(
-    availability[0]?.component.id ?? "",
+    initialComponentId || availability[0]?.component.id || "",
   );
   const [planned, setPlanned] = useState("50");
   const [portions, setPortions] = useState("50");
@@ -762,9 +935,10 @@ function PrepareForm({
             {message}
           </p>
         )}
-        <div className="prep-actions prep-dialog-actions">
+        <div className="prep-dialog-actions">
           <button
             type="button"
+            className="prep-button"
             disabled={busy}
             onClick={() => {
               if (step === 0) close();
@@ -775,6 +949,8 @@ function PrepareForm({
           </button>
           <button
             type="submit"
+            className="prep-button"
+            data-variant="primary"
             disabled={
               busy ||
               !component ||
@@ -799,11 +975,16 @@ function PreparedStock({
   data,
   now,
   reload,
+  availability,
+  onPrepare,
 }: {
   data: Workspace;
   now: number;
   reload: () => Promise<void>;
+  availability: PreparationAvailability[];
+  onPrepare: (componentId?: string) => void;
 }) {
+  const expiredRef = useRef<HTMLDetailsElement>(null);
   const batches = [...(data.preparedBatches ?? [])]
     .map((batch) => ({ batch, deadline: batchDeadline(batch) }))
     .sort((a, b) => a.deadline - b.deadline);
@@ -824,159 +1005,220 @@ function PreparedStock({
     active.set(id, item);
   }
 
-  if (!batches.length)
-    return (
-      <div className="backend-card prep-empty">
-        <h2>No prepared batches yet</h2>
-      </div>
-    );
-
+  const dueSoon = batches.filter(
+    ({ batch, deadline }) =>
+      batch.quantity > 0 && deadline > now && deadline - now <= expiringSoonMs,
+  ).length;
+  const expiredLeft = expired.filter(({ batch }) => batch.quantity > 0).length;
   const indicators = [
     {
-      label: "Items available",
+      label: "Items ready to use",
       value: [...active.keys()].filter(
         (id) => (ingredients.get(id)?.availableStock ?? 0) > 0,
       ).length,
       Icon: PackageCheck,
+      tone: "ok",
     },
     {
-      label: "Batches due within 2 hours",
-      value: batches.filter(
-        ({ batch, deadline }) =>
-          batch.quantity > 0 &&
-          deadline > now &&
-          deadline - now <= expiringSoonMs,
-      ).length,
+      label: "Use within 2 hours",
+      value: dueSoon,
       Icon: Clock3,
+      tone: dueSoon ? "warn" : "neutral",
     },
     {
       label: "Expired with portions left",
-      value: expired.filter(({ batch }) => batch.quantity > 0).length,
+      value: expiredLeft,
       Icon: CircleAlert,
+      tone: expiredLeft ? "danger" : "neutral",
     },
   ];
+
+  function reviewExpired() {
+    const panel = expiredRef.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    panel.querySelector("summary")?.focus({ preventScroll: true });
+  }
 
   return (
     <>
       <dl className="prep-overview" aria-label="Prepared stock summary">
-        {indicators.map(({ label, value, Icon }) => (
-          <div className="prep-overview-card" key={label}>
+        {indicators.map(({ label, value, Icon, tone }) => (
+          <div className="prep-overview-card" data-tone={tone} key={label}>
             <dt>
-              {label}
               <span className="prep-overview-icon">
                 <Icon size={16} aria-hidden="true" />
               </span>
+              {label}
             </dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
-      <div className="prep-stock-layout" data-has-expired={expired.length > 0}>
-        <section className="prep-stock-list" aria-labelledby="prep-items-title">
-          <h2 id="prep-items-title">Prepared items</h2>
-          {active.size ? (
-            <>
-              <div className="prep-stock-columns" aria-hidden="true">
-                <span>Prepared item</span>
-                <span>Available to use</span>
-                <span>Next use-by</span>
+
+      {expiredLeft > 0 && (
+        <div className="prep-alert" role="note">
+          <CircleAlert size={18} aria-hidden="true" />
+          <p>
+            <strong>
+              {expiredLeft} expired{" "}
+              {expiredLeft === 1 ? "batch still has" : "batches still have"}{" "}
+              portions.
+            </strong>{" "}
+            Record waste or correct the count so stock stays accurate.
+          </p>
+          <button type="button" onClick={reviewExpired}>
+            Review
+          </button>
+        </div>
+      )}
+
+      <div className="prep-grid">
+        <div className="prep-grid-main">
+          <section
+            className="prep-card prep-stock-list"
+            aria-labelledby="prep-items-title"
+          >
+            <header className="prep-card-head">
+              <div>
+                <h2 id="prep-items-title">Prepared items</h2>
+                <p>Soonest use-by first. Open an item to manage its batches.</p>
               </div>
-              {[...active]
-                .sort(
-                  ([a, first], [b, second]) =>
-                    first.next - second.next ||
-                    (ingredients.get(a)?.name ?? "").localeCompare(
-                      ingredients.get(b)?.name ?? "",
-                    ),
-                )
-                .map(([id, item]) => {
-                  const ingredient = ingredients.get(id);
-                  const soon = item.next - now <= expiringSoonMs;
+            </header>
+            {active.size ? (
+              <>
+                <div className="prep-stock-columns" aria-hidden="true">
+                  <span>Prepared item</span>
+                  <span>Available</span>
+                  <span>Next use-by</span>
+                </div>
+                {[...active]
+                  .sort(
+                    ([a, first], [b, second]) =>
+                      first.next - second.next ||
+                      (ingredients.get(a)?.name ?? "").localeCompare(
+                        ingredients.get(b)?.name ?? "",
+                      ),
+                  )
+                  .map(([id, item]) => {
+                    const ingredient = ingredients.get(id);
+                    const soon = item.next - now <= expiringSoonMs;
+                    return (
+                      <details className="prep-stock-group" key={id}>
+                        <summary className="prep-stock-columns">
+                          <span className="prep-stock-name">
+                            <ChevronRight
+                              className="prep-chevron"
+                              size={16}
+                              aria-hidden="true"
+                            />
+                            <strong>
+                              {ingredient?.name ?? "Prepared item"}
+                            </strong>
+                          </span>
+                          <span className="prep-stock-available">
+                            <span className="sr-only">Available to use: </span>
+                            {ingredient?.availableStock == null ? (
+                              "—"
+                            ) : (
+                              <>
+                                <strong>{ingredient.availableStock}</strong>{" "}
+                                {preparedUnitLabel(
+                                  ingredient.unit,
+                                  ingredient.availableStock,
+                                )}
+                              </>
+                            )}
+                          </span>
+                          <span
+                            className="prep-stock-deadline"
+                            data-soon={soon || undefined}
+                          >
+                            <span className="sr-only">Next use-by: </span>
+                            {Number.isFinite(item.next) ? (
+                              <time
+                                dateTime={new Date(item.next).toISOString()}
+                                title={formatTime(item.next)}
+                              >
+                                {formatUseBy(item.next, now)}
+                              </time>
+                            ) : (
+                              "—"
+                            )}
+                            {soon && <small>Expiring soon</small>}
+                          </span>
+                        </summary>
+                        <div className="prep-stock-batches">
+                          {item.batches.map(({ batch, deadline }) => (
+                            <PreparedBatch
+                              key={batch.id}
+                              batch={batch}
+                              name={ingredient?.name}
+                              unit={ingredient?.unit}
+                              deadline={deadline}
+                              now={now}
+                              reload={reload}
+                            />
+                          ))}
+                        </div>
+                      </details>
+                    );
+                  })}
+              </>
+            ) : (
+              <div className="prep-card-empty">
+                <p>
+                  <strong>Nothing prepared right now.</strong> Prepared batches
+                  show up here with their use-by times.
+                </p>
+                <button
+                  type="button"
+                  className="prep-button"
+                  aria-haspopup="dialog"
+                  onClick={() => onPrepare()}
+                >
+                  <Plus size={16} aria-hidden="true" /> Prepare a batch
+                </button>
+              </div>
+            )}
+          </section>
+
+          {!!expired.length && (
+            <details className="prep-card prep-stock-expired" ref={expiredRef}>
+              <summary>
+                <ChevronRight
+                  className="prep-chevron"
+                  size={16}
+                  aria-hidden="true"
+                />
+                <strong>Expired batches</strong>
+                <span className="prep-count" data-tone="danger">
+                  {expired.length}
+                </span>
+                <small>Past their use-by. Don&apos;t serve these.</small>
+              </summary>
+              <div className="prep-stock-batches">
+                {expired.map(({ batch, deadline }) => {
+                  const comp = ingredients.get(batch.ingredient_id);
                   return (
-                    <details className="prep-stock-group" key={id}>
-                      <summary className="prep-stock-columns">
-                        <span className="prep-stock-name">
-                          <ChevronRight size={16} aria-hidden="true" />
-                          <strong>{ingredient?.name ?? "Prepared item"}</strong>
-                        </span>
-                        <span className="prep-stock-available">
-                          <span className="sr-only">Available to use: </span>
-                          {ingredient?.availableStock == null ? (
-                            "—"
-                          ) : (
-                            <>
-                              <strong>{ingredient.availableStock}</strong>{" "}
-                              {preparedUnitLabel(
-                                ingredient.unit,
-                                ingredient.availableStock,
-                              )}
-                            </>
-                          )}
-                        </span>
-                        <span
-                          className="prep-stock-deadline"
-                          data-soon={soon || undefined}
-                        >
-                          <span className="sr-only">Next use-by: </span>
-                          {Number.isFinite(item.next) ? (
-                            <time
-                              dateTime={new Date(item.next).toISOString()}
-                              title={formatTime(item.next)}
-                            >
-                              {formatUseBy(item.next, now)}
-                            </time>
-                          ) : (
-                            "—"
-                          )}
-                          {soon && <small>Expiring soon</small>}
-                        </span>
-                      </summary>
-                      <div className="prep-stock-batches">
-                        {item.batches.map(({ batch, deadline }) => (
-                          <PreparedBatch
-                            key={batch.id}
-                            batch={batch}
-                            name={ingredient?.name}
-                            unit={ingredient?.unit}
-                            deadline={deadline}
-                            now={now}
-                            reload={reload}
-                          />
-                        ))}
-                      </div>
-                    </details>
+                    <PreparedBatch
+                      key={batch.id}
+                      batch={batch}
+                      name={comp?.name}
+                      unit={comp?.unit}
+                      deadline={deadline}
+                      now={now}
+                      reload={reload}
+                    />
                   );
                 })}
-            </>
-          ) : (
-            <p>No unexpired batches.</p>
+              </div>
+            </details>
           )}
-        </section>
-        {!!expired.length && (
-          <details className="prep-stock-expired">
-            <summary>
-              <ChevronRight size={16} aria-hidden="true" />
-              <strong>Expired batches</strong>
-              <span>{expired.length}</span>
-            </summary>
-            <div className="prep-stock-batches">
-              {expired.map(({ batch, deadline }) => {
-                const comp = ingredients.get(batch.ingredient_id);
-                return (
-                  <PreparedBatch
-                    key={batch.id}
-                    batch={batch}
-                    name={comp?.name}
-                    unit={comp?.unit}
-                    deadline={deadline}
-                    now={now}
-                    reload={reload}
-                  />
-                );
-              })}
-            </div>
-          </details>
-        )}
+        </div>
+
+        <RecipeAvailability items={availability} onPrepare={onPrepare} />
       </div>
     </>
   );
@@ -1004,50 +1246,61 @@ function PreparedBatch({
   const batchId = batch.id.slice(0, 8);
   const isExpired = deadline <= now;
   return (
-    <article className="prep-batch" aria-label={`${name}, batch ${batchId}`}>
-      <div className="prep-batch-info">
-        <strong>
-          {isExpired && `${name} · `}Batch {batchId}
-        </strong>
-        <span>
-          {batch.quantity} {preparedUnitLabel(unit, batch.quantity)} left
-        </span>
-        {Number.isFinite(deadline) && (
+    <article
+      className="prep-batch"
+      data-expired={isExpired || undefined}
+      aria-label={`${name}, batch ${batchId}`}
+    >
+      <div className="prep-batch-row">
+        <div className="prep-batch-info">
+          <strong>
+            {isExpired && `${name} · `}Batch {batchId}
+          </strong>
           <span>
-            {isExpired ? "Expired " : "Use by "}
-            <time
-              dateTime={new Date(deadline).toISOString()}
-              title={formatTime(deadline)}
-            >
-              {formatUseBy(deadline, now)}
-            </time>
+            {batch.quantity} {preparedUnitLabel(unit, batch.quantity)} left
           </span>
+          {Number.isFinite(deadline) && (
+            <span>
+              {isExpired ? "Expired " : "Use by "}
+              <time
+                dateTime={new Date(deadline).toISOString()}
+                title={formatTime(deadline)}
+              >
+                {formatUseBy(deadline, now)}
+              </time>
+            </span>
+          )}
+        </div>
+        {!mode && (
+          <div className="prep-batch-actions">
+            <button
+              type="button"
+              disabled={busy || batch.quantity <= 0}
+              onClick={() => {
+                setMode("waste");
+                setQuantity(0);
+              }}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              Record waste
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMode("correction");
+                setQuantity(batch.quantity);
+              }}
+            >
+              <Pencil size={14} aria-hidden="true" />
+              Correct count
+            </button>
+          </div>
         )}
-      </div>
-      <div className="prep-actions">
-        <button
-          type="button"
-          disabled={busy || batch.quantity <= 0}
-          onClick={() => {
-            setMode("waste");
-            setQuantity(0);
-          }}
-        >
-          Record waste
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setMode("correction");
-            setQuantity(batch.quantity);
-          }}
-        >
-          Correct count
-        </button>
       </div>
       {mode && (
         <form
+          className="prep-batch-form"
           onSubmit={async (e) => {
             e.preventDefault();
             if (
@@ -1097,15 +1350,25 @@ function PreparedBatch({
                 required
                 maxLength={500}
                 value={note}
-                placeholder="e.g. Unsold at closing"
+                placeholder={
+                  mode === "waste" ? "Unsold at closing" : "Recounted at close"
+                }
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
-            <div className="prep-actions">
-              <button type="button" onClick={() => setMode("")}>
+            <div className="prep-batch-form-actions">
+              <button
+                type="button"
+                className="prep-button"
+                onClick={() => setMode("")}
+              >
                 Cancel
               </button>
-              <button type="submit">
+              <button
+                type="submit"
+                className="prep-button"
+                data-variant={mode === "waste" ? "danger" : "primary"}
+              >
                 {busy
                   ? "Saving…"
                   : mode === "waste"
@@ -1504,9 +1767,10 @@ function SplitIntoPartsDialog({
             {validationError || message}
           </p>
         )}
-        <div className="prep-actions prep-dialog-actions">
+        <div className="prep-dialog-actions">
           <button
             type="button"
+            className="prep-button"
             disabled={busy}
             onClick={() => {
               if (!busy) dialog.current?.close();
@@ -1516,6 +1780,8 @@ function SplitIntoPartsDialog({
           </button>
           <button
             type="submit"
+            className="prep-button"
+            data-variant="primary"
             disabled={busy || shortage || rows.length === 0}
           >
             {busy ? "Splitting…" : "Confirm split"}
