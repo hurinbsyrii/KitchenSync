@@ -1025,18 +1025,6 @@ function PreparedStock({
             data-tone={tone}
             key={key}
           >
-            {key === "ready" && (
-              <svg
-                className="prep-tile-curve"
-                viewBox="0 0 240 90"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path d="M0 80 C 60 78, 90 66, 120 52 S 190 18, 240 6" />
-                <circle cx="34" cy="78" r="4" />
-                <circle cx="168" cy="26" r="4" />
-              </svg>
-            )}
             <dt>
               {label}
               <span className="prep-overview-icon">
@@ -1062,14 +1050,11 @@ function PreparedStock({
       </dl>
 
       <div className="prep-tile prep-tile--cta">
-        <span className="prep-tile-chip">Kitchen prep</span>
-        <span className="prep-tile-glyph" aria-hidden="true">
-          <CookingPot size={120} strokeWidth={1} />
-        </span>
+        <span className="prep-tile-label">Quick actions</span>
         <div className="prep-tile-cta-actions">
           <button
             className="prep-button"
-            data-variant="light"
+            data-variant="primary"
             type="button"
             aria-haspopup="dialog"
             disabled={!canPrepare}
@@ -1079,7 +1064,6 @@ function PreparedStock({
           </button>
           <button
             className="prep-button"
-            data-variant="ghost"
             type="button"
             aria-haspopup="dialog"
             disabled={!canSplit}

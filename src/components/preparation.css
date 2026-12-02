@@ -329,15 +329,7 @@ details[open] > summary .prep-chevron {
 
 /* ---------- Summary cards ---------- */
 
-/* ---------- Bento ---------- */
-
-body .prep-workspace {
-  --prep-deep: #0f2723;
-  --prep-night: linear-gradient(155deg, #245a50 0%, #163a33 45%, #0f2723 100%);
-  --prep-glow: #7fd8b44d;
-  --prep-mint: #b6f0d6;
-  --prep-tile-radius: 20px;
-}
+/* ---------- Bento grid ---------- */
 
 .prep-bento {
   display: grid;
@@ -346,6 +338,7 @@ body .prep-workspace {
     "ready soon cta"
     "ready expired cta"
     "stock stock avail";
+  align-items: stretch;
   gap: 12px;
 }
 
@@ -354,13 +347,11 @@ body .prep-workspace {
 }
 
 .prep-tile {
-  position: relative;
   min-width: 0;
-  overflow: hidden;
   border: 1px solid var(--prep-line);
-  border-radius: var(--prep-tile-radius);
+  border-radius: 8px;
   background: #fff;
-  isolation: isolate;
+  box-shadow: 0 1px 2px #1b2b260a;
 }
 
 .prep-tile--ready {
@@ -381,33 +372,14 @@ body .prep-workspace {
 
 .prep-tile--stock {
   grid-area: stock;
+  align-self: start;
+  overflow: hidden;
 }
 
 .prep-tile--avail {
   grid-area: avail;
-}
-
-/* Dark tiles share the brand gradient and a soft glow */
-.prep-tile:is(
-  .prep-tile--ready,
-  .prep-tile--expired,
-  .prep-tile--cta,
-  .prep-tile--avail
-) {
-  border-color: #ffffff14;
-  background: var(--prep-night);
-  color: #fff;
-}
-
-.prep-tile:is(.prep-tile--ready, .prep-tile--cta, .prep-tile--avail)::before {
-  position: absolute;
-  z-index: -1;
-  inset: auto -30% -40% auto;
-  width: 80%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--prep-glow), transparent 70%);
-  content: "";
+  align-self: start;
+  overflow: hidden;
 }
 
 /* Stat tiles */
@@ -415,7 +387,7 @@ body .prep-workspace {
   display: grid;
   align-content: start;
   gap: 6px;
-  padding: 18px 20px;
+  padding: 16px;
 }
 
 .prep-overview-card dt {
@@ -432,21 +404,34 @@ body .prep-workspace {
   display: grid;
   flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border: 1px solid var(--prep-line);
-  border-radius: 50%;
+  border-radius: 6px;
   background: #fff;
   color: var(--prep-ink);
+}
+
+.prep-overview-card[data-tone="warn"] .prep-overview-icon {
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--prep-warn-ink);
+  color: #fff;
+}
+
+.prep-overview-card[data-tone="danger"] .prep-overview-icon {
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--prep-danger-ink);
+  color: #fff;
 }
 
 .preparation-main .prep-overview-value {
   margin: 4px 0 0;
   color: var(--prep-ink);
-  font-size: 36px;
+  font-size: 32px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
   line-height: 1;
 }
 
@@ -455,7 +440,7 @@ body .prep-workspace {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--prep-muted);
   font-size: 12px;
 }
@@ -479,117 +464,40 @@ body .prep-workspace {
   background: var(--prep-ink);
 }
 
-.prep-overview-card[data-tone="warn"] .prep-overview-icon {
-  border-color: transparent;
-  background: var(--prep-warn-bg);
-  color: var(--prep-warn-ink);
-}
-
 .prep-overview-card[data-tone="warn"] .prep-meter i[data-on] {
   background: var(--prep-warn-ink);
 }
 
-/* Stat text on dark tiles */
-.prep-tile:is(.prep-tile--ready, .prep-tile--expired) dt,
-.prep-tile:is(.prep-tile--ready, .prep-tile--expired) .prep-overview-foot {
-  color: #ffffffb3;
+.prep-overview-card[data-tone="danger"] .prep-meter i[data-on] {
+  background: var(--prep-danger-ink);
 }
 
-.preparation-main
-  .prep-tile:is(.prep-tile--ready, .prep-tile--expired)
-  .prep-overview-value {
-  color: #fff;
-}
-
-.prep-tile:is(.prep-tile--ready, .prep-tile--expired) .prep-overview-icon {
-  border-color: #ffffff26;
-  background: #ffffff14;
-  color: #fff;
-}
-
-.prep-tile:is(.prep-tile--ready, .prep-tile--expired) .prep-meter i {
-  background: #ffffff26;
-}
-
-.prep-tile:is(.prep-tile--ready, .prep-tile--expired) .prep-meter i[data-on] {
-  background: var(--prep-mint);
-}
-
-.prep-tile--expired[data-tone="danger"] .prep-overview-icon {
-  border-color: transparent;
-  background: #e0604c;
-}
-
-.prep-tile--expired[data-tone="danger"] .prep-meter i[data-on] {
-  background: #ff9a87;
-}
-
-/* Ready tile: taller, with a soft growth curve like a chart */
+/* The tall Ready tile pushes its footer to the bottom */
 .prep-tile--ready {
   grid-template-rows: auto auto 1fr auto;
-  min-height: 240px;
 }
 
 .preparation-main .prep-tile--ready .prep-overview-value {
-  font-size: 52px;
+  font-size: 44px;
 }
 
 .prep-tile--ready .prep-overview-foot {
   grid-row: 4;
 }
 
-.prep-tile-curve {
-  position: absolute;
-  z-index: -1;
-  right: 0;
-  bottom: 44px;
-  left: 0;
-  width: 100%;
-  height: 46%;
-  overflow: visible;
-}
-
-.prep-tile-curve path {
-  fill: none;
-  stroke: #ffffff59;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-.prep-tile-curve circle {
-  fill: var(--prep-deep);
-  stroke: var(--prep-mint);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-/* CTA tile */
+/* Action tile */
 .prep-tile--cta {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
-  min-height: 240px;
-  padding: 18px 20px 20px;
+  gap: 16px;
+  padding: 16px;
 }
 
-.prep-tile-chip {
-  align-self: flex-start;
-  padding: 4px 10px;
-  border: 1px solid #ffffff26;
-  border-radius: 999px;
-  background: #ffffff14;
-  color: #ffffffcc;
-  font-size: 12px;
+.prep-tile-label {
+  color: var(--prep-muted);
+  font-size: 13px;
   font-weight: 600;
-}
-
-.prep-tile-glyph {
-  position: absolute;
-  z-index: -1;
-  top: 16px;
-  right: -12px;
-  color: #ffffff1f;
 }
 
 .prep-tile-cta-actions {
@@ -597,116 +505,8 @@ body .prep-workspace {
   gap: 8px;
 }
 
-body .prep-workspace button.prep-button[data-variant="light"] {
-  min-height: 44px;
-  border-color: #fff;
-  border-radius: 12px;
-  background: #fff;
-  color: var(--prep-ink);
-}
-
-body
-  .prep-workspace
-  button.prep-button[data-variant="light"]:hover:not(:disabled) {
-  border-color: var(--prep-mint);
-  background: var(--prep-mint);
-}
-
-body .prep-workspace button.prep-button[data-variant="ghost"] {
-  min-height: 44px;
-  border-color: #ffffff33;
-  border-radius: 12px;
-  background: #ffffff0f;
-  color: #fff;
-}
-
-body
-  .prep-workspace
-  button.prep-button[data-variant="ghost"]:hover:not(:disabled) {
-  border-color: #ffffff59;
-  background: #ffffff1f;
-}
-
-body
-  .prep-workspace
-  :is(.prep-tile--cta, .prep-tile--avail)
-  :is(button, a):focus-visible {
-  outline-color: var(--prep-mint);
-}
-
-/* Prepared items tile: white with a faint centre glow */
-.prep-tile--stock {
-  background:
-    radial-gradient(60% 80% at 50% 100%, #e6f4ee 0%, transparent 70%), #fff;
-}
-
-.prep-tile--stock .prep-stock-list {
-  background: transparent;
-}
-
-.prep-tile--stock .prep-stock-list > .prep-stock-columns {
-  background: #f7faf8cc;
-}
-
 .prep-tile--stock .prep-stock-expired {
   border-top: 1px solid var(--prep-line);
-}
-
-/* What can I prepare? — dark tile in place of the phone */
-.prep-tile--avail {
-  display: flex;
-  flex-direction: column;
-}
-
-.preparation-main .prep-tile--avail .prep-card-head h2 {
-  color: #fff;
-}
-
-.prep-tile--avail .prep-avail-list > li {
-  border-top-color: #ffffff1a;
-}
-
-.prep-tile--avail .prep-avail-name {
-  color: #fff;
-}
-
-.prep-tile--avail .prep-chevron {
-  color: #ffffff99;
-}
-
-.prep-tile--avail .prep-capacity[data-tone="ok"] {
-  background: #b6f0d626;
-  color: var(--prep-mint);
-}
-
-.prep-tile--avail .prep-capacity[data-tone="none"] {
-  background: #ffffff14;
-  color: #ffffffb3;
-}
-
-body .prep-workspace .prep-tile--avail button.prep-row-action {
-  border-color: #ffffff40;
-  border-radius: 10px;
-  background: #ffffff14;
-  color: #fff;
-}
-
-body .prep-workspace .prep-tile--avail button.prep-row-action:hover {
-  border-color: var(--prep-mint);
-  background: var(--prep-mint);
-  color: var(--prep-ink);
-}
-
-.preparation-main .prep-tile--avail .prep-availability-ingredients {
-  background: #ffffff0f;
-}
-
-.prep-tile--avail .prep-availability-ingredients dt {
-  color: #fff;
-}
-
-.prep-tile--avail .prep-availability-ingredients dd {
-  color: #ffffffb3;
 }
 
 @media (max-width: 1099px) {
@@ -730,17 +530,8 @@ body .prep-workspace .prep-tile--avail button.prep-row-action:hover {
       "avail avail";
   }
 
-  .prep-tile--ready,
-  .prep-tile--cta {
-    min-height: 0;
-  }
-
   .preparation-main .prep-tile--ready .prep-overview-value {
-    font-size: 40px;
-  }
-
-  .prep-tile-curve {
-    display: none;
+    font-size: 36px;
   }
 
   .prep-overview-card {
