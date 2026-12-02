@@ -705,3 +705,10 @@ body :is(.employee-workspace, .inventory-workspace) {
   line-height: 1.5;
   color: #737c8b;
 }
+
+/* Spinner inside the content panel while a workspace page loads. */
+.workspace-loading-main {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
