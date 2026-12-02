@@ -26,6 +26,8 @@ import styles from "./component-recipes.module.css";
 type RecipeRow = { ingredientId: string; quantity: string };
 
 const SAVED_MESSAGE = "Production recipe saved.";
+// Keep in sync with the drawer exit animation in component-recipes.module.css.
+const DRAWER_EXIT_MS = 240;
 
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
@@ -305,15 +307,33 @@ function ComponentDrawer({
     };
   }, []);
 
+  // Play the slide-out animation before the drawer unmounts.
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  function dismiss(after: () => void) {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduceMotion) {
+      after();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(after, DRAWER_EXIT_MS);
+  }
+  const requestClose = () => {
+    if (!busy) dismiss(onClose);
+  };
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !busy) {
-        onClose();
-      }
+      if (event.key === "Escape" && !event.defaultPrevented) requestClose();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [busy, onClose]);
+  });
 
   function updateRow(index: number, patch: Partial<RecipeRow>) {
     setError("");
@@ -342,18 +362,22 @@ function ComponentDrawer({
       },
       SAVED_MESSAGE,
     ).then((ok) => {
-      if (ok) onSaved();
+      if (ok) dismiss(onSaved);
     });
   }
 
   const saveError = message && message !== SAVED_MESSAGE ? message : "";
 
   return createPortal(
-    <div className={styles.drawerRoot}>
+    <div
+      className={styles.drawerRoot}
+      data-closing={closing || undefined}
+      inert={closing || undefined}
+    >
       <div
         className={styles.backdrop}
         aria-hidden="true"
-        onClick={() => !busy && onClose()}
+        onClick={requestClose}
       />
       <aside
         className={styles.drawer}
@@ -374,7 +398,7 @@ function ComponentDrawer({
               type="button"
               className={styles.iconButton}
               aria-label="Close"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={busy}
             >
               <X size={18} aria-hidden="true" />
@@ -494,7 +518,7 @@ function ComponentDrawer({
             <button
               type="button"
               className={styles.secondaryButton}
-              onClick={onClose}
+              onClick={requestClose}
               disabled={busy}
             >
               Cancel
