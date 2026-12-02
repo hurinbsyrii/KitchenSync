@@ -274,8 +274,8 @@
   white-space: nowrap;
 }
 
-/* Match the category buttons and search field beside it */
-.main .searchActions > button.primary[type] {
+/* Toolbar primary buttons (New dish, New production recipe) match the search field */
+.main .toolbar button.primary[type] {
   gap: 6px;
   min-height: 44px;
   padding: 8px 14px;

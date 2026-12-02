@@ -665,3 +665,12 @@
     opacity: 0;
   }
 }
+
+/* Empty-state button matches the toolbar's sharp primary button */
+.recipes .empty > button[type][class] {
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--pr-radius);
+  font-size: 13px;
+}
