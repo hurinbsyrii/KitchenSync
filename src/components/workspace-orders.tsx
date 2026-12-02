@@ -12,6 +12,7 @@ import {
   Restaurant,
   Search,
   ShoppingBag,
+  User,
 } from "@carbon/icons-react";
 import type { Workspace } from "@/lib/backend/types";
 import { tableLabel } from "@/lib/group-orders-by-table";
@@ -315,8 +316,10 @@ function ActiveOrders({
 function useOrderSearch(orders: Order[]) {
   const [value, setValue] = useState("");
   const query = value.trim().replace(/^#\s*/, "").toLowerCase();
-  const matches = orders.filter((order) =>
-    order.id.toLowerCase().includes(query),
+  const matches = orders.filter(
+    (order) =>
+      order.id.toLowerCase().includes(query) ||
+      (order.handledByName?.toLowerCase().includes(query) ?? false),
   );
   return { value, setValue, matches };
 }
@@ -336,7 +339,7 @@ function OrderFinder({
       <input
         type="search"
         aria-label="Find order"
-        placeholder="Find order · Enter order code"
+        placeholder="Find order · Order code or staff name"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -502,6 +505,9 @@ function OrderHistoryTable({ orders }: { orders: Order[] }) {
                 <th scope="col" className={styles.wideOnly}>
                   Table
                 </th>
+                <th scope="col" className={styles.wideOnly}>
+                  Handled by
+                </th>
                 <th scope="col">Status</th>
                 <th scope="col" className={styles.numeric}>
                   Total
@@ -605,6 +611,16 @@ function HistoryRow({
             {locationLabel(order)}
           </span>
         </td>
+        <td className={styles.wideOnly}>
+          {order.handledByName ? (
+            <span className={styles.handlerCell}>
+              <User size={14} aria-hidden="true" />
+              {order.handledByName}
+            </span>
+          ) : (
+            <span className={styles.muted}>—</span>
+          )}
+        </td>
         <td>
           <span className={styles.status} data-status={status.key}>
             {status.label}
@@ -620,13 +636,22 @@ function HistoryRow({
       {/* The details row stays rendered so it can animate open and closed;
           CSS hides it from assistive tech and the tab order while closed. */}
       <tr id={detailsId} className={styles.detailsRow}>
-        <td colSpan={7}>
+        <td colSpan={8}>
           <div className={styles.detailsReveal}>
             <div className={styles.details}>
               <p className={`${styles.narrowOnly} ${styles.location}`}>
                 <FulfilmentIcon size={14} aria-hidden="true" />
                 {locationLabel(order)}
               </p>
+              {order.handledByName && (
+                <p className={`${styles.narrowOnly} ${styles.handlerCell}`}>
+                  <User size={14} aria-hidden="true" />
+                  {order.status === "REJECTED"
+                    ? "Rejected by"
+                    : "Accepted by"}{" "}
+                  {order.handledByName}
+                </p>
+              )}
               {order.lines.length > 0 ? (
                 <ul className={styles.detailLines}>
                   {order.lines.map((line, index) => (
@@ -721,6 +746,15 @@ function OrderCard({
           <span>{showTable ? locationLabel(order) : fulfilmentLabel}</span>
         </div>
       </header>
+      {order.handledByName && (
+        <p className={styles.cardHandler}>
+          <User size={13} aria-hidden="true" />
+          <span>
+            {order.status === "REJECTED" ? "Rejected by" : "Accepted by"}{" "}
+            <strong>{order.handledByName}</strong>
+          </span>
+        </p>
+      )}
       {order.lines.length > 0 && (
         <ul className={styles.lines}>
           {order.lines.map((line, index) => (

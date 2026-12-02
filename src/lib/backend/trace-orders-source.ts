@@ -14,7 +14,17 @@ export function mergeOrdersIntoTrace(
   traced: TraceOrder[],
   workspaceOrders: Workspace["orders"],
 ): TraceOrder[] {
-  const known = new Set(traced.map((order) => order.id));
+  const byId = new Map(workspaceOrders.map((order) => [order.id, order]));
+  const enrichedTraced = traced.map((order) => {
+    const source = byId.get(order.id);
+    if (!source) return order;
+    return {
+      ...order,
+      handledBy: order.handledBy ?? source.handledBy ?? null,
+      handledByName: order.handledByName ?? source.handledByName ?? null,
+    };
+  });
+  const known = new Set(enrichedTraced.map((order) => order.id));
   const additional: TraceOrder[] = workspaceOrders
     .filter(
       (order) => visibleStatuses.has(order.status) && !known.has(order.id),
@@ -37,6 +47,8 @@ export function mergeOrdersIntoTrace(
       startedAt: null,
       completedAt: null,
       completedBy: null,
+      handledBy: order.handledBy ?? null,
+      handledByName: order.handledByName ?? null,
       subtotalCents: order.subtotalCents,
       serviceCents: order.serviceCents,
       totalCents: order.totalCents,
@@ -54,7 +66,7 @@ export function mergeOrdersIntoTrace(
       })),
     }));
 
-  return [...traced, ...additional].sort(
+  return [...enrichedTraced, ...additional].sort(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
 }

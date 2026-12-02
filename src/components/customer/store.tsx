@@ -68,6 +68,8 @@ export type CustomerOrder = {
   totalCents: number;
   status: OrderStatus;
   paymentStatus?: "UNPAID" | "PAID" | null;
+  handledBy?: string | null;
+  handledByName?: string | null;
   review?: RestaurantReview | null;
   reviewable?: boolean;
   sample?: boolean;

@@ -170,6 +170,8 @@ export type TraceOrder = {
   startedAt: string | null;
   completedAt: string | null;
   completedBy: string | null;
+  handledBy?: string | null;
+  handledByName?: string | null;
   subtotalCents: number;
   serviceCents: number;
   totalCents: number;

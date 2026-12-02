@@ -9,6 +9,7 @@ import {
   CircleCheck,
   Clock3,
   ListChecks,
+  User,
   Utensils,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
@@ -518,6 +519,15 @@ export default function TraceOrdersPage({
                                   : "waiting"}
                               </span>
                             </div>
+                            {order.handledByName && (
+                              <p className="trace-handler">
+                                <User size={13} aria-hidden="true" />
+                                <span>
+                                  Accepted by{" "}
+                                  <strong>{order.handledByName}</strong>
+                                </span>
+                              </p>
+                            )}
 
                             <ul
                               className="trace-dish-list"

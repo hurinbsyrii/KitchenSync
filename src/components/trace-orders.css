@@ -1,4 +1,4 @@
-﻿body .trace-workspace > .employee-skip {
+body .trace-workspace > .employee-skip {
   position: absolute;
   top: -100px;
   left: 16px;
@@ -163,6 +163,23 @@ body .trace-main .trace-card-heading h3 {
 }
 .trace-card[data-stage="pending"] .trace-stage {
   color: #8a570d;
+}
+.trace-handler {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 20px 0;
+  padding: 5px 10px;
+  border: 1px solid #e2e6dc;
+  border-radius: 7px;
+  background: #f5f7f2;
+  color: var(--trace-muted);
+  font-size: 12px;
+  width: fit-content;
+}
+.trace-handler strong {
+  color: #2c4329;
+  font-weight: 600;
 }
 .trace-dot {
   width: 6px;
