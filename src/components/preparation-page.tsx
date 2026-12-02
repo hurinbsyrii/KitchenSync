@@ -141,7 +141,7 @@ function RecipeAvailability({
 }) {
   return (
     <section
-      className="prep-card prep-availability"
+      className="prep-tile prep-tile--avail prep-availability"
       aria-labelledby="prep-availability-title"
     >
       <header className="prep-card-head">
@@ -290,29 +290,6 @@ export default function PreparationPage() {
             <div>
               <h1>Kitchen preparation</h1>
             </div>
-            {ready && tab === "stock" && (
-              <div className="prep-header-actions">
-                <button
-                  className="prep-button"
-                  type="button"
-                  aria-haspopup="dialog"
-                  disabled={!rawIngredients.length}
-                  onClick={openSplit}
-                >
-                  <Scissors size={16} aria-hidden="true" /> Split into parts
-                </button>
-                <button
-                  className="prep-button"
-                  data-variant="primary"
-                  type="button"
-                  aria-haspopup="dialog"
-                  disabled={!components.length}
-                  onClick={() => openPrepare()}
-                >
-                  <Plus size={16} aria-hidden="true" /> Prepare batch
-                </button>
-              </div>
-            )}
           </div>
           {ready && (
             <div
@@ -391,6 +368,9 @@ export default function PreparationPage() {
                   reload={reload}
                   availability={availability}
                   onPrepare={openPrepare}
+                  onSplit={openSplit}
+                  canPrepare={components.length > 0}
+                  canSplit={rawIngredients.length > 0}
                 />
               )}
               {addingBatch !== null && (
@@ -954,12 +934,18 @@ function PreparedStock({
   reload,
   availability,
   onPrepare,
+  onSplit,
+  canPrepare,
+  canSplit,
 }: {
   data: Workspace;
   now: number;
   reload: () => Promise<void>;
   availability: PreparationAvailability[];
   onPrepare: (componentId?: string) => void;
+  onSplit: () => void;
+  canPrepare: boolean;
+  canSplit: boolean;
 }) {
   const batches = [...(data.preparedBatches ?? [])]
     .map((batch) => ({ batch, deadline: batchDeadline(batch) }))
@@ -1002,6 +988,7 @@ function PreparedStock({
     `${stockQuantity.format(count)} ${count === 1 ? "portion" : "portions"}`;
   const indicators = [
     {
+      key: "ready",
       label: "Ready to use",
       value: readyItems.length,
       Icon: PackageCheck,
@@ -1010,6 +997,7 @@ function PreparedStock({
       share: readyItems.length / Math.max(preparedItems.length, 1),
     },
     {
+      key: "soon",
       label: "Expiring in 2h",
       value: soonBatches.length,
       Icon: Clock3,
@@ -1018,6 +1006,7 @@ function PreparedStock({
       share: soonBatches.length / Math.max(withPortions.length, 1),
     },
     {
+      key: "expired",
       label: "Expired",
       value: expiredBatches.length,
       Icon: CircleAlert,
@@ -1028,10 +1017,26 @@ function PreparedStock({
   ];
 
   return (
-    <>
+    <div className="prep-bento">
       <dl className="prep-overview" aria-label="Prepared stock summary">
-        {indicators.map(({ label, value, Icon, tone, meta, share }) => (
-          <div className="prep-overview-card" data-tone={tone} key={label}>
+        {indicators.map(({ key, label, value, Icon, tone, meta, share }) => (
+          <div
+            className={`prep-tile prep-overview-card prep-tile--${key}`}
+            data-tone={tone}
+            key={key}
+          >
+            {key === "ready" && (
+              <svg
+                className="prep-tile-curve"
+                viewBox="0 0 240 90"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path d="M0 80 C 60 78, 90 66, 120 52 S 190 18, 240 6" />
+                <circle cx="34" cy="78" r="4" />
+                <circle cx="168" cy="26" r="4" />
+              </svg>
+            )}
             <dt>
               {label}
               <span className="prep-overview-icon">
@@ -1056,148 +1061,170 @@ function PreparedStock({
         ))}
       </dl>
 
-      <div className="prep-grid">
-        <div className="prep-grid-main">
-          <section
-            className="prep-card prep-stock-list"
-            aria-labelledby="prep-items-title"
+      <div className="prep-tile prep-tile--cta">
+        <span className="prep-tile-chip">Kitchen prep</span>
+        <span className="prep-tile-glyph" aria-hidden="true">
+          <CookingPot size={120} strokeWidth={1} />
+        </span>
+        <div className="prep-tile-cta-actions">
+          <button
+            className="prep-button"
+            data-variant="light"
+            type="button"
+            aria-haspopup="dialog"
+            disabled={!canPrepare}
+            onClick={() => onPrepare()}
           >
-            <header className="prep-card-head">
-              <div>
-                <h2 id="prep-items-title">Prepared items</h2>
-              </div>
-            </header>
-            {active.size ? (
-              <>
-                <div className="prep-stock-columns" aria-hidden="true">
-                  <span>Prepared item</span>
-                  <span>Available</span>
-                  <span>Next use-by</span>
-                </div>
-                {[...active]
-                  .sort(
-                    ([a, first], [b, second]) =>
-                      first.next - second.next ||
-                      (ingredients.get(a)?.name ?? "").localeCompare(
-                        ingredients.get(b)?.name ?? "",
-                      ),
-                  )
-                  .map(([id, item]) => {
-                    const ingredient = ingredients.get(id);
-                    const soon = item.next - now <= expiringSoonMs;
-                    return (
-                      <details className="prep-stock-group" key={id}>
-                        <summary className="prep-stock-columns">
-                          <span className="prep-stock-name">
-                            <ChevronRight
-                              className="prep-chevron"
-                              size={16}
-                              aria-hidden="true"
-                            />
-                            <strong>
-                              {ingredient?.name ?? "Prepared item"}
-                            </strong>
-                          </span>
-                          <span className="prep-stock-available">
-                            <span className="sr-only">Available to use: </span>
-                            {ingredient?.availableStock == null ? (
-                              "—"
-                            ) : (
-                              <>
-                                <strong>{ingredient.availableStock}</strong>{" "}
-                                {preparedUnitLabel(
-                                  ingredient.unit,
-                                  ingredient.availableStock,
-                                )}
-                              </>
-                            )}
-                          </span>
-                          <span
-                            className="prep-stock-deadline"
-                            data-soon={soon || undefined}
-                          >
-                            <span className="sr-only">Next use-by: </span>
-                            {Number.isFinite(item.next) ? (
-                              <time
-                                dateTime={new Date(item.next).toISOString()}
-                                title={formatTime(item.next)}
-                              >
-                                {formatUseBy(item.next, now)}
-                              </time>
-                            ) : (
-                              "—"
-                            )}
-                            {soon && <small>Expiring soon</small>}
-                          </span>
-                        </summary>
-                        <div className="prep-stock-batches">
-                          {item.batches.map(({ batch, deadline }) => (
-                            <PreparedBatch
-                              key={batch.id}
-                              batch={batch}
-                              name={ingredient?.name}
-                              unit={ingredient?.unit}
-                              deadline={deadline}
-                              now={now}
-                              reload={reload}
-                            />
-                          ))}
-                        </div>
-                      </details>
-                    );
-                  })}
-              </>
-            ) : (
-              <div className="prep-card-empty">
-                <p>Nothing prepared yet.</p>
-                <button
-                  type="button"
-                  className="prep-button"
-                  aria-haspopup="dialog"
-                  onClick={() => onPrepare()}
-                >
-                  <Plus size={16} aria-hidden="true" /> Prepare a batch
-                </button>
-              </div>
-            )}
-          </section>
+            <Plus size={16} aria-hidden="true" /> Prepare batch
+          </button>
+          <button
+            className="prep-button"
+            data-variant="ghost"
+            type="button"
+            aria-haspopup="dialog"
+            disabled={!canSplit}
+            onClick={onSplit}
+          >
+            <Scissors size={16} aria-hidden="true" /> Split into parts
+          </button>
+        </div>
+      </div>
 
-          {!!expired.length && (
-            <details className="prep-card prep-stock-expired">
-              <summary>
-                <ChevronRight
-                  className="prep-chevron"
-                  size={16}
-                  aria-hidden="true"
-                />
-                <strong>Expired batches</strong>
-                <span className="prep-count" data-tone="danger">
-                  {expired.length}
-                </span>
-              </summary>
-              <div className="prep-stock-batches">
-                {expired.map(({ batch, deadline }) => {
-                  const comp = ingredients.get(batch.ingredient_id);
+      <div className="prep-tile prep-tile--stock">
+        <section className="prep-stock-list" aria-labelledby="prep-items-title">
+          <header className="prep-card-head">
+            <div>
+              <h2 id="prep-items-title">Prepared items</h2>
+            </div>
+          </header>
+          {active.size ? (
+            <>
+              <div className="prep-stock-columns" aria-hidden="true">
+                <span>Prepared item</span>
+                <span>Available</span>
+                <span>Next use-by</span>
+              </div>
+              {[...active]
+                .sort(
+                  ([a, first], [b, second]) =>
+                    first.next - second.next ||
+                    (ingredients.get(a)?.name ?? "").localeCompare(
+                      ingredients.get(b)?.name ?? "",
+                    ),
+                )
+                .map(([id, item]) => {
+                  const ingredient = ingredients.get(id);
+                  const soon = item.next - now <= expiringSoonMs;
                   return (
-                    <PreparedBatch
-                      key={batch.id}
-                      batch={batch}
-                      name={comp?.name}
-                      unit={comp?.unit}
-                      deadline={deadline}
-                      now={now}
-                      reload={reload}
-                    />
+                    <details className="prep-stock-group" key={id}>
+                      <summary className="prep-stock-columns">
+                        <span className="prep-stock-name">
+                          <ChevronRight
+                            className="prep-chevron"
+                            size={16}
+                            aria-hidden="true"
+                          />
+                          <strong>{ingredient?.name ?? "Prepared item"}</strong>
+                        </span>
+                        <span className="prep-stock-available">
+                          <span className="sr-only">Available to use: </span>
+                          {ingredient?.availableStock == null ? (
+                            "—"
+                          ) : (
+                            <>
+                              <strong>{ingredient.availableStock}</strong>{" "}
+                              {preparedUnitLabel(
+                                ingredient.unit,
+                                ingredient.availableStock,
+                              )}
+                            </>
+                          )}
+                        </span>
+                        <span
+                          className="prep-stock-deadline"
+                          data-soon={soon || undefined}
+                        >
+                          <span className="sr-only">Next use-by: </span>
+                          {Number.isFinite(item.next) ? (
+                            <time
+                              dateTime={new Date(item.next).toISOString()}
+                              title={formatTime(item.next)}
+                            >
+                              {formatUseBy(item.next, now)}
+                            </time>
+                          ) : (
+                            "—"
+                          )}
+                          {soon && <small>Expiring soon</small>}
+                        </span>
+                      </summary>
+                      <div className="prep-stock-batches">
+                        {item.batches.map(({ batch, deadline }) => (
+                          <PreparedBatch
+                            key={batch.id}
+                            batch={batch}
+                            name={ingredient?.name}
+                            unit={ingredient?.unit}
+                            deadline={deadline}
+                            now={now}
+                            reload={reload}
+                          />
+                        ))}
+                      </div>
+                    </details>
                   );
                 })}
-              </div>
-            </details>
+            </>
+          ) : (
+            <div className="prep-card-empty">
+              <p>Nothing prepared yet.</p>
+              <button
+                type="button"
+                className="prep-button"
+                aria-haspopup="dialog"
+                onClick={() => onPrepare()}
+              >
+                <Plus size={16} aria-hidden="true" /> Prepare a batch
+              </button>
+            </div>
           )}
-        </div>
+        </section>
 
-        <RecipeAvailability items={availability} onPrepare={onPrepare} />
+        {!!expired.length && (
+          <details className="prep-stock-expired">
+            <summary>
+              <ChevronRight
+                className="prep-chevron"
+                size={16}
+                aria-hidden="true"
+              />
+              <strong>Expired batches</strong>
+              <span className="prep-count" data-tone="danger">
+                {expired.length}
+              </span>
+            </summary>
+            <div className="prep-stock-batches">
+              {expired.map(({ batch, deadline }) => {
+                const comp = ingredients.get(batch.ingredient_id);
+                return (
+                  <PreparedBatch
+                    key={batch.id}
+                    batch={batch}
+                    name={comp?.name}
+                    unit={comp?.unit}
+                    deadline={deadline}
+                    now={now}
+                    reload={reload}
+                  />
+                );
+              })}
+            </div>
+          </details>
+        )}
       </div>
-    </>
+
+      <RecipeAvailability items={availability} onPrepare={onPrepare} />
+    </div>
   );
 }
 
