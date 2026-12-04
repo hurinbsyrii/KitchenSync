@@ -3,16 +3,6 @@
   right: 24px;
   bottom: 24px;
   z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
-  perspective: 1400px;
-  pointer-events: none;
-}
-
-.stock-reminder-widget > * {
-  pointer-events: auto;
 }
 
 .stock-reminder-fab {
@@ -28,116 +18,11 @@
   color: #365431;
   box-shadow: 0 12px 32px #15281c29;
   cursor: pointer;
-  transition:
-    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 0.24s ease,
-    border-color 0.24s ease,
-    color 0.24s ease,
-    box-shadow 0.28s ease;
-}
-
-.stock-reminder-fab::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid #53774640;
-  opacity: 0;
-  transform: scale(0.82);
-  pointer-events: none;
-  transition:
-    opacity 0.32s ease,
-    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 160ms ease;
 }
 
 .stock-reminder-fab:hover {
-  transform: translateY(-3px) scale(1.05);
-  border-color: #c7d8bc;
   background: #eaf0e2;
-  box-shadow: 0 18px 40px #15281c36;
-}
-
-.stock-reminder-fab:hover::before {
-  opacity: 1;
-  transform: scale(1.06);
-}
-
-.stock-reminder-fab:active {
-  transform: scale(0.91);
-  transition-duration: 0.1s;
-}
-
-.stock-reminder-fab[data-open="true"] {
-  border-color: #365431;
-  background: #365431;
-  color: #fff;
-  box-shadow: 0 14px 36px #1f361c42;
-}
-
-.stock-reminder-fab[data-open="true"]::before {
-  border-color: #36543138;
-}
-
-.stock-reminder-fab[data-open="true"]:hover {
-  border-color: #253f22;
-  background: #253f22;
-}
-
-.stock-reminder-fab:focus-visible {
-  outline: 2px solid #537746;
-  outline-offset: 3px;
-}
-
-.stock-reminder-fab-icon {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  transition:
-    opacity 0.38s ease,
-    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.stock-reminder-fab-icon.is-bell {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-}
-
-.stock-reminder-fab[data-open="false"]:hover .stock-reminder-fab-icon.is-bell {
-  animation: stock-reminder-bell-wiggle 0.65s ease;
-}
-
-.stock-reminder-fab[data-open="true"] .stock-reminder-fab-icon.is-bell {
-  opacity: 0;
-  transform: scale(0.35) rotate(135deg);
-}
-
-.stock-reminder-fab-icon.is-close {
-  opacity: 0;
-  transform: scale(0.35) rotate(-135deg);
-}
-
-.stock-reminder-fab[data-open="true"] .stock-reminder-fab-icon.is-close {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-}
-
-@keyframes stock-reminder-bell-wiggle {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  20% {
-    transform: rotate(14deg);
-  }
-  40% {
-    transform: rotate(-12deg);
-  }
-  60% {
-    transform: rotate(8deg);
-  }
-  80% {
-    transform: rotate(-5deg);
-  }
 }
 
 .stock-reminder-fab-badge {
@@ -156,16 +41,6 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  transform: scale(1);
-  opacity: 1;
-  transition:
-    transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
-    opacity 0.2s ease;
-}
-
-.stock-reminder-fab[data-open="true"] .stock-reminder-fab-badge {
-  transform: scale(0);
-  opacity: 0;
 }
 
 .stock-reminder-fab-badge[data-urgent="true"] {
@@ -173,626 +48,254 @@
 }
 
 .stock-reminder-dialog {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(560px, calc(100vw - 48px));
-  max-height: min(680px, calc(100svh - 112px));
+  --notification-top: clamp(16px, 9dvh, 88px);
+  position: fixed;
+  inset: var(--notification-top) 24px auto auto;
+  width: min(390px, calc(100vw - 48px));
+  max-width: none;
+  max-height: min(540px, calc(100dvh - var(--notification-top) - 16px));
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #e5e5dc;
+  border: 1px solid #eef0ed;
   border-radius: 22px;
-  background: #f7f7f2;
-  color: #25352b;
-  box-shadow: 0 6px 20px #15281c14;
-  transform-origin: bottom right;
-  will-change: transform, opacity, filter;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translate3d(16px, 40px, 0) scale(0.84) rotateX(10deg);
-  filter: blur(10px);
-  transition:
-    opacity 0.44s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-    filter 0.42s ease,
-    box-shadow 0.44s ease,
-    visibility 0s linear 0.5s;
+  background: #fff;
+  color: #202720;
+  box-shadow: 0 18px 44px #17221a29;
+  font-family: var(--font-brand), Arial, sans-serif;
 }
 
-.stock-reminder-dialog::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.55) 48%,
-    transparent 72%
-  );
-  transform: translateX(-130%);
-  pointer-events: none;
-  z-index: 2;
+.stock-reminder-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: stock-reminder-enter 160ms ease-out;
 }
 
-.stock-reminder-dialog[data-open="true"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translate3d(0, 0, 0) scale(1) rotateX(0deg);
-  filter: blur(0);
-  box-shadow: 0 28px 90px #15281c3a;
-  transition:
-    opacity 0.52s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.72s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 0.56s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.72s cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 0s linear 0s;
+.stock-reminder-dialog::backdrop {
+  background: #1c28251f;
+  backdrop-filter: blur(3px);
 }
 
-.stock-reminder-dialog[data-open="true"]::after {
-  animation: stock-reminder-sheen 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.14s
-    forwards;
+body:has(.stock-reminder-dialog[open]) {
+  overflow: hidden;
 }
 
-@keyframes stock-reminder-sheen {
+@keyframes stock-reminder-enter {
   from {
-    transform: translateX(-130%);
+    opacity: 0;
+    transform: translateY(-6px);
   }
-  to {
-    transform: translateX(130%);
-  }
-}
-
-.stock-reminder-dialog > .stock-reminder-heading,
-.stock-reminder-dialog > .stock-reminder-tabs,
-.stock-reminder-dialog > .stock-reminder-content,
-.stock-reminder-dialog > .stock-reminder-footer {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.28s ease,
-    transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.stock-reminder-dialog[data-open="true"] > .stock-reminder-heading {
-  opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.1s,
-    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.1s;
-}
-
-.stock-reminder-dialog[data-open="true"] > .stock-reminder-tabs {
-  opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.18s,
-    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.18s;
-}
-
-.stock-reminder-dialog[data-open="true"] > .stock-reminder-content {
-  opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.26s,
-    transform 0.66s cubic-bezier(0.16, 1, 0.3, 1) 0.26s;
-}
-
-.stock-reminder-dialog[data-open="true"] > .stock-reminder-footer {
-  opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.34s,
-    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.34s;
 }
 
 .stock-reminder-heading {
-  position: relative;
   display: flex;
   flex: none;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 28px 60px 24px 28px;
-}
-
-.stock-reminder-icon {
-  display: grid;
-  flex: 0 0 46px;
-  height: 46px;
-  place-items: center;
-  border: 1px solid #dce6d4;
-  border-radius: 14px;
-  background: #eaf0e2;
-  color: #4e6b40;
-}
-
-.stock-reminder-eyebrow {
-  color: #6e7b69;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 19px;
+  border-bottom: 1px solid #eef0ed;
 }
 
 .stock-reminder-heading h2 {
-  margin: 5px 0 7px;
-  color: #25352b;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.7px;
-}
-
-.stock-reminder-heading p {
+  flex: 1;
   margin: 0;
-  color: #65715f;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
-button.stock-reminder-close {
-  position: absolute;
-  top: 20px;
-  right: 20px;
+.stock-reminder-heading a {
+  color: #306748;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.stock-reminder-heading a:hover {
+  text-decoration: underline;
+}
+
+.stock-reminder-close {
   display: grid;
-  width: 30px;
-  min-height: 30px;
-  padding: 5px;
+  flex: none;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
   place-items: center;
-  border: 1px solid #e6e7df;
+  border: 0;
   border-radius: 50%;
-  color: #798374;
-  background: #eeefe8;
+  background: transparent;
+  color: #59645a;
   cursor: pointer;
 }
 
-button.stock-reminder-close:hover {
-  background: #e2e6db;
+.stock-reminder-close:hover {
+  background: #f2f4f2;
 }
 
+.stock-reminder-fab:focus-visible,
 .stock-reminder-dialog :is(button, a, [role="tabpanel"]):focus-visible {
-  outline: 2px solid #537746;
-  outline-offset: 3px;
+  outline: 2px solid #477752;
+  outline-offset: 2px;
 }
 
 .stock-reminder-tabs {
-  position: relative;
-  display: grid;
+  display: flex;
   flex: none;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin: 0 28px;
-  padding: 4px;
-  border: 1px solid #e1e4d9;
-  border-radius: 13px;
-  background: #eaede3;
-}
-
-.stock-reminder-tabs::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 6px);
-  border-radius: 9px;
-  background: #fff;
-  box-shadow:
-    0 4px 12px #2b3f2018,
-    0 1px 3px #2b3f200d;
-  transform: translateX(0);
-  transition:
-    transform 0.52s cubic-bezier(0.34, 1.38, 0.64, 1),
-    box-shadow 0.35s ease;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.stock-reminder-tabs[data-active="expiry"]::before {
-  transform: translateX(calc(100% + 4px));
+  gap: 16px;
+  padding: 0 18px;
+  border-bottom: 1px solid #eef0ed;
 }
 
 .stock-reminder-tabs button {
-  position: relative;
-  z-index: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 42px;
-  padding: 8px 12px;
+  padding: 0 2px;
   border: 0;
-  border-radius: 9px;
+  border-bottom: 2px solid transparent;
   background: transparent;
-  color: #64715a;
-  font-size: 13px;
+  color: #59645a;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition:
-    color 0.36s ease,
-    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.stock-reminder-tabs button:hover:not([aria-selected="true"]) {
-  color: #3f573b;
-}
-
-.stock-reminder-tabs button:active {
-  transform: scale(0.96);
-}
-
-.stock-reminder-tabs button svg {
-  transition: transform 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .stock-reminder-tabs button[aria-selected="true"] {
-  background: transparent;
-  color: #345130;
-}
-
-.stock-reminder-tabs button[aria-selected="true"] svg {
-  animation: stock-reminder-tab-icon-pop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes stock-reminder-tab-icon-pop {
-  0% {
-    transform: scale(0.75) rotate(-14deg);
-  }
-  55% {
-    transform: scale(1.22) rotate(8deg);
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-  }
+  border-bottom-color: #39764f;
+  color: #26573b;
 }
 
 .stock-reminder-tabs button > span {
-  display: grid;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  place-items: center;
-  border-radius: 7px;
-  background: #dfe4d6;
-  color: #64715a;
-  font-size: 11px;
-  transition:
-    background-color 0.38s ease,
-    color 0.38s ease,
-    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  min-width: 19px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #f1f3f0;
+  font-size: 10px;
+  text-align: center;
 }
 
 .stock-reminder-tabs button[aria-selected="true"] > span {
-  background: #395b35;
-  color: #fff;
-  animation: stock-reminder-badge-pop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes stock-reminder-badge-pop {
-  0% {
-    transform: scale(0.7);
-  }
-  55% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-  }
+  background: #e5f2e9;
 }
 
 .stock-reminder-content {
   min-height: 0;
-  padding: 22px 28px 26px;
   overflow-y: auto;
-  scrollbar-color: #c9d1c0 transparent;
-  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 
 .stock-reminder-group {
+  margin: 4px 5px;
+}
+
+.stock-reminder-group:focus-visible {
+  outline-offset: -2px;
+}
+
+.stock-reminder-list {
   margin: 0;
-}
-
-#stock-reminder-stock-panel:not([hidden]) {
-  animation: stock-reminder-panel-from-left 0.54s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-#stock-reminder-expiry-panel:not([hidden]) {
-  animation: stock-reminder-panel-from-right 0.54s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes stock-reminder-panel-from-left {
-  from {
-    opacity: 0;
-    transform: translateX(-26px);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-    filter: blur(0);
-  }
-}
-
-@keyframes stock-reminder-panel-from-right {
-  from {
-    opacity: 0;
-    transform: translateX(26px);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-    filter: blur(0);
-  }
-}
-
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li {
-  animation: stock-reminder-card-rise 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(1) {
-  animation-delay: 0.05s;
-}
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(2) {
-  animation-delay: 0.11s;
-}
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(3) {
-  animation-delay: 0.17s;
-}
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(4) {
-  animation-delay: 0.23s;
-}
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(5) {
-  animation-delay: 0.29s;
-}
-.stock-reminder-group:not([hidden]) .stock-reminder-phase li:nth-child(n + 6) {
-  animation-delay: 0.34s;
-}
-
-@keyframes stock-reminder-card-rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.stock-reminder-group h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 0 6px;
-  color: #4e5d49;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.stock-reminder-group h3 small {
-  color: #697461;
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.stock-reminder-section-note {
-  margin: 0 0 16px;
-  color: #697461;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.stock-reminder-phase {
-  --reminder-accent: #537746;
-  --reminder-tint: #edf3e7;
-  margin-top: 10px;
-}
-
-.stock-reminder-phase[data-phase="1"],
-.stock-reminder-phase[data-stock="out"] {
-  --reminder-accent: #a34432;
-  --reminder-tint: #fbede7;
-}
-
-.stock-reminder-phase[data-phase="3"],
-.stock-reminder-phase[data-stock="low"] {
-  --reminder-accent: #7c5c1b;
-  --reminder-tint: #f8f1df;
-}
-
-.stock-reminder-phase ul {
-  display: grid;
-  gap: 9px;
-  margin: 0;
-  padding: 0;
+  padding: 2px 0;
   list-style: none;
 }
 
-.stock-reminder-phase li {
+.stock-reminder-list li {
+  --reminder-tint: #e6f0fb;
+  --reminder-accent: #315f94;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 36px minmax(0, 1fr) 7px;
+  align-items: start;
   gap: 12px;
-  padding: 15px;
-  border: 1px solid #e6e8df;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 2px 3px #2b3f2003;
-  font-size: 13px;
+  padding: 10px 13px;
+}
+
+.stock-reminder-list li[data-stock="low"] {
+  --reminder-tint: #fbf1d8;
+  --reminder-accent: #805918;
+}
+
+.stock-reminder-list li[data-stock="out"] {
+  --reminder-tint: #fbeae7;
+  --reminder-accent: #a34432;
+}
+
+.stock-reminder-list li[data-phase="1"] {
+  --reminder-tint: #fceee1;
+  --reminder-accent: #8c4b20;
+}
+
+.stock-reminder-list li[data-phase="7"] {
+  --reminder-tint: #e9f3eb;
+  --reminder-accent: #306748;
+}
+
+.stock-reminder-list li:is([data-stock="out"], [data-phase="1"])::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--reminder-accent);
 }
 
 .stock-reminder-item-icon {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 50%;
   background: var(--reminder-tint);
   color: var(--reminder-accent);
 }
 
-.stock-reminder-phase li > div {
-  min-width: 0;
+.stock-reminder-item-text {
+  display: grid;
+  gap: 2px;
+  color: #59645e;
+  font-size: 12px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.stock-reminder-detail,
-.stock-reminder-deadline time {
-  display: block;
-  margin-top: 4px;
-  color: #697461;
+.stock-reminder-item-text strong {
+  color: #202720;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.stock-reminder-item-text :is(small, time) {
+  margin-top: 2px;
+  color: #606d66;
   font-size: 11px;
-  line-height: 1.5;
-}
-
-.stock-reminder-deadline {
-  text-align: right;
-  font-size: 12px;
-}
-
-.stock-reminder-row-status,
-.stock-reminder-expiry-badge {
-  display: inline-flex;
-  margin-bottom: 5px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--reminder-tint);
-  color: var(--reminder-accent);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.stock-reminder-deadline > strong:not(.stock-reminder-expiry-badge) {
-  display: block;
 }
 
 .stock-reminder-empty {
-  margin: 16px 0 0;
-  padding: 24px;
-  border: 1px dashed #d7e0ce;
-  border-radius: 12px;
-  background: #f0f4e9;
-  color: #677a5c;
+  margin: 0;
+  padding: 25px 13px;
+  color: #59645e;
   font-size: 13px;
-  text-align: center;
-}
-
-.stock-reminder-footer {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 28px;
-  border-top: 1px solid #e5e8dc;
-  background: #f0f2e9;
-}
-
-.stock-reminder-footer > span {
-  color: #697461;
-  font-size: 10px;
-}
-
-.stock-reminder-footer button {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 40px;
-  padding: 9px 20px;
-  border: 1px solid #365431;
-  border-radius: 10px;
-  background: #365431;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.stock-reminder-footer button:hover {
-  border-color: #253f22;
-  background: #253f22;
 }
 
 @media (max-width: 500px) {
   .stock-reminder-widget {
     right: 16px;
     bottom: 16px;
-    left: 16px;
   }
+
   .stock-reminder-dialog {
-    width: 100%;
-    max-height: calc(100svh - 96px);
-  }
-  .stock-reminder-heading {
-    gap: 11px;
-    padding: 24px 48px 20px 20px;
-  }
-  .stock-reminder-icon {
-    flex-basis: 38px;
-    height: 38px;
-    border-radius: 12px;
-  }
-  .stock-reminder-heading h2 {
-    font-size: 22px;
-  }
-  button.stock-reminder-close {
-    top: 15px;
-    right: 14px;
-    width: 26px;
-    min-height: 26px;
-  }
-  .stock-reminder-tabs {
-    margin: 0 20px;
-  }
-  .stock-reminder-content {
-    padding: 20px;
-  }
-  .stock-reminder-phase li {
-    grid-template-columns: 30px minmax(0, 1fr) minmax(100px, 120px);
-    gap: 8px 10px;
-    padding: 13px;
-  }
-  .stock-reminder-item-icon {
-    width: 30px;
-    height: 30px;
-  }
-  .stock-reminder-deadline {
-    font-size: 11px;
-  }
-  .stock-reminder-footer {
-    padding: 16px 20px;
-  }
-  .stock-reminder-footer > span {
-    max-width: 130px;
-    line-height: 1.5;
+    --notification-top: 16px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    border-radius: 18px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .stock-reminder-fab,
-  .stock-reminder-fab::before,
-  .stock-reminder-fab-icon,
-  .stock-reminder-fab-badge,
-  .stock-reminder-dialog,
-  .stock-reminder-dialog::after,
-  .stock-reminder-dialog > .stock-reminder-heading,
-  .stock-reminder-dialog > .stock-reminder-tabs,
-  .stock-reminder-dialog > .stock-reminder-content,
-  .stock-reminder-dialog > .stock-reminder-footer,
-  .stock-reminder-tabs::before,
-  .stock-reminder-tabs button,
-  .stock-reminder-tabs button svg,
-  .stock-reminder-tabs button > span,
-  .stock-reminder-group,
-  .stock-reminder-phase li {
-    transition: none;
+  .stock-reminder-dialog[open] {
     animation: none;
-    filter: none;
+    transition: none;
   }
 }

@@ -191,7 +191,8 @@ test("stock labels follow actual balances even when availability for orders is z
 });
 
 const base = process.env.KITCHENSYNC_TEST_BASE_URL;
-const fixtureDir = path.join(process.cwd(), "src/app/codex-stock-expiry-test");
+const fixturePath = "/dashboard/codex-stock-expiry-test";
+const fixtureDir = path.join(process.cwd(), "src/app", fixturePath.slice(1));
 let created = false;
 
 test.describe("stock and expiry browser checks", () => {
@@ -204,10 +205,9 @@ test.describe("stock and expiry browser checks", () => {
       'import Dashboard from "@/components/workspace-dashboard"; export default function Page(){return <Dashboard initialTab="expiry"/>;}',
     );
     await expect
-      .poll(
-        async () => (await fetch(`${base}/codex-stock-expiry-test`)).status,
-        { timeout: 30000 },
-      )
+      .poll(async () => (await fetch(`${base}${fixturePath}`)).status, {
+        timeout: 30000,
+      })
       .toBe(200);
   });
   test.afterAll(async () => {
@@ -328,12 +328,23 @@ test.describe("stock and expiry browser checks", () => {
       });
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`${base}/codex-stock-expiry-test`);
+      await page.goto(`${base}${fixturePath}`);
       const reminder = page.getByRole("dialog", {
-        name: "Stock & expiry reminder",
+        name: "Notifications",
+        exact: true,
       });
+      const trigger = page.getByRole("button", {
+        name: /^Open stock & expiry reminder/,
+      });
+      await trigger.click();
       await expect(reminder).toBeVisible();
       await expect(reminder.getByRole("listitem")).toHaveCount(3);
+      await expect(
+        reminder.getByRole("link", { name: "View stock" }),
+      ).toHaveAttribute("href", "/dashboard?tab=expiry");
+      expect(
+        await reminder.evaluate((element) => element.matches(":modal")),
+      ).toBe(true);
       await expect(
         reminder.getByRole("tab", { name: "Low stock", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
@@ -389,12 +400,18 @@ test.describe("stock and expiry browser checks", () => {
         reminder.getByRole("tab", { name: "Low stock", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
       await reminder
-        .getByRole("button", { name: "Got it", exact: true })
+        .getByRole("button", { name: "Close notifications", exact: true })
         .click();
       await expect(reminder).not.toBeVisible();
+      await expect(trigger).toBeFocused();
       await page.reload();
-      await expect(reminder).toBeVisible();
+      await expect(reminder).not.toBeVisible();
+      await trigger.click();
       await page.keyboard.press("Escape");
+      await expect(reminder).not.toBeVisible();
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+      await page.mouse.click(2, 2);
       await expect(reminder).not.toBeVisible();
       const table = page.getByRole("table", { name: "Stock batches" });
       const rows = table.locator("tbody tr");
@@ -522,10 +539,16 @@ test.describe("stock and expiry browser checks", () => {
       ["2026-12-07", 1],
     ] as const) {
       await page.clock.setFixedTime(Date.parse(`${date}T00:30:00+08:00`));
-      await page.goto(`${base}/codex-stock-expiry-test`);
+      await page.goto(`${base}${fixturePath}`);
       const reminder = page.getByRole("dialog", {
-        name: "Stock & expiry reminder",
+        name: "Notifications",
+        exact: true,
       });
+      await page
+        .getByRole("button", {
+          name: /^Open stock & expiry reminder/,
+        })
+        .click();
       await expect(reminder).toBeVisible();
       await expect(
         reminder.getByRole("tab", { name: "Expiry", exact: true }),
@@ -540,7 +563,9 @@ test.describe("stock and expiry browser checks", () => {
         days === 1 ? "Expires tomorrow" : `Expires in ${days} days`,
       );
       await expect(reminder.getByText(/(?:7|3|1)-day reminder/)).toHaveCount(0);
-      await reminder.getByRole("button", { name: "Got it" }).click();
+      await reminder
+        .getByRole("button", { name: "Close notifications" })
+        .click();
     }
   });
 
@@ -600,10 +625,15 @@ test.describe("stock and expiry browser checks", () => {
         },
       }),
     );
-    await page.goto(`${base}/codex-stock-expiry-test`);
+    await page.goto(`${base}${fixturePath}`);
     const reminder = page.getByRole("dialog", {
-      name: "Stock & expiry reminder",
+      name: "Notifications",
+      exact: true,
     });
+    const trigger = page.getByRole("button", {
+      name: /^Open stock & expiry reminder/,
+    });
+    await trigger.click();
     await expect(reminder).toBeVisible();
     await expect(
       reminder
@@ -624,18 +654,21 @@ test.describe("stock and expiry browser checks", () => {
       reminder.getByText("No batches are due to expire within 7 days."),
     ).toBeVisible();
     await reminder.getByRole("tab", { name: "Low stock", exact: true }).click();
-    await reminder.getByRole("button", { name: "Got it" }).click();
+    await reminder.getByRole("button", { name: "Close notifications" }).click();
     await page.reload();
+    await expect(reminder).not.toBeVisible();
+    await trigger.click();
     await expect(reminder).toBeVisible();
-    await reminder
-      .getByRole("button", { name: "Close stock reminder" })
-      .click();
+    await reminder.getByRole("button", { name: "Close notifications" }).click();
     replenished = true;
     await page.reload();
     await expect(
       page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
     ).toHaveCount(2);
     await expect(reminder).not.toBeVisible();
+    await expect(trigger).toHaveAccessibleName("Open stock & expiry reminder");
+    await trigger.click();
+    await expect(reminder).toContainText("Stock levels look good.");
   });
 
   test("no popup appears when usable stock is healthy and expiry reminders are absent", async ({
@@ -679,12 +712,12 @@ test.describe("stock and expiry browser checks", () => {
         },
       }),
     );
-    await page.goto(`${base}/codex-stock-expiry-test`);
+    await page.goto(`${base}${fixturePath}`);
     await expect(
       page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
     ).toHaveCount(3);
     await expect(
-      page.getByRole("dialog", { name: "Stock & expiry reminder" }),
+      page.getByRole("dialog", { name: "Notifications", exact: true }),
     ).not.toBeVisible();
   });
 });
