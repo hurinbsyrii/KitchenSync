@@ -385,36 +385,38 @@ export default function Homepage() {
                     </div>
                   </div>
                 ))}
-                {features.map((feature, i) => (
-                  <article
-                    key={feature.label}
-                    className={`ks-col ${
-                      i === activeFeature
-                        ? "ks-col-active"
-                        : i === leavingFeature
-                          ? "ks-col-leaving"
-                          : ""
-                    }`}
-                    style={{ gridColumn: i + 1 }}
-                    tabIndex={0}
-                    onMouseEnter={() => showFeature(i)}
-                    onFocus={() => showFeature(i)}
-                    onClick={() => showFeature(i)}
-                  >
-                    <div className="ks-col-media">
-                      <Image
-                        src={feature.image}
-                        alt=""
-                        fill
-                        sizes="(max-width: 560px) 100vw, (max-width: 900px) 50vw, 25vw"
-                      />
-                    </div>
-                    <div className="ks-col-copy">
-                      <p>{feature.description}</p>
-                      <h3>{feature.label}</h3>
-                    </div>
-                  </article>
-                ))}
+                <div className="ks-cols-track">
+                  {features.map((feature, i) => (
+                    <article
+                      key={feature.label}
+                      className={`ks-col ${
+                        i === activeFeature
+                          ? "ks-col-active"
+                          : i === leavingFeature
+                            ? "ks-col-leaving"
+                            : ""
+                      }`}
+                      style={{ gridColumn: i + 1 }}
+                      tabIndex={0}
+                      onMouseEnter={() => showFeature(i)}
+                      onFocus={() => showFeature(i)}
+                      onClick={() => showFeature(i)}
+                    >
+                      <div className="ks-col-media">
+                        <Image
+                          src={feature.image}
+                          alt=""
+                          fill
+                          sizes="(max-width: 560px) 100vw, (max-width: 900px) 50vw, 25vw"
+                        />
+                      </div>
+                      <div className="ks-col-copy">
+                        <p>{feature.description}</p>
+                        <h3>{feature.label}</h3>
+                      </div>
+                    </article>
+                  ))}
+                </div>
               </div>
               <div className="ks-workspace-line">
                 <ShieldCheck size={20} strokeWidth={1.4} />
@@ -436,146 +438,154 @@ export default function Homepage() {
             aria-labelledby="workflow-title"
           >
             <div className="ks-bento">
-              <Link href="/register" className="ks-bento-card ks-bento-orders">
-                <div className="ks-bento-top">
-                  <h3>
-                    Orders, All
-                    <br />
-                    In One Flow
-                  </h3>
-                  <ArrowUpRight className="ks-bento-arrow" size={30} />
-                </div>
-                <svg
-                  className="ks-bento-art ks-bento-rings"
-                  viewBox="0 0 220 200"
-                  fill="none"
-                  aria-hidden="true"
+              <div className="ks-bento-track">
+                <Link
+                  href="/register"
+                  className="ks-bento-card ks-bento-orders"
                 >
-                  {Array.from({ length: 9 }, (_, i) => (
-                    <ellipse
-                      key={i}
-                      cx="110"
-                      cy={28 + i * 18}
-                      rx="104"
-                      ry="22"
+                  <div className="ks-bento-top">
+                    <h3>
+                      Orders, All
+                      <br />
+                      In One Flow
+                    </h3>
+                    <ArrowUpRight className="ks-bento-arrow" size={30} />
+                  </div>
+                  <svg
+                    className="ks-bento-art ks-bento-rings"
+                    viewBox="0 0 220 200"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    {Array.from({ length: 9 }, (_, i) => (
+                      <ellipse
+                        key={i}
+                        cx="110"
+                        cy={28 + i * 18}
+                        rx="104"
+                        ry="22"
+                        stroke="currentColor"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                  </svg>
+                  <ul className="ks-bento-tags">
+                    {[
+                      "dine-in",
+                      "table QR",
+                      "kitchen board",
+                      "order status",
+                      "ready alerts",
+                      "recipe deduction",
+                    ].map((tag) => (
+                      <li key={tag}>{tag}</li>
+                    ))}
+                  </ul>
+                </Link>
+
+                <Link href="/register" className="ks-bento-card ks-bento-stock">
+                  <div className="ks-bento-top">
+                    <h3>
+                      Stock, Always
+                      <br />
+                      Up To Date
+                    </h3>
+                    <ArrowUpRight className="ks-bento-arrow" size={30} />
+                  </div>
+                  <svg
+                    className="ks-bento-art ks-bento-planet"
+                    viewBox="0 0 300 260"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="150"
+                      cy="110"
+                      r="72"
                       stroke="currentColor"
                       vectorEffect="non-scaling-stroke"
                     />
-                  ))}
-                </svg>
-                <ul className="ks-bento-tags">
-                  {[
-                    "dine-in",
-                    "table QR",
-                    "kitchen board",
-                    "order status",
-                    "ready alerts",
-                    "recipe deduction",
-                  ].map((tag) => (
-                    <li key={tag}>{tag}</li>
-                  ))}
-                </ul>
-              </Link>
-
-              <Link href="/register" className="ks-bento-card ks-bento-stock">
-                <div className="ks-bento-top">
-                  <h3>
-                    Stock, Always
+                    <ellipse
+                      cx="150"
+                      cy="150"
+                      rx="140"
+                      ry="54"
+                      stroke="currentColor"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <ellipse
+                      cx="150"
+                      cy="150"
+                      rx="104"
+                      ry="36"
+                      stroke="currentColor"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <path
+                      d="M10 150 v40 a140 54 0 0 0 280 0 v-40"
+                      stroke="currentColor"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <p className="ks-bento-note">
+                    Scan receipts, check
                     <br />
-                    Up To Date
-                  </h3>
-                  <ArrowUpRight className="ks-bento-arrow" size={30} />
-                </div>
-                <svg
-                  className="ks-bento-art ks-bento-planet"
-                  viewBox="0 0 300 260"
-                  fill="none"
-                  aria-hidden="true"
+                    the details, and keep
+                    <br />
+                    every shelf counted.
+                  </p>
+                </Link>
+
+                <Link
+                  href="/register"
+                  className="ks-bento-card ks-bento-expiry"
                 >
-                  <circle
-                    cx="150"
-                    cy="110"
-                    r="72"
-                    stroke="currentColor"
-                    vectorEffect="non-scaling-stroke"
+                  <div className="ks-bento-top">
+                    <h3>
+                      Expiry, Before
+                      <br />
+                      It’s Waste
+                    </h3>
+                    <ArrowUpRight className="ks-bento-arrow" size={30} />
+                  </div>
+                  <IsoBlocks
+                    className="ks-bento-art ks-bento-cubes"
+                    boxes={[
+                      [0, 0, 1, 1, 1, 1],
+                      [1, 1, 0, 1, 2, 1],
+                      [2, 0, 0, 1, 1, 2],
+                    ]}
+                    fills={["#f1f1ee", "#f1f1ee", "#f1f1ee"]}
+                    strokeWidth={1}
                   />
-                  <ellipse
-                    cx="150"
-                    cy="150"
-                    rx="140"
-                    ry="54"
-                    stroke="currentColor"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <ellipse
-                    cx="150"
-                    cy="150"
-                    rx="104"
-                    ry="36"
-                    stroke="currentColor"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path
-                    d="M10 150 v40 a140 54 0 0 0 280 0 v-40"
-                    stroke="currentColor"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-                <p className="ks-bento-note">
-                  Scan receipts, check
-                  <br />
-                  the details, and keep
-                  <br />
-                  every shelf counted.
-                </p>
-              </Link>
+                  <ul className="ks-bento-tags">
+                    {["expiry dates", "use first", "waste log", "restock"].map(
+                      (tag) => (
+                        <li key={tag}>{tag}</li>
+                      ),
+                    )}
+                  </ul>
+                </Link>
 
-              <Link href="/register" className="ks-bento-card ks-bento-expiry">
-                <div className="ks-bento-top">
+                <div className="ks-bento-card ks-bento-helper">
                   <h3>
-                    Expiry, Before
+                    Your Kitchen’s
                     <br />
-                    It’s Waste
+                    Quiet Helper
                   </h3>
-                  <ArrowUpRight className="ks-bento-arrow" size={30} />
+                  <IsoBlocks
+                    className="ks-bento-art ks-bento-steps"
+                    boxes={[
+                      [0, 0, 0, 1, 1, 1],
+                      [1, 0, 0, 1, 1, 2],
+                      [2, 0, 0, 1, 1, 3],
+                      [3, 0, 0, 1, 1, 4],
+                    ]}
+                    stroke="#1a2c1d"
+                    strokeWidth={1}
+                    fills={["#4d6b50", "#243b27", "#1a2c1d"]}
+                  />
                 </div>
-                <IsoBlocks
-                  className="ks-bento-art ks-bento-cubes"
-                  boxes={[
-                    [0, 0, 1, 1, 1, 1],
-                    [1, 1, 0, 1, 2, 1],
-                    [2, 0, 0, 1, 1, 2],
-                  ]}
-                  fills={["#f1f1ee", "#f1f1ee", "#f1f1ee"]}
-                  strokeWidth={1}
-                />
-                <ul className="ks-bento-tags">
-                  {["expiry dates", "use first", "waste log", "restock"].map(
-                    (tag) => (
-                      <li key={tag}>{tag}</li>
-                    ),
-                  )}
-                </ul>
-              </Link>
-
-              <div className="ks-bento-card ks-bento-helper">
-                <h3>
-                  Your Kitchen’s
-                  <br />
-                  Quiet Helper
-                </h3>
-                <IsoBlocks
-                  className="ks-bento-art ks-bento-steps"
-                  boxes={[
-                    [0, 0, 0, 1, 1, 1],
-                    [1, 0, 0, 1, 1, 2],
-                    [2, 0, 0, 1, 1, 3],
-                    [3, 0, 0, 1, 1, 4],
-                  ]}
-                  stroke="#1a2c1d"
-                  strokeWidth={1}
-                  fills={["#4d6b50", "#243b27", "#1a2c1d"]}
-                />
               </div>
 
               <Link href="/register" className="ks-bento-card ks-bento-main">

@@ -1281,7 +1281,7 @@
     --about-gap: 14px;
   }
   .ks-about-slide {
-    aspect-ratio: 4 / 5;
+    aspect-ratio: 1 / 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1343,7 +1343,8 @@
   border-block: 1px solid #e4e5dd;
   font-family: var(--font-cols), Arial, sans-serif;
 }
-.ks-cols > * {
+.ks-cols > *,
+.ks-cols-track > * {
   grid-row: 1;
 }
 /* Overlay text sits on its own 4-column layer above the columns. */
@@ -1845,19 +1846,23 @@ a.ks-bento-main:hover {
   }
   .ks-bento-main {
     order: -1;
-    min-height: 560px;
+    min-height: 470px;
   }
   .ks-home .ks-bento-main h2 {
-    font-size: 34px;
+    font-size: 30px;
+  }
+  .ks-bento-main .ks-bento-arrow {
+    width: 32px;
+    height: 32px;
   }
   .ks-bento-rings {
     top: 104px;
     max-width: 190px;
   }
   .ks-bento-blocks {
-    top: 150px;
+    top: 132px;
     right: 24px;
-    width: 58%;
+    width: 46%;
     transform: none;
   }
   .ks-bento-bottom {
@@ -1867,9 +1872,7 @@ a.ks-bento-main:hover {
   .ks-bento-bottom p {
     font-size: 15px;
   }
-  .ks-bento-orders {
-    min-height: 470px;
-  }
+
   .ks-bento-steps {
     width: 50%;
   }
@@ -2528,5 +2531,107 @@ a.ks-bento-main:hover {
   }
   .ks-footer-copy {
     margin-top: 64px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Smaller screens: long stacks become swipeable rows that bleed to
+   the screen edge, with the next card peeking in as a hint.
+   ------------------------------------------------------------------ */
+.ks-cols-track,
+.ks-bento-track {
+  display: contents;
+}
+.ks-cols-track::-webkit-scrollbar,
+.ks-bento-track::-webkit-scrollbar,
+.ks-steps-grid::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .ks-steps-grid {
+    display: flex;
+    gap: 12px;
+    margin-inline: -6vw;
+    padding-inline: 6vw;
+    scroll-padding-inline: 6vw;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .ks-step-card {
+    flex: 0 0 46%;
+    min-height: 440px;
+    scroll-snap-align: start;
+  }
+  .ks-cols-track {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 14px;
+    margin-inline: -6vw;
+    padding-inline: 6vw;
+    scroll-padding-inline: 6vw;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .ks-cols .ks-col {
+    flex: 0 0 40%;
+    border: 0;
+    scroll-snap-align: start;
+  }
+  .ks-cols .ks-col-media,
+  .ks-cols .ks-col-active .ks-col-media,
+  .ks-cols .ks-col-leaving .ks-col-media {
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+  }
+  .ks-cols .ks-col-copy {
+    padding: 16px 0 8px;
+  }
+  .ks-cols {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .ks-bento-track {
+    display: flex;
+    gap: 12px;
+    margin-inline: -6vw;
+    padding-inline: 6vw;
+    scroll-padding-inline: 6vw;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .ks-bento-track > .ks-bento-card {
+    flex: 0 0 80%;
+    min-height: 400px;
+    scroll-snap-align: start;
+  }
+  .ks-bento-track .ks-bento-steps {
+    width: 56%;
+  }
+  .ks-bento-track .ks-bento-rings {
+    top: 92px;
+    max-width: 140px;
+  }
+  .ks-bento-track .ks-bento-tags {
+    gap: 6px;
+  }
+  .ks-bento-track .ks-bento-tags li {
+    padding: 5px 11px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ks-step-card {
+    flex-basis: 84%;
+    min-height: 420px;
+  }
+  .ks-cols .ks-col {
+    flex-basis: 76%;
   }
 }
