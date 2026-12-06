@@ -6,25 +6,18 @@ import BrandLogo, { brandFontVariable } from "@/components/brand-logo";
 import RollingLabel from "@/components/rolling-label";
 import { DM_Sans, Jost } from "next/font/google";
 import SignInDialog from "@/components/sign-in-dialog";
+import IsoBlocks from "@/components/iso-art";
 import "@/app/homepage.css";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Asterisk,
-  ChevronDown,
-  CircleCheck,
-  Coffee,
   Leaf,
   PackageCheck,
-  ReceiptText,
   ShieldCheck,
   ShoppingBag,
-  Sprout,
-  Store,
-  Wheat,
 } from "lucide-react";
 
 // The "about" section uses DM Sans, to match its reference design.
@@ -42,8 +35,6 @@ const colsFont = Jost({
   display: "swap",
   variable: "--font-cols",
 });
-
-type PreviewTab = "orders" | "stock" | "expiry";
 
 const features = [
   {
@@ -132,15 +123,13 @@ const aboutSlides = [
 
 export default function Homepage() {
   const [signInOpen, setSignInOpen] = useState(false);
-  const [previewTab, setPreviewTab] = useState<PreviewTab>("orders");
-  const [orderStage, setOrderStage] = useState(0);
-  const stages = ["Confirmed", "Preparing", "Ready"];
   const [headerHidden, setHeaderHidden] = useState(false);
   const [pastHero, setPastHero] = useState(false);
   const lastScrollY = useRef(0);
   const afterHeroRef = useRef<HTMLDivElement>(null);
   const [aboutIndex, setAboutIndex] = useState(0);
   const [activeFeature, setActiveFeature] = useState(0);
+  const [openFaq, setOpenFaq] = useState(0);
   const [leavingFeature, setLeavingFeature] = useState<number | null>(null);
   const showFeature = (index: number) => {
     if (index === activeFeature) return;
@@ -441,364 +430,441 @@ export default function Homepage() {
             </div>
           </section>
 
-          <section className="ks-workflow ks-container" id="workflow">
-            <div className="ks-section-heading">
-              <div>
-                <h2>
-                  Everything has
-                  <br />
-                  <em>its place.</em>
-                </h2>
-              </div>
-              <p>
-                Explore a small illustration of how a connected
-                <br className="ks-desktop-break" /> KitchenSync day could feel.
-              </p>
-            </div>
-            <div className="ks-workflow-layout">
-              <div
-                className="ks-workflow-options"
-                role="tablist"
-                aria-label="Explore the KitchenSync workflow"
-                aria-orientation="vertical"
-              >
-                {(
-                  [
-                    {
-                      id: "orders",
-                      icon: ShoppingBag,
-                      title: "Keep the orders flowing.",
-                      text: "A clear path from confirmed order to a meal ready to serve.",
-                    },
-                    {
-                      id: "stock",
-                      icon: PackageCheck,
-                      title: "Know what’s in the kitchen.",
-                      text: "See ingredient levels and spot what needs restocking.",
-                    },
-                    {
-                      id: "expiry",
-                      icon: Leaf,
-                      title: "Make the most of every ingredient.",
-                      text: "Use what expires first and plan around the food you have.",
-                    },
-                  ] as const
-                ).map((item, index) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    id={`tab-${item.id}`}
-                    aria-selected={previewTab === item.id}
-                    aria-controls={`panel-${item.id}`}
-                    tabIndex={previewTab === item.id ? 0 : -1}
-                    key={item.id}
-                    className={`ks-workflow-option ${previewTab === item.id ? "is-active" : ""}`}
-                    onClick={() => setPreviewTab(item.id)}
-                    onKeyDown={(event) => {
-                      if (
-                        ["ArrowDown", "ArrowUp", "Home", "End"].includes(
-                          event.key,
-                        )
-                      ) {
-                        event.preventDefault();
-                        const ids: PreviewTab[] = ["orders", "stock", "expiry"];
-                        const next =
-                          event.key === "Home"
-                            ? 0
-                            : event.key === "End"
-                              ? 2
-                              : (index +
-                                  (event.key === "ArrowDown" ? 1 : -1) +
-                                  3) %
-                                3;
-                        setPreviewTab(ids[next]);
-                        document.getElementById(`tab-${ids[next]}`)?.focus();
-                      }
-                    }}
-                  >
-                    <item.icon size={22} strokeWidth={1.4} />
-                    <span>
-                      <strong>{item.title}</strong>
-                      <span>{item.text}</span>
-                    </span>
-                    <ArrowUpRight size={17} />
-                  </button>
-                ))}
-              </div>
-              <div
-                className="ks-demo-panel"
-                role="tabpanel"
-                id={`panel-${previewTab}`}
-                aria-labelledby={`tab-${previewTab}`}
-                tabIndex={0}
-              >
-                <div className="ks-demo-header">
-                  <span>
-                    <Coffee size={17} strokeWidth={1.5} /> The Daily Grind
-                  </span>
-                  <span className="ks-demo-badge">ILLUSTRATIVE PREVIEW</span>
+          <section
+            className={`ks-workflow ks-container ${aboutFont.variable}`}
+            id="workflow"
+            aria-labelledby="workflow-title"
+          >
+            <div className="ks-bento">
+              <Link href="/register" className="ks-bento-card ks-bento-orders">
+                <div className="ks-bento-top">
+                  <h3>
+                    Orders, All
+                    <br />
+                    In One Flow
+                  </h3>
+                  <ArrowUpRight className="ks-bento-arrow" size={30} />
                 </div>
-                <div className="ks-demo-body" aria-live="polite">
-                  {previewTab === "orders" ? (
-                    <>
-                      <div className="ks-demo-title">
-                        <div>
-                          <span>YOUR KITCHEN BOARD</span>
-                          <h3>A fresh order is in.</h3>
-                        </div>
-                        <span className={`ks-status ks-stage-${orderStage}`}>
-                          <i /> {stages[orderStage]}
-                        </span>
-                      </div>
-                      <div className="ks-ticket">
-                        <div>
-                          <strong>Order #KS1042</strong>
-                          <span>Dine-in · Table 04</span>
-                        </div>
-                        <div className="ks-ticket-item">
-                          <span>
-                            <b>2×</b> Nasi Ayam
-                          </span>
-                          <span>RM16.00</span>
-                        </div>
-                        <div className="ks-ticket-item">
-                          <span>
-                            <b>1×</b> Iced Latte
-                          </span>
-                          <span>RM8.00</span>
-                        </div>
-                        <div className="ks-ticket-total">
-                          <span>Order total</span>
-                          <strong>RM24.00</strong>
-                        </div>
-                      </div>
-                      <div className="ks-demo-bottom">
-                        <span>
-                          <CircleCheck size={15} /> Recipe-based stock deduction
-                        </span>
-                        <button
-                          onClick={() => setOrderStage((orderStage + 1) % 3)}
-                        >
-                          {
-                            [
-                              "Start preparing",
-                              "Mark as ready",
-                              "Replay example",
-                            ][orderStage]
-                          }{" "}
-                          <ArrowRight size={14} />
-                        </button>
-                      </div>
-                    </>
-                  ) : previewTab === "stock" ? (
-                    <>
-                      <div className="ks-demo-title">
-                        <div>
-                          <span>YOUR INGREDIENT SHELF</span>
-                          <h3>A little clarity in stock.</h3>
-                        </div>
-                        <PackageCheck size={26} strokeWidth={1.3} />
-                      </div>
-                      <div className="ks-stock-table">
-                        <div className="ks-stock-table-head">
-                          <span>Ingredient</span>
-                          <span>Available</span>
-                          <span>Status</span>
-                        </div>
-                        {[
-                          {
-                            name: "Rice",
-                            qty: "8.0 kg",
-                            label: "Well stocked",
-                            type: "good",
-                          },
-                          {
-                            name: "Chicken",
-                            qty: "1.2 kg",
-                            label: "Restock soon",
-                            type: "low",
-                          },
-                          {
-                            name: "Fresh milk",
-                            qty: "4.0 L",
-                            label: "Use first",
-                            type: "soon",
-                          },
-                        ].map((item) => (
-                          <div key={item.name}>
-                            <strong>{item.name}</strong>
-                            <span>{item.qty}</span>
-                            <span className={`ks-stock-tag ${item.type}`}>
-                              {item.label}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="ks-demo-message">
-                        <ReceiptText size={18} />
-                        <span>
-                          Receipt → staff verification → inventory update.
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="ks-demo-title">
-                        <div>
-                          <span>SMALL ACTIONS, LESS WASTE</span>
-                          <h3>Good ingredients. Right on time.</h3>
-                        </div>
-                        <Sprout size={26} strokeWidth={1.3} />
-                      </div>
-                      <div className="ks-expiry-item">
-                        <div className="ks-expiry-icon">
-                          <Coffee size={24} strokeWidth={1.3} />
-                        </div>
-                        <div>
-                          <strong>Fresh milk</strong>
-                          <span>4.0 L available · Use within 2 days</span>
-                        </div>
-                        <span className="ks-stock-tag soon">Use first</span>
-                      </div>
-                      <div className="ks-expiry-item">
-                        <div className="ks-expiry-icon">
-                          <Wheat size={24} strokeWidth={1.3} />
-                        </div>
-                        <div>
-                          <strong>Bread</strong>
-                          <span>12 pieces available · Use today</span>
-                        </div>
-                        <span className="ks-stock-tag low">Prioritise</span>
-                      </div>
-                      <div className="ks-demo-message">
-                        <Leaf size={18} />
-                        <span>
-                          Plan today’s menu around the ingredients that need a
-                          little attention.
-                        </span>
-                      </div>
-                    </>
+                <svg
+                  className="ks-bento-art ks-bento-rings"
+                  viewBox="0 0 220 200"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <ellipse
+                      key={i}
+                      cx="110"
+                      cy={28 + i * 18}
+                      rx="104"
+                      ry="22"
+                      stroke="currentColor"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ))}
+                </svg>
+                <ul className="ks-bento-tags">
+                  {[
+                    "dine-in",
+                    "table QR",
+                    "kitchen board",
+                    "order status",
+                    "ready alerts",
+                    "recipe deduction",
+                  ].map((tag) => (
+                    <li key={tag}>{tag}</li>
+                  ))}
+                </ul>
+              </Link>
+
+              <Link href="/register" className="ks-bento-card ks-bento-stock">
+                <div className="ks-bento-top">
+                  <h3>
+                    Stock, Always
+                    <br />
+                    Up To Date
+                  </h3>
+                  <ArrowUpRight className="ks-bento-arrow" size={30} />
+                </div>
+                <svg
+                  className="ks-bento-art ks-bento-planet"
+                  viewBox="0 0 300 260"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="150"
+                    cy="110"
+                    r="72"
+                    stroke="currentColor"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <ellipse
+                    cx="150"
+                    cy="150"
+                    rx="140"
+                    ry="54"
+                    stroke="currentColor"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <ellipse
+                    cx="150"
+                    cy="150"
+                    rx="104"
+                    ry="36"
+                    stroke="currentColor"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <path
+                    d="M10 150 v40 a140 54 0 0 0 280 0 v-40"
+                    stroke="currentColor"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                <p className="ks-bento-note">
+                  Scan receipts, check
+                  <br />
+                  the details, and keep
+                  <br />
+                  every shelf counted.
+                </p>
+              </Link>
+
+              <Link href="/register" className="ks-bento-card ks-bento-expiry">
+                <div className="ks-bento-top">
+                  <h3>
+                    Expiry, Before
+                    <br />
+                    It’s Waste
+                  </h3>
+                  <ArrowUpRight className="ks-bento-arrow" size={30} />
+                </div>
+                <IsoBlocks
+                  className="ks-bento-art ks-bento-cubes"
+                  boxes={[
+                    [0, 0, 1, 1, 1, 1],
+                    [1, 1, 0, 1, 2, 1],
+                    [2, 0, 0, 1, 1, 2],
+                  ]}
+                  fills={["#f1f1ee", "#f1f1ee", "#f1f1ee"]}
+                  strokeWidth={1}
+                />
+                <ul className="ks-bento-tags">
+                  {["expiry dates", "use first", "waste log", "restock"].map(
+                    (tag) => (
+                      <li key={tag}>{tag}</li>
+                    ),
                   )}
-                </div>
-                <div className="ks-demo-footer">
-                  <span>
-                    <span /> ONE CONNECTED WORKSPACE
-                  </span>
-                  <span>Sample data · interactive concept</span>
-                </div>
-              </div>
-            </div>
-          </section>
+                </ul>
+              </Link>
 
-          <section className="ks-steps-section" id="how-it-works">
-            <div className="ks-container">
-              <div className="ks-centered-heading">
-                <h2>
-                  A simpler rhythm,
+              <div className="ks-bento-card ks-bento-helper">
+                <h3>
+                  Your Kitchen’s
                   <br />
-                  <em>in three little steps.</em>
-                </h2>
+                  Quiet Helper
+                </h3>
+                <IsoBlocks
+                  className="ks-bento-art ks-bento-steps"
+                  boxes={[
+                    [0, 0, 0, 1, 1, 1],
+                    [1, 0, 0, 1, 1, 2],
+                    [2, 0, 0, 1, 1, 3],
+                    [3, 0, 0, 1, 1, 4],
+                  ]}
+                  stroke="#1a2c1d"
+                  strokeWidth={1}
+                  fills={["#4d6b50", "#243b27", "#1a2c1d"]}
+                />
               </div>
-              <div className="ks-steps">
-                {[
-                  {
-                    n: "01",
-                    icon: Store,
-                    title: "Make it your own.",
-                    text: "Register your business, invite your team, and set up your menus and ingredient recipes.",
-                  },
-                  {
-                    n: "02",
-                    icon: ReceiptText,
-                    title: "Connect your daily flow.",
-                    text: "Review purchase receipts, receive orders, and keep ingredient usage tied to what you serve.",
-                  },
-                  {
-                    n: "03",
-                    icon: Sprout,
-                    title: "Plan a little better.",
-                    text: "Review restock suggestions, watch expiry dates, and learn from your sales and waste records.",
-                  },
-                ].map((step) => (
-                  <article key={step.n}>
-                    <span className="ks-step-number">{step.n}</span>
-                    <step.icon size={28} strokeWidth={1.25} />
-                    <h3>{step.title}</h3>
-                    <p>{step.text}</p>
-                  </article>
-                ))}
-              </div>
+
+              <Link href="/register" className="ks-bento-card ks-bento-main">
+                <div className="ks-bento-top">
+                  <h2 id="workflow-title">
+                    Everything Has
+                    <br />
+                    Its Place.
+                  </h2>
+                  <ArrowUpRight className="ks-bento-arrow" size={44} />
+                </div>
+                <IsoBlocks
+                  className="ks-bento-art ks-bento-blocks"
+                  boxes={[
+                    [0, 0, 0, 1, 1, 1],
+                    [1, 0, 0, 1, 1, 1],
+                    [2, 0, 0, 1, 1, 1],
+                    [0, 1, 0, 1, 1, 1],
+                    [1, 1, 0, 1, 1, 1],
+                    [0, 2, 0, 1, 1, 1],
+                    [0, 0, 1, 1, 1, 1],
+                    [1, 0, 1, 1, 1, 1],
+                    [0, 1, 1, 1, 1, 1],
+                    [0, 0, 2, 1, 1, 1],
+                  ]}
+                  stroke="#ffffff"
+                  strokeWidth={1.5}
+                  fills={["#243b27", "#243b27", "#243b27"]}
+                />
+                <div className="ks-bento-bottom">
+                  <p>
+                    One calm place for orders, stock and expiry,{" "}
+                    <mark>without the spreadsheets</mark> and guesswork.
+                  </p>
+                  <span className="ks-bento-icons" aria-hidden="true">
+                    <ShoppingBag size={17} strokeWidth={1.8} />
+                    <PackageCheck size={17} strokeWidth={1.8} />
+                    <Leaf size={17} strokeWidth={1.8} />
+                  </span>
+                </div>
+              </Link>
             </div>
           </section>
 
-          <section className="ks-faq ks-container" id="faq">
-            <div>
-              <h2>
-                Good questions.
-                <br />
-                <em>Clear answers.</em>
-              </h2>
-              <p>
-                A little more about the idea
-                <br />
-                behind KitchenSync.
+          <section
+            className={`ks-steps-section ${aboutFont.variable}`}
+            id="how-it-works"
+            aria-labelledby="steps-title"
+          >
+            <div className="ks-container">
+              <p className="ks-steps-eyebrow">How it works</p>
+              <h2 id="steps-title">A simpler rhythm, in three little steps.</h2>
+              <ol className="ks-steps-grid">
+                <li className="ks-step-card ks-step-photo">
+                  <Image
+                    src="/images/steps/setup.webp"
+                    alt=""
+                    fill
+                    sizes="(max-width: 900px) 100vw, 33vw"
+                  />
+                  <div className="ks-step-bottom">
+                    <h3>
+                      Set up your kitchen
+                      <br />
+                      in a few minutes.
+                    </h3>
+                    <Link href="/register" className="ks-step-cta">
+                      Get Started for Free
+                      <span aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                    </Link>
+                  </div>
+                </li>
+
+                <li className="ks-step-card ks-step-photo">
+                  <Image
+                    src="/images/steps/flow.webp"
+                    alt=""
+                    fill
+                    sizes="(max-width: 900px) 100vw, 33vw"
+                  />
+                  <div className="ks-step-glass" aria-hidden="true">
+                    <div className="ks-step-glass-copy">
+                      <span className="ks-step-glass-label">
+                        <i /> Today
+                      </span>
+                      <strong>
+                        42<small> orders</small>
+                      </strong>
+                      <span>+8 from yesterday</span>
+                      <small>Sample data, for illustration.</small>
+                    </div>
+                    <div className="ks-step-gauge">
+                      <svg viewBox="0 0 120 120">
+                        {Array.from({ length: 22 }, (_, i) => {
+                          const angle = 135 + i * (270 / 21);
+                          const rad = (angle * Math.PI) / 180;
+                          const on = i < 19;
+                          return (
+                            <line
+                              key={i}
+                              x1={60 + Math.cos(rad) * 46}
+                              y1={60 + Math.sin(rad) * 46}
+                              x2={60 + Math.cos(rad) * 56}
+                              y2={60 + Math.sin(rad) * 56}
+                              stroke={
+                                on
+                                  ? `hsl(${88 - i * 3.2} 62% ${58 - i * 0.6}%)`
+                                  : "#ffffff40"
+                              }
+                              strokeWidth="5"
+                              strokeLinecap="round"
+                            />
+                          );
+                        })}
+                      </svg>
+                      <span>
+                        86%
+                        <small>stock on hand</small>
+                      </span>
+                    </div>
+                    <em className="ks-step-badge">+12%</em>
+                  </div>
+                  <div className="ks-step-caption">
+                    <span>Daily Flow</span>
+                    <span>Orders · Stock · Recipes</span>
+                  </div>
+                </li>
+
+                <li className="ks-step-card ks-step-plain">
+                  <h3>Plan Ahead</h3>
+                  <p>
+                    Review restock suggestions, watch expiry dates, and learn
+                    from your sales and waste records.
+                  </p>
+                  <Image
+                    className="ks-step-plant"
+                    src="/images/steps/plan.png"
+                    alt=""
+                    fill
+                    sizes="(max-width: 900px) 100vw, 33vw"
+                  />
+                </li>
+              </ol>
+            </div>
+          </section>
+
+          <section
+            className={`ks-faq ks-container ${aboutFont.variable}`}
+            id="faq"
+            aria-labelledby="faq-title"
+          >
+            <div className="ks-faq-side">
+              <p className="ks-faq-label">
+                <svg viewBox="0 0 3 3" aria-hidden="true">
+                  <rect x="0" y="0" width="1" height="1" />
+                  <rect x="2" y="0" width="1" height="1" />
+                  <rect x="1" y="1" width="1" height="1" />
+                  <rect x="0" y="2" width="1" height="1" />
+                  <rect x="2" y="2" width="1" height="1" />
+                </svg>
+                Got Questions?
               </p>
+              <div className="ks-faq-card">
+                <h3>Ready when you are</h3>
+                <p>
+                  Set up your kitchen and explore every feature at your own
+                  pace.
+                </p>
+                <Link href="/register" className="ks-faq-card-cta">
+                  Get Started
+                  <span aria-hidden="true">
+                    <ArrowUpRight size={15} />
+                  </span>
+                </Link>
+              </div>
             </div>
-            <div className="ks-faq-list">
-              {faqs.map((faq) => (
-                <details key={faq.question}>
-                  <summary>
-                    {faq.question}
-                    <ChevronDown size={18} />
-                  </summary>
-                  <p>{faq.answer}</p>
-                </details>
-              ))}
+            <div className="ks-faq-main">
+              <h2 id="faq-title">
+                Frequently
+                <br />
+                asked questions
+              </h2>
+              <div className="ks-faq-list">
+                {faqs.map((faq, i) => {
+                  const open = openFaq === i;
+                  return (
+                    <div
+                      key={faq.question}
+                      className={`ks-faq-item ${open ? "is-open" : ""}`}
+                    >
+                      <h3 className="ks-faq-q">
+                        <button
+                          type="button"
+                          id={`faq-q-${i}`}
+                          aria-expanded={open}
+                          aria-controls={`faq-a-${i}`}
+                          onClick={() => setOpenFaq(open ? -1 : i)}
+                        >
+                          {faq.question}
+                          <span className="ks-faq-toggle" aria-hidden="true" />
+                        </button>
+                      </h3>
+                      <div
+                        className="ks-faq-a"
+                        id={`faq-a-${i}`}
+                        role="region"
+                        aria-labelledby={`faq-q-${i}`}
+                        inert={!open}
+                      >
+                        <div>
+                          <p>{faq.answer}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </section>
-
-          <section className="ks-final-cta ks-container">
-            <div className="ks-cta-leaf">
-              <Sprout size={40} strokeWidth={1} />
-            </div>
-            <h2>
-              Your next chapter,
-              <br />
-              <em>a little more in sync.</em>
-            </h2>
-            <p>
-              For the business you’re growing and the food you love to make.
-            </p>
-            <Link className="ks-button" href="/register">
-              Register your business <ArrowUpRight size={17} />
-            </Link>
-            <span>Set up your restaurant workspace.</span>
           </section>
         </div>
       </main>
 
-      <footer className="ks-footer ks-container">
-        <div>
-          <Link className="brand" href="/" aria-label="KitchenSync home">
-            <BrandLogo />
-          </Link>
-          <p>Thoughtfully connected. Simply managed.</p>
+      <footer className={`ks-footer ${aboutFont.variable}`}>
+        <Image
+          src="/images/footer/fog.jpg"
+          alt=""
+          fill
+          sizes="100vw"
+          className="ks-footer-photo"
+        />
+        <div className="ks-footer-inner ks-container">
+          <div className="ks-footer-brand">
+            <Link className="brand" href="/" aria-label="KitchenSync home">
+              <BrandLogo />
+            </Link>
+            <p>
+              Helping food businesses keep orders, stock, and their team in
+              sync.
+            </p>
+          </div>
+          <nav className="ks-footer-cols" aria-label="Footer navigation">
+            <div>
+              <h3>Product</h3>
+              <ul>
+                <li>
+                  <a href="#features">Features</a>
+                </li>
+                <li>
+                  <a href="#workflow">Inside KitchenSync</a>
+                </li>
+                <li>
+                  <a href="#how-it-works">How it works</a>
+                </li>
+                <li>
+                  <a href="#faq">FAQs</a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>Account</h3>
+              <ul>
+                <li>
+                  <Link href="/register">Register</Link>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setSignInOpen(true)}>
+                    Sign in
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>More</h3>
+              <ul>
+                <li>
+                  <a href="#about">About</a>
+                </li>
+                <li>
+                  <a href="#top">Back to top</a>
+                </li>
+              </ul>
+            </div>
+          </nav>
         </div>
-        <nav aria-label="Footer navigation">
-          <a href="#features">Features</a>
-          <a href="#how-it-works">How it works</a>
-          <a href="#faq">FAQs</a>
-          <Link href="/register">
-            Company registration <ArrowUpRight size={12} />
-          </Link>
-        </nav>
-        <div className="ks-footer-bottom">
-          <span>© 2026 KitchenSync. Made for your everyday.</span>
-          <span>Workshop II · Product concept</span>
-          <a href="#top">
-            Back to top <ArrowDown size={12} />
-          </a>
-        </div>
+        <p className="ks-footer-copy">
+          © 2026 KitchenSync · Workshop II product concept
+        </p>
       </footer>
     </div>
   );
