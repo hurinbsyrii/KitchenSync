@@ -1938,12 +1938,6 @@
     linear-gradient(90deg, #000000a6 0%, #00000059 45%, #00000000 75%),
     linear-gradient(0deg, #00000099 0%, #00000000 55%);
 }
-.ks-hero-inner {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 40px;
-}
 .ks-home .ks-hero-copy {
   align-items: flex-start;
   max-width: 880px;
@@ -1984,78 +1978,6 @@
   font-weight: 500;
 }
 
-/* Floating preview card. */
-.ks-hero-card {
-  flex: none;
-  width: 272px;
-  padding: 16px 16px 14px;
-  border-radius: 18px;
-  background: #fff;
-  color: var(--ks-jet);
-  box-shadow: 0 24px 60px #00000040;
-  font-family: var(--font-brand), Arial, sans-serif;
-  text-shadow: none;
-}
-.ks-hero-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.ks-hero-card-head strong {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
-}
-.ks-hero-card-trend {
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--ks-dark-green);
-  color: #d3e5cf;
-  font-size: 11px;
-  font-weight: 600;
-}
-.ks-hero-card-tabs {
-  display: flex;
-  gap: 12px;
-  margin-top: 10px;
-  color: #9a9d95;
-  font-size: 11px;
-}
-.ks-hero-card-tabs .is-active {
-  color: var(--ks-jet);
-  font-weight: 600;
-}
-.ks-hero-card-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 7px;
-  height: 92px;
-  margin: 14px 0 12px;
-}
-.ks-hero-card-bars > span {
-  flex: 1;
-  border-radius: 5px;
-  background: #dfe6dc;
-}
-.ks-hero-card-bars > .is-current {
-  background: var(--ks-orange);
-}
-.ks-hero-card-foot {
-  color: #6b6f68;
-  font-size: 12px;
-}
-.ks-hero-card-foot > span {
-  margin-right: 3px;
-  color: var(--ks-jet);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-@media (max-width: 1000px) {
-  .ks-hero-card {
-    display: none;
-  }
-}
 @media (max-width: 760px) {
   .ks-home .ks-header {
     grid-template-columns: 1fr auto;

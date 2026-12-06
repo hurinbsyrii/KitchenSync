@@ -209,7 +209,7 @@ export default function Homepage() {
             sizes="100vw"
             className="ks-hero-photo"
           />
-          <div className="ks-hero-inner ks-container">
+          <div className="ks-container">
             <div className="ks-hero-copy">
               <h1 id="hero-title">
                 Your passion. Your kitchen.
@@ -225,29 +225,6 @@ export default function Homepage() {
                   <RollingLabel text="Register your business" />
                   <ArrowUpRight size={16} />
                 </Link>
-              </div>
-            </div>
-            <div className="ks-hero-card" aria-hidden="true">
-              <div className="ks-hero-card-head">
-                <strong>Today&apos;s orders</strong>
-                <span className="ks-hero-card-trend">+18%</span>
-              </div>
-              <div className="ks-hero-card-tabs">
-                <span className="is-active">Today</span>
-                <span>Week</span>
-                <span>Month</span>
-              </div>
-              <div className="ks-hero-card-bars">
-                {[38, 52, 30, 64, 46, 72, 90].map((height, index) => (
-                  <span
-                    key={index}
-                    style={{ height: `${height}%` }}
-                    className={index === 6 ? "is-current" : undefined}
-                  />
-                ))}
-              </div>
-              <div className="ks-hero-card-foot">
-                <span>128</span> orders served
               </div>
             </div>
           </div>
