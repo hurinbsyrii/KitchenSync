@@ -130,7 +130,8 @@ for (const width of [1280, 390]) {
       .getByLabel("Stock ingredient", { exact: false })
       .selectOption(ingredientId);
     await row1.getByLabel("Quantity", { exact: false }).fill("5");
-    await row1.getByLabel("Unit price", { exact: false }).fill("3");
+    await row1.getByLabel("Total price", { exact: false }).fill("15");
+    await expect(row1).toContainText("MYR 3.00 / kg");
     await expect(
       row1.getByLabel("Received date", { exact: false }),
     ).toHaveValue("2026-12-01");
@@ -160,7 +161,7 @@ for (const width of [1280, 390]) {
       .getByLabel("Stock ingredient", { exact: false })
       .selectOption(ingredientId);
     await row2.getByLabel("Quantity", { exact: false }).fill("2");
-    await row2.getByLabel("Unit price", { exact: false }).fill("3");
+    await row2.getByLabel("Total price", { exact: false }).fill("6");
     await row2.getByLabel("Expiry date", { exact: false }).fill("2026-12-10");
     await expect
       .poll(async () =>

@@ -1124,6 +1124,78 @@ function MenuForm({
             </select>
           </label>
         </div>
+        <div
+          className={
+            pricing.hasValidRecipe ? "menu-pricing-guide" : styles.pricingHint
+          }
+          data-status={
+            pricing.hasValidRecipe ? priceEvaluation.status : undefined
+          }
+          role="status"
+        >
+          {pricing.hasValidRecipe ? (
+            <>
+              <div className="menu-pricing-header">
+                <div className="menu-pricing-title">
+                  <strong>
+                    Suggested minimum price for profit:{" "}
+                    {formatMoney(pricing.minimumProfitPriceCents)}
+                  </strong>
+                  <span className="menu-pricing-badge">
+                    {priceEvaluation.status === "below-cost"
+                      ? "Below break-even"
+                      : priceEvaluation.status === "below-minimum"
+                        ? `Below ${pricing.minimumMarginPercent}% margin`
+                        : `Profitable · ${priceEvaluation.marginPercent}% margin`}
+                  </span>
+                </div>
+                <div className="menu-pricing-actions">
+                  <button
+                    type="button"
+                    aria-pressed={
+                      enteredPriceCents === pricing.minimumProfitPriceCents
+                    }
+                    onClick={() =>
+                      setPrice(
+                        (pricing.minimumProfitPriceCents / 100).toFixed(2),
+                      )
+                    }
+                  >
+                    Use min ({formatMoney(pricing.minimumProfitPriceCents)})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={
+                      enteredPriceCents === pricing.recommendedPriceCents
+                    }
+                    onClick={() =>
+                      setPrice((pricing.recommendedPriceCents / 100).toFixed(2))
+                    }
+                  >
+                    Use target {pricing.recommendedMarginPercent}% (
+                    {formatMoney(pricing.recommendedPriceCents)})
+                  </button>
+                </div>
+              </div>
+              <div className="menu-pricing-stat">
+                <span>Your profit at {formatMoney(enteredPriceCents)}</span>
+                <strong>
+                  {priceEvaluation.profitCents >= 0 ? "+" : "−"}
+                  {formatMoney(Math.abs(priceEvaluation.profitCents))}
+                </strong>
+                <small>
+                  {enteredPriceCents > 0
+                    ? `${priceEvaluation.marginPercent}% net profit margin`
+                    : "Enter a selling price"}
+                </small>
+              </div>
+            </>
+          ) : (
+            <p className="menu-pricing-feedback">
+              Add recipe ingredients in Step 2 to see pricing guidance.
+            </p>
+          )}
+        </div>
       </section>
       <section
         className={styles.panel}
@@ -1332,78 +1404,6 @@ function MenuForm({
             Add an ingredient to stock (opens in a new tab)
           </Link>
         </p>
-        <div
-          className={
-            pricing.hasValidRecipe ? "menu-pricing-guide" : styles.pricingHint
-          }
-          data-status={
-            pricing.hasValidRecipe ? priceEvaluation.status : undefined
-          }
-          role="status"
-        >
-          {pricing.hasValidRecipe ? (
-            <>
-              <div className="menu-pricing-header">
-                <div className="menu-pricing-title">
-                  <strong>
-                    Suggested minimum price for profit:{" "}
-                    {formatMoney(pricing.minimumProfitPriceCents)}
-                  </strong>
-                  <span className="menu-pricing-badge">
-                    {priceEvaluation.status === "below-cost"
-                      ? "Below break-even"
-                      : priceEvaluation.status === "below-minimum"
-                        ? `Below ${pricing.minimumMarginPercent}% margin`
-                        : `Profitable · ${priceEvaluation.marginPercent}% margin`}
-                  </span>
-                </div>
-                <div className="menu-pricing-actions">
-                  <button
-                    type="button"
-                    aria-pressed={
-                      enteredPriceCents === pricing.minimumProfitPriceCents
-                    }
-                    onClick={() =>
-                      setPrice(
-                        (pricing.minimumProfitPriceCents / 100).toFixed(2),
-                      )
-                    }
-                  >
-                    Use min ({formatMoney(pricing.minimumProfitPriceCents)})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={
-                      enteredPriceCents === pricing.recommendedPriceCents
-                    }
-                    onClick={() =>
-                      setPrice((pricing.recommendedPriceCents / 100).toFixed(2))
-                    }
-                  >
-                    Use target {pricing.recommendedMarginPercent}% (
-                    {formatMoney(pricing.recommendedPriceCents)})
-                  </button>
-                </div>
-              </div>
-              <div className="menu-pricing-stat">
-                <span>Your profit at {formatMoney(enteredPriceCents)}</span>
-                <strong>
-                  {priceEvaluation.profitCents >= 0 ? "+" : "−"}
-                  {formatMoney(Math.abs(priceEvaluation.profitCents))}
-                </strong>
-                <small>
-                  {enteredPriceCents > 0
-                    ? `${priceEvaluation.marginPercent}% net profit margin`
-                    : "Enter a selling price"}
-                </small>
-              </div>
-            </>
-          ) : (
-            <p className="menu-pricing-feedback">
-              Add an ingredient and quantity to see pricing guidance.
-            </p>
-          )}
-        </div>
       </section>
       <section
         className={styles.panel}

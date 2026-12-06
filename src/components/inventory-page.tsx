@@ -77,7 +77,10 @@ type Stage =
   | "reviewing"
   | "ready"
   | "confirmed";
-type DraftItem = InventoryItem & { choice?: string };
+type DraftItem = InventoryItem & {
+  choice?: string;
+  total_price_input?: string;
+};
 type EditableItemField = Exclude<
   keyof InventoryItem,
   "id" | "total_price" | "ingredient_id" | "receipt_item_name" | "supplier"
@@ -171,7 +174,9 @@ export default function InventoryPage() {
     supplier: supplier?.name ?? details.supplier.trim(),
     supplier_id: supplier?.id,
   };
-  const rows = items.map(({ choice: override, ...item }) => {
+  const rows = items.map(({ choice: override, ...rawItem }) => {
+    const item = { ...rawItem };
+    delete item.total_price_input;
     const choice =
       override ??
       suggestReceiptIngredient(item, supplier?.id, ingredients, aliases ?? [])
@@ -281,9 +286,42 @@ export default function InventoryPage() {
   ) {
     edit();
     setItems((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, [key]: value } : item,
-      ),
+      current.map((item) => {
+        if (item.id !== id) return item;
+        const next = { ...item, [key]: value };
+        if (key === "quantity") {
+          const totalSource =
+            item.total_price_input ??
+            (item.total_price !== null ? String(item.total_price) : "");
+          if (validNumber(value, true) && validNumber(totalSource)) {
+            next.unit_price = String(
+              Number((Number(totalSource) / Number(value)).toFixed(4)),
+            );
+          } else if (totalSource !== "") {
+            next.unit_price = "";
+          }
+        }
+        return next;
+      }),
+    );
+  }
+  function changeTotalPrice(id: string, value: string) {
+    edit();
+    setItems((current) =>
+      current.map((item) => {
+        if (item.id !== id) return item;
+        const nextTotal = validNumber(value) ? Number(value) : null;
+        const nextUnitPrice =
+          validNumber(item.quantity, true) && validNumber(value)
+            ? String(Number((Number(value) / Number(item.quantity)).toFixed(4)))
+            : "";
+        return {
+          ...item,
+          total_price_input: value,
+          total_price: nextTotal,
+          unit_price: nextUnitPrice,
+        };
+      }),
     );
   }
 
@@ -1107,11 +1145,28 @@ export default function InventoryPage() {
                           {...props}
                         />
                       );
+                      const totalInput =
+                        items[index].total_price_input ??
+                        (item.total_price !== null
+                          ? String(item.total_price)
+                          : validNumber(item.quantity, true) &&
+                              validNumber(item.unit_price)
+                            ? String(
+                                Number(
+                                  (
+                                    Number(item.quantity) *
+                                    Number(item.unit_price)
+                                  ).toFixed(2),
+                                ),
+                              )
+                            : "");
                       const lineReady =
                         validNumber(item.quantity, true) &&
                         validNumber(item.unit_price);
                       const lineTotal =
-                        Number(item.quantity) * Number(item.unit_price);
+                        item.total_price !== null
+                          ? item.total_price
+                          : Number(item.quantity) * Number(item.unit_price);
                       return (
                         <article
                           className="inventory-item"
@@ -1290,27 +1345,31 @@ export default function InventoryPage() {
                                   </>
                                 );
                               })()}
-                              {field(
-                                "unit_price",
-                                `Unit price (${details.currency || "MYR"}) *`,
-                                {
-                                  type: "number",
-                                  min: "0",
-                                  max: "1000000000",
-                                  step: "any",
-                                  placeholder: "0.00",
-                                },
-                              )}
+                              <Field
+                                id={`item-${item.id}-total_price`}
+                                label={`Total price (${details.currency || "MYR"}) *`}
+                                type="number"
+                                min="0"
+                                max="1000000000"
+                                step="any"
+                                placeholder="0.00"
+                                value={totalInput}
+                                error={error("unit_price")}
+                                required
+                                onChange={(e) =>
+                                  changeTotalPrice(item.id, e.target.value)
+                                }
+                              />
                               <div className="inventory-line-total">
-                                <span>Calculated line total</span>
+                                <span>Calculated unit price</span>
                                 <strong>
                                   {lineReady
-                                    ? money(lineTotal, details.currency)
+                                    ? `${money(Number(item.unit_price), details.currency)}${item.unit ? ` / ${formatUnitDisplay(item.unit)}` : ""}`
                                     : "—"}
                                 </strong>
                                 {item.total_price !== null && (
                                   <small>
-                                    Receipt line:{" "}
+                                    Line total:{" "}
                                     {money(item.total_price, details.currency)}
                                   </small>
                                 )}
