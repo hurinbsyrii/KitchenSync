@@ -26,7 +26,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { Ingredient, ReceiptAlias, Workspace } from "@/lib/backend/types";
@@ -143,6 +142,7 @@ export default function InventoryPage() {
   const [requestId, setRequestId] = useState<string | null>(null);
   const [convertingRaw, setConvertingRaw] = useState(false);
   const [convertNotice, setConvertNotice] = useState("");
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const busy =
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
@@ -150,13 +150,6 @@ export default function InventoryPage() {
   const ingredients = (workspace?.ingredients ?? []).filter(
     (i) => i.kind !== "prepared",
   );
-  const stock = ingredients.map((item) => ({
-    name: item.name,
-    unit: item.unit,
-    quantity: item.currentStock,
-    supplier:
-      suppliers.find((entry) => entry.id === item.supplierId)?.name ?? "",
-  }));
   const transactions = workspace?.receipts ?? [];
   const supplierName = receiptNameKey(details.supplier);
   const supplierMatches = suppliers.filter(
@@ -603,24 +596,19 @@ export default function InventoryPage() {
               </h1>
               <p>Record supplier deliveries with received and expiry dates.</p>
             </div>
-            <div className="inventory-heading-actions">
-              <button
-                type="button"
-                className="inventory-button inventory-button-light"
-                aria-haspopup="dialog"
-                disabled={!ingredients.length}
-                onClick={() => {
-                  setConvertNotice("");
-                  setConvertingRaw(true);
-                }}
-              >
-                <Scissors size={16} aria-hidden="true" />
-                Convert raw stock
-              </button>
-              <span className="inventory-heading-mark">
-                <Leaf size={31} strokeWidth={1.2} />
-              </span>
-            </div>
+            <button
+              type="button"
+              className="inventory-button inventory-button-light"
+              aria-haspopup="dialog"
+              disabled={!ingredients.length}
+              onClick={() => {
+                setConvertNotice("");
+                setConvertingRaw(true);
+              }}
+            >
+              <Scissors size={16} aria-hidden="true" />
+              Convert raw stock
+            </button>
           </div>
           {convertNotice && (
             <p className="inventory-convert-notice" role="status">
@@ -628,63 +616,16 @@ export default function InventoryPage() {
               {convertNotice}
             </p>
           )}
-          <WorkflowHint
-            step="STEP 4 OF 5 · RECEIVE STOCK"
-            title="Record what arrives in your kitchen"
-          >
-            <p>
-              Scan or enter a receipt, review its ingredients, quantities and
-              expiry dates, then confirm to add stock.
-            </p>
-            <p>
-              Before you start:{" "}
+          {workspace && ingredients.length === 0 && (
+            <p className="inventory-setup-strip" role="note">
+              <Info size={15} aria-hidden="true" />
+              Add your suppliers and ingredients first, so deliveries have
+              something to match.{" "}
               <Link href="/ingredient/setup">
-                Set up suppliers and ingredients
+                Set up suppliers &amp; ingredients →
               </Link>
-              .{" "}
-              {workspace?.role === "owner" && (
-                <>
-                  Next:{" "}
-                  <Link href="/dashboard?tab=settings">
-                    Review details and publish your restaurant →
-                  </Link>
-                </>
-              )}
             </p>
-          </WorkflowHint>
-          <div className="inventory-notice">
-            <Info size={17} />
-            <p>
-              <strong>Review before saving.</strong> Scanning runs on your
-              device. Confirming saves the reviewed fields and stock batches to
-              your company workspace.
-            </p>
-          </div>
-          <ol className="inventory-steps" aria-label="Receipt workflow">
-            <li className={selected ? "is-done" : "is-current"}>
-              <span>{selected ? <Check size={13} /> : "1"}</span>Upload receipt
-            </li>
-            <li
-              className={
-                items.length ? "is-done" : selected ? "is-current" : ""
-              }
-            >
-              <span>{items.length ? <Check size={13} /> : "2"}</span>Scan &amp;
-              review
-            </li>
-            <li
-              className={
-                stage === "confirmed"
-                  ? "is-done"
-                  : stage === "ready"
-                    ? "is-current"
-                    : ""
-              }
-            >
-              <span>{stage === "confirmed" ? <Check size={13} /> : "3"}</span>
-              Save to workspace
-            </li>
-          </ol>
+          )}
           <div className="inventory-modules">
             <section
               className="inventory-card inventory-receipt"
@@ -695,10 +636,9 @@ export default function InventoryPage() {
                   <ReceiptText size={21} />
                 </span>
                 <div>
-                  <h2 id="receipt-heading">Purchase receipt</h2>
-                  <p>A little paper. A lot of useful detail.</p>
+                  <h2 id="receipt-heading">Scan a receipt</h2>
+                  <p>We read it on your device. You check every line.</p>
                 </div>
-                <span className="inventory-card-number">01</span>
               </div>
               <div className="inventory-card-content">
                 <input
@@ -886,20 +826,20 @@ export default function InventoryPage() {
                 </div>
                 <p className="inventory-privacy">
                   <ShieldCheck size={13} />
-                  Free on this device. Your receipt stays in your browser. No
-                  API key required.
+                  Free and private: your receipt stays in your browser, and
+                  nothing is saved until you confirm.
                 </p>
               </div>
-              <div className="inventory-receipt-tip">
-                <Sparkles size={17} />
-                <p>
-                  <strong>A clearer receipt, a better start.</strong>
-                  <br />
-                  Include the whole receipt with readable text and good
-                  lighting. Local OCR works best with printed Latin text. Check
-                  every suggestion.
-                </p>
-              </div>
+              {selected && !items.length && (
+                <div className="inventory-receipt-tip">
+                  <Sparkles size={17} />
+                  <p>
+                    <strong>For the best scan</strong>, include the whole
+                    receipt with readable text and good lighting. Printed Latin
+                    text works best. Check every suggestion.
+                  </p>
+                </div>
+              )}
             </section>
 
             <section
@@ -912,14 +852,13 @@ export default function InventoryPage() {
                 </span>
                 <div>
                   <h2 id="items-heading">
-                    Delivery items{" "}
+                    Delivery details{" "}
                     {recognizedText && (
                       <span className="inventory-ai-tag">OCR</span>
                     )}
                   </h2>
-                  <p>Check the details. Make them yours.</p>
+                  <p>Check each line, then review before saving.</p>
                 </div>
-                <span className="inventory-card-number">02</span>
               </div>
               <div className="inventory-editor-content" aria-busy={busy}>
                 {message && (
@@ -982,16 +921,15 @@ export default function InventoryPage() {
                     </button>
                   </details>
                 )}
-                {!items.length && (
+                {!items.length && stage !== "confirmed" && (
                   <div className="inventory-empty">
                     <span>
                       <Leaf size={29} strokeWidth={1.2} />
                     </span>
-                    <h3>A fresh start for your stock.</h3>
+                    <h3>No receipt to scan?</h3>
                     <p>
-                      Scan a receipt to fill the ingredients below.
-                      <br />
-                      You can also enter them yourself.
+                      Type in what arrived instead. Scanned receipts fill this
+                      in for you.
                     </p>
                     <button
                       type="button"
@@ -1006,460 +944,477 @@ export default function InventoryPage() {
                     </button>
                   </div>
                 )}
-                {missing && (
-                  <p className="inventory-missing">
-                    <Info size={14} />
-                    Some receipt details are missing. Fill the blank fields
-                    before reviewing.
-                  </p>
-                )}
-                <fieldset
-                  ref={editor}
-                  className="inventory-edit-fields"
-                  disabled={locked}
-                >
-                  <legend className="inventory-section-label">
-                    RECEIPT DETAILS
-                  </legend>
-                  <div className="inventory-details-grid">
-                    <div className="inventory-field">
-                      <label htmlFor="receipt-supplier-choice">
-                        Receipt supplier *
-                      </label>
-                      <select
-                        id="receipt-supplier-choice"
-                        value={supplier?.id ?? "new"}
-                        onChange={(event) => {
-                          edit();
-                          const id = event.target.value;
-                          const existing = suppliers.find(
-                            (entry) => entry.id === id,
-                          );
-                          setDetails((current) => ({
-                            ...current,
-                            supplier: existing?.name ?? "",
-                            supplier_id: existing?.id ?? "",
-                          }));
-                        }}
-                      >
-                        <option value="new">Create supplier</option>
-                        {suppliers.map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {entry.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {!supplier && (
-                      <Field
-                        id="receipt-supplier"
-                        label="New supplier name *"
-                        value={details.supplier}
-                        maxLength={120}
-                        error={errors.supplier}
-                        placeholder="Supplier name"
-                        onChange={(event) =>
-                          changeDetails("supplier", event.target.value)
-                        }
-                      />
+                {items.length > 0 && (
+                  <>
+                    {missing && (
+                      <p className="inventory-missing">
+                        <Info size={14} />
+                        Some receipt details are missing. Fill the blank fields
+                        before reviewing.
+                      </p>
                     )}
-                    <Field
-                      id="receipt-number"
-                      label="Receipt number (optional)"
-                      value={details.receipt_number}
-                      maxLength={300}
-                      placeholder="Not extracted"
-                      onChange={(e) =>
-                        changeDetails("receipt_number", e.target.value)
-                      }
-                    />
-                    <Field
-                      id="purchase-date"
-                      label="Purchase date (if known)"
-                      type="date"
-                      value={details.purchase_date}
-                      max={localDate()}
-                      error={errors.purchase_date}
-                      onChange={(e) =>
-                        changeDetails("purchase_date", e.target.value)
-                      }
-                    />
-                    <div className="inventory-field">
-                      <label htmlFor="receipt-currency">Currency</label>
-                      <div
-                        id="receipt-currency"
-                        className="inventory-static-field"
-                      >
-                        Currency (default) : {details.currency || "MYR"}
-                      </div>
-                    </div>
-                    <Field
-                      id="receipt-total"
-                      label="Receipt total (if known)"
-                      type="number"
-                      min="0"
-                      max="1000000000"
-                      step="any"
-                      value={details.total_amount}
-                      placeholder="Not extracted"
-                      error={errors.total_amount}
-                      onChange={(e) =>
-                        changeDetails("total_amount", e.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="inventory-items-heading">
-                    <span className="inventory-section-label">
-                      INGREDIENTS <span>({items.length})</span>
-                    </span>
-                    <span className="inventory-help">* Required</span>
-                  </div>
-                  {errors.items && (
-                    <p className="inventory-field-error" role="alert">
-                      {errors.items}
-                    </p>
-                  )}
-                  <div
-                    className="inventory-item-list"
-                    role="list"
-                    aria-label="Editable extracted ingredients"
-                  >
-                    {rows.map(({ item, choice, ingredient }, index) => {
-                      const error = (key: EditableItemField | "choice") =>
-                        errors[`${item.id}.${key}`];
-                      const field = (
-                        key: EditableItemField,
-                        label: string,
-                        props: InputHTMLAttributes<HTMLInputElement> = {},
-                      ) => (
+                    <fieldset
+                      ref={editor}
+                      className="inventory-edit-fields"
+                      disabled={locked}
+                    >
+                      <legend className="inventory-section-label">
+                        RECEIPT DETAILS
+                      </legend>
+                      <div className="inventory-details-grid">
+                        <div className="inventory-field">
+                          <label htmlFor="receipt-supplier-choice">
+                            Receipt supplier *
+                          </label>
+                          <select
+                            id="receipt-supplier-choice"
+                            value={supplier?.id ?? "new"}
+                            onChange={(event) => {
+                              edit();
+                              const id = event.target.value;
+                              const existing = suppliers.find(
+                                (entry) => entry.id === id,
+                              );
+                              setDetails((current) => ({
+                                ...current,
+                                supplier: existing?.name ?? "",
+                                supplier_id: existing?.id ?? "",
+                              }));
+                            }}
+                          >
+                            <option value="new">Create supplier</option>
+                            {suppliers.map((entry) => (
+                              <option key={entry.id} value={entry.id}>
+                                {entry.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {!supplier && (
+                          <Field
+                            id="receipt-supplier"
+                            label="New supplier name *"
+                            value={details.supplier}
+                            maxLength={120}
+                            error={errors.supplier}
+                            placeholder="Supplier name"
+                            onChange={(event) =>
+                              changeDetails("supplier", event.target.value)
+                            }
+                          />
+                        )}
                         <Field
-                          id={`item-${item.id}-${key}`}
-                          label={label}
-                          value={key === "unit" ? items[index].unit : item[key]}
-                          error={error(key)}
-                          required
+                          id="receipt-number"
+                          label="Receipt number (optional)"
+                          value={details.receipt_number}
                           maxLength={300}
+                          placeholder="Not extracted"
                           onChange={(e) =>
-                            changeItem(item.id, key, e.target.value)
+                            changeDetails("receipt_number", e.target.value)
                           }
-                          {...props}
                         />
-                      );
-                      const totalInput =
-                        items[index].total_price_input ??
-                        (item.total_price !== null
-                          ? String(item.total_price)
-                          : validNumber(item.quantity, true) &&
-                              validNumber(item.unit_price)
-                            ? String(
-                                Number(
-                                  (
-                                    Number(item.quantity) *
-                                    Number(item.unit_price)
-                                  ).toFixed(2),
-                                ),
-                              )
-                            : "");
-                      const lineReady =
-                        validNumber(item.quantity, true) &&
-                        validNumber(item.unit_price);
-                      const lineTotal =
-                        item.total_price !== null
-                          ? item.total_price
-                          : Number(item.quantity) * Number(item.unit_price);
-                      return (
-                        <article
-                          className="inventory-item"
-                          key={item.id}
-                          role="listitem"
-                          aria-label={`Ingredient ${index + 1}`}
-                        >
-                          <div className="inventory-item-top">
-                            <span className="inventory-item-number">
-                              {String(index + 1).padStart(2, "0")}
-                            </span>
-                            <strong>
-                              {item.receipt_item_name ||
-                                item.ingredient_name ||
-                                "New ingredient"}
-                            </strong>
-                            <button
-                              type="button"
-                              className="inventory-icon-button"
-                              aria-label={`Remove ingredient ${index + 1}`}
-                              onClick={() => {
-                                edit();
-                                setItems((current) =>
-                                  current.filter((row) => row.id !== item.id),
-                                );
-                              }}
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                        <Field
+                          id="purchase-date"
+                          label="Purchase date (if known)"
+                          type="date"
+                          value={details.purchase_date}
+                          max={localDate()}
+                          error={errors.purchase_date}
+                          onChange={(e) =>
+                            changeDetails("purchase_date", e.target.value)
+                          }
+                        />
+                        <div className="inventory-field">
+                          <label htmlFor="receipt-currency">Currency</label>
+                          <div
+                            id="receipt-currency"
+                            className="inventory-static-field"
+                          >
+                            Currency (default) : {details.currency || "MYR"}
                           </div>
-                          <div className="inventory-field">
-                            <label htmlFor={`item-${item.id}-choice`}>
-                              Stock ingredient *
-                            </label>
-                            <select
-                              id={`item-${item.id}-choice`}
-                              value={choice}
-                              aria-invalid={!!error("choice")}
-                              aria-describedby={
-                                error("choice")
-                                  ? `item-${item.id}-choice-error`
-                                  : undefined
+                        </div>
+                        <Field
+                          id="receipt-total"
+                          label="Receipt total (if known)"
+                          type="number"
+                          min="0"
+                          max="1000000000"
+                          step="any"
+                          value={details.total_amount}
+                          placeholder="Not extracted"
+                          error={errors.total_amount}
+                          onChange={(e) =>
+                            changeDetails("total_amount", e.target.value)
+                          }
+                        />
+                      </div>
+                      <div className="inventory-items-heading">
+                        <span className="inventory-section-label">
+                          INGREDIENTS <span>({items.length})</span>
+                        </span>
+                        <span className="inventory-help">* Required</span>
+                      </div>
+                      {errors.items && (
+                        <p className="inventory-field-error" role="alert">
+                          {errors.items}
+                        </p>
+                      )}
+                      <div
+                        className="inventory-item-list"
+                        role="list"
+                        aria-label="Editable extracted ingredients"
+                      >
+                        {rows.map(({ item, choice, ingredient }, index) => {
+                          const error = (key: EditableItemField | "choice") =>
+                            errors[`${item.id}.${key}`];
+                          const field = (
+                            key: EditableItemField,
+                            label: string,
+                            props: InputHTMLAttributes<HTMLInputElement> = {},
+                          ) => (
+                            <Field
+                              id={`item-${item.id}-${key}`}
+                              label={label}
+                              value={
+                                key === "unit" ? items[index].unit : item[key]
                               }
-                              onChange={(event) => {
-                                const nextChoice = event.target.value;
-                                changeItem(item.id, "choice", nextChoice);
-                                const matched = ingredients.find(
-                                  (entry) => entry.id === nextChoice,
-                                );
-                                if (matched && !items[index].unit) {
-                                  changeItem(item.id, "unit", matched.unit);
-                                }
-                              }}
+                              error={error(key)}
+                              required
+                              maxLength={300}
+                              onChange={(e) =>
+                                changeItem(item.id, key, e.target.value)
+                              }
+                              {...props}
+                            />
+                          );
+                          const totalInput =
+                            items[index].total_price_input ??
+                            (item.total_price !== null
+                              ? String(item.total_price)
+                              : validNumber(item.quantity, true) &&
+                                  validNumber(item.unit_price)
+                                ? String(
+                                    Number(
+                                      (
+                                        Number(item.quantity) *
+                                        Number(item.unit_price)
+                                      ).toFixed(2),
+                                    ),
+                                  )
+                                : "");
+                          const lineReady =
+                            validNumber(item.quantity, true) &&
+                            validNumber(item.unit_price);
+                          const lineTotal =
+                            item.total_price !== null
+                              ? item.total_price
+                              : Number(item.quantity) * Number(item.unit_price);
+                          return (
+                            <article
+                              className="inventory-item"
+                              key={item.id}
+                              role="listitem"
+                              aria-label={`Ingredient ${index + 1}`}
                             >
-                              <option value="">Choose an ingredient</option>
-                              <option value="new">Create ingredient</option>
-                              <option value="skip">Skip this line</option>
-                              {ingredients.map((entry) => (
-                                <option key={entry.id} value={entry.id}>
-                                  {entry.name} ({formatUnitDisplay(entry.unit)})
-                                  ·{" "}
-                                  {
-                                    suppliers.find(
-                                      (s) => s.id === entry.supplierId,
-                                    )?.name
-                                  }
-                                </option>
-                              ))}
-                            </select>
-                            {error("choice") && (
-                              <small
-                                id={`item-${item.id}-choice-error`}
-                                className="inventory-field-error"
-                              >
-                                {error("choice")}
-                              </small>
-                            )}
-                          </div>
-                          {choice === "skip" ? (
-                            <p className="inventory-help">
-                              This line will be left out of the stock update.
-                            </p>
-                          ) : (
-                            <div className="inventory-item-grid">
-                              {!ingredient &&
-                                field("ingredient_name", "Ingredient name *", {
-                                  maxLength: 120,
-                                  placeholder: "Ingredient",
-                                })}
-                              {field("quantity", "Quantity *", {
-                                type: "number",
-                                min: "0.000001",
-                                max: "1000000000",
-                                step: "any",
-                                placeholder: "0",
-                              })}
-                              {(() => {
-                                const parsedUnit = parseMeasurementUnit(
-                                  items[index].unit,
-                                );
-                                const unitErr = error("unit");
-                                return (
-                                  <>
-                                    <div className="inventory-field">
-                                      <label htmlFor={`item-${item.id}-unit`}>
-                                        Unit *
-                                      </label>
-                                      <select
-                                        id={`item-${item.id}-unit`}
-                                        value={parsedUnit.baseUnit}
-                                        required
-                                        aria-invalid={!!unitErr}
-                                        aria-describedby={
-                                          unitErr
-                                            ? `item-${item.id}-unit-error`
-                                            : undefined
-                                        }
-                                        onChange={(e) => {
-                                          const nextBase = e.target.value;
-                                          changeItem(
-                                            item.id,
-                                            "unit",
-                                            nextBase === "part"
-                                              ? buildMeasurementUnit(
-                                                  "part",
-                                                  parsedUnit.partName,
-                                                )
-                                              : nextBase,
-                                          );
-                                        }}
-                                      >
-                                        <option value="">Select unit</option>
-                                        {PREDEFINED_UNITS.map((unitOption) => (
-                                          <option
-                                            key={unitOption}
-                                            value={unitOption}
-                                          >
-                                            {unitOption === "part" &&
-                                            parsedUnit.partName
-                                              ? `part (${parsedUnit.partName})`
-                                              : unitOption}
-                                          </option>
-                                        ))}
-                                      </select>
-                                      {unitErr &&
-                                        parsedUnit.baseUnit !== "part" && (
-                                          <small
-                                            id={`item-${item.id}-unit-error`}
-                                            className="inventory-field-error"
-                                          >
-                                            {unitErr}
-                                          </small>
-                                        )}
-                                    </div>
-                                    {parsedUnit.baseUnit === "part" && (
-                                      <Field
-                                        id={`item-${item.id}-unit-part`}
-                                        label="Part (e.g. leg, thigh, breast, whole) *"
-                                        value={parsedUnit.partName}
-                                        maxLength={60}
-                                        placeholder="e.g. drumstick"
-                                        error={unitErr}
-                                        required
-                                        onChange={(e) =>
-                                          changeItem(
-                                            item.id,
-                                            "unit",
-                                            buildMeasurementUnit(
-                                              "part",
-                                              e.target.value,
-                                            ),
-                                          )
-                                        }
-                                      />
-                                    )}
-                                  </>
-                                );
-                              })()}
-                              <Field
-                                id={`item-${item.id}-total_price`}
-                                label={`Total price (${details.currency || "MYR"}) *`}
-                                type="number"
-                                min="0"
-                                max="1000000000"
-                                step="any"
-                                placeholder="0.00"
-                                value={totalInput}
-                                error={error("unit_price")}
-                                required
-                                onChange={(e) =>
-                                  changeTotalPrice(item.id, e.target.value)
-                                }
-                              />
-                              <div className="inventory-line-total">
-                                <span>Calculated unit price</span>
+                              <div className="inventory-item-top">
+                                <span className="inventory-item-number">
+                                  {String(index + 1).padStart(2, "0")}
+                                </span>
                                 <strong>
-                                  {lineReady
-                                    ? `${money(Number(item.unit_price), details.currency)}${item.unit ? ` / ${formatUnitDisplay(item.unit)}` : ""}`
-                                    : "—"}
+                                  {item.receipt_item_name ||
+                                    item.ingredient_name ||
+                                    "New ingredient"}
                                 </strong>
-                                {item.total_price !== null && (
-                                  <small>
-                                    Line total:{" "}
-                                    {money(item.total_price, details.currency)}
+                                <button
+                                  type="button"
+                                  className="inventory-icon-button"
+                                  aria-label={`Remove ingredient ${index + 1}`}
+                                  onClick={() => {
+                                    edit();
+                                    setItems((current) =>
+                                      current.filter(
+                                        (row) => row.id !== item.id,
+                                      ),
+                                    );
+                                  }}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                              <div className="inventory-field">
+                                <label htmlFor={`item-${item.id}-choice`}>
+                                  Stock ingredient *
+                                </label>
+                                <select
+                                  id={`item-${item.id}-choice`}
+                                  value={choice}
+                                  aria-invalid={!!error("choice")}
+                                  aria-describedby={
+                                    error("choice")
+                                      ? `item-${item.id}-choice-error`
+                                      : undefined
+                                  }
+                                  onChange={(event) => {
+                                    const nextChoice = event.target.value;
+                                    changeItem(item.id, "choice", nextChoice);
+                                    const matched = ingredients.find(
+                                      (entry) => entry.id === nextChoice,
+                                    );
+                                    if (matched && !items[index].unit) {
+                                      changeItem(item.id, "unit", matched.unit);
+                                    }
+                                  }}
+                                >
+                                  <option value="">Choose an ingredient</option>
+                                  <option value="new">Create ingredient</option>
+                                  <option value="skip">Skip this line</option>
+                                  {ingredients.map((entry) => (
+                                    <option key={entry.id} value={entry.id}>
+                                      {entry.name} (
+                                      {formatUnitDisplay(entry.unit)}) ·{" "}
+                                      {
+                                        suppliers.find(
+                                          (s) => s.id === entry.supplierId,
+                                        )?.name
+                                      }
+                                    </option>
+                                  ))}
+                                </select>
+                                {error("choice") && (
+                                  <small
+                                    id={`item-${item.id}-choice-error`}
+                                    className="inventory-field-error"
+                                  >
+                                    {error("choice")}
                                   </small>
                                 )}
                               </div>
-                              <div
-                                className="inventory-batch-dates"
-                                role="group"
-                                aria-label={`Batch dates for ingredient ${index + 1}`}
-                              >
-                                {field("received_date", "Received date *", {
-                                  type: "date",
-                                  max: localDate(),
-                                  min: details.purchase_date || undefined,
-                                })}
-                                {field("expiry_date", "Expiry date *", {
-                                  type: "date",
-                                  min: item.received_date || undefined,
-                                })}
+                              {choice === "skip" ? (
                                 <p className="inventory-help">
-                                  Enter the expiry date on the packaging, or an
-                                  estimated use-by date based on supplier
-                                  guidance. Each delivery is saved as a separate
-                                  batch in Stock &amp; expiry. Use separate
-                                  lines for packs with different expiry dates.
+                                  This line will be left out of the stock
+                                  update.
                                 </p>
-                              </div>
-                            </div>
-                          )}
-                          {choice !== "skip" &&
-                            lineReady &&
-                            item.total_price !== null &&
-                            Math.abs(lineTotal - item.total_price) > 0.02 && (
-                              <p className="inventory-missing">
-                                Calculated total differs from the receipt line.
-                                Check quantities, prices, discounts, and units.
-                              </p>
-                            )}
-                        </article>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    className="inventory-add"
-                    disabled={items.length >= MAX_RECEIPT_ITEMS}
-                    onClick={() => {
-                      edit();
-                      setItems((current) => [
-                        ...current,
-                        { ...blankItem(), choice: "new" },
-                      ]);
-                    }}
-                  >
-                    <Plus size={16} />
-                    Add ingredient
-                  </button>
-                  <div className="inventory-field inventory-notes">
-                    <label htmlFor="inventory-notes">
-                      Notes <span>(optional)</span>
-                    </label>
-                    <textarea
-                      id="inventory-notes"
-                      value={notes}
-                      maxLength={1000}
-                      rows={2}
-                      placeholder="Delivery details, substitutions, or a note for your team…"
-                      onChange={(e) => {
-                        edit();
-                        setNotes(e.target.value);
-                      }}
-                    />
-                  </div>
-                </fieldset>
-                <div className="inventory-total">
-                  <span>
-                    {activeItems.length} ingredient
-                    {activeItems.length === 1 ? "" : "s"}
-                    <small>Calculated from quantity × unit price</small>
-                  </span>
-                  <strong>{money(total, details.currency)}</strong>
-                </div>
-                {details.total_amount &&
-                  validNumber(details.total_amount) &&
-                  Math.abs(total - Number(details.total_amount)) > 0.02 &&
-                  activeItems.length > 0 && (
-                    <p className="inventory-help">
-                      Item total differs from the receipt total. Check for tax,
-                      discounts, fees, or missing lines.
-                    </p>
-                  )}
+                              ) : (
+                                <div className="inventory-item-grid">
+                                  {!ingredient &&
+                                    field(
+                                      "ingredient_name",
+                                      "Ingredient name *",
+                                      {
+                                        maxLength: 120,
+                                        placeholder: "Ingredient",
+                                      },
+                                    )}
+                                  {field("quantity", "Quantity *", {
+                                    type: "number",
+                                    min: "0.000001",
+                                    max: "1000000000",
+                                    step: "any",
+                                    placeholder: "0",
+                                  })}
+                                  {(() => {
+                                    const parsedUnit = parseMeasurementUnit(
+                                      items[index].unit,
+                                    );
+                                    const unitErr = error("unit");
+                                    return (
+                                      <>
+                                        <div className="inventory-field">
+                                          <label
+                                            htmlFor={`item-${item.id}-unit`}
+                                          >
+                                            Unit *
+                                          </label>
+                                          <select
+                                            id={`item-${item.id}-unit`}
+                                            value={parsedUnit.baseUnit}
+                                            required
+                                            aria-invalid={!!unitErr}
+                                            aria-describedby={
+                                              unitErr
+                                                ? `item-${item.id}-unit-error`
+                                                : undefined
+                                            }
+                                            onChange={(e) => {
+                                              const nextBase = e.target.value;
+                                              changeItem(
+                                                item.id,
+                                                "unit",
+                                                nextBase === "part"
+                                                  ? buildMeasurementUnit(
+                                                      "part",
+                                                      parsedUnit.partName,
+                                                    )
+                                                  : nextBase,
+                                              );
+                                            }}
+                                          >
+                                            <option value="">
+                                              Select unit
+                                            </option>
+                                            {PREDEFINED_UNITS.map(
+                                              (unitOption) => (
+                                                <option
+                                                  key={unitOption}
+                                                  value={unitOption}
+                                                >
+                                                  {unitOption === "part" &&
+                                                  parsedUnit.partName
+                                                    ? `part (${parsedUnit.partName})`
+                                                    : unitOption}
+                                                </option>
+                                              ),
+                                            )}
+                                          </select>
+                                          {unitErr &&
+                                            parsedUnit.baseUnit !== "part" && (
+                                              <small
+                                                id={`item-${item.id}-unit-error`}
+                                                className="inventory-field-error"
+                                              >
+                                                {unitErr}
+                                              </small>
+                                            )}
+                                        </div>
+                                        {parsedUnit.baseUnit === "part" && (
+                                          <Field
+                                            id={`item-${item.id}-unit-part`}
+                                            label="Part (e.g. leg, thigh, breast, whole) *"
+                                            value={parsedUnit.partName}
+                                            maxLength={60}
+                                            placeholder="e.g. drumstick"
+                                            error={unitErr}
+                                            required
+                                            onChange={(e) =>
+                                              changeItem(
+                                                item.id,
+                                                "unit",
+                                                buildMeasurementUnit(
+                                                  "part",
+                                                  e.target.value,
+                                                ),
+                                              )
+                                            }
+                                          />
+                                        )}
+                                      </>
+                                    );
+                                  })()}
+                                  <Field
+                                    id={`item-${item.id}-total_price`}
+                                    label={`Total price (${details.currency || "MYR"}) *`}
+                                    type="number"
+                                    min="0"
+                                    max="1000000000"
+                                    step="any"
+                                    placeholder="0.00"
+                                    value={totalInput}
+                                    error={error("unit_price")}
+                                    required
+                                    onChange={(e) =>
+                                      changeTotalPrice(item.id, e.target.value)
+                                    }
+                                  />
+                                  <div className="inventory-line-total">
+                                    <span>Calculated unit price</span>
+                                    <strong>
+                                      {lineReady
+                                        ? `${money(Number(item.unit_price), details.currency)}${item.unit ? ` / ${formatUnitDisplay(item.unit)}` : ""}`
+                                        : "—"}
+                                    </strong>
+                                    {item.total_price !== null && (
+                                      <small>
+                                        Line total:{" "}
+                                        {money(
+                                          item.total_price,
+                                          details.currency,
+                                        )}
+                                      </small>
+                                    )}
+                                  </div>
+                                  <div
+                                    className="inventory-batch-dates"
+                                    role="group"
+                                    aria-label={`Batch dates for ingredient ${index + 1}`}
+                                  >
+                                    {field("received_date", "Received date *", {
+                                      type: "date",
+                                      max: localDate(),
+                                      min: details.purchase_date || undefined,
+                                    })}
+                                    {field("expiry_date", "Expiry date *", {
+                                      type: "date",
+                                      min: item.received_date || undefined,
+                                    })}
+                                    <p className="inventory-help">
+                                      Enter the expiry date on the packaging, or
+                                      an estimated use-by date based on supplier
+                                      guidance. Each delivery is saved as a
+                                      separate batch in Stock &amp; expiry. Use
+                                      separate lines for packs with different
+                                      expiry dates.
+                                    </p>
+                                  </div>
+                                </div>
+                              )}
+                              {choice !== "skip" &&
+                                lineReady &&
+                                item.total_price !== null &&
+                                Math.abs(lineTotal - item.total_price) >
+                                  0.02 && (
+                                  <p className="inventory-missing">
+                                    Calculated total differs from the receipt
+                                    line. Check quantities, prices, discounts,
+                                    and units.
+                                  </p>
+                                )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        className="inventory-add"
+                        disabled={items.length >= MAX_RECEIPT_ITEMS}
+                        onClick={() => {
+                          edit();
+                          setItems((current) => [
+                            ...current,
+                            { ...blankItem(), choice: "new" },
+                          ]);
+                        }}
+                      >
+                        <Plus size={16} />
+                        Add ingredient
+                      </button>
+                      <div className="inventory-field inventory-notes">
+                        <label htmlFor="inventory-notes">
+                          Notes <span>(optional)</span>
+                        </label>
+                        <textarea
+                          id="inventory-notes"
+                          value={notes}
+                          maxLength={1000}
+                          rows={2}
+                          placeholder="Delivery details, substitutions, or a note for your team…"
+                          onChange={(e) => {
+                            edit();
+                            setNotes(e.target.value);
+                          }}
+                        />
+                      </div>
+                    </fieldset>
+                    {details.total_amount &&
+                      validNumber(details.total_amount) &&
+                      Math.abs(total - Number(details.total_amount)) > 0.02 &&
+                      activeItems.length > 0 && (
+                        <p className="inventory-help">
+                          Item total differs from the receipt total. Check for
+                          tax, discounts, fees, or missing lines.
+                        </p>
+                      )}
+                  </>
+                )}
                 {stage === "ready" && (
                   <div
                     className="inventory-confirmation"
@@ -1521,47 +1476,57 @@ export default function InventoryPage() {
                     {catalogError}
                   </p>
                 )}
-                <div className="inventory-footer-actions">
-                  <span>
-                    <ShieldCheck size={14} />
-                    You have the final say.
-                  </span>
-                  {stage === "confirmed" && (
-                    <Link
-                      href="/dashboard?tab=expiry"
-                      className="inventory-button inventory-button-light"
-                    >
-                      View Stock &amp; expiry <ArrowRight size={15} />
-                    </Link>
-                  )}
-                  {stage === "confirmed" ? (
-                    <button
-                      type="button"
-                      className="inventory-button inventory-button-primary"
-                      disabled={saving}
-                      onClick={resetDraft}
-                    >
-                      <Plus size={15} />
-                      Start next receipt
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="inventory-button inventory-button-primary"
-                      disabled={
-                        busy ||
-                        !items.length ||
-                        stage === "ready" ||
-                        !workspace ||
-                        !aliases
-                      }
-                      onClick={review}
-                    >
-                      Review update
-                      <ArrowRight size={16} />
-                    </button>
-                  )}
-                </div>
+                {(items.length > 0 || stage === "confirmed") && (
+                  <div className="inventory-sticky-bar">
+                    {items.length > 0 && stage !== "confirmed" && (
+                      <div className="inventory-total">
+                        <span>
+                          {activeItems.length} ingredient
+                          {activeItems.length === 1 ? "" : "s"}
+                          <small>Calculated from quantity × unit price</small>
+                        </span>
+                        <strong>{money(total, details.currency)}</strong>
+                      </div>
+                    )}
+                    <div className="inventory-footer-actions">
+                      {stage === "confirmed" && (
+                        <Link
+                          href="/dashboard?tab=expiry"
+                          className="inventory-button inventory-button-light"
+                        >
+                          View Stock &amp; expiry <ArrowRight size={15} />
+                        </Link>
+                      )}
+                      {stage === "confirmed" ? (
+                        <button
+                          type="button"
+                          className="inventory-button inventory-button-primary"
+                          disabled={saving}
+                          onClick={resetDraft}
+                        >
+                          <Plus size={15} />
+                          Start next receipt
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="inventory-button inventory-button-primary"
+                          disabled={
+                            busy ||
+                            !items.length ||
+                            stage === "ready" ||
+                            !workspace ||
+                            !aliases
+                          }
+                          onClick={review}
+                        >
+                          Review update
+                          <ArrowRight size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           </div>
@@ -1575,92 +1540,118 @@ export default function InventoryPage() {
                 <History size={21} />
               </span>
               <div>
-                <h2 id="history-heading">Saved stock &amp; deliveries</h2>
-                <p>Company stock and confirmed delivery history</p>
+                <h2 id="history-heading">Recent deliveries</h2>
+                <p>Confirmed receipts and manual entries.</p>
               </div>
-              <span className="inventory-badge">Saved to workspace</span>
+              <Link
+                href="/dashboard?tab=expiry"
+                className="inventory-history-link"
+              >
+                View stock levels <ArrowRight size={14} />
+              </Link>
             </div>
             <div className="inventory-history-content">
               {!transactions.length ? (
                 <p className="inventory-help">
-                  Your employee-confirmed updates will appear here. No
-                  transactions yet.
+                  Confirmed deliveries will appear here. No deliveries yet.
                 </p>
               ) : (
                 <>
-                  <div className="inventory-stock-grid">
-                    {stock.map((row, index) => (
-                      <div className="inventory-stock" key={index}>
-                        <Leaf size={16} />
-                        <div>
-                          <strong>{row.name}</strong>
-                          <small>{row.supplier}</small>
-                        </div>
-                        <span>
-                          {row.quantity.toLocaleString(undefined, {
-                            maximumFractionDigits: 6,
-                          })}{" "}
-                          {formatUnitDisplay(row.unit)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
                   <div className="inventory-transactions">
-                    {transactions.map((transaction) => (
-                      <details key={transaction.id}>
-                        <summary>
-                          <CircleCheck size={16} />
-                          <span>
-                            {transaction.receipt.receipt_number ||
-                              "Manual stock update"}
-                            <small>
-                              {new Date(
-                                transaction.confirmed_at,
-                              ).toLocaleString()}{" "}
-                              · {transaction.items.length} ingredients · Saved
-                            </small>
-                          </span>
-                          <strong>
-                            {money(
-                              inventoryTotal(transaction.items),
-                              transaction.receipt.currency,
-                            )}
-                          </strong>
-                        </summary>
-                        <div>
-                          <p>
-                            Receipt supplier:{" "}
-                            {transaction.receipt.supplier || "Not specified"} ·
-                            Purchase date:{" "}
-                            {transaction.receipt.purchase_date ||
-                              "Not specified"}
-                          </p>
-                          {transaction.items.map((item) => (
-                            <p key={item.id}>
-                              <strong>{item.ingredient_name}</strong> ·{" "}
-                              {item.quantity} {formatUnitDisplay(item.unit)} at{" "}
-                              {money(
-                                Number(item.unit_price),
-                                transaction.receipt.currency,
-                              )}{" "}
-                              · {item.supplier}
-                              <br />
+                    {(showAllHistory
+                      ? transactions
+                      : transactions.slice(0, 5)
+                    ).map((transaction) => {
+                      const when = new Date(transaction.confirmed_at);
+                      const valid = !Number.isNaN(when.getTime());
+                      return (
+                        <details key={transaction.id}>
+                          <summary>
+                            <span
+                              className="inventory-history-date"
+                              aria-hidden="true"
+                            >
+                              <strong>{valid ? when.getDate() : "–"}</strong>
+                              {valid
+                                ? when.toLocaleString(undefined, {
+                                    month: "short",
+                                  })
+                                : ""}
+                            </span>
+                            <span>
+                              {transaction.receipt.receipt_number ||
+                                "Manual entry"}
                               <small>
-                                Received {item.received_date} · Expires{" "}
-                                {item.expiry_date}
+                                {transaction.receipt.supplier || "No supplier"}{" "}
+                                · {transaction.items.length}{" "}
+                                {transaction.items.length === 1
+                                  ? "ingredient"
+                                  : "ingredients"}{" "}
+                                ·{" "}
+                                {valid
+                                  ? when.toLocaleTimeString(undefined, {
+                                      hour: "numeric",
+                                      minute: "2-digit",
+                                    })
+                                  : "Unknown date"}
                               </small>
+                            </span>
+                            <strong>
+                              {money(
+                                inventoryTotal(transaction.items),
+                                transaction.receipt.currency,
+                              )}
+                            </strong>
+                            <ChevronRight
+                              size={16}
+                              className="inventory-history-chevron"
+                              aria-hidden="true"
+                            />
+                          </summary>
+                          <div>
+                            <p>
+                              Receipt supplier:{" "}
+                              {transaction.receipt.supplier || "Not specified"}{" "}
+                              · Purchase date:{" "}
+                              {transaction.receipt.purchase_date ||
+                                "Not specified"}
                             </p>
-                          ))}
-                          {transaction.notes && (
-                            <p>Notes: {transaction.notes}</p>
-                          )}
-                          <p className="inventory-help">
-                            Saved receipt transaction.
-                          </p>
-                        </div>
-                      </details>
-                    ))}
+                            {transaction.items.map((item) => (
+                              <p key={item.id}>
+                                <strong>{item.ingredient_name}</strong> ·{" "}
+                                {item.quantity} {formatUnitDisplay(item.unit)}{" "}
+                                at{" "}
+                                {money(
+                                  Number(item.unit_price),
+                                  transaction.receipt.currency,
+                                )}{" "}
+                                · {item.supplier}
+                                <br />
+                                <small>
+                                  Received {item.received_date} · Expires{" "}
+                                  {item.expiry_date}
+                                </small>
+                              </p>
+                            ))}
+                            {transaction.notes && (
+                              <p>Notes: {transaction.notes}</p>
+                            )}
+                          </div>
+                        </details>
+                      );
+                    })}
                   </div>
+                  {transactions.length > 5 && (
+                    <button
+                      type="button"
+                      className="inventory-history-more"
+                      onClick={() => setShowAllHistory((value) => !value)}
+                    >
+                      {showAllHistory
+                        ? "Show fewer"
+                        : `Show all ${transactions.length} deliveries`}
+                    </button>
+                  )}
                 </>
               )}
             </div>

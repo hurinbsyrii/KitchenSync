@@ -1269,3 +1269,324 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------
+   Redesign: compact header, quieter cards, a delivery form that only
+   appears once there is something to check, a sticky total bar, and a
+   scannable list of recent deliveries.
+   ------------------------------------------------------------------ */
+.inventory-workspace .inventory-main .inventory-heading {
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+.inventory-workspace .inventory-main .inventory-heading h1 {
+  margin: 0 0 6px;
+  font:
+    600 28px/1.2 var(--font-brand),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.inventory-workspace .inventory-main .inventory-heading > div > p:last-child {
+  margin: 0;
+  font-size: 13px;
+}
+.inventory-workspace .inventory-main .inventory-heading > .inventory-button {
+  flex: none;
+  border-radius: 999px;
+}
+.inventory-setup-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0 0 18px;
+  padding: 11px 14px;
+  border: 1px solid #e3e9df;
+  border-radius: 12px;
+  background: #f4f8f2;
+  color: #4b5547;
+  font-size: 13px;
+}
+.inventory-setup-strip a {
+  color: #315839;
+  font-weight: 600;
+}
+
+/* Cards */
+.inventory-workspace .inventory-main .inventory-modules {
+  gap: 18px;
+}
+.inventory-workspace .inventory-main .inventory-card {
+  border-color: #e9eae4;
+  border-radius: 14px;
+  box-shadow: none;
+  /* clip (not hidden) keeps the rounded corners without trapping the
+     sticky total bar inside the card. */
+  overflow: clip;
+}
+.inventory-workspace .inventory-main .inventory-card-heading {
+  padding: 18px 20px;
+  border-bottom-color: #eeefea;
+}
+.inventory-workspace .inventory-main .inventory-card-heading h2 {
+  margin: 0 0 3px;
+  font:
+    600 17px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.inventory-workspace .inventory-main .inventory-card-heading p {
+  margin: 0;
+  font-size: 12px;
+}
+.inventory-workspace .inventory-main .inventory-icon {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: #eef2ea;
+  color: #426b47;
+}
+.inventory-workspace .inventory-main .inventory-privacy {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.inventory-workspace .inventory-main .inventory-receipt-tip p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* "No receipt?" manual entry option */
+.inventory-workspace .inventory-main .inventory-editor .inventory-empty {
+  padding: 34px 20px;
+  border: 1px dashed #dfe2d9;
+  border-radius: 12px;
+  background: #fafbf8;
+}
+.inventory-workspace .inventory-main .inventory-editor .inventory-empty h3 {
+  font:
+    600 16px/1.3 var(--font-brand),
+    Arial,
+    sans-serif;
+}
+.inventory-workspace .inventory-main .inventory-editor .inventory-empty p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Sticky total and actions, always in reach while editing long receipts. */
+.inventory-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 16px -23px -23px;
+  padding: 14px 23px;
+  border-top: 1px solid #eeefea;
+  background: #ffffffeb;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.inventory-workspace .inventory-main .inventory-sticky-bar .inventory-total {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 14px;
+  font-size: 13px;
+}
+.inventory-workspace
+  .inventory-main
+  .inventory-sticky-bar
+  .inventory-total
+  small {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.inventory-workspace
+  .inventory-main
+  .inventory-sticky-bar
+  .inventory-total
+  > strong {
+  font:
+    600 22px/1.2 var(--font-brand),
+    Arial,
+    sans-serif;
+  color: #252a34;
+}
+.inventory-workspace
+  .inventory-main
+  .inventory-sticky-bar
+  .inventory-footer-actions {
+  margin-left: auto;
+  padding: 0;
+}
+
+/* Recent deliveries */
+.inventory-workspace .inventory-main .inventory-history {
+  margin-top: 18px;
+}
+.inventory-workspace .inventory-main .inventory-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid #e3e5dd;
+  border-radius: 999px;
+  color: #315839;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.inventory-workspace .inventory-main .inventory-history-link:hover {
+  background: #eaf3e8;
+}
+.inventory-workspace .inventory-main .inventory-transactions {
+  margin: 0;
+}
+.inventory-workspace .inventory-main .inventory-transactions details {
+  padding: 0;
+  border-top: 1px solid #f0f1ec;
+}
+.inventory-workspace
+  .inventory-main
+  .inventory-transactions
+  details:first-child {
+  border-top: 0;
+}
+.inventory-workspace .inventory-main .inventory-transactions summary {
+  gap: 14px;
+  padding: 12px 4px;
+  border-radius: 10px;
+  color: #252a34;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.inventory-workspace
+  .inventory-main
+  .inventory-transactions
+  summary::-webkit-details-marker {
+  display: none;
+}
+.inventory-workspace .inventory-main .inventory-transactions summary:hover {
+  background: #fafbf8;
+}
+.inventory-workspace .inventory-main .inventory-transactions summary small {
+  margin-top: 2px;
+  color: #8a9088;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.inventory-workspace .inventory-main .inventory-transactions summary > strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inventory-workspace
+  .inventory-main
+  .inventory-transactions
+  summary
+  > .inventory-history-date {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-content: center;
+  border-radius: 10px;
+  background: #f1f2ec;
+  color: #737a73;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+}
+.inventory-history-date strong {
+  color: #252a34;
+  font-size: 16px;
+}
+.inventory-history-chevron {
+  flex: none;
+  color: #8a9088;
+  transition: transform 0.2s ease;
+}
+details[open] > summary .inventory-history-chevron {
+  transform: rotate(90deg);
+}
+.inventory-workspace .inventory-main .inventory-transactions details > div {
+  margin: 0 4px 12px 62px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fafbf8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.inventory-history-more {
+  display: block;
+  margin: 8px auto 0;
+  padding: 8px 16px;
+  border: 1px solid #e3e5dd;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #315839;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inventory-history-more:hover {
+  background: #eaf3e8;
+}
+
+@media (max-width: 760px) {
+  .inventory-workspace .inventory-main .inventory-heading {
+    align-items: center;
+  }
+  .inventory-workspace .inventory-main .inventory-heading h1 {
+    font-size: 22px;
+    white-space: nowrap;
+  }
+  .inventory-workspace .inventory-main .inventory-heading > .inventory-button {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .inventory-workspace .inventory-main .inventory-heading > div > p:last-child {
+    display: none;
+  }
+  .inventory-sticky-bar {
+    margin: 14px -16px -16px;
+    padding: 12px 16px;
+  }
+  .inventory-workspace
+    .inventory-main
+    .inventory-sticky-bar
+    .inventory-footer-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .inventory-workspace
+    .inventory-main
+    .inventory-sticky-bar
+    .inventory-footer-actions
+    > :last-child {
+    flex: 1;
+    justify-content: center;
+  }
+  .inventory-workspace .inventory-main .inventory-transactions details > div {
+    margin-left: 4px;
+  }
+  .inventory-workspace
+    .inventory-main
+    .inventory-history
+    .inventory-card-heading {
+    flex-wrap: wrap;
+  }
+}
