@@ -19,15 +19,19 @@ import {
   ReceiptText,
   RotateCcw,
   ScanLine,
+  Scissors,
   ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
-import type { ReceiptAlias, Workspace } from "@/lib/backend/types";
+import type { Ingredient, ReceiptAlias, Workspace } from "@/lib/backend/types";
+import { usePreparationMutation } from "@/lib/backend/use-preparation-mutation";
+import { resolveRawIngredientUnitCost } from "@/lib/menu-pricing";
 import {
   MAX_RECEIPT_ITEMS,
   RECEIPT_ACCEPT,
@@ -134,6 +138,8 @@ export default function InventoryPage() {
   const selectionVersion = useRef(0);
   const [saving, setSaving] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
+  const [convertingRaw, setConvertingRaw] = useState(false);
+  const [convertNotice, setConvertNotice] = useState("");
   const busy =
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
@@ -559,10 +565,31 @@ export default function InventoryPage() {
               </h1>
               <p>Record supplier deliveries with received and expiry dates.</p>
             </div>
-            <span className="inventory-heading-mark">
-              <Leaf size={31} strokeWidth={1.2} />
-            </span>
+            <div className="inventory-heading-actions">
+              <button
+                type="button"
+                className="inventory-button inventory-button-light"
+                aria-haspopup="dialog"
+                disabled={!ingredients.length}
+                onClick={() => {
+                  setConvertNotice("");
+                  setConvertingRaw(true);
+                }}
+              >
+                <Scissors size={16} aria-hidden="true" />
+                Convert raw stock
+              </button>
+              <span className="inventory-heading-mark">
+                <Leaf size={31} strokeWidth={1.2} />
+              </span>
+            </div>
           </div>
+          {convertNotice && (
+            <p className="inventory-convert-notice" role="status">
+              <CircleCheck size={16} aria-hidden="true" />
+              {convertNotice}
+            </p>
+          )}
           <WorkflowHint
             step="STEP 4 OF 5 · RECEIVE STOCK"
             title="Record what arrives in your kitchen"
@@ -1585,8 +1612,330 @@ export default function InventoryPage() {
               <Leaf size={12} />A well-stocked kitchen starts here.
             </span>
           </footer>
+          {convertingRaw && workspace && (
+            <ConvertRawStockDialog
+              data={workspace}
+              rawIngredients={ingredients}
+              reload={async () => {
+                const [ws, nextAliases] = await Promise.all([
+                  api<Workspace>("workspace"),
+                  api<ReceiptAlias[]>("receipt-aliases"),
+                ]);
+                setWorkspace(ws);
+                setAliases(nextAliases);
+              }}
+              onClose={() => setConvertingRaw(false)}
+              onSaved={setConvertNotice}
+            />
+          )}
         </main>
       </div>
     </div>
+  );
+}
+
+function malaysiaUseByDefault(hoursAhead = 48) {
+  const date = new Date(Date.now() + hoursAhead * 60 * 60 * 1000);
+  return new Date(date.getTime() + 8 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+function ConvertRawStockDialog({
+  data,
+  rawIngredients,
+  reload,
+  onClose,
+  onSaved,
+}: {
+  data: Workspace;
+  rawIngredients: Ingredient[];
+  reload: () => Promise<void>;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const preferred =
+    rawIngredients.find((i) => i.unit === "kg") ?? rawIngredients[0];
+  const [sourceId, setSourceId] = useState(preferred?.id ?? "");
+  const selectedSource =
+    rawIngredients.find((i) => i.id === sourceId) ?? preferred;
+  const available =
+    selectedSource?.availableStock ?? selectedSource?.currentStock ?? 0;
+
+  const [sourceQuantity, setSourceQuantity] = useState(() =>
+    available > 0 ? String(Math.min(1, available)) : "1",
+  );
+  const [useBy, setUseBy] = useState(() => malaysiaUseByDefault(48));
+  const [outputLabel, setOutputLabel] = useState("pcs");
+  const [piecesProduced, setPiecesProduced] = useState("10");
+  const [customUnitPrice, setCustomUnitPrice] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { busy, message, save } = usePreparationMutation(reload);
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    heading.current?.focus();
+  }, []);
+
+  const parsedSourceQty = Number(sourceQuantity);
+  const parsedPieces = Number(piecesProduced);
+  const costInfo = selectedSource
+    ? resolveRawIngredientUnitCost(data, selectedSource)
+    : { unitCostCents: 0, source: "estimated" as const };
+  const rawTotalCostCents =
+    Number.isFinite(parsedSourceQty) && parsedSourceQty > 0
+      ? Math.round(costInfo.unitCostCents * parsedSourceQty)
+      : 0;
+  const autoUnitPrice =
+    Number.isFinite(parsedPieces) && parsedPieces > 0 && rawTotalCostCents > 0
+      ? (rawTotalCostCents / 100 / parsedPieces).toFixed(2)
+      : "0.00";
+  const effectiveUnitPrice = customUnitPrice ?? autoUnitPrice;
+  const parsedUnitPrice = Number(effectiveUnitPrice);
+  const totalOutputValueCents =
+    Number.isFinite(parsedPieces) &&
+    parsedPieces > 0 &&
+    Number.isFinite(parsedUnitPrice) &&
+    parsedUnitPrice >= 0
+      ? Math.round(parsedPieces * parsedUnitPrice * 100)
+      : 0;
+
+  const shortage =
+    !selectedSource ||
+    !Number.isFinite(parsedSourceQty) ||
+    parsedSourceQty <= 0 ||
+    parsedSourceQty > available;
+
+  function selectIngredient(nextId: string) {
+    const nextIng = rawIngredients.find((i) => i.id === nextId);
+    setSourceId(nextId);
+    setCustomUnitPrice(null);
+    setValidationError("");
+    if (!nextIng) return;
+    const nextAvail = nextIng.availableStock ?? nextIng.currentStock ?? 0;
+    setSourceQuantity(nextAvail > 0 ? String(Math.min(1, nextAvail)) : "1");
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedSource) return;
+    if (shortage) {
+      setValidationError(
+        `Not enough available ${selectedSource.name}. Available: ${available} ${formatUnitDisplay(selectedSource.unit)}.`,
+      );
+      return;
+    }
+    const cleanLabel = outputLabel.trim().replace(/\s+/g, " ");
+    if (!cleanLabel || /[()]/.test(cleanLabel)) {
+      setValidationError(
+        "Enter an output label without parentheses (e.g. pcs).",
+      );
+      return;
+    }
+    if (!Number.isFinite(parsedPieces) || parsedPieces <= 0) {
+      setValidationError("Enter a positive piece count.");
+      return;
+    }
+    if (!Number.isFinite(parsedUnitPrice) || parsedUnitPrice < 0) {
+      setValidationError("Enter a valid cost per piece of zero or more.");
+      return;
+    }
+    const success = `Converted ${parsedSourceQty} ${formatUnitDisplay(selectedSource.unit)} of ${selectedSource.name} into ${parsedPieces} ${cleanLabel}.`;
+    if (
+      await save(
+        "preparation/split",
+        {
+          sourceIngredientId: selectedSource.id,
+          sourceQuantity: parsedSourceQty,
+          useBy: new Date(`${useBy}:00+08:00`).toISOString(),
+          parts: [
+            {
+              partName: cleanLabel,
+              quantity: parsedPieces,
+              unitPrice: parsedUnitPrice,
+            },
+          ],
+        },
+        success,
+      )
+    ) {
+      onSaved(success);
+      dialog.current?.close();
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="inventory-convert-dialog"
+      aria-labelledby="inventory-convert-title"
+      onClose={onClose}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+      }}
+    >
+      <header className="inventory-convert-head">
+        <h2 id="inventory-convert-title" ref={heading} tabIndex={-1}>
+          Convert raw stock
+        </h2>
+        <button
+          type="button"
+          className="inventory-convert-close"
+          aria-label="Close"
+          disabled={busy}
+          onClick={() => {
+            if (!busy) dialog.current?.close();
+          }}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <p className="inventory-convert-intro">
+        Convert bulk stock (such as kg) into counted pieces or portions with
+        automatic per-piece cost.
+      </p>
+      <form onSubmit={submit}>
+        <fieldset disabled={busy} className="inventory-convert-fields">
+          <div className="inventory-convert-pair">
+            <label>
+              Raw ingredient
+              <select
+                required
+                value={selectedSource?.id ?? ""}
+                onChange={(e) => selectIngredient(e.target.value)}
+              >
+                {rawIngredients.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.availableStock ?? item.currentStock ?? 0}{" "}
+                    {formatUnitDisplay(item.unit)} available)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Quantity to convert ({formatUnitDisplay(selectedSource?.unit)})
+              <input
+                type="number"
+                min="0.0001"
+                max={available > 0 ? available : 1000000}
+                step="any"
+                required
+                value={sourceQuantity}
+                onChange={(e) => {
+                  setSourceQuantity(e.target.value);
+                  setValidationError("");
+                }}
+              />
+            </label>
+          </div>
+          <label>
+            Chilled use by (Malaysia time · defaults to 48 hours)
+            <input
+              type="datetime-local"
+              required
+              value={useBy}
+              onChange={(e) => setUseBy(e.target.value)}
+            />
+          </label>
+          <div className="inventory-convert-summary">
+            <div>
+              <span>
+                Raw batch cost (
+                {costInfo.source === "receipt"
+                  ? "from receipts"
+                  : "baseline est."}
+                )
+              </span>
+              <strong>RM {(rawTotalCostCents / 100).toFixed(2)}</strong>
+            </div>
+            <div>
+              <span>Total output</span>
+              <strong>
+                {Number.isFinite(parsedPieces) && parsedPieces > 0
+                  ? `${parsedPieces} ${outputLabel.trim() || "pcs"}`
+                  : "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Allocated value</span>
+              <strong>RM {(totalOutputValueCents / 100).toFixed(2)}</strong>
+            </div>
+          </div>
+          <div className="inventory-convert-output">
+            <label>
+              Output label
+              <input
+                type="text"
+                required
+                maxLength={60}
+                placeholder="e.g. pcs"
+                value={outputLabel}
+                onChange={(e) => {
+                  setOutputLabel(e.target.value);
+                  setValidationError("");
+                }}
+              />
+            </label>
+            <label>
+              Pieces produced
+              <input
+                type="number"
+                min="1"
+                step="1"
+                inputMode="numeric"
+                max="1000000"
+                required
+                value={piecesProduced}
+                onChange={(e) => {
+                  setPiecesProduced(e.target.value);
+                  setValidationError("");
+                }}
+              />
+            </label>
+            <label>
+              Cost / piece (RM)
+              <input
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                required
+                value={effectiveUnitPrice}
+                onChange={(e) => {
+                  setCustomUnitPrice(e.target.value);
+                  setValidationError("");
+                }}
+              />
+            </label>
+          </div>
+        </fieldset>
+        {(validationError || message) && (
+          <p className="inventory-field-error" role="alert">
+            {validationError || message}
+          </p>
+        )}
+        <div className="inventory-convert-actions">
+          <button
+            type="button"
+            className="inventory-button inventory-button-light"
+            disabled={busy}
+            onClick={() => {
+              if (!busy) dialog.current?.close();
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="inventory-button inventory-button-primary"
+            disabled={busy || shortage}
+          >
+            {busy ? "Converting…" : "Confirm conversion"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }
