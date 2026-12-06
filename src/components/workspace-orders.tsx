@@ -155,25 +155,23 @@ export default function WorkspaceOrders({
   return (
     <section className={styles.orders} aria-label="Customer orders">
       <div className={styles.filters} role="group" aria-label="Order views">
-        {views
-          .filter((id) => id !== "kitchen" || actions.role === "employee")
-          .map((id) => (
-            <button
-              key={id}
-              type="button"
-              className={styles.filter}
-              aria-pressed={view === id}
-              onClick={() => {
-                clearFocusedOrder();
-                onViewChange(id);
-              }}
-            >
-              <span>{viewLabels[id]}</span>
-              {id !== "kitchen" && (
-                <span className={styles.filterCount}>{grouped[id].length}</span>
-              )}
-            </button>
-          ))}
+        {views.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={styles.filter}
+            aria-pressed={view === id}
+            onClick={() => {
+              clearFocusedOrder();
+              onViewChange(id);
+            }}
+          >
+            <span>{viewLabels[id]}</span>
+            {id !== "kitchen" && (
+              <span className={styles.filterCount}>{grouped[id].length}</span>
+            )}
+          </button>
+        ))}
       </div>
       {view === "active" && (
         <WorkspaceDiningTables
@@ -199,7 +197,7 @@ export default function WorkspaceOrders({
             Order board
           </h2>
         )}
-        {view === "kitchen" && actions.role === "employee" ? (
+        {view === "kitchen" ? (
           <TraceOrdersPage embedded focusedOrderId={focusedOrderId} />
         ) : showEmpty ? (
           <div className={styles.empty} role="status">
@@ -687,7 +685,6 @@ function OrderCard({
   order,
   showStatus = false,
   showTable = false,
-  role,
   busy,
   onStatusChange,
   onConfirmPayment,
@@ -801,26 +798,12 @@ function OrderCard({
           </div>
         )}
         {step &&
-          (role === "employee" ? (
-            <Link
-              className={styles.secondary}
-              href={`/dashboard?tab=orders&view=kitchen&order=${encodeURIComponent(order.id)}`}
-            >
-              Trace order <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className={styles.primary}
-              disabled={busy}
-              onClick={() => onStatusChange(order.id, step.status)}
-            >
-              {order.status === "READY" && order.paymentStatus === "UNPAID"
-                ? "Mark served"
-                : step.label}{" "}
-              <ArrowRight size={14} aria-hidden="true" />
-            </button>
-          ))}
+          <Link
+            className={styles.secondary}
+            href={`/dashboard?tab=orders&view=kitchen&order=${encodeURIComponent(order.id)}`}
+          >
+            Trace order <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>}
         {step && (
           <button
             type="button"

@@ -17,9 +17,7 @@ export default async function DashboardPage({
   }>;
 }) {
   const { tab, table, view, order, batch } = await searchParams;
-  const { user, membership } = await protectPage(
-    tab === "team" || tab === "tables",
-  );
+  const { user } = await protectPage(tab === "team" || tab === "tables");
   if (tab === "menu") redirect("/menu");
   if (tab === "dining") redirect("/dashboard?tab=orders");
   const initialTable =
@@ -29,7 +27,6 @@ export default async function DashboardPage({
   const initialOrderId =
     tab === "orders" &&
     view !== "history" &&
-    (view !== "kitchen" || membership.role === "employee") &&
     typeof order === "string" &&
     order.length <= 128
       ? order
@@ -52,7 +49,7 @@ export default async function DashboardPage({
       initialOrderId={initialOrderId}
       focusedBatchId={focusedBatchId}
       initialOrderView={
-        view === "kitchen" && membership.role === "employee"
+        view === "kitchen"
           ? "kitchen"
           : view === "history"
             ? "history"

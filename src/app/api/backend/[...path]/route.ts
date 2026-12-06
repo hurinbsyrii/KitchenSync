@@ -784,8 +784,8 @@ async function handle(request: NextRequest, context: Context) {
       (method === "POST" && path === "trace-orders/actions")
     ) {
       const { membership } = await requireWorkspace();
-      if (membership.role !== "employee")
-        throw new ApiError("Trace Orders is available to employees only.", 403);
+      if (membership.role !== "employee" && membership.role !== "owner")
+        throw new ApiError("Trace Orders is not available to this account.", 403);
       if (method === "GET") {
         const response = await snapshotResponse(
           request,
