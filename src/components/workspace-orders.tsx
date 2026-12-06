@@ -796,7 +796,7 @@ function OrderCard({
               disabled={busy}
               onClick={() => onStatusChange(order.id, "CONFIRMED")}
             >
-              Accept <ArrowRight size={14} aria-hidden="true" />
+              Start preparing <ArrowRight size={14} aria-hidden="true" />
             </button>
           </div>
         )}
