@@ -125,6 +125,13 @@ export type CustomerTable = {
 
 export const pendingOrderStatus = "PENDING_CONFIRMATION";
 
+export type WorkspaceOrder = CustomerOrder & {
+  readyBy?: string | null;
+  readyByName?: string | null;
+  completedBy?: string | null;
+  completedByName?: string | null;
+};
+
 export type Workspace = {
   preparationRecipes?: PreparationRecipe[];
   preparations?: PreparationRun[];
@@ -138,7 +145,7 @@ export type Workspace = {
   receipts: InventoryTransaction[];
   menu: SavedMenu[];
   tables?: { label: string; active: boolean }[];
-  orders: CustomerOrder[];
+  orders: WorkspaceOrder[];
   batches: Batch[];
   employees: {
     id: string;
@@ -172,8 +179,13 @@ export type TraceOrder = {
   startedAt: string | null;
   completedAt: string | null;
   completedBy: string | null;
+  kitchenCompletedByName?: string | null;
   handledBy?: string | null;
   handledByName?: string | null;
+  readyBy?: string | null;
+  readyByName?: string | null;
+  orderCompletedBy?: string | null;
+  orderCompletedByName?: string | null;
   subtotalCents: number;
   serviceCents: number;
   totalCents: number;

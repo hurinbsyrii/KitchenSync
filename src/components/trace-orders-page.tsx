@@ -25,7 +25,17 @@ import "./trace-orders.css";
 
 type Stage = TraceOrder["stage"];
 type Filter = "all" | Stage;
-type TraceIntent = TraceOrderAction | { action: "served"; orderId: string };
+type TraceIntent =
+  | TraceOrderAction
+  | { action: "served"; orderId: string }
+  // From In progress: finish the kitchen order and mark it ready in one press.
+  // Fixed request IDs keep a retry idempotent if only the first step saved.
+  | {
+      action: "progress_ready";
+      orderId: string;
+      completeRequestId: string;
+      readyRequestId: string;
+    };
 
 const filters: { value: Filter; label: string; description: string }[] = [
   {
@@ -42,7 +52,8 @@ const filters: { value: Filter; label: string; description: string }[] = [
   {
     value: "progress",
     label: "In progress",
-    description: "Accepted orders awaiting preparation or completion.",
+    description:
+      "Accepted orders being prepared. Mark them ready to serve once every portion is done.",
   },
   {
     value: "completed",
@@ -53,7 +64,8 @@ const filters: { value: Filter; label: string; description: string }[] = [
   {
     value: "ready",
     label: "Ready to serve",
-    description: "Checked orders waiting for serving staff to collect.",
+    description:
+      "Orders waiting to be served. Complete them after all food has reached the table.",
   },
 ];
 const stageLabels: Record<Stage, string> = {
@@ -99,6 +111,25 @@ function progress(order: TraceOrder) {
     0,
   );
   return { total, done, stage: order.stage };
+}
+
+function traceStaffEntries(
+  order: TraceOrder,
+): { label: string; name: string }[] {
+  const entries: { label: string; name: string }[] = [];
+  if (order.handledByName) {
+    entries.push({ label: "Started by", name: order.handledByName });
+  }
+  if (order.readyByName) {
+    entries.push({ label: "Ready by", name: order.readyByName });
+  }
+  if (order.orderCompletedByName) {
+    entries.push({
+      label: "Completed by",
+      name: order.orderCompletedByName,
+    });
+  }
+  return entries;
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-MY", {
@@ -212,7 +243,21 @@ export default function TraceOrdersPage({
         );
         setFilter("completed");
       } else {
-        const saved = await api<TraceOrder>("trace-orders/actions", intent);
+        let saved: TraceOrder;
+        if (intent.action === "progress_ready") {
+          await api<TraceOrder>("trace-orders/actions", {
+            requestId: intent.completeRequestId,
+            orderId: intent.orderId,
+            action: "complete_order",
+          });
+          saved = await api<TraceOrder>("trace-orders/actions", {
+            requestId: intent.readyRequestId,
+            orderId: intent.orderId,
+            action: "ready",
+          });
+        } else {
+          saved = await api<TraceOrder>("trace-orders/actions", intent);
+        }
         if (!mounted.current) return;
         setOrders((current) =>
           (current ?? [])
@@ -230,14 +275,15 @@ export default function TraceOrdersPage({
       }
       setFailedAction(null);
       if (intent.action === "complete_order") setFilter("completed");
-      if (intent.action === "ready") setFilter("ready");
+      if (intent.action === "ready" || intent.action === "progress_ready")
+        setFilter("ready");
       setMessage(
         intent.action === "complete_portion"
           ? "Portion completion saved."
           : intent.action === "complete_order"
             ? "Order moved to Completed. Check it before marking it ready to serve."
             : intent.action === "served"
-              ? "Order served. Shown in Completed and order history."
+              ? "Order completed. Shown in Completed and order history."
               : "Order is ready to serve. Customer order tracking has been updated.",
       );
     } catch (cause) {
@@ -276,18 +322,19 @@ export default function TraceOrdersPage({
       expectedCompleted,
     });
   }
-  function markCompleted(orderId: string) {
-    void sendAction({
-      requestId: crypto.randomUUID(),
-      orderId,
-      action: "complete_order",
-    });
-  }
   function markReady(orderId: string) {
     void sendAction({
       requestId: crypto.randomUUID(),
       orderId,
       action: "ready",
+    });
+  }
+  function markReadyFromProgress(orderId: string) {
+    void sendAction({
+      action: "progress_ready",
+      orderId,
+      completeRequestId: crypto.randomUUID(),
+      readyRequestId: crypto.randomUUID(),
     });
   }
   function markServed(orderId: string) {
@@ -460,6 +507,7 @@ export default function TraceOrdersPage({
                     {groupTraceOrdersByTable(section.orders).flatMap((group) =>
                       group.orders.map((order) => {
                         const { total, done, stage } = progress(order);
+                        const staffEntries = traceStaffEntries(order);
                         const waiting = Math.max(
                           0,
                           Math.floor(
@@ -519,14 +567,21 @@ export default function TraceOrdersPage({
                                   : "waiting"}
                               </span>
                             </div>
-                            {order.handledByName && (
-                              <p className="trace-handler">
-                                <User size={13} aria-hidden="true" />
-                                <span>
-                                  Accepted by{" "}
-                                  <strong>{order.handledByName}</strong>
-                                </span>
-                              </p>
+                            {staffEntries.length > 0 && (
+                              <div className="trace-handlers">
+                                {staffEntries.map((entry) => (
+                                  <p
+                                    key={entry.label}
+                                    className="trace-handler"
+                                  >
+                                    <User size={13} aria-hidden="true" />
+                                    <span>
+                                      {entry.label}{" "}
+                                      <strong>{entry.name}</strong>
+                                    </span>
+                                  </p>
+                                ))}
+                              </div>
                             )}
 
                             <ul
@@ -613,12 +668,8 @@ export default function TraceOrdersPage({
                                   }}
                                 />
                               </div>
-                              {order.status === "COMPLETED" ? (
-                                <p className="trace-served-note">
-                                  <CheckCheck size={15} aria-hidden="true" />
-                                  Order served
-                                </p>
-                              ) : stage === "pending" ||
+                              {order.status === "COMPLETED" ? null : stage ===
+                                  "pending" ||
                                 (stage === "progress" &&
                                   order.preparationAvailable === false) ? (
                                 <>
@@ -642,34 +693,29 @@ export default function TraceOrdersPage({
                                 </>
                               ) : stage === "ready" ? (
                                 <>
-                                  <button
-                                    type="button"
-                                    className="trace-ready-button"
-                                    disabled={
-                                      filter === "completed" || actionsDisabled
-                                    }
-                                    onClick={
-                                      filter === "completed"
-                                        ? undefined
-                                        : () => markServed(order.id)
-                                    }
-                                  >
-                                    {filter === "completed" ? (
+                                  {filter === "completed" ? (
+                                    <p className="trace-waiting-note">
                                       <Clock3 size={15} aria-hidden="true" />
-                                    ) : (
+                                      Waiting to serve
+                                    </p>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="trace-ready-button"
+                                      disabled={actionsDisabled}
+                                      onClick={() => markServed(order.id)}
+                                    >
                                       <CheckCheck
                                         size={15}
                                         aria-hidden="true"
                                       />
-                                    )}
-                                    {filter === "completed"
-                                      ? "Waiting to serve"
-                                      : "Order served"}
-                                  </button>
+                                      Complete order
+                                    </button>
+                                  )}
                                   <p className="trace-ready-hint">
                                     {filter === "completed"
                                       ? "Open Ready to serve to complete this order."
-                                      : "Press after all food has reached the table."}
+                                      : "Press after all food has been served to the table."}
                                   </p>
                                 </>
                               ) : (
@@ -688,28 +734,19 @@ export default function TraceOrdersPage({
                                     }
                                     onClick={() =>
                                       stage === "progress"
-                                        ? markCompleted(order.id)
+                                        ? markReadyFromProgress(order.id)
                                         : markReady(order.id)
                                     }
                                   >
-                                    {stage === "progress" ? (
-                                      <CircleCheck
-                                        size={15}
-                                        aria-hidden="true"
-                                      />
-                                    ) : (
-                                      <Utensils size={15} aria-hidden="true" />
-                                    )}
-                                    {stage === "progress"
-                                      ? "Complete order"
-                                      : "Ready to serve"}
+                                    <Utensils size={15} aria-hidden="true" />
+                                    Ready to serve
                                   </button>
                                   <p className="trace-ready-hint">
                                     {stage === "completed"
                                       ? "Check the whole order, then mark it ready."
                                       : done === total
-                                        ? "All dishes are done. Move this order to Completed."
-                                        : "Complete every portion to mark this order completed."}
+                                        ? "All dishes are done. Mark this order ready to serve."
+                                        : "Complete every portion to mark this order ready to serve."}
                                   </p>
                                 </>
                               )}

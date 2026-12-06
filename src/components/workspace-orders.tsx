@@ -88,6 +88,23 @@ function locationLabel(order: Order) {
   return tableLabel(table);
 }
 
+function orderStaffEntries(order: Order): { label: string; name: string }[] {
+  const entries: { label: string; name: string }[] = [];
+  if (order.handledByName) {
+    entries.push({
+      label: order.status === "REJECTED" ? "Rejected by" : "Started by",
+      name: order.handledByName,
+    });
+  }
+  if (order.readyByName) {
+    entries.push({ label: "Ready by", name: order.readyByName });
+  }
+  if (order.completedByName) {
+    entries.push({ label: "Completed by", name: order.completedByName });
+  }
+  return entries;
+}
+
 const orderPageSize = 20;
 
 type OrderActions = {
@@ -320,7 +337,9 @@ function useOrderSearch(orders: Order[], initialValue = "") {
   const matches = orders.filter(
     (order) =>
       order.id.toLowerCase().includes(query) ||
-      (order.handledByName?.toLowerCase().includes(query) ?? false),
+      orderStaffEntries(order).some((entry) =>
+        entry.name.toLowerCase().includes(query),
+      ),
   );
   return { value, setValue, matches };
 }
@@ -577,6 +596,7 @@ function HistoryRow({
     <InvoiceDownload orderId={order.id} workspace />
   );
   const { icon: FulfilmentIcon } = fulfilments[order.fulfilment];
+  const staffEntries = orderStaffEntries(order);
 
   return (
     // One tbody per order keeps the row and its details together.
@@ -618,11 +638,17 @@ function HistoryRow({
           </span>
         </td>
         <td className={styles.wideOnly}>
-          {order.handledByName ? (
-            <span className={styles.handlerCell}>
-              <User size={14} aria-hidden="true" />
-              {order.handledByName}
-            </span>
+          {staffEntries.length > 0 ? (
+            <div className={styles.handlerStack}>
+              {staffEntries.map((entry) => (
+                <span key={entry.label} className={styles.handlerCell}>
+                  <User size={14} aria-hidden="true" />
+                  <span>
+                    {entry.label} <strong>{entry.name}</strong>
+                  </span>
+                </span>
+              ))}
+            </div>
           ) : (
             <span className={styles.muted}>—</span>
           )}
@@ -649,15 +675,17 @@ function HistoryRow({
                 <FulfilmentIcon size={14} aria-hidden="true" />
                 {locationLabel(order)}
               </p>
-              {order.handledByName && (
-                <p className={`${styles.narrowOnly} ${styles.handlerCell}`}>
+              {staffEntries.map((entry) => (
+                <p
+                  key={entry.label}
+                  className={`${styles.narrowOnly} ${styles.handlerCell}`}
+                >
                   <User size={14} aria-hidden="true" />
-                  {order.status === "REJECTED"
-                    ? "Rejected by"
-                    : "Accepted by"}{" "}
-                  {order.handledByName}
+                  <span>
+                    {entry.label} <strong>{entry.name}</strong>
+                  </span>
                 </p>
-              )}
+              ))}
               {order.lines.length > 0 ? (
                 <ul className={styles.detailLines}>
                   {order.lines.map((line, index) => (
@@ -753,15 +781,6 @@ function OrderCard({
           <span>{showTable ? locationLabel(order) : fulfilmentLabel}</span>
         </div>
       </header>
-      {order.handledByName && (
-        <p className={styles.cardHandler}>
-          <User size={13} aria-hidden="true" />
-          <span>
-            {order.status === "REJECTED" ? "Rejected by" : "Accepted by"}{" "}
-            <strong>{order.handledByName}</strong>
-          </span>
-        </p>
-      )}
       {order.lines.length > 0 && (
         <ul className={styles.lines}>
           {order.lines.map((line, index) => (

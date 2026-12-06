@@ -22,6 +22,11 @@ export function mergeOrdersIntoTrace(
       ...order,
       handledBy: order.handledBy ?? source.handledBy ?? null,
       handledByName: order.handledByName ?? source.handledByName ?? null,
+      readyBy: order.readyBy ?? source.readyBy ?? null,
+      readyByName: order.readyByName ?? source.readyByName ?? null,
+      orderCompletedBy: order.orderCompletedBy ?? source.completedBy ?? null,
+      orderCompletedByName:
+        order.orderCompletedByName ?? source.completedByName ?? null,
     };
   });
   const known = new Set(enrichedTraced.map((order) => order.id));
@@ -49,6 +54,10 @@ export function mergeOrdersIntoTrace(
       completedBy: null,
       handledBy: order.handledBy ?? null,
       handledByName: order.handledByName ?? null,
+      readyBy: order.readyBy ?? null,
+      readyByName: order.readyByName ?? null,
+      orderCompletedBy: order.completedBy ?? null,
+      orderCompletedByName: order.completedByName ?? null,
       subtotalCents: order.subtotalCents,
       serviceCents: order.serviceCents,
       totalCents: order.totalCents,

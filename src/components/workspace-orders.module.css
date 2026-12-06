@@ -1007,45 +1007,29 @@
   color: var(--order-muted);
 }
 
+.handlerStack {
+  display: grid;
+  gap: 4px;
+}
+
 .handlerCell {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ks-dark-green);
+  color: var(--order-muted);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
 
+.handlerCell strong {
+  color: var(--ks-dark-green);
+  font-weight: 600;
+}
+
 .handlerCell svg {
   flex-shrink: 0;
   color: var(--order-muted);
-}
-
-.orders .cardHandler {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 5px 9px;
-  border: 1px solid var(--order-line);
-  border-radius: 6px;
-  background: var(--order-surface);
-  color: var(--order-muted);
-  font-size: 12px;
-  line-height: 1.3;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.orders .cardHandler svg {
-  flex-shrink: 0;
-  color: var(--ks-dark-green);
-}
-
-.orders .cardHandler strong {
-  color: var(--ks-dark-green);
-  font-weight: 600;
 }
 
 .totalCell {
