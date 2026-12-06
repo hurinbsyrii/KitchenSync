@@ -156,7 +156,7 @@ for (const [role, width] of [
     await page.goto(`${base}/codex-order-cancellation-test?stock=1`);
     const stockRow = page
       .getByRole("table", { name: "Stock batches" })
-      .locator("tbody tr");
+      .locator("tbody tr[data-status]");
     await expect(stockRow).toHaveCount(1);
     await expect(stockRow.locator(".stock-expiry-quantity")).toHaveText(
       "10 kg",

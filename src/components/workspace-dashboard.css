@@ -383,6 +383,10 @@
   margin-bottom: 7px;
 }
 
+/* ------------------------------------------------------------------
+   Stock & expiry: filter chips that double as counts, then batches
+   grouped by urgency. Waste is recorded from a small inline panel.
+   ------------------------------------------------------------------ */
 .stock-expiry {
   container: stock-expiry / inline-size;
 }
@@ -391,69 +395,163 @@
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px;
 }
-.stock-expiry-heading h2 {
-  margin-bottom: 4px;
+.backend-main .stock-expiry-heading h2 {
+  margin: 0 0 4px;
+  color: var(--ks-jet, #2a2a2a);
+  font-family: var(--font-brand), Arial, sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 .stock-expiry-heading p {
   margin: 0;
-  color: #626b66;
+  color: #737a73;
+  font-size: 13px;
 }
-.stock-expiry-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
-  margin: 20px 0 12px;
-}
-.stock-expiry-summary > div {
-  padding: 14px;
-  border: 1px solid #e9e9e6;
-  border-radius: 10px;
-  background: #f8f9f6;
-}
-.stock-expiry-summary dt {
-  color: #626b66;
-  font-size: 12px;
-}
-.stock-expiry-summary dd {
-  margin: 4px 0 0;
-  font-size: 26px;
+.backend-main .stock-expiry .stock-expiry-receive {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--ks-dark-green, #243b27);
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
 }
+.backend-main .stock-expiry .stock-expiry-receive:hover {
+  background: var(--ks-hunter, #426b47);
+}
+
+/* Filter chips: label plus a count bubble. */
+.stock-expiry-filters {
+  display: flex;
+  gap: 8px;
+  margin: 22px 0 16px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.stock-expiry-filters::-webkit-scrollbar {
+  display: none;
+}
+.backend-main .stock-expiry .stock-expiry-filter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 6px 0 14px;
+  border: 1px solid #e6e7e1;
+  border-radius: 999px;
+  background: transparent;
+  color: #3d433e;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.backend-main .stock-expiry .stock-expiry-filter:hover {
+  border-color: #cfd3c8;
+}
+.stock-expiry-filter strong {
+  display: grid;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  place-items: center;
+  border-radius: 999px;
+  background: #f1f2ec;
+  color: #3d433e;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stock-expiry-filter[data-filter="Expired"]:not([data-empty]) strong {
+  background: #fbe4e1;
+  color: #a23535;
+}
+.stock-expiry-filter[data-filter="Expiring soon"]:not([data-empty]) strong {
+  background: #fbf0d9;
+  color: #825700;
+}
+.stock-expiry-filter[data-empty] {
+  color: #9aa098;
+}
+.backend-main .stock-expiry .stock-expiry-filter[aria-pressed="true"] {
+  border-color: var(--ks-dark-green, #243b27);
+  background: var(--ks-dark-green, #243b27);
+  color: #ffffff;
+}
+.backend-main .stock-expiry .stock-expiry-filter[aria-pressed="true"] strong {
+  background: #ffffff26;
+  color: #ffffff;
+}
+
 .stock-expiry-feedback,
 .stock-expiry-error {
-  padding: 12px;
-  border-radius: 8px;
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
   background: #eaf3e8;
   color: #315839;
+  font-size: 13px;
 }
 .stock-expiry-error {
   background: #fff2f1;
   color: #a23535;
 }
-.backend-main .stock-expiry > h2 {
-  margin-bottom: 4px;
+.backend-main .stock-expiry .stock-expiry-refresh {
+  margin: 0 0 14px;
 }
+
+/* Table */
 .backend-main .stock-expiry-scroll {
   overflow-x: auto;
-  border-radius: 6px;
 }
 .backend-main .stock-expiry-scroll:focus-visible {
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .backend-main .stock-expiry-table {
-  min-width: 900px;
+  width: 100%;
+  min-width: 640px;
   margin: 0;
+  /* Fixed columns, so switching filters never shifts them. */
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 .backend-main .stock-expiry-table :is(th, td) {
-  padding: 12px 14px;
-  border-bottom: 1px solid #e9e9e6;
+  padding: 14px 12px;
+  border-bottom: 1px solid #eeefea;
+  vertical-align: middle;
+}
+.backend-main .stock-expiry-table thead th:nth-child(1) {
+  width: 36%;
+}
+.backend-main .stock-expiry-table thead th:nth-child(2) {
+  width: 13%;
+}
+.backend-main .stock-expiry-table thead th:nth-child(3) {
+  width: 20%;
+}
+.backend-main .stock-expiry-table thead th:nth-child(4) {
+  width: 12%;
 }
 .backend-main .stock-expiry-table thead th {
-  background: #f5f6f3;
-  color: #5c655c;
-  letter-spacing: 0.04em;
+  padding-block: 10px;
+  border-bottom: 0;
+  background: transparent;
+  color: #8a9088;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .backend-main .stock-expiry-table tbody th {
   background: transparent;
@@ -463,118 +561,404 @@
   letter-spacing: normal;
   text-transform: none;
 }
-.backend-main .stock-expiry-table tbody tr:last-child > * {
-  border-bottom: 0;
+/* Group heading row: "Expired · 8 batches". */
+.backend-main .stock-expiry-table .stock-expiry-group-row th {
+  padding: 22px 12px 8px;
+  border-bottom: 1px solid #e3e5dd;
+  color: #2a2a2a;
+  font-family: var(--font-brand), Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
 }
-.backend-main .stock-expiry-table tbody tr:hover > * {
-  background: #f6f7fa;
+.backend-main .stock-expiry-group:first-of-type .stock-expiry-group-row th {
+  padding-top: 6px;
 }
-.backend-main .stock-expiry-table tr[data-status="Expired"] > * {
-  background: #fff2f1;
+.stock-expiry-group-count {
+  margin-left: 8px;
+  color: #8a9088;
+  font-weight: 400;
 }
-.backend-main .stock-expiry-table tr[data-status="Expired"]:hover > * {
-  background: #fce7e6;
+.stock-expiry-group-row th::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: #9aa098;
+  content: "";
+  vertical-align: 1px;
 }
-.stock-expiry-table tr[data-status="Expired"] > th {
-  box-shadow: inset 3px 0 #c75353;
+[data-status="Expired"] > .stock-expiry-group-row th::before {
+  background: #c75353;
 }
+[data-status="Expiring soon"] > .stock-expiry-group-row th::before {
+  background: #d39a2a;
+}
+[data-status="Available"] > .stock-expiry-group-row th::before {
+  background: #4f8a5b;
+}
+.backend-main .stock-expiry-table tbody tr:not(.stock-expiry-group-row) {
+  transition: background-color 0.15s ease;
+}
+.backend-main
+  .stock-expiry-table
+  tbody
+  tr:not(.stock-expiry-group-row):hover
+  > * {
+  background: #f7f8f4;
+}
+.backend-main .stock-expiry-table tbody tr[data-open] > * {
+  background: #f7f8f4;
+}
+.backend-main .stock-expiry-table tbody tr:focus-visible {
+  outline: 2px solid var(--ks-hunter, #426b47);
+  outline-offset: -2px;
+}
+
 .stock-expiry-name {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .stock-expiry-icon {
   display: grid;
-  flex: 0 0 34px;
-  height: 34px;
+  flex: 0 0 36px;
+  height: 36px;
   place-items: center;
-  border-radius: 50%;
-  background: #eaf0e8;
+  border-radius: 10px;
+  background: #eef2ea;
   color: #426b47;
+  font-family: var(--font-brand), Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+[data-status="Expired"] .stock-expiry-icon {
+  background: #fbe9e7;
+  color: #a23535;
+}
+[data-status="Expiring soon"] .stock-expiry-icon {
+  background: #fbf0d9;
+  color: #825700;
 }
 .stock-expiry-detail {
   display: block;
-  color: #626b66;
+  margin-top: 2px;
+  color: #8a9088;
   font-size: 12px;
   font-weight: 400;
 }
 .stock-expiry-quantity {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stock-expiry-quantity strong {
+  font-size: 15px;
 }
 .stock-expiry-quantity span {
-  color: #626b66;
+  color: #737a73;
   font-size: 12px;
 }
-.stock-expiry-date time,
-.stock-expiry-status,
-.stock-expiry-manage {
+.stock-expiry-date time {
+  display: block;
+  color: #3d433e;
+  font-size: 13px;
   white-space: nowrap;
+}
+.stock-expiry-relative {
+  display: block;
+  margin-top: 2px;
+  color: #8a9088;
+  font-size: 12px;
+}
+[data-status="Expired"] .stock-expiry-relative {
+  color: #a23535;
+}
+[data-status="Expiring soon"] .stock-expiry-relative {
+  color: #825700;
 }
 .stock-expiry-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f2ec;
   color: #626b66;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .stock-expiry-status::before {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
   content: "";
 }
 [data-status="Available"] .stock-expiry-status {
+  background: #eaf3e8;
   color: #347142;
 }
 [data-status="Expiring soon"] .stock-expiry-status {
+  background: #fbf0d9;
   color: #825700;
 }
 [data-status="Expired"] .stock-expiry-status {
+  background: #fbe9e7;
   color: #a23535;
 }
-.stock-expiry-discard {
-  display: flex;
+
+/* Actions */
+.backend-main .stock-expiry .stock-expiry-actions {
+  text-align: right;
+}
+.backend-main .stock-expiry .stock-expiry-waste-toggle,
+.backend-main .stock-expiry .stock-expiry-manage {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-}
-.backend-main .stock-expiry-discard input {
-  width: 72px;
-  min-height: 36px;
+  gap: 5px;
+  min-height: 34px;
   margin: 0;
-  padding: 5px 8px;
-  background: #fff;
-  font-size: 16px;
-}
-.backend-main .stock-expiry-discard button[type="submit"],
-.backend-main .stock-expiry-manage {
-  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #e3e5dd;
   border-radius: 999px;
+  background: #ffffff;
   color: #315839;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.backend-main .stock-expiry .stock-expiry-waste-toggle:hover,
+.backend-main .stock-expiry .stock-expiry-manage:hover {
+  border-color: #cbdcc7;
+  background: #eaf3e8;
+}
+.backend-main .stock-expiry [data-status="Expired"] .stock-expiry-waste-toggle {
+  border-color: #f2d4d0;
+  color: #a23535;
+}
+.backend-main
+  .stock-expiry
+  [data-status="Expired"]
+  .stock-expiry-waste-toggle:hover {
+  border-color: #e9b8b2;
+  background: #fbe9e7;
+}
+.stock-expiry-discard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  animation: stock-expiry-panel-in 0.22s ease;
+}
+@keyframes stock-expiry-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+.stock-expiry-discard-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px 0 4px;
+  border: 1px solid #d9dcd3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #737a73;
+  font-size: 12px;
+}
+.stock-expiry-discard-field:focus-within {
+  border-color: var(--ks-hunter, #426b47);
+  box-shadow: 0 0 0 3px #426b4722;
+}
+.backend-main .stock-expiry .stock-expiry-discard input {
+  width: 64px;
+  min-height: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  box-shadow: none;
+  outline: none;
+}
+.backend-main .stock-expiry .stock-expiry-discard button {
+  min-height: 34px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
-.backend-main .stock-expiry-discard button[type="submit"] {
-  border-color: #e3eee1;
-  background: #eaf3e8;
+.backend-main .stock-expiry .stock-expiry-discard-all,
+.backend-main .stock-expiry .stock-expiry-discard-cancel {
+  border: 1px solid #e3e5dd;
+  background: #ffffff;
+  color: #3d433e;
 }
-.backend-main .stock-expiry-discard button[type="submit"]:hover {
-  border-color: #cbdcc7;
-  background: #dcebd9;
+.backend-main .stock-expiry .stock-expiry-discard-cancel {
+  border-color: transparent;
+  color: #737a73;
 }
-.backend-main .stock-expiry-manage {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.backend-main .stock-expiry .stock-expiry-discard-save {
+  border: 1px solid #a23535;
+  background: #a23535;
+  color: #ffffff;
 }
+.backend-main .stock-expiry .stock-expiry-discard-save:hover:not(:disabled) {
+  background: #8c2c2c;
+}
+
 .backend-main .stock-expiry > .stock-expiry-empty {
   margin: 0;
-  padding: 22px 14px;
-  border-radius: 6px;
-  background: #f5f6f3;
+  padding: 26px 16px;
+  border: 1px dashed #dfe2d9;
+  border-radius: 12px;
+  background: #fafbf8;
+  color: #626b66;
+  text-align: center;
+}
+.backend-main .stock-expiry .stock-expiry-empty button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #315839;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Narrow: each batch becomes a compact card, no sideways scrolling. */
+@container stock-expiry (max-width: 720px) {
+  .backend-main .stock-expiry-table,
+  .backend-main .stock-expiry-table tbody {
+    display: block;
+    min-width: 0;
+  }
+  .backend-main .stock-expiry-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .backend-main .stock-expiry-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name status"
+      "qty qty"
+      "date date"
+      "actions actions";
+    gap: 6px 12px;
+    padding: 14px 8px;
+    border-bottom: 1px solid #eeefea;
+    border-radius: 10px;
+  }
+  .backend-main .stock-expiry-table tbody tr.stock-expiry-group-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .backend-main .stock-expiry-table tbody tr > *,
+  .backend-main .stock-expiry-table tbody tr:hover > *,
+  .backend-main .stock-expiry-table tbody tr[data-open] > * {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .backend-main .stock-expiry-table tbody tr[data-open] {
+    background: #f7f8f4;
+  }
+  .backend-main .stock-expiry-table .stock-expiry-group-row th {
+    padding: 20px 8px 8px;
+    border-bottom: 1px solid #e3e5dd;
+  }
+  .backend-main .stock-expiry-table tbody tr > th {
+    grid-area: name;
+  }
+  .backend-main .stock-expiry-table tbody tr > td {
+    margin-left: 48px;
+  }
+  .backend-main .stock-expiry-table tbody tr > td:nth-of-type(1) {
+    grid-area: qty;
+    margin-top: 4px;
+  }
+  .backend-main .stock-expiry-table tbody tr > td:nth-of-type(2) {
+    grid-area: date;
+  }
+  .stock-expiry-table .stock-expiry-date time,
+  .stock-expiry-table .stock-expiry-relative {
+    display: inline;
+    white-space: normal;
+  }
+  .stock-expiry-table .stock-expiry-relative::before {
+    content: " · ";
+  }
+  .backend-main .stock-expiry-table tbody tr > td:nth-of-type(3) {
+    grid-area: status;
+    margin-left: 0;
+  }
+  .backend-main .stock-expiry-table tbody tr > td:nth-of-type(4) {
+    grid-area: actions;
+    margin-top: 6px;
+    text-align: left;
+  }
+  .stock-expiry-discard {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+/* Filter switch morph (View Transitions): rows that stay glide to
+   their new place; rows that appear or leave fade with a soft scale. */
+/* Only the batches animate; the rest of the page, filters included,
+   switches instantly. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-new(*):only-child {
+  animation: stock-expiry-row-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-old(*):only-child {
+  animation: stock-expiry-row-out 0.25s ease both;
+}
+@keyframes stock-expiry-row-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes stock-expiry-row-out {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stock-expiry-discard {
+    animation: none;
+  }
 }
 
 .backend-grid {

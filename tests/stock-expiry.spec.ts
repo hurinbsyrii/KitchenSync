@@ -534,7 +534,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await page.mouse.click(2, 2);
       await expect(reminder).not.toBeVisible();
       const table = page.getByRole("table", { name: "Stock batches" });
-      const rows = table.locator("tbody tr");
+      const rows = table.locator("tbody tr[data-status]");
       await expect(rows).toHaveCount(6);
       await expect
         .poll(async () =>
@@ -572,12 +572,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await expect(
         page.getByRole("link", { name: "Manage prepared stock" }),
       ).toHaveAttribute("href", "/preparation");
+      await rows
+        .first()
+        .getByRole("button", { name: "Record waste", exact: true })
+        .click();
       const input = page.getByRole("spinbutton", {
         name: "Discard quantity for Flour, batch raw-expired",
         exact: true,
       });
+      await expect(input).toBeFocused();
       const submit = rows.first().getByRole("button", {
-        name: "Record waste",
+        name: "Save waste",
         exact: true,
       });
       await input.fill("6");
@@ -783,7 +788,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     replenished = true;
     await page.reload();
     await expect(
-      page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
+      page
+        .getByRole("table", { name: "Stock batches" })
+        .locator("tbody tr[data-status]"),
     ).toHaveCount(2);
     await expect(reminder).not.toBeVisible();
     await expect(trigger).toHaveAccessibleName("Open notifications");
@@ -834,7 +841,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     );
     await page.goto(`${base}${fixturePath}`);
     await expect(
-      page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
+      page
+        .getByRole("table", { name: "Stock batches" })
+        .locator("tbody tr[data-status]"),
     ).toHaveCount(3);
     await expect(
       page.getByRole("dialog", { name: "Notifications", exact: true }),

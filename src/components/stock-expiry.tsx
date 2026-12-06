@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
-import { Boxes } from "lucide-react";
+import { ArrowUpRight, PackagePlus } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Batch, Workspace } from "@/lib/backend/types";
 import { stockExpiry } from "@/lib/stock-expiry";
@@ -17,9 +18,54 @@ const stockDateTime = new Intl.DateTimeFormat("en-MY", {
   dateStyle: "medium",
   timeStyle: "short",
 });
+const malaysiaDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kuala_Lumpur",
+});
 const quantityFormat = new Intl.NumberFormat("en-MY", {
   maximumFractionDigits: 4,
 });
+
+const dayMs = 86_400_000;
+const hourMs = 3_600_000;
+
+type Expiry = ReturnType<typeof stockExpiry>;
+type Filter =
+  "all" | "Expired" | "Expiring soon" | "Available" | "Date unknown";
+
+/** Groups, in the order they appear (the same order as the deadline sort). */
+const groups: { status: Expiry["status"]; label: string; filter: Filter }[] = [
+  { status: "Expired", label: "Expired", filter: "Expired" },
+  { status: "Expiring soon", label: "Use soon", filter: "Expiring soon" },
+  { status: "Available", label: "Fresh", filter: "Available" },
+  { status: "Date unknown", label: "No expiry date", filter: "Date unknown" },
+];
+
+/** A short, human line such as "Expired 3 days ago" or "Expires in 2 h". */
+function relativeExpiry(expiry: Expiry, now: number) {
+  if (!expiry.value) return "";
+  if (expiry.timed) {
+    const hours = Math.round((expiry.deadline - now) / hourMs);
+    if (Math.abs(hours) < 48) {
+      if (hours === 0)
+        return expiry.status === "Expired"
+          ? "Just expired"
+          : "Expires within the hour";
+      return hours < 0 ? `Expired ${-hours} h ago` : `Expires in ${hours} h`;
+    }
+  }
+  const day = expiry.timed
+    ? malaysiaDay.format(Date.parse(expiry.value))
+    : expiry.value;
+  const days = Math.round(
+    (Date.parse(day) - Date.parse(malaysiaDay.format(now))) / dayMs,
+  );
+  if (expiry.status === "Expired") {
+    if (days >= 0) return "Expired today";
+    return days === -1 ? "Expired yesterday" : `Expired ${-days} days ago`;
+  }
+  if (days <= 0) return "Expires today";
+  return days === 1 ? "Expires tomorrow" : `Expires in ${days} days`;
+}
 
 export default function StockExpiryTable({
   data,
@@ -37,6 +83,7 @@ export default function StockExpiryTable({
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const lock = useRef(false);
   const focusRow = useCallback((row: HTMLTableRowElement | null) => {
     row?.focus();
@@ -45,6 +92,25 @@ export default function StockExpiryTable({
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Switching filters morphs the list: rows that stay glide to their new
+  // place, rows that leave fade out, and new rows fade in.
+  function changeFilter(next: Filter) {
+    if (next === filter) return;
+    const doc = document as Document & {
+      startViewTransition?: (update: () => void) => unknown;
+    };
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (!doc.startViewTransition || reduce) {
+      setFilter(next);
+      return;
+    }
+    doc.startViewTransition(() => {
+      flushSync(() => setFilter(next));
+    });
+  }
 
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
   const batches = data.batches
@@ -61,6 +127,10 @@ export default function StockExpiryTable({
         a.batch.id.localeCompare(b.batch.id),
     );
   const disabled = busy || saving || needsRefresh;
+  const count = (status: Filter) =>
+    status === "all"
+      ? batches.length
+      : batches.filter((row) => row.expiry.status === status).length;
 
   async function refresh() {
     try {
@@ -102,6 +172,17 @@ export default function StockExpiryTable({
     }
   }
 
+  const filters: { id: Filter; label: string }[] = [
+    { id: "all", label: "All batches" },
+    { id: "Expired", label: "Expired" },
+    { id: "Expiring soon", label: "Use soon" },
+    { id: "Available", label: "Fresh" },
+    { id: "Date unknown", label: "No date" },
+  ];
+  const shown = groups.filter(
+    (group) => filter === "all" || group.filter === filter,
+  );
+
   return (
     <section
       className="backend-card stock-expiry"
@@ -110,39 +191,38 @@ export default function StockExpiryTable({
       <div className="stock-expiry-heading">
         <div>
           <h2 id="stock-expiry-heading">Stock batches &amp; expiry</h2>
-          <p>
-            Remaining stock, earliest expiry first. All dates and times are in
-            Malaysia time (MYT).
-          </p>
+          <p>Earliest expiry first. Times are in Malaysia time (MYT).</p>
         </div>
-        <Link href="/inventory" className="stock-expiry-manage">
+        <Link href="/inventory" className="stock-expiry-receive">
+          <PackagePlus size={16} aria-hidden="true" />
           Receive stock
         </Link>
       </div>
-      <dl className="stock-expiry-summary">
-        {[
-          ["Batches on hand", batches.length],
-          [
-            "Expired",
-            batches.filter((row) => row.expiry.status === "Expired").length,
-          ],
-          [
-            "Expiring soon",
-            batches.filter((row) => row.expiry.status === "Expiring soon")
-              .length,
-          ],
-          [
-            "Date unknown",
-            batches.filter((row) => row.expiry.status === "Date unknown")
-              .length,
-          ],
-        ].map(([label, count]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-      </dl>
+
+      <div
+        className="stock-expiry-filters"
+        role="group"
+        aria-label="Show batches"
+      >
+        {filters.map((item) => {
+          const total = count(item.id);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="stock-expiry-filter"
+              data-filter={item.id}
+              data-empty={total === 0 || undefined}
+              aria-pressed={filter === item.id}
+              onClick={() => changeFilter(item.id)}
+            >
+              <span>{item.label}</span>
+              <strong>{total}</strong>
+            </button>
+          );
+        })}
+      </div>
+
       {message && (
         <p className="stock-expiry-feedback" role="status">
           {message}
@@ -156,6 +236,7 @@ export default function StockExpiryTable({
       {needsRefresh && (
         <button
           type="button"
+          className="stock-expiry-refresh"
           disabled={saving}
           onClick={async () => {
             setSaving(true);
@@ -169,7 +250,20 @@ export default function StockExpiryTable({
           Refresh balances
         </button>
       )}
-      {batches.length > 0 ? (
+
+      {batches.length === 0 ? (
+        <p className="stock-expiry-empty">
+          No stock batches on hand. Receive stock from a receipt or record a
+          preparation run.
+        </p>
+      ) : count(filter) === 0 ? (
+        <p className="stock-expiry-empty">
+          Nothing here right now.{" "}
+          <button type="button" onClick={() => changeFilter("all")}>
+            Show all batches
+          </button>
+        </p>
+      ) : (
         <div
           className="stock-expiry-scroll"
           role="region"
@@ -179,36 +273,62 @@ export default function StockExpiryTable({
           <table className="stock-expiry-table" aria-label="Stock batches">
             <thead>
               <tr>
-                <th scope="col">Ingredient / batch</th>
+                <th scope="col">Ingredient</th>
                 <th scope="col">Remaining</th>
-                <th scope="col">Received</th>
                 <th scope="col">Expiry / use by</th>
                 <th scope="col">Status</th>
-                <th scope="col">Discard stock</th>
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
-            <tbody>
-              {batches.map(({ batch, ingredient, expiry }) => (
-                <WasteRow
-                  key={batch.id}
-                  batch={batch}
-                  name={ingredient?.name ?? "Ingredient"}
-                  unit={ingredient?.unit}
-                  prepared={ingredient?.kind === "prepared" || !!batch.use_by}
-                  expiry={expiry}
-                  disabled={disabled}
-                  discard={discard}
-                  focusRow={batch.id === focusedBatchId ? focusRow : undefined}
-                />
-              ))}
-            </tbody>
+            {shown.map((group) => {
+              const rows = batches.filter(
+                (row) => row.expiry.status === group.status,
+              );
+              if (rows.length === 0) return null;
+              return (
+                <tbody
+                  key={group.status}
+                  className="stock-expiry-group"
+                  data-status={group.status}
+                >
+                  <tr
+                    className="stock-expiry-group-row"
+                    style={{
+                      viewTransitionName: `stock-group-${group.filter.replace(/\W/g, "-")}`,
+                    }}
+                  >
+                    <th scope="rowgroup" colSpan={5}>
+                      {group.label}
+                      <span className="stock-expiry-group-count">
+                        {rows.length} {rows.length === 1 ? "batch" : "batches"}
+                      </span>
+                    </th>
+                  </tr>
+                  {rows.map(({ batch, ingredient, expiry }) => (
+                    <WasteRow
+                      key={batch.id}
+                      batch={batch}
+                      name={ingredient?.name ?? "Ingredient"}
+                      unit={ingredient?.unit}
+                      prepared={
+                        ingredient?.kind === "prepared" || !!batch.use_by
+                      }
+                      expiry={expiry}
+                      relative={relativeExpiry(expiry, now)}
+                      disabled={disabled}
+                      discard={discard}
+                      focusRow={
+                        batch.id === focusedBatchId ? focusRow : undefined
+                      }
+                    />
+                  ))}
+                </tbody>
+              );
+            })}
           </table>
         </div>
-      ) : (
-        <p className="stock-expiry-empty">
-          No stock batches on hand. Receive stock from a receipt or record a
-          preparation run.
-        </p>
       )}
     </section>
   );
@@ -220,6 +340,7 @@ function WasteRow({
   unit,
   prepared,
   expiry,
+  relative,
   disabled,
   discard,
   focusRow,
@@ -228,7 +349,8 @@ function WasteRow({
   name: string;
   unit?: string;
   prepared: boolean;
-  expiry: ReturnType<typeof stockExpiry>;
+  expiry: Expiry;
+  relative: string;
   disabled: boolean;
   focusRow?: (row: HTMLTableRowElement | null) => void;
   discard: (
@@ -239,26 +361,46 @@ function WasteRow({
 }) {
   const request = useRef<string | null>(null);
   const lock = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const unitLabel = prepared ? "portions" : formatUnitDisplay(unit);
   const received = Date.parse(batch.received_date);
+  const panelId = `waste-${batch.id}`;
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
+
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
+
   return (
     <tr
       data-status={expiry.status}
+      data-open={open || undefined}
+      style={{
+        viewTransitionName: `stock-batch-${batch.id.replace(/[^\w-]/g, "-")}`,
+      }}
       ref={focusRow}
       tabIndex={focusRow ? -1 : undefined}
     >
       <th scope="row">
         <span className="stock-expiry-name">
           <span className="stock-expiry-icon" aria-hidden="true">
-            <Boxes size={17} />
+            {initial}
           </span>
           <span>
             {name}
             <span className="stock-expiry-detail">
-              {prepared ? "Prepared stock" : "Raw stock"}
-            </span>
-            <span className="stock-expiry-detail" title={batch.id}>
-              Batch {batch.id.slice(-8)}
+              {prepared ? "Prepared" : "Raw"} ·{" "}
+              <span title={batch.id}>Batch {batch.id.slice(-8)}</span>
+              {Number.isFinite(received) && (
+                <>
+                  {" "}
+                  · received{" "}
+                  <time dateTime={batch.received_date}>
+                    {stockDate.format(received)}
+                  </time>
+                </>
+              )}
             </span>
           </span>
         </span>
@@ -267,22 +409,16 @@ function WasteRow({
         <strong>{quantityFormat.format(batch.quantity)}</strong>{" "}
         <span>{unitLabel}</span>
       </td>
-      <td>
-        {Number.isFinite(received) ? (
-          <time dateTime={batch.received_date}>
-            {stockDate.format(received)}
-          </time>
-        ) : (
-          "Unknown"
-        )}
-      </td>
       <td className="stock-expiry-date">
         {expiry.value ? (
-          <time dateTime={expiry.value}>
-            {expiry.timed
-              ? `${stockDateTime.format(Date.parse(expiry.value))} MYT`
-              : stockDate.format(Date.parse(expiry.value))}
-          </time>
+          <>
+            <time dateTime={expiry.value}>
+              {expiry.timed
+                ? `${stockDateTime.format(Date.parse(expiry.value))} MYT`
+                : stockDate.format(Date.parse(expiry.value))}
+            </time>
+            <span className="stock-expiry-relative">{relative}</span>
+          </>
         ) : (
           <span className="stock-expiry-detail">No expiry recorded</span>
         )}
@@ -290,60 +426,110 @@ function WasteRow({
       <td>
         <span className="stock-expiry-status">{expiry.status}</span>
       </td>
-      <td>
+      <td className="stock-expiry-actions">
         {prepared ? (
           <Link href="/preparation" className="stock-expiry-manage">
             Manage prepared stock
+            <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
         ) : (
-          <form
-            className="stock-expiry-discard"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (disabled || lock.current) return;
-              const form = event.currentTarget;
-              const quantity = Number(new FormData(form).get("quantity"));
-              if (
-                !Number.isFinite(quantity) ||
-                quantity <= 0 ||
-                quantity > batch.quantity
-              )
-                return;
-              if (
-                !window.confirm(
-                  `Discard ${quantityFormat.format(quantity)} ${unitLabel} of ${name} from batch ${batch.id.slice(-8)}? This reduces the remaining stock.`,
-                )
-              )
-                return;
-              lock.current = true;
-              request.current ??= crypto.randomUUID();
-              try {
-                if (await discard(batch, quantity, request.current)) {
-                  request.current = null;
-                  form.reset();
-                }
-              } finally {
-                lock.current = false;
-              }
-            }}
-          >
-            <input
-              aria-label={`Discard quantity for ${name}, batch ${batch.id}`}
-              name="quantity"
-              type="number"
-              step="0.0001"
-              min="0.0001"
-              max={batch.quantity}
-              required
-              disabled={disabled}
-              onChange={() => {
-                request.current = null;
-              }}
-            />
-            <button type="submit" disabled={disabled}>
-              Record waste
-            </button>
-          </form>
+          <>
+            {!open && (
+              <button
+                type="button"
+                className="stock-expiry-waste-toggle"
+                aria-expanded={false}
+                aria-controls={panelId}
+                disabled={disabled}
+                onClick={() => setOpen(true)}
+              >
+                Record waste
+              </button>
+            )}
+            {open && (
+              <form
+                id={panelId}
+                className="stock-expiry-discard"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (disabled || lock.current) return;
+                  const form = event.currentTarget;
+                  const quantity = Number(new FormData(form).get("quantity"));
+                  if (
+                    !Number.isFinite(quantity) ||
+                    quantity <= 0 ||
+                    quantity > batch.quantity
+                  )
+                    return;
+                  if (
+                    !window.confirm(
+                      `Discard ${quantityFormat.format(quantity)} ${unitLabel} of ${name} from batch ${batch.id.slice(-8)}? This reduces the remaining stock.`,
+                    )
+                  )
+                    return;
+                  lock.current = true;
+                  request.current ??= crypto.randomUUID();
+                  try {
+                    if (await discard(batch, quantity, request.current)) {
+                      request.current = null;
+                      form.reset();
+                    }
+                  } finally {
+                    lock.current = false;
+                  }
+                }}
+              >
+                <span className="stock-expiry-discard-field">
+                  <input
+                    ref={input}
+                    aria-label={`Discard quantity for ${name}, batch ${batch.id}`}
+                    name="quantity"
+                    type="number"
+                    step="0.0001"
+                    min="0.0001"
+                    max={batch.quantity}
+                    placeholder="0"
+                    required
+                    disabled={disabled}
+                    onChange={() => {
+                      request.current = null;
+                    }}
+                  />
+                  <span aria-hidden="true">{unitLabel}</span>
+                </span>
+                <button
+                  type="button"
+                  className="stock-expiry-discard-all"
+                  disabled={disabled}
+                  onClick={() => {
+                    if (!input.current) return;
+                    input.current.value = String(batch.quantity);
+                    request.current = null;
+                  }}
+                >
+                  All
+                </button>
+                <button
+                  type="submit"
+                  className="stock-expiry-discard-save"
+                  disabled={disabled}
+                >
+                  Save waste
+                </button>
+                <button
+                  type="button"
+                  className="stock-expiry-discard-cancel"
+                  aria-label={`Cancel recording waste for ${name}`}
+                  onClick={() => {
+                    request.current = null;
+                    setOpen(false);
+                  }}
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+          </>
         )}
       </td>
     </tr>

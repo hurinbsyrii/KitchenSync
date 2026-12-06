@@ -87,7 +87,7 @@ for (const role of ["owner", "employee"] as const) {
       page.getByRole("heading", { name: "Ingredient Management" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("cell", { name: "Flour", exact: true }),
+      page.getByRole("cell", { name: /^Flour\b/ }).first(),
     ).toBeVisible();
     const addIngredient = page.getByRole("button", { name: "Add Ingredient" });
     const editIngredient = page.getByRole("button", { name: "Edit Flour" });
@@ -158,7 +158,7 @@ for (const role of ["owner", "employee"] as const) {
       page.getByRole("heading", { name: "Supplier Management" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("cell", { name: "Flour Supplier", exact: true }),
+      page.getByRole("cell", { name: /^Flour Supplier/ }),
     ).toBeVisible();
     if (role === "owner")
       await expect(

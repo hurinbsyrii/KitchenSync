@@ -207,7 +207,7 @@ for (const width of [1280, 390]) {
       .click();
     const stockRows = page
       .getByRole("table", { name: "Stock batches" })
-      .locator("tbody tr");
+      .locator("tbody tr[data-status]");
     await expect(stockRows).toHaveCount(2);
     await expect(stockRows.nth(0)).toContainText("3 Dec 2026");
     await expect(stockRows.nth(0)).toContainText("Expiring soon");
