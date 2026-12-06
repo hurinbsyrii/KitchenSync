@@ -797,13 +797,14 @@ function OrderCard({
             </button>
           </div>
         )}
-        {step &&
+        {step && (
           <Link
             className={styles.secondary}
             href={`/dashboard?tab=orders&view=kitchen&order=${encodeURIComponent(order.id)}`}
           >
             Trace order <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>}
+          </Link>
+        )}
         {step && (
           <button
             type="button"
