@@ -15,8 +15,13 @@
   display: grid;
   grid-template-columns: minmax(0, 470px) minmax(0, 420px);
   align-items: stretch;
-  gap: 18px;
-  width: min(100%, 908px);
+  gap: 0;
+  width: min(100%, 890px);
+  overflow: hidden;
+  border: 1px solid #fffaf2c9;
+  border-radius: 30px;
+  background: #f7f6f0;
+  box-shadow: 0 24px 68px #14201955;
 }
 
 .card {
@@ -24,14 +29,10 @@
   flex-direction: column;
   justify-content: center;
   padding: clamp(22px, 4vw, 42px);
-  border: 1px solid #fffaf2c9;
-  border-radius: 30px;
-  background: #f7f6f0;
-  box-shadow: 0 24px 68px #14201955;
 }
 
 @supports (backdrop-filter: blur(1px)) {
-  .card {
+  .layout {
     background: linear-gradient(155deg, #f7f6f0f5, #e8e6daf0);
     backdrop-filter: blur(20px) saturate(125%);
   }
@@ -84,10 +85,7 @@
   position: relative;
   min-height: 550px;
   overflow: hidden;
-  border: 8px solid #f7f6f0;
-  border-radius: 30px;
   background: var(--ks-dark-green);
-  box-shadow: 0 24px 68px #14201955;
 }
 
 .photo img {

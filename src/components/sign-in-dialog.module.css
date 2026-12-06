@@ -99,7 +99,12 @@
 
 .fieldText input::placeholder {
   color: var(--muted-ink);
-  opacity: 1;
+  font-size: 13px;
+  opacity: 0.55;
+}
+
+:global(.signin-glass) .fieldText input::placeholder {
+  opacity: 0.48;
 }
 
 .passwordToggle {
