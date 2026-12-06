@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   defaultRestaurantImage,
   menuImageTypes,
@@ -34,12 +35,11 @@ import TeamDirectory from "./team-directory";
 import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import { useOrderSound } from "@/lib/use-order-sound";
-import type { Workspace } from "@/lib/backend/types";
+import { pendingOrderStatus, type Workspace } from "@/lib/backend/types";
 import StockExpiryTable from "./stock-expiry";
-import WorkspaceOrders, {
-  pendingOrderStatus,
-  type OrderView,
-} from "./workspace-orders";
+import WorkspaceOrders, { type OrderView } from "./workspace-orders";
+import { useWorkspaceNotifications } from "./workspace-notifications";
+import { workspaceOrdersHref } from "./workspace-nav";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "@/components/workspace-modern.css";
@@ -75,12 +75,14 @@ export default function WorkspaceDashboard({
   initialTab = "overview",
   initialTable,
   initialOrderId,
+  focusedBatchId,
   initialOrderView = "active",
   currentUserId,
 }: {
   initialTab?: Tab;
   initialTable?: string;
   initialOrderId?: string;
+  focusedBatchId?: string;
   initialOrderView?: OrderView;
   currentUserId?: string;
 }) {
@@ -92,12 +94,16 @@ export default function WorkspaceDashboard({
   const [busy, setBusy] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const [accountRevision, setAccountRevision] = useState(0);
+  const router = useRouter();
   const { playOrderSound } = useOrderSound();
+  const { refresh } = useWorkspaceNotifications();
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
+  const workspaceRequests = useRef({ latest: 0 });
   const kitchenTogglePending = useRef(false);
   const pendingOrders =
     data?.orders.filter((order) => order.status === pendingOrderStatus) ?? [];
   function openOrders() {
+    if (initialOrderId) router.push(workspaceOrdersHref);
     setOrderView("active");
     setOrderTable(undefined);
     setTab("orders");
@@ -129,31 +135,29 @@ export default function WorkspaceDashboard({
     [playOrderSound],
   );
   const reload = useCallback(async () => {
-    const next = await api<Workspace>("workspace");
-    updateWorkspace(next);
-  }, [updateWorkspace]);
+    const requests = workspaceRequests.current;
+    const current = ++requests.latest;
+    try {
+      const next = await refresh();
+      if (current === requests.latest) updateWorkspace(next);
+    } catch (error) {
+      if (current === requests.latest) throw error;
+    }
+  }, [refresh, updateWorkspace]);
   useEffect(() => {
-    let active = true;
-    void api<Workspace>("workspace")
-      .then((next) => {
-        if (active) updateWorkspace(next);
-      })
-      .catch((error) => {
-        if (active) setError(error.message);
-      });
-    const timer = setInterval(() => {
-      void reload().catch((error) => setError(error.message));
-    }, 10000);
-    const onFocus = () => {
+    const requests = workspaceRequests.current;
+    const poll = () => {
       void reload().catch((error) => setError(error.message));
     };
-    window.addEventListener("focus", onFocus);
+    poll();
+    const timer = window.setInterval(poll, 10000);
+    window.addEventListener("focus", poll);
     return () => {
-      active = false;
-      clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
+      requests.latest++;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", poll);
     };
-  }, [reload, updateWorkspace]);
+  }, [reload]);
   async function action(path: string, body: unknown) {
     if (busy) return false;
     setBusy(true);
@@ -364,7 +368,12 @@ export default function WorkspaceDashboard({
                 />
               )}
               {tab === "expiry" && (
-                <StockExpiryTable data={data} busy={busy} reload={reload} />
+                <StockExpiryTable
+                  data={data}
+                  busy={busy}
+                  reload={reload}
+                  focusedBatchId={focusedBatchId}
+                />
               )}
               {tab === "tables" && data.role === "owner" && (
                 <TableOrdering published={data.company.published} />

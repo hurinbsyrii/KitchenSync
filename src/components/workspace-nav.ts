@@ -38,6 +38,8 @@ export type WorkspaceNavGroup = {
 const dashboardTab = (tab: string) => (area: WorkspaceArea, section: string) =>
   area === "dashboard" && section === tab;
 
+export const workspaceOrdersHref = "/dashboard?tab=orders";
+
 /** Every page in the kitchen workspace, grouped as the sidebar shows them. */
 export const workspaceNav: WorkspaceNavGroup[] = [
   {
@@ -50,7 +52,7 @@ export const workspaceNav: WorkspaceNavGroup[] = [
         isCurrent: dashboardTab("overview"),
       },
       {
-        href: "/dashboard?tab=orders",
+        href: workspaceOrdersHref,
         label: "Orders",
         icon: Receipt,
         isCurrent: dashboardTab("orders"),

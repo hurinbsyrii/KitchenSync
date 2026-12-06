@@ -123,6 +123,8 @@ export type CustomerTable = {
   accessGranted?: boolean;
 };
 
+export const pendingOrderStatus = "PENDING_CONFIRMATION";
+
 export type Workspace = {
   preparationRecipes?: PreparationRecipe[];
   preparations?: PreparationRun[];

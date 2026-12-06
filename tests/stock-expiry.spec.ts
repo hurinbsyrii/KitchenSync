@@ -202,7 +202,16 @@ test.describe("stock and expiry browser checks", () => {
     created = true;
     await writeFile(
       path.join(fixtureDir, "page.tsx"),
-      'import Dashboard from "@/components/workspace-dashboard"; export default function Page(){return <Dashboard initialTab="expiry"/>;}',
+      `import Dashboard from "@/components/workspace-dashboard";
+import IngredientSetup from "@/app/ingredient/setup/setup";
+import PreparationPage from "@/components/preparation-page";
+import "@/app/ingredient/setup/setup.css";
+export default async function Page({ searchParams }: { searchParams: Promise<{ destination?: string; ingredient?: string; batch?: string }> }) {
+  const { destination, ingredient, batch } = await searchParams;
+  if (destination === "ingredients") return <IngredientSetup key={ingredient} focusedIngredientId={ingredient} />;
+  if (destination === "preparation") return <PreparationPage key={ingredient} focusedIngredientId={ingredient} />;
+  return <Dashboard key={batch} initialTab="expiry" focusedBatchId={batch} />;
+}`,
     );
     await expect
       .poll(async () => (await fetch(`${base}${fixturePath}`)).status, {
@@ -214,6 +223,117 @@ test.describe("stock and expiry browser checks", () => {
     if (!created) return;
     await unlink(path.join(fixtureDir, "page.tsx"));
     await rmdir(fixtureDir);
+  });
+
+  test("stock and expiry links open their records and keep separate unread counts", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(now);
+    let flourStock = 0;
+    await page.route("**/api/backend/**", (route) =>
+      route.fulfill({
+        json: new URL(route.request().url()).pathname.endsWith("/workspace")
+          ? {
+              role: "employee",
+              company: { id: "company", name: "Test kitchen" },
+              orders: [],
+              suppliers: [],
+              receipts: [],
+              employees: [],
+              menu: [],
+              preparationRecipes: [],
+              ingredients: [
+                {
+                  id: "flour",
+                  name: "Flour",
+                  unit: "kg",
+                  currentStock: flourStock,
+                  minimumStock: 2,
+                },
+                {
+                  id: "rice",
+                  name: "Cooked rice",
+                  unit: "pcs",
+                  kind: "prepared",
+                  currentStock: 0,
+                  minimumStock: 2,
+                },
+              ],
+              batches: [{ ...raw, id: "due-batch", expiry_date: "2026-12-01" }],
+            }
+          : {},
+      }),
+    );
+    await page.route(
+      /\/(?:ingredient\/setup|preparation|dashboard)\?[^#]*(?:ingredient=|batch=)/,
+      (route) => {
+        const target = new URL(route.request().url());
+        if (target.pathname === "/ingredient/setup")
+          target.searchParams.set("destination", "ingredients");
+        if (target.pathname === "/preparation")
+          target.searchParams.set("destination", "preparation");
+        return route.fulfill({
+          status: 307,
+          headers: { location: `${base}${fixturePath}${target.search}` },
+        });
+      },
+    );
+
+    await page.goto(`${base}${fixturePath}`);
+    const bell = page.getByRole("button", { name: /^Open notifications/ });
+    const panel = page.getByRole("dialog", { name: "Notifications" });
+    const stock = panel.getByRole("tab", { name: "Low stock", exact: true });
+    const expiry = panel.getByRole("tab", { name: "Expiry", exact: true });
+    await expect(bell).toHaveAccessibleName("Open notifications (3 items)");
+    await bell.click();
+    await expect(stock).toHaveAccessibleDescription("2 unread");
+    const flour = panel.getByRole("link", { name: /^Flour/ });
+    await expect(flour).toHaveAttribute(
+      "href",
+      "/ingredient/setup?ingredient=flour",
+    );
+    await flour.click();
+    await expect(page.getByRole("row", { name: /^Flour/ })).toBeFocused();
+    await expect(bell).toHaveAccessibleName("Open notifications (2 items)");
+
+    await bell.click();
+    await expect(stock).toHaveAccessibleDescription("1 unread");
+    await expect(expiry).toHaveAccessibleDescription("1 unread");
+    const rice = panel.getByRole("link", { name: /^Cooked rice/ });
+    await expect(rice).toHaveAttribute("href", "/preparation?ingredient=rice");
+    await rice.click();
+    await expect(
+      page.locator("summary").filter({ hasText: "Cooked rice" }),
+    ).toBeFocused();
+    await expect(bell).toHaveAccessibleName("Open notifications (1 item)");
+
+    await bell.click();
+    await expect(stock).toHaveAccessibleDescription("0 unread");
+    const dueBatch = panel.getByRole("link", { name: /Batch ue-batch/ });
+    await expect(dueBatch).toHaveAttribute(
+      "href",
+      "/dashboard?tab=expiry&batch=due-batch",
+    );
+    await dueBatch.click();
+    await expect(
+      page.getByRole("row", { name: /Batch ue-batch/ }),
+    ).toBeFocused();
+    await expect(bell).toHaveAccessibleName("Open notifications");
+    await page.reload();
+    await expect(bell).toHaveAccessibleName("Open notifications");
+    await bell.click();
+    await expect(expiry).toHaveAccessibleDescription("0 unread");
+    await stock.click();
+    await expect(flour).toBeVisible();
+
+    flourStock = 20;
+    await page.reload();
+    await bell.click();
+    await stock.click();
+    await expect(flour).toHaveCount(0);
+    flourStock = 0;
+    await page.reload();
+    await expect(bell).toHaveAccessibleName("Open notifications (1 item)");
   });
 
   for (const width of [1280, 390]) {
@@ -334,7 +454,7 @@ test.describe("stock and expiry browser checks", () => {
         exact: true,
       });
       const trigger = page.getByRole("button", {
-        name: /^Open stock & expiry reminder/,
+        name: /^Open notifications/,
       });
       await trigger.click();
       await expect(reminder).toBeVisible();
@@ -348,7 +468,7 @@ test.describe("stock and expiry browser checks", () => {
       await expect(
         reminder.getByRole("tab", { name: "Low stock", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
-      await expect(reminder.getByRole("tab")).toHaveCount(2);
+      await expect(reminder.getByRole("tab")).toHaveCount(3);
       await expect(
         reminder.getByRole("tabpanel", { name: "Low stock", exact: true }),
       ).toContainText("Cooking oil");
@@ -546,7 +666,7 @@ test.describe("stock and expiry browser checks", () => {
       });
       await page
         .getByRole("button", {
-          name: /^Open stock & expiry reminder/,
+          name: /^Open notifications/,
         })
         .click();
       await expect(reminder).toBeVisible();
@@ -631,7 +751,7 @@ test.describe("stock and expiry browser checks", () => {
       exact: true,
     });
     const trigger = page.getByRole("button", {
-      name: /^Open stock & expiry reminder/,
+      name: /^Open notifications/,
     });
     await trigger.click();
     await expect(reminder).toBeVisible();
@@ -666,7 +786,7 @@ test.describe("stock and expiry browser checks", () => {
       page.getByRole("table", { name: "Stock batches" }).locator("tbody tr"),
     ).toHaveCount(2);
     await expect(reminder).not.toBeVisible();
-    await expect(trigger).toHaveAccessibleName("Open stock & expiry reminder");
+    await expect(trigger).toHaveAccessibleName("Open notifications");
     await trigger.click();
     await expect(reminder).toContainText("Stock levels look good.");
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Boxes } from "lucide-react";
 import { api } from "@/lib/backend/client";
@@ -25,10 +25,12 @@ export default function StockExpiryTable({
   data,
   busy,
   reload,
+  focusedBatchId,
 }: {
   data: Workspace;
   busy: boolean;
   reload: () => Promise<void>;
+  focusedBatchId?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [saving, setSaving] = useState(false);
@@ -36,6 +38,9 @@ export default function StockExpiryTable({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const lock = useRef(false);
+  const focusRow = useCallback((row: HTMLTableRowElement | null) => {
+    row?.focus();
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
@@ -193,6 +198,7 @@ export default function StockExpiryTable({
                   expiry={expiry}
                   disabled={disabled}
                   discard={discard}
+                  focusRow={batch.id === focusedBatchId ? focusRow : undefined}
                 />
               ))}
             </tbody>
@@ -216,6 +222,7 @@ function WasteRow({
   expiry,
   disabled,
   discard,
+  focusRow,
 }: {
   batch: Batch;
   name: string;
@@ -223,6 +230,7 @@ function WasteRow({
   prepared: boolean;
   expiry: ReturnType<typeof stockExpiry>;
   disabled: boolean;
+  focusRow?: (row: HTMLTableRowElement | null) => void;
   discard: (
     batch: Batch,
     quantity: number,
@@ -234,7 +242,11 @@ function WasteRow({
   const unitLabel = prepared ? "portions" : formatUnitDisplay(unit);
   const received = Date.parse(batch.received_date);
   return (
-    <tr data-status={expiry.status}>
+    <tr
+      data-status={expiry.status}
+      ref={focusRow}
+      tabIndex={focusRow ? -1 : undefined}
+    >
       <th scope="row">
         <span className="stock-expiry-name">
           <span className="stock-expiry-icon" aria-hidden="true">

@@ -22,7 +22,12 @@ import {
   SidePanelOpen,
 } from "@carbon/icons-react";
 import { Eye, EyeOff, X } from "lucide-react";
-import { navForRole, type WorkspaceArea } from "./workspace-nav";
+import {
+  navForRole,
+  workspaceOrdersHref,
+  type WorkspaceArea,
+} from "./workspace-nav";
+import { useWorkspaceNotifications } from "./workspace-notifications";
 import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
 import "./workspace-sidebar.css";
 import "./workspace-modern.css";
@@ -174,6 +179,7 @@ export default function WorkspaceSidebar({
   accountRevision?: number;
 }) {
   const router = useRouter();
+  const { pendingOrderCount } = useWorkspaceNotifications();
   const user = useSyncExternalStore(subscribeAccount, readAccount, () => null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -342,22 +348,38 @@ export default function WorkspaceSidebar({
           <div className="workspace-nav-section" key={group.label}>
             <p className="workspace-nav-label">{group.label}</p>
             <ul>
-              {group.items.map(({ href, label, icon: Icon, isCurrent }) => (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    title={collapsed ? label : undefined}
-                    aria-current={
-                      isCurrent(active, section) ? "page" : undefined
-                    }
-                  >
-                    <span className="workspace-nav-icon">
-                      <Icon size={18} aria-hidden="true" />
-                    </span>
-                    <span className="workspace-nav-text">{label}</span>
-                  </Link>
-                </li>
-              ))}
+              {group.items.map(({ href, label, icon: Icon, isCurrent }) => {
+                const count =
+                  href === workspaceOrdersHref ? pendingOrderCount : 0;
+                const accessibleLabel = count
+                  ? `${label}, ${count} ${count === 1 ? "order needs" : "orders need"} review`
+                  : label;
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      title={collapsed ? accessibleLabel : undefined}
+                      aria-label={count ? accessibleLabel : undefined}
+                      aria-current={
+                        isCurrent(active, section) ? "page" : undefined
+                      }
+                    >
+                      <span className="workspace-nav-icon">
+                        <Icon size={18} aria-hidden="true" />
+                      </span>
+                      <span className="workspace-nav-text">{label}</span>
+                      {count > 0 && (
+                        <span
+                          className="workspace-order-count"
+                          aria-hidden="true"
+                        >
+                          {count > 99 ? "99+" : count}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}

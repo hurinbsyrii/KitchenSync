@@ -11,14 +11,21 @@ export const metadata: Metadata = {
 export default async function IngredientSetupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; ingredient?: string }>;
 }) {
   await protectPage();
-  const { tab } = await searchParams;
+  const { tab, ingredient } = await searchParams;
+  const focusedIngredientId =
+    tab !== "suppliers" &&
+    typeof ingredient === "string" &&
+    ingredient.length <= 128
+      ? ingredient
+      : undefined;
   return (
     <IngredientSetup
-      key={tab ?? "ingredients"}
+      key={JSON.stringify([tab, focusedIngredientId])}
       initialTab={tab === "suppliers" ? "suppliers" : "ingredients"}
+      focusedIngredientId={focusedIngredientId}
     />
   );
 }

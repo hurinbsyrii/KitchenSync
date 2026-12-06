@@ -19,7 +19,13 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { WorkflowHint } from "@/components/workspace-guide";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
@@ -137,8 +143,10 @@ function renderStockBadge(current: number, minimum: number) {
 
 export default function IngredientSetup({
   initialTab = "ingredients",
+  focusedIngredientId,
 }: {
   initialTab?: Tab;
+  focusedIngredientId?: string;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -151,7 +159,7 @@ export default function IngredientSetup({
   const [role, setRole] = useState<Workspace["role"] | null>(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState<number | null>(null);
   const [modal, setModal] = useState<Modal | null>(null);
   const [ingredientValues, setIngredientValues] = useState(emptyIngredient);
   const [supplierValues, setSupplierValues] = useState(emptySupplier);
@@ -167,6 +175,9 @@ export default function IngredientSetup({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submittingRef = useRef(false);
   const deductionRequestRef = useRef<string | null>(null);
+  const focusIngredient = useCallback((row: HTMLTableRowElement | null) => {
+    row?.focus();
+  }, []);
 
   function showNotification(message: string, isError = false) {
     setToastError(isError);
@@ -465,7 +476,14 @@ export default function IngredientSetup({
       ? filteredIngredients.length
       : filteredSuppliers.length;
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
-  const currentPage = Math.min(page, pageCount);
+  const focusedIndex =
+    page === null && focusedIngredientId
+      ? filteredIngredients.findIndex((item) => item.id === focusedIngredientId)
+      : -1;
+  const currentPage =
+    page === null
+      ? Math.max(1, Math.floor(focusedIndex / pageSize) + 1)
+      : Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
 
   const activeDishesCount = menu.filter(
@@ -831,7 +849,20 @@ export default function IngredientSetup({
                         .slice(start, start + pageSize)
                         .map((ingredient) => {
                           return (
-                            <tr key={ingredient.id}>
+                            <tr
+                              key={ingredient.id}
+                              ref={
+                                page === null &&
+                                ingredient.id === focusedIngredientId
+                                  ? focusIngredient
+                                  : undefined
+                              }
+                              tabIndex={
+                                ingredient.id === focusedIngredientId
+                                  ? -1
+                                  : undefined
+                              }
+                            >
                               <td className="inventory-name-cell">
                                 <strong>{ingredient.name}</strong>
                               </td>

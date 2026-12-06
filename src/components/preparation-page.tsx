@@ -129,9 +129,13 @@ function availabilityLabel({ recipe, maxPortions }: PreparationAvailability) {
 function RecipeAvailability({
   items,
   onPrepare,
+  focusedIngredientId,
+  focusItem,
 }: {
   items: PreparationAvailability[];
   onPrepare: (componentId: string) => void;
+  focusedIngredientId?: string;
+  focusItem: (item: HTMLElement | null) => void;
 }) {
   return (
     <section
@@ -149,7 +153,13 @@ function RecipeAvailability({
           return (
             <li key={entry.component.id}>
               <details className="prep-avail-item">
-                <summary>
+                <summary
+                  ref={
+                    entry.component.id === focusedIngredientId
+                      ? focusItem
+                      : undefined
+                  }
+                >
                   <ChevronRight
                     className="prep-chevron"
                     size={16}
@@ -208,7 +218,11 @@ function RecipeAvailability({
   );
 }
 
-export default function PreparationPage() {
+export default function PreparationPage({
+  focusedIngredientId,
+}: {
+  focusedIngredientId?: string;
+}) {
   const [{ data, stockAsOf }, setWorkspace] = useState<{
     data: Workspace | null;
     stockAsOf: number;
@@ -355,6 +369,7 @@ export default function PreparationPage() {
                   availability={availability}
                   onPrepare={openPrepare}
                   canPrepare={components.length > 0}
+                  focusedIngredientId={focusedIngredientId}
                 />
               )}
               {addingBatch !== null && (
@@ -910,6 +925,7 @@ function PreparedStock({
   availability,
   onPrepare,
   canPrepare,
+  focusedIngredientId,
 }: {
   data: Workspace;
   now: number;
@@ -917,7 +933,11 @@ function PreparedStock({
   availability: PreparationAvailability[];
   onPrepare: (componentId?: string) => void;
   canPrepare: boolean;
+  focusedIngredientId?: string;
 }) {
+  const focusItem = useCallback((item: HTMLElement | null) => {
+    item?.focus();
+  }, []);
   const batches = [...(data.preparedBatches ?? [])]
     .map((batch) => ({ batch, deadline: batchDeadline(batch) }))
     .sort((a, b) => a.deadline - b.deadline);
@@ -1063,7 +1083,10 @@ function PreparedStock({
                   const soon = item.next - now <= expiringSoonMs;
                   return (
                     <details className="prep-stock-group" key={id}>
-                      <summary className="prep-stock-columns">
+                      <summary
+                        className="prep-stock-columns"
+                        ref={id === focusedIngredientId ? focusItem : undefined}
+                      >
                         <span className="prep-stock-name">
                           <ChevronRight
                             className="prep-chevron"
@@ -1169,7 +1192,16 @@ function PreparedStock({
         )}
       </div>
 
-      <RecipeAvailability items={availability} onPrepare={onPrepare} />
+      <RecipeAvailability
+        items={availability}
+        onPrepare={onPrepare}
+        focusedIngredientId={
+          focusedIngredientId && !active.has(focusedIngredientId)
+            ? focusedIngredientId
+            : undefined
+        }
+        focusItem={focusItem}
+      />
     </div>
   );
 }

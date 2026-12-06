@@ -1,10 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BellRing, Boxes, Clock3, X } from "lucide-react";
-import { api, BackendRequestError } from "@/lib/backend/client";
+import { BellRing, Boxes, ClipboardList, Clock3, X } from "lucide-react";
 import type { Workspace } from "@/lib/backend/types";
 import {
   stockExpiry,
@@ -12,6 +10,9 @@ import {
   stockLevelReminders,
 } from "@/lib/stock-expiry";
 import { formatUnitDisplay } from "@/lib/units";
+import { useReadNotifications } from "@/lib/use-read-notifications";
+import { formatMoney } from "./customer/catalog";
+import { workspaceOrdersHref } from "./workspace-nav";
 import "./stock-reminder.css";
 
 const stockDate = new Intl.DateTimeFormat("en-MY", {
@@ -27,68 +28,27 @@ const quantityFormat = new Intl.NumberFormat("en-MY", {
   maximumFractionDigits: 4,
 });
 
-function isWorkspacePath(pathname: string): boolean {
-  const at = (path: string) =>
-    pathname === path || pathname.startsWith(`${path}/`);
-  return (
-    at("/dashboard") ||
-    at("/workspace") ||
-    at("/inventory") ||
-    at("/ingredient") ||
-    at("/menu") ||
-    at("/preparation") ||
-    at("/trace-orders") ||
-    at("/employees")
-  );
-}
+const reminderTabs = ["orders", "stock", "expiry"] as const;
+type ReminderTab = (typeof reminderTabs)[number];
 
-export default function StockReminderWidget() {
-  const pathname = usePathname();
-  if (!isWorkspacePath(pathname)) return null;
-  return <StockReminderPanel pathname={pathname} />;
-}
-
-function StockReminderPanel({ pathname }: { pathname: string }) {
-  const [data, setData] = useState<Workspace | null>(null);
+export default function StockReminderWidget({
+  data,
+  pendingOrders,
+  refresh,
+}: {
+  data: Workspace;
+  pendingOrders: Workspace["orders"];
+  refresh: () => Promise<Workspace>;
+}) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [userTab, setUserTab] = useState<"stock" | "expiry" | null>(null);
+  const [userTab, setUserTab] = useState<ReminderTab>("stock");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const requestId = useRef(0);
-
-  const refresh = useCallback(() => {
-    const current = ++requestId.current;
-    void api<Workspace>("workspace")
-      .then((workspace) => {
-        if (current === requestId.current) setData(workspace);
-      })
-      .catch((error) => {
-        if (current !== requestId.current) return;
-        if (
-          error instanceof BackendRequestError &&
-          (error.status === 401 || error.status === 403)
-        ) {
-          setData(null);
-          setOpen(false);
-        }
-      });
-  }, []);
-
-  // Refresh when entering workspace or navigating between workspace pages.
   useEffect(() => {
-    refresh();
-  }, [pathname, refresh]);
-
-  // Refresh when window regains focus and keep expiry clock ticking.
-  useEffect(() => {
-    window.addEventListener("focus", refresh);
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      window.clearInterval(timer);
-    };
-  }, [refresh]);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -99,8 +59,6 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
       triggerRef.current?.focus();
     }
   }, [open]);
-
-  if (!data) return null;
 
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
   const batches = data.batches
@@ -119,28 +77,62 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
 
   const reminders = batches.flatMap((entry) => {
     const reminder = stockExpiryReminder(entry.batch, now);
-    return reminder ? [{ ...entry, ...reminder }] : [];
+    return reminder
+      ? [
+          {
+            ...entry,
+            ...reminder,
+            key: `expiry:${entry.batch.id}:${entry.expiry.deadline}:${reminder.phase}`,
+          },
+        ]
+      : [];
   });
-  const stockReminders = stockLevelReminders(data.ingredients).sort(
-    (a, b) => Number(b.severity === "out") - Number(a.severity === "out"),
-  );
-  const totalCount = stockReminders.length + reminders.length;
+  const stockReminders = stockLevelReminders(data.ingredients)
+    .sort((a, b) => Number(b.severity === "out") - Number(a.severity === "out"))
+    .map((entry) => ({
+      ...entry,
+      key: `stock:${entry.ingredient.id}:${entry.severity}`,
+    }));
+  const orders = pendingOrders.map((order) => ({
+    order,
+    key: `order:${order.id}`,
+  }));
+  const { readKeys, markRead } = useReadNotifications(data.company.id, [
+    ...orders.map(({ key }) => key),
+    ...stockReminders.map(({ key }) => key),
+    ...reminders.map(({ key }) => key),
+  ]);
+  const unreadOrders = orders.filter(({ key }) => !readKeys.has(key));
+  const unreadStock = stockReminders.filter(({ key }) => !readKeys.has(key));
+  const unreadExpiry = reminders.filter(({ key }) => !readKeys.has(key));
+  const totalCount =
+    unreadOrders.length + unreadStock.length + unreadExpiry.length;
   const hasUrgent =
-    stockReminders.some((entry) => entry.severity === "out") ||
-    reminders.some((entry) => entry.phase === 1);
+    unreadOrders.length > 0 ||
+    unreadStock.some((entry) => entry.severity === "out") ||
+    unreadExpiry.some((entry) => entry.phase === 1);
 
-  const defaultTab: "stock" | "expiry" = stockReminders.length
-    ? "stock"
-    : reminders.length
-      ? "expiry"
-      : "stock";
-  const activeTab = userTab ?? defaultTab;
+  const activeTab = userTab;
+  const tabs = {
+    orders: {
+      label: "Orders",
+      icon: ClipboardList,
+      count: unreadOrders.length,
+    },
+    stock: { label: "Low stock", icon: Boxes, count: unreadStock.length },
+    expiry: { label: "Expiry", icon: Clock3, count: unreadExpiry.length },
+  };
 
   function openNotifications() {
     setNow(Date.now());
-    setUserTab(null);
+    setUserTab(reminderTabs.find((tab) => tabs[tab].count > 0) ?? activeTab);
     setOpen(true);
-    refresh();
+    void refresh().catch(() => {});
+  }
+
+  function openItem(key: string) {
+    markRead(key);
+    setOpen(false);
   }
 
   return (
@@ -160,8 +152,15 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
       >
         <header className="stock-reminder-heading">
           <h2 id="stock-reminder-title">Notifications</h2>
-          <Link href="/dashboard?tab=expiry" onClick={() => setOpen(false)}>
-            View stock
+          <Link
+            href={
+              activeTab === "orders"
+                ? workspaceOrdersHref
+                : "/dashboard?tab=expiry"
+            }
+            onClick={() => setOpen(false)}
+          >
+            {activeTab === "orders" ? "View orders" : "View stock"}
           </Link>
           <button
             type="button"
@@ -180,48 +179,98 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
               return;
             event.preventDefault();
+            const index = reminderTabs.indexOf(activeTab);
+            const offset = event.key === "ArrowRight" ? 1 : -1;
+            const nextIndex =
+              (index + offset + reminderTabs.length) % reminderTabs.length;
             const next =
               event.key === "Home"
-                ? "stock"
+                ? "orders"
                 : event.key === "End"
                   ? "expiry"
-                  : activeTab === "stock"
-                    ? "expiry"
-                    : "stock";
+                  : reminderTabs[nextIndex];
             setUserTab(next);
             event.currentTarget
               .querySelector<HTMLButtonElement>(`[data-reminder-tab="${next}"]`)
               ?.focus();
           }}
         >
-          <button
-            type="button"
-            role="tab"
-            id="stock-reminder-stock-tab"
-            aria-controls="stock-reminder-stock-panel"
-            aria-selected={activeTab === "stock"}
-            tabIndex={activeTab === "stock" ? 0 : -1}
-            data-reminder-tab="stock"
-            onClick={() => setUserTab("stock")}
-          >
-            <Boxes size={16} aria-hidden="true" />
-            Low stock<span aria-hidden="true">{stockReminders.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="stock-reminder-expiry-tab"
-            aria-controls="stock-reminder-expiry-panel"
-            aria-selected={activeTab === "expiry"}
-            tabIndex={activeTab === "expiry" ? 0 : -1}
-            data-reminder-tab="expiry"
-            onClick={() => setUserTab("expiry")}
-          >
-            <Clock3 size={16} aria-hidden="true" />
-            Expiry<span aria-hidden="true">{reminders.length}</span>
-          </button>
+          {reminderTabs.map((tab) => {
+            const { label, icon: Icon, count } = tabs[tab];
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`stock-reminder-${tab}-tab`}
+                aria-controls={`stock-reminder-${tab}-panel`}
+                aria-selected={activeTab === tab}
+                aria-describedby={`stock-reminder-${tab}-count`}
+                tabIndex={activeTab === tab ? 0 : -1}
+                data-reminder-tab={tab}
+                onClick={() => setUserTab(tab)}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {label}
+                <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+                <span id={`stock-reminder-${tab}-count`} hidden>
+                  {count} unread
+                </span>
+              </button>
+            );
+          })}
         </div>
         <div className="stock-reminder-content">
+          <section
+            className="stock-reminder-group"
+            role="tabpanel"
+            id="stock-reminder-orders-panel"
+            aria-labelledby="stock-reminder-orders-tab"
+            hidden={activeTab !== "orders"}
+            tabIndex={0}
+          >
+            {orders.length > 0 ? (
+              <ul className="stock-reminder-list">
+                {orders
+                  .sort(
+                    (a, b) =>
+                      Date.parse(a.order.createdAt) -
+                      Date.parse(b.order.createdAt),
+                  )
+                  .map(({ order, key }) => (
+                    <li key={order.id} data-unread={!readKeys.has(key)}>
+                      <Link
+                        className="stock-reminder-link"
+                        href={`${workspaceOrdersHref}&order=${encodeURIComponent(order.id)}`}
+                        prefetch={false}
+                        onClick={() => openItem(key)}
+                      >
+                        <span
+                          className="stock-reminder-item-icon"
+                          aria-hidden="true"
+                        >
+                          <ClipboardList size={17} />
+                        </span>
+                        <span className="stock-reminder-item-text">
+                          <strong>Order #{order.id.slice(0, 8)}</strong>
+                          <span>
+                            Needs review · {formatMoney(order.totalCents)}
+                          </span>
+                          <time dateTime={order.createdAt}>
+                            {stockDateTime.format(Date.parse(order.createdAt))}{" "}
+                            MYT
+                          </time>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            ) : (
+              <p className="stock-reminder-empty">
+                No orders waiting for review.
+              </p>
+            )}
+          </section>
           <section
             className="stock-reminder-group"
             role="tabpanel"
@@ -233,33 +282,46 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
             {stockReminders.length > 0 ? (
               <ul className="stock-reminder-list">
                 {stockReminders.map(
-                  ({ ingredient, stock, limit, severity }) => {
+                  ({ ingredient, stock, limit, severity, key }) => {
                     const prepared = ingredient.kind === "prepared";
                     const unit = prepared
                       ? "portions"
                       : formatUnitDisplay(ingredient.unit);
                     return (
-                      <li key={ingredient.id} data-stock={severity}>
-                        <span
-                          className="stock-reminder-item-icon"
-                          aria-hidden="true"
+                      <li
+                        key={ingredient.id}
+                        data-stock={severity}
+                        data-unread={!readKeys.has(key)}
+                      >
+                        <Link
+                          className="stock-reminder-link"
+                          href={`${prepared ? "/preparation" : "/ingredient/setup"}?ingredient=${encodeURIComponent(ingredient.id)}`}
+                          prefetch={false}
+                          onClick={() => openItem(key)}
                         >
-                          <Boxes size={17} />
-                        </span>
-                        <div className="stock-reminder-item-text">
-                          <strong>{ingredient.name}</strong>
-                          <span>
-                            {severity === "out" ? "Out of stock" : "Low stock"}
-                            {" · "}
-                            {quantityFormat.format(stock)} {unit} in stock
+                          <span
+                            className="stock-reminder-item-icon"
+                            aria-hidden="true"
+                          >
+                            <Boxes size={17} />
                           </span>
-                          <small>
-                            Low-stock limit: {quantityFormat.format(limit)}{" "}
-                            {unit}
-                            {" · "}
-                            {prepared ? "Prepared stock" : "Raw stock"}
-                          </small>
-                        </div>
+                          <span className="stock-reminder-item-text">
+                            <strong>{ingredient.name}</strong>
+                            <span>
+                              {severity === "out"
+                                ? "Out of stock"
+                                : "Low stock"}
+                              {" · "}
+                              {quantityFormat.format(stock)} {unit} in stock
+                            </span>
+                            <small>
+                              Low-stock limit: {quantityFormat.format(limit)}{" "}
+                              {unit}
+                              {" · "}
+                              {prepared ? "Prepared stock" : "Raw stock"}
+                            </small>
+                          </span>
+                        </Link>
                       </li>
                     );
                   },
@@ -282,38 +344,49 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
             {reminders.length > 0 ? (
               <ul className="stock-reminder-list">
                 {reminders.map(
-                  ({ batch, ingredient, expiry, daysLeft, phase }) => (
-                    <li key={batch.id} data-phase={phase}>
-                      <span
-                        className="stock-reminder-item-icon"
-                        aria-hidden="true"
+                  ({ batch, ingredient, expiry, daysLeft, phase, key }) => (
+                    <li
+                      key={batch.id}
+                      data-phase={phase}
+                      data-unread={!readKeys.has(key)}
+                    >
+                      <Link
+                        className="stock-reminder-link"
+                        href={`/dashboard?tab=expiry&batch=${encodeURIComponent(batch.id)}`}
+                        prefetch={false}
+                        onClick={() => openItem(key)}
                       >
-                        <Clock3 size={17} />
-                      </span>
-                      <div className="stock-reminder-item-text">
-                        <strong>{ingredient?.name ?? "Ingredient"}</strong>
-                        <span>
-                          {daysLeft === 0
-                            ? "Expires today"
-                            : daysLeft === 1
-                              ? "Expires tomorrow"
-                              : `Expires in ${daysLeft} days`}
+                        <span
+                          className="stock-reminder-item-icon"
+                          aria-hidden="true"
+                        >
+                          <Clock3 size={17} />
                         </span>
-                        <span>
-                          {quantityFormat.format(batch.quantity)}{" "}
-                          {ingredient?.kind === "prepared" || batch.use_by
-                            ? "portions"
-                            : formatUnitDisplay(ingredient?.unit)}
-                          {" · Batch "}
-                          {batch.id.slice(-8)}
+                        <span className="stock-reminder-item-text">
+                          <strong>{ingredient?.name ?? "Ingredient"}</strong>
+                          <span>
+                            {daysLeft === 0
+                              ? "Expires today"
+                              : daysLeft === 1
+                                ? "Expires tomorrow"
+                                : `Expires in ${daysLeft} days`}
+                          </span>
+                          <span>
+                            {quantityFormat.format(batch.quantity)}{" "}
+                            {ingredient?.kind === "prepared" || batch.use_by
+                              ? "portions"
+                              : formatUnitDisplay(ingredient?.unit)}
+                            {" · Batch "}
+                            {batch.id.slice(-8)}
+                          </span>
+                          <time dateTime={expiry.value!}>
+                            {expiry.timed
+                              ? stockDateTime.format(Date.parse(expiry.value!))
+                              : stockDate.format(Date.parse(expiry.value!))}
+                            {" MYT"}
+                          </time>
                         </span>
-                        <time dateTime={expiry.value!}>
-                          {expiry.timed
-                            ? stockDateTime.format(Date.parse(expiry.value!))
-                            : stockDate.format(Date.parse(expiry.value!))}
-                          {" MYT"}
-                        </time>
-                      </div>
+                      </Link>
                     </li>
                   ),
                 )}
@@ -333,8 +406,8 @@ function StockReminderPanel({ pathname }: { pathname: string }) {
         className="stock-reminder-fab"
         aria-label={
           totalCount > 0
-            ? `Open stock & expiry reminder (${totalCount} ${totalCount === 1 ? "item" : "items"})`
-            : "Open stock & expiry reminder"
+            ? `Open notifications (${totalCount} ${totalCount === 1 ? "item" : "items"})`
+            : "Open notifications"
         }
         aria-haspopup="dialog"
         aria-expanded={open}

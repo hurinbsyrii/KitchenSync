@@ -7,7 +7,14 @@ import type { CustomerOrder } from "../src/components/customer/store";
 const baseUrl = process.env.KITCHENSYNC_TEST_BASE_URL;
 const fixtureDir = path.join(
   process.cwd(),
-  "src/app/codex-kitchen-status-test",
+  "src/app/dashboard/codex-kitchen-status-test",
+);
+const fixtureUrl = `${baseUrl}/dashboard/codex-kitchen-status-test`;
+const inventoryFixturePath = "/inventory/codex-order-notifications-test";
+const inventoryFixtureDir = path.join(
+  process.cwd(),
+  "src/app",
+  inventoryFixturePath.slice(1),
 );
 const restaurantId = "11111111-1111-4111-8111-111111111111";
 const tableCode = "22222222-2222-4222-8222-222222222222";
@@ -25,13 +32,18 @@ test.beforeAll(async () => {
   created = true;
   await writeFile(
     path.join(fixtureDir, "page.tsx"),
-    'import Dashboard from "@/components/workspace-dashboard";\nexport default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) { const { tab } = await searchParams; return <Dashboard initialTab={tab === "tables" ? "tables" : "overview"} />; }\n',
+    'import Dashboard from "@/components/workspace-dashboard";\nexport default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; order?: string }> }) { const { tab, order } = await searchParams; return <Dashboard key={JSON.stringify([tab, order])} initialTab={tab === "tables" ? "tables" : tab === "orders" ? "orders" : "overview"} initialOrderId={order} />; }\n',
+  );
+  await mkdir(inventoryFixtureDir);
+  await writeFile(
+    path.join(inventoryFixtureDir, "page.tsx"),
+    'import WorkspaceSidebar from "@/components/workspace-sidebar";\nexport default function Page() { return <WorkspaceSidebar active="inventory" />; }\n',
   );
   await expect
     .poll(
       async () => {
         try {
-          return (await fetch(`${baseUrl}/codex-kitchen-status-test`)).status;
+          return (await fetch(fixtureUrl)).status;
         } catch {
           return 0;
         }
@@ -44,6 +56,8 @@ test.afterAll(async () => {
   if (!created) return;
   await unlink(path.join(fixtureDir, "page.tsx"));
   await rmdir(fixtureDir);
+  await unlink(path.join(inventoryFixtureDir, "page.tsx"));
+  await rmdir(inventoryFixtureDir);
 });
 
 for (const [role, width, audioAvailable] of [
@@ -121,7 +135,7 @@ for (const [role, width, audioAvailable] of [
       );
     await page.clock.install();
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${baseUrl}/codex-kitchen-status-test`);
+    await page.goto(fixtureUrl);
     await expect(
       page.getByRole("switch", { name: "Accept customer orders" }),
     ).toBeChecked();
@@ -129,6 +143,9 @@ for (const [role, width, audioAvailable] of [
       page.getByRole("button", { name: /order sound/i }),
     ).toHaveCount(0);
     await expect(page.locator(".backend-order-notice")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Orders, 1 order needs review" }),
+    ).toBeVisible();
     // Existing orders do not make a sound on load or when audio is unlocked.
     expect(await starts()).toBe(0);
     // Ordinary interactions unlock sound without any enable/mute control.
@@ -157,9 +174,12 @@ for (const [role, width, audioAvailable] of [
     expect(await starts()).toBe(2);
     await page
       .getByRole("button", { name: "Dismiss new order notification" })
-      .click();
+      .press("Enter");
     await page.clock.runFor(10000);
     await expect(page.locator(".backend-order-notice")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Orders, 2 orders need review" }),
+    ).toBeVisible();
     expect(await starts()).toBe(2);
 
     orders.push(makeOrder("next-order"));
@@ -181,6 +201,114 @@ for (const [role, width, audioAvailable] of [
     ).toBe(true);
   });
 }
+
+test("opening an order clears its unread count while the order still needs review", async ({
+  page,
+}) => {
+  const firstOrderId = "11112222-0000-4000-8000-000000000001";
+  const secondOrderId = "33334444-0000-4000-8000-000000000002";
+  const orders: CustomerOrder[] = [];
+  const addOrder = (id: string) =>
+    orders.push({
+      id,
+      restaurantId,
+      restaurantName: "Notification test kitchen",
+      status: "PENDING_CONFIRMATION",
+      fulfilment: "pickup",
+      payment: "cash-pickup",
+      address: "",
+      createdAt: new Date().toISOString(),
+      lines: [],
+      subtotalCents: 500,
+      serviceCents: 25,
+      deliveryCents: 0,
+      totalCents: 525,
+    });
+  await page.route("**/api/backend/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/orders/status")) {
+      const { id, status } = route.request().postDataJSON();
+      orders.find((order) => order.id === id)!.status = status;
+    }
+    await route.fulfill({
+      json: pathname.endsWith("/workspace")
+        ? {
+            role: "owner",
+            company: {
+              id: restaurantId,
+              name: "Notification test kitchen",
+              published: true,
+              kitchen_open: true,
+            },
+            orders,
+            ingredients: [],
+            suppliers: [],
+            menu: [],
+            receipts: [],
+            batches: [],
+            employees: [],
+          }
+        : {},
+    });
+  });
+
+  await page.clock.install();
+  await page.goto(`${baseUrl}${inventoryFixturePath}`);
+  const bell = page.getByRole("button", { name: /^Open notifications/ });
+  await expect(bell).toHaveAccessibleName("Open notifications");
+
+  addOrder(firstOrderId);
+  addOrder(secondOrderId);
+  await page.clock.runFor(10000);
+  await expect(bell).toHaveAccessibleName("Open notifications (2 items)");
+  await expect(
+    page.getByRole("link", { name: "Orders, 2 orders need review" }),
+  ).toBeVisible();
+  await bell.click();
+  const notifications = page.getByRole("dialog", { name: "Notifications" });
+  await expect(
+    notifications.getByRole("tab", { name: "Orders", selected: true }),
+  ).toBeVisible();
+  const orderLink = notifications.getByRole("link", {
+    name: /Order #11112222/,
+  });
+  await expect(orderLink).toHaveAttribute(
+    "href",
+    `/dashboard?tab=orders&order=${firstOrderId}`,
+  );
+  await page.route(/\/dashboard\?[^#]*\border=/, (route) => {
+    const target = new URL(route.request().url());
+    return route.fulfill({
+      status: 307,
+      headers: { location: `${fixtureUrl}${target.search}` },
+    });
+  });
+  await orderLink.click();
+  await expect(page.getByRole("heading", { name: "#11112222" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "#33334444" })).toHaveCount(0);
+  await expect(bell).toHaveAccessibleName("Open notifications (1 item)");
+  await expect(
+    page.getByRole("link", { name: "Orders, 2 orders need review" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Orders, 1 order needs review" }),
+  ).toBeVisible();
+  await expect(bell).toHaveAccessibleName("Open notifications (1 item)");
+  await bell.click();
+  await expect(orderLink).toHaveCount(0);
+  await expect(
+    notifications.getByRole("link", { name: /Order #33334444/ }),
+  ).toBeVisible();
+  await notifications.getByRole("link", { name: /Order #33334444/ }).click();
+  await expect(page.getByRole("heading", { name: "#33334444" })).toBeFocused();
+  await expect(bell).toHaveAccessibleName("Open notifications");
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Orders", exact: true }),
+  ).toBeVisible();
+  await expect(bell).toHaveAccessibleName("Open notifications");
+});
 
 for (const width of [1280, 390]) {
   test(`kitchen toggle pauses a live menu and saved checkout at ${width}px`, async ({
@@ -274,7 +402,7 @@ for (const width of [1280, 390]) {
       );
     });
     await staff.setViewportSize({ width, height: 900 });
-    await staff.goto(`${baseUrl}/codex-kitchen-status-test`);
+    await staff.goto(fixtureUrl);
     const toggle = staff.getByRole("switch", {
       name: "Accept customer orders",
     });
@@ -448,7 +576,7 @@ for (const entry of ["guest", "phone"] as const) {
       }
       await route.fulfill({ json });
     });
-    await staff.goto(`${baseUrl}/codex-kitchen-status-test?tab=tables`);
+    await staff.goto(`${fixtureUrl}?tab=tables`);
     await expect(
       staff.getByRole("button", { name: "Log out", exact: true }),
     ).toBeVisible();

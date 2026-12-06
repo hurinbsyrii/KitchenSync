@@ -1,6 +1,6 @@
 import { InvoiceDownload } from "./invoice-download";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -14,7 +14,7 @@ import {
   ShoppingBag,
   User,
 } from "@carbon/icons-react";
-import type { Workspace } from "@/lib/backend/types";
+import { pendingOrderStatus, type Workspace } from "@/lib/backend/types";
 import { tableLabel } from "@/lib/group-orders-by-table";
 import WorkspaceDiningTables from "./workspace-dining-tables";
 import { formatMoney } from "./customer/catalog";
@@ -23,7 +23,6 @@ import styles from "./workspace-orders.module.css";
 
 type Order = Workspace["orders"][number];
 type Status = Order["status"];
-export const pendingOrderStatus = "PENDING_CONFIRMATION";
 
 const views = ["active", "kitchen", "history"] as const;
 export type OrderView = (typeof views)[number];
@@ -219,6 +218,7 @@ export default function WorkspaceOrders({
             orders={grouped.active}
             tables={tables}
             selectedTable={selectedTable}
+            focusedOrderId={focusedOrderId}
             onTableChange={onTableChange}
             {...actions}
           />
@@ -234,12 +234,14 @@ function ActiveOrders({
   orders,
   tables = [],
   selectedTable,
+  focusedOrderId,
   onTableChange,
   ...actions
 }: {
   orders: Order[];
   tables?: Workspace["tables"];
   selectedTable?: string;
+  focusedOrderId?: string;
   onTableChange: (label?: string) => void;
 } & OrderActions) {
   const labels = new Map<string, string>();
@@ -305,6 +307,7 @@ function ActiveOrders({
           <OrderBoard
             key={selectedKey}
             orders={selected ? selectedOrders : orders}
+            focusedOrderId={selected ? undefined : focusedOrderId}
             {...actions}
           />
         )}
@@ -313,8 +316,8 @@ function ActiveOrders({
   );
 }
 
-function useOrderSearch(orders: Order[]) {
-  const [value, setValue] = useState("");
+function useOrderSearch(orders: Order[], initialValue = "") {
+  const [value, setValue] = useState(initialValue);
   const query = value.trim().replace(/^#\s*/, "").toLowerCase();
   const matches = orders.filter(
     (order) =>
@@ -372,9 +375,14 @@ function NoMatches() {
 
 function OrderBoard({
   orders,
+  focusedOrderId,
   ...actions
-}: { orders: Order[] } & OrderActions) {
-  const search = useOrderSearch(orders);
+}: { orders: Order[]; focusedOrderId?: string } & OrderActions) {
+  const search = useOrderSearch(orders, focusedOrderId);
+  useEffect(() => {
+    if (focusedOrderId)
+      document.getElementById(`order-${focusedOrderId}`)?.focus();
+  }, [focusedOrderId]);
   const columns: Record<Stage, Order[]> = {
     review: [],
     kitchen: [],
@@ -706,7 +714,9 @@ function OrderCard({
     >
       <header className={styles.cardHeader}>
         <div className={styles.cardHeading}>
-          <h4 id={headingId}>#{order.id.slice(0, 8)}</h4>
+          <h4 id={headingId} tabIndex={-1}>
+            #{order.id.slice(0, 8)}
+          </h4>
           {showStatus && (
             <span className={styles.status} data-status={order.status}>
               {served && order.paymentStatus ? "Served" : status.label}

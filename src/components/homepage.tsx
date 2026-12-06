@@ -9,32 +9,23 @@ import "@/app/homepage.css";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
-  ChefHat,
   ChevronDown,
   CircleCheck,
   Coffee,
   CookingPot,
-  Croissant,
-  CupSoda,
-  IceCreamCone,
   Leaf,
-  Menu,
   PackageCheck,
-  Pizza,
   ReceiptText,
-  Salad,
   ScanLine,
   ShieldCheck,
   ShoppingBag,
   Sprout,
   Store,
-  Truck,
-  UtensilsCrossed,
   Wheat,
-  X,
 } from "lucide-react";
 
 type PreviewTab = "orders" | "stock" | "expiry";
@@ -102,21 +93,38 @@ const faqs = [
   },
 ];
 
-const businessKinds = [
-  { label: "Cafés & coffee shops", icon: Coffee },
-  { label: "Restaurants", icon: UtensilsCrossed },
-  { label: "Bakeries", icon: Croissant },
-  { label: "Food stalls", icon: Store },
-  { label: "Catering teams", icon: ChefHat },
-  { label: "Food trucks", icon: Truck },
-  { label: "Juice & bubble tea", icon: CupSoda },
-  { label: "Dessert shops", icon: IceCreamCone },
-  { label: "Pizzerias", icon: Pizza },
-  { label: "Salad & bowl bars", icon: Salad },
+const aboutSlides = [
+  {
+    tag: "Front counter",
+    image: "/images/customer/hero-burger.webp",
+    title: "Orders in one flow",
+    text: "Table QR and counter orders land in one queue your whole team can see.",
+    caption: "Every order, from the table to the pass, in one place.",
+  },
+  {
+    tag: "Kitchen",
+    image: "/images/customer/carbonara.webp",
+    title: "Prepare together",
+    text: "Know what to cook next and keep customers updated as orders move along.",
+    caption: "A shared view of what’s cooking and what’s next.",
+  },
+  {
+    tag: "Stockroom",
+    image: "/images/cafe-morning.webp",
+    title: "Stock that keeps up",
+    text: "Scan purchase receipts and let recipes draw ingredients down as you sell.",
+    caption: "Ingredients that stay in step with what you serve.",
+  },
+  {
+    tag: "Expiry & waste",
+    image: "/images/customer/brownie.webp",
+    title: "Use it before you lose it",
+    text: "See what expires first and learn where food is being wasted.",
+    caption: "Less waste, and good food that gets served.",
+  },
 ];
 
 export default function Homepage() {
-  const [mobileNav, setMobileNav] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<PreviewTab>("orders");
   const [orderStage, setOrderStage] = useState(0);
@@ -125,6 +133,37 @@ export default function Homepage() {
   const [pastHero, setPastHero] = useState(false);
   const lastScrollY = useRef(0);
   const afterHeroRef = useRef<HTMLDivElement>(null);
+  const aboutTrackRef = useRef<HTMLUListElement>(null);
+  const [aboutIndex, setAboutIndex] = useState(0);
+
+  const goToAbout = (index: number) => {
+    const track = aboutTrackRef.current;
+    const next = Math.max(0, Math.min(aboutSlides.length - 1, index));
+    setAboutIndex(next);
+    const cards = track ? (Array.from(track.children) as HTMLElement[]) : [];
+    if (!track || !cards[next]) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollTo({
+      left: cards[next].offsetLeft - cards[0].offsetLeft,
+      behavior: reduce ? "auto" : "smooth",
+    });
+  };
+
+  const onAboutScroll = () => {
+    const track = aboutTrackRef.current;
+    if (!track) return;
+    const atEnd = track.scrollLeft >= track.scrollWidth - track.clientWidth - 4;
+    const cards = Array.from(track.children) as HTMLElement[];
+    const distance = (card: HTMLElement) =>
+      Math.abs(card.offsetLeft - cards[0].offsetLeft - track.scrollLeft);
+    let nearest = 0;
+    cards.forEach((card, i) => {
+      if (distance(card) < distance(cards[nearest])) nearest = i;
+    });
+    // At the end of the track the last cards can't reach the left edge,
+    // so keep a later index chosen with the arrows.
+    setAboutIndex((current) => (atEnd && current > nearest ? current : nearest));
+  };
 
   useEffect(() => {
     const onScroll = () => {
@@ -152,30 +191,19 @@ export default function Homepage() {
       </a>
       <div
         className={`ks-header-bar ${
-          headerHidden && !mobileNav ? "ks-header-bar-hidden" : ""
-        } ${pastHero || mobileNav ? "ks-header-bar-solid" : ""}`}
+          headerHidden ? "ks-header-bar-hidden" : ""
+        } ${pastHero ? "ks-header-bar-solid" : ""}`}
       >
         <header className="ks-header">
           <Link className="brand" href="/" aria-label="KitchenSync home">
             <BrandLogo />
           </Link>
-          <nav
-            className={`ks-nav ${mobileNav ? "ks-nav-open" : ""}`}
-            aria-label="Main navigation"
-          >
-            <Link href="/customer" onClick={() => setMobileNav(false)}>
-              Order food
-            </Link>
-          </nav>
           <div className="ks-header-actions">
             <button
               className="ks-signin-button"
               type="button"
               aria-haspopup="dialog"
-              onClick={() => {
-                setMobileNav(false);
-                setSignInOpen(true);
-              }}
+              onClick={() => setSignInOpen(true)}
             >
               Sign in
             </button>
@@ -185,14 +213,6 @@ export default function Homepage() {
             >
               <RollingLabel text="Get started" />
             </Link>
-            <button
-              className="ks-menu-button"
-              aria-label={mobileNav ? "Close navigation" : "Open navigation"}
-              aria-expanded={mobileNav}
-              onClick={() => setMobileNav(!mobileNav)}
-            >
-              {mobileNav ? <X size={18} /> : <Menu size={18} />}
-            </button>
           </div>
         </header>
       </div>
@@ -230,46 +250,78 @@ export default function Homepage() {
           </div>
         </section>
         <div className="ks-after-hero" ref={afterHeroRef}>
-          <section className="ks-kinds" aria-labelledby="kinds-title">
-            <p className="ks-kinds-pill" id="kinds-title">
-              Built for every kind of kitchen
-            </p>
-            <div className="ks-kinds-marquee">
-              {[0, 1].map((copy) => (
+          <section className="ks-about" id="about" aria-labelledby="about-title">
+            <div className="ks-about-card">
+              <div className="ks-about-head">
+                <div>
+                  <span className="ks-about-tag">How it fits together</span>
+                  <h2 id="about-title">
+                    Behind every great meal,
+                    <br />
+                    there’s a lot to <em>keep together.</em>
+                  </h2>
+                </div>
+                <p>
+                  Orders coming in. Ingredients running low. A busy team doing
+                  their best. KitchenSync connects the moving parts of your
+                  food business, from the front counter to the stockroom.
+                </p>
+              </div>
+              <div className="ks-about-body">
+                <div className="ks-about-step">
+                  <p className="ks-about-count" aria-live="polite">
+                    {aboutIndex + 1}
+                    <span>/{aboutSlides.length}</span>
+                  </p>
+                  <p className="ks-about-caption">
+                    {aboutSlides[aboutIndex].caption}
+                  </p>
+                  <div className="ks-about-controls">
+                    <button
+                      type="button"
+                      aria-label="Previous"
+                      onClick={() => goToAbout(aboutIndex - 1)}
+                      disabled={aboutIndex === 0}
+                    >
+                      <ArrowLeft size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next"
+                      onClick={() => goToAbout(aboutIndex + 1)}
+                      disabled={aboutIndex === aboutSlides.length - 1}
+                    >
+                      <ArrowRight size={17} />
+                    </button>
+                  </div>
+                </div>
                 <ul
-                  key={copy}
-                  className="ks-kinds-track"
-                  aria-hidden={copy === 1 ? true : undefined}
+                  className="ks-about-track"
+                  ref={aboutTrackRef}
+                  onScroll={onAboutScroll}
                 >
-                  {businessKinds.map(({ label, icon: Icon }) => (
-                    <li key={label}>
-                      <Icon size={26} strokeWidth={1.6} aria-hidden="true" />
-                      {label}
+                  {aboutSlides.map((slide, i) => (
+                    <li
+                      key={slide.tag}
+                      className={`ks-about-slide ${
+                        i === aboutIndex ? "ks-about-slide-active" : ""
+                      }`}
+                    >
+                      <Image
+                        src={slide.image}
+                        alt=""
+                        fill
+                        sizes="(max-width: 760px) 85vw, 380px"
+                      />
+                      <span className="ks-about-slide-tag">{slide.tag}</span>
+                      <div className="ks-about-slide-copy">
+                        <h3>{slide.title}</h3>
+                        <p>{slide.text}</p>
+                      </div>
                     </li>
                   ))}
                 </ul>
-              ))}
-            </div>
-          </section>
-
-          <section className="ks-about ks-container" id="about">
-            <h2>
-              Behind every great meal,
-              <br />
-              there’s a lot to <em>keep together.</em>
-            </h2>
-            <div className="ks-about-bottom">
-              <p>
-                Orders coming in. Ingredients running low. A busy team doing
-                their best. KitchenSync is being built to connect the moving
-                parts of your food business, from the front counter to the
-                stockroom.
-              </p>
-              <span className="ks-about-signature">
-                <Coffee size={23} strokeWidth={1.2} /> Thoughtfully connected.
-                <br />
-                Simply managed.
-              </span>
+              </div>
             </div>
           </section>
 

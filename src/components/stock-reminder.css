@@ -161,6 +161,7 @@ body:has(.stock-reminder-dialog[open]) {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .stock-reminder-tabs button[aria-selected="true"] {
@@ -204,11 +205,24 @@ body:has(.stock-reminder-dialog[open]) {
 .stock-reminder-list li {
   --reminder-tint: #e6f0fb;
   --reminder-accent: #315f94;
+}
+
+.stock-reminder-link {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 7px;
   align-items: start;
   gap: 12px;
   padding: 10px 13px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.stock-reminder-link:hover {
+  background: #f2f6f1;
+}
+
+.stock-reminder-dialog .stock-reminder-link:focus-visible {
+  outline-offset: -2px;
 }
 
 .stock-reminder-list li[data-stock="low"] {
@@ -231,7 +245,7 @@ body:has(.stock-reminder-dialog[open]) {
   --reminder-accent: #306748;
 }
 
-.stock-reminder-list li:is([data-stock="out"], [data-phase="1"])::after {
+.stock-reminder-list li[data-unread="true"] .stock-reminder-link::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -289,6 +303,16 @@ body:has(.stock-reminder-dialog[open]) {
     right: 12px;
     width: calc(100vw - 24px);
     border-radius: 18px;
+  }
+
+  .stock-reminder-tabs {
+    justify-content: space-between;
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .stock-reminder-tabs button {
+    gap: 4px;
   }
 }
 

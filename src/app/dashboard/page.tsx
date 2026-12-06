@@ -13,9 +13,10 @@ export default async function DashboardPage({
     table?: string;
     view?: string;
     order?: string;
+    batch?: string;
   }>;
 }) {
-  const { tab, table, view, order } = await searchParams;
+  const { tab, table, view, order, batch } = await searchParams;
   const { user, membership } = await protectPage(
     tab === "team" || tab === "tables",
   );
@@ -27,18 +28,29 @@ export default async function DashboardPage({
       : undefined;
   const initialOrderId =
     tab === "orders" &&
-    view === "kitchen" &&
-    membership.role === "employee" &&
+    view !== "history" &&
+    (view !== "kitchen" || membership.role === "employee") &&
     typeof order === "string" &&
     order.length <= 128
       ? order
       : undefined;
+  const focusedBatchId =
+    tab === "expiry" && typeof batch === "string" && batch.length <= 128
+      ? batch
+      : undefined;
   return (
     <WorkspaceDashboard
-      key={JSON.stringify([tab, initialTable, view, initialOrderId])}
+      key={JSON.stringify([
+        tab,
+        initialTable,
+        view,
+        initialOrderId,
+        focusedBatchId,
+      ])}
       currentUserId={user.id}
       initialTable={initialTable}
       initialOrderId={initialOrderId}
+      focusedBatchId={focusedBatchId}
       initialOrderView={
         view === "kitchen" && membership.role === "employee"
           ? "kitchen"
