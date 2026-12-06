@@ -132,8 +132,8 @@
   display: flex;
   align-items: center;
   gap: 13px;
-  font-size: 12px;
-  color: #7c6b5c;
+  font-size: 14px;
+  color: #4a443d;
 }
 .header-signin button {
   display: inline-flex;
@@ -156,10 +156,11 @@
   padding: 9px 13px;
   border: 1px solid #cfd1c6;
   border-radius: 5px;
-  color: var(--coffee);
+  color: var(--coffee-dark);
   background: #f7f6f066;
   text-decoration: none;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.4;
   transition:
     background 0.2s,
@@ -198,10 +199,10 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: var(--coffee);
-  font-size: 9px;
+  color: var(--coffee-dark);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 2px;
+  letter-spacing: 1.8px;
   line-height: 1.6;
 }
 .eyebrow > span {
@@ -223,9 +224,9 @@
 }
 .form-intro {
   margin: 0 0 27px;
-  color: #897769;
-  font-size: 12px;
-  line-height: 1.8;
+  color: #4d4942;
+  font-size: 14px;
+  line-height: 1.7;
 }
 .registration-form {
   display: flex;
@@ -238,8 +239,8 @@
 .form-field label {
   display: block;
   margin-bottom: 8px;
-  color: #5a4637;
-  font-size: 11px;
+  color: #2c2a26;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -250,10 +251,10 @@
   width: 100%;
   height: 46px;
   padding: 0 14px;
-  border: 1px solid #dcdcd3;
+  border: 1px solid #cfd2c7;
   border-radius: 5px;
   background: #f4f3ec;
-  color: #a48b75;
+  color: #5f6b5e;
   transition:
     border-color 0.2s,
     box-shadow 0.2s,
@@ -277,13 +278,13 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: #2f3a30;
+  color: #1c241d;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 14px;
   line-height: normal;
 }
 .input-wrap input::placeholder {
-  color: #b0a08f;
+  color: #767067;
   opacity: 1;
 }
 .input-wrap select {
@@ -324,17 +325,18 @@
   align-items: center;
   gap: 13px;
   margin: 2px 0 -1px;
-  color: #a08c79;
+  color: #524e47;
 }
 .form-divider > span:first-child {
-  font-size: 8px;
-  letter-spacing: 1.7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
   white-space: nowrap;
 }
 .form-divider > span:last-child {
   height: 1px;
   width: 100%;
-  background: #e1e1d8;
+  background: #d7d7cd;
 }
 .password-toggle {
   display: flex;
@@ -344,7 +346,7 @@
   width: 28px;
   height: 32px;
   margin-right: -5px;
-  color: #a08b76;
+  color: #5f5b54;
   border-radius: 3px;
 }
 .password-toggle:hover {
@@ -357,8 +359,8 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 7px;
-  font-size: 9px;
-  color: #a19080;
+  font-size: 12px;
+  color: #545049;
   line-height: 1.5;
 }
 .password-strength {
@@ -381,14 +383,14 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 3px;
-  font-size: 9px;
+  gap: 4px;
+  font-size: 12px;
   line-height: 1.6;
-  color: #9b8876;
+  color: #4a4640;
 }
 .terms-row input {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
   margin: 0 5px 0 0;
   accent-color: #426b47;
   cursor: pointer;
@@ -397,10 +399,11 @@
   cursor: pointer;
 }
 .terms-row button {
-  color: #355a3a;
+  color: #243b27;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: #b9a18c;
+  text-decoration-color: #8f9e8c;
 }
 .create-button {
   width: 100%;
@@ -414,7 +417,7 @@
   border-radius: 5px;
   background: var(--coffee);
   color: #fffaf2;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.15px;
   transition:
@@ -440,12 +443,12 @@
   justify-content: center;
   gap: 6px;
   margin: -5px 0 0;
-  color: #a18d79;
-  font-size: 9px;
+  color: #524e47;
+  font-size: 12px;
   line-height: 1.6;
 }
 .form-reassurance svg {
-  color: #9b876d;
+  color: #426b47;
   stroke-width: 1.5;
 }
 .paper-edge {
@@ -462,7 +465,7 @@
   display: block;
   margin-top: 5px;
   color: #a33c2d;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .input-invalid {
@@ -805,7 +808,7 @@ input[type="checkbox"]:focus-visible {
     font-size: 47px;
   }
   .form-intro {
-    font-size: 11px;
+    font-size: 13px;
   }
   .story-copy {
     left: 50px;
@@ -838,13 +841,13 @@ input[type="checkbox"]:focus-visible {
   }
   .input-wrap input,
   .input-wrap select {
-    font-size: 10px;
+    font-size: 13px;
   }
   .field-row {
     gap: 11px;
   }
   .terms-row {
-    font-size: 8px;
+    font-size: 11px;
   }
   .footer-note {
     display: none;
@@ -873,7 +876,7 @@ input[type="checkbox"]:focus-visible {
     width: 24px;
   }
   .header-signin {
-    font-size: 11px;
+    font-size: 13px;
   }
   .header-signin > span {
     display: none;
@@ -894,22 +897,22 @@ input[type="checkbox"]:focus-visible {
     letter-spacing: -2px;
   }
   .form-intro {
-    font-size: 11px;
-    line-height: 1.8;
+    font-size: 13px;
+    line-height: 1.7;
     margin-bottom: 27px;
   }
   .registration-form {
     gap: 18px;
   }
   .form-field label {
-    font-size: 10px;
+    font-size: 12px;
   }
   .input-wrap {
     height: 46px;
   }
   .input-wrap input,
   .input-wrap select {
-    font-size: 12px;
+    font-size: 14px;
   }
   .field-row {
     gap: 12px;
@@ -919,15 +922,15 @@ input[type="checkbox"]:focus-visible {
     gap: 18px;
   }
   .terms-row {
-    font-size: 9px;
-    gap: 3px;
+    font-size: 11px;
+    gap: 4px;
   }
   .create-button {
     min-height: 48px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .form-reassurance {
-    font-size: 9px;
+    font-size: 11px;
   }
   .paper-edge {
     display: none;
