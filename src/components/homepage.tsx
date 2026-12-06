@@ -4,23 +4,22 @@ import Image from "next/image";
 import Link from "next/link";
 import BrandLogo, { brandFontVariable } from "@/components/brand-logo";
 import RollingLabel from "@/components/rolling-label";
+import { DM_Sans, Jost } from "next/font/google";
 import SignInDialog from "@/components/sign-in-dialog";
 import "@/app/homepage.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  BarChart3,
+  Asterisk,
   ChevronDown,
   CircleCheck,
   Coffee,
-  CookingPot,
   Leaf,
   PackageCheck,
   ReceiptText,
-  ScanLine,
   ShieldCheck,
   ShoppingBag,
   Sprout,
@@ -28,40 +27,47 @@ import {
   Wheat,
 } from "lucide-react";
 
+// The "about" section uses DM Sans, to match its reference design.
+const aboutFont = DM_Sans({
+  subsets: ["latin"],
+  weight: ["300", "400", "500"],
+  display: "swap",
+  variable: "--font-about",
+});
+
+// The features section uses Jost, a geometric face like its reference.
+const colsFont = Jost({
+  subsets: ["latin"],
+  weight: ["300", "400"],
+  display: "swap",
+  variable: "--font-cols",
+});
+
 type PreviewTab = "orders" | "stock" | "expiry";
 
 const features = [
   {
-    icon: CookingPot,
-    number: "01",
-    title: "From counter to kitchen.",
+    label: "Order Flow",
+    image: "/images/features/order-flow.webp",
     description:
-      "A connected order flow that helps your team see what’s next, prepare together, and keep customers in the loop.",
-    label: "REAL-TIME ORDER MANAGEMENT",
+      "Orders move from counter to kitchen while customers stay in the loop.",
   },
   {
-    icon: ScanLine,
-    number: "02",
-    title: "Less typing. More doing.",
-    description:
-      "Upload a purchase receipt, review the extracted details, and add verified ingredients to your stock.",
-    label: "RECEIPT & INVENTORY",
+    label: "Receipts & Stock",
+    image: "/images/features/receipts-stock.webp",
+    description: "Scan a purchase receipt, check the details, and add stock.",
   },
   {
-    icon: BarChart3,
-    number: "03",
-    title: "A plan for the next rush.",
+    label: "Stock Planning",
+    image: "/images/features/stock-planning.webp",
     description:
-      "Review a daily-average estimate based on accepted orders to help plan ingredient use.",
-    label: "INTELLIGENT STOCK PLANNING",
+      "A daily-average estimate from accepted orders helps plan ingredients.",
   },
   {
-    icon: Sprout,
-    number: "04",
-    title: "Good food, less waste.",
+    label: "Expiry & Waste",
+    image: "/images/features/expiry-waste.webp",
     description:
-      "Keep an eye on expiry dates, prioritise what to use first, and understand where food is being wasted.",
-    label: "EXPIRY & WASTE MANAGEMENT",
+      "Track expiry dates, use what’s first, and see where food is wasted.",
   },
 ];
 
@@ -95,32 +101,32 @@ const faqs = [
 
 const aboutSlides = [
   {
-    tag: "Front counter",
-    image: "/images/customer/hero-burger.webp",
-    title: "Orders in one flow",
-    text: "Table QR and counter orders land in one queue your whole team can see.",
-    caption: "Every order, from the table to the pass, in one place.",
+    tag: "Counter",
+    image: "/images/about/counter.webp",
+    title: "Orders In One Flow",
+    text: "Table QR and counter orders land in one shared queue.",
+    caption: "Every order, from table to pass, in one place.",
   },
   {
     tag: "Kitchen",
-    image: "/images/customer/carbonara.webp",
-    title: "Prepare together",
-    text: "Know what to cook next and keep customers updated as orders move along.",
-    caption: "A shared view of what’s cooking and what’s next.",
+    image: "/images/about/kitchen.webp",
+    title: "Prepare Together",
+    text: "See what to cook next and keep customers updated.",
+    caption: "A shared view of what’s cooking next.",
   },
   {
     tag: "Stockroom",
-    image: "/images/cafe-morning.webp",
-    title: "Stock that keeps up",
-    text: "Scan purchase receipts and let recipes draw ingredients down as you sell.",
-    caption: "Ingredients that stay in step with what you serve.",
+    image: "/images/about/stockroom.webp",
+    title: "Stock That Keeps Up",
+    text: "Scan receipts and let recipes track ingredient use.",
+    caption: "Ingredients that keep up with what you serve.",
   },
   {
-    tag: "Expiry & waste",
-    image: "/images/customer/brownie.webp",
-    title: "Use it before you lose it",
-    text: "See what expires first and learn where food is being wasted.",
-    caption: "Less waste, and good food that gets served.",
+    tag: "Expiry",
+    image: "/images/about/expiry.webp",
+    title: "Waste Less Food",
+    text: "Spot what expires first and see where food goes to waste.",
+    caption: "Less waste, and more good food served.",
   },
 ];
 
@@ -133,37 +139,19 @@ export default function Homepage() {
   const [pastHero, setPastHero] = useState(false);
   const lastScrollY = useRef(0);
   const afterHeroRef = useRef<HTMLDivElement>(null);
-  const aboutTrackRef = useRef<HTMLUListElement>(null);
   const [aboutIndex, setAboutIndex] = useState(0);
-
-  const goToAbout = (index: number) => {
-    const track = aboutTrackRef.current;
-    const next = Math.max(0, Math.min(aboutSlides.length - 1, index));
-    setAboutIndex(next);
-    const cards = track ? (Array.from(track.children) as HTMLElement[]) : [];
-    if (!track || !cards[next]) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    track.scrollTo({
-      left: cards[next].offsetLeft - cards[0].offsetLeft,
-      behavior: reduce ? "auto" : "smooth",
-    });
+  const [activeFeature, setActiveFeature] = useState(0);
+  const [leavingFeature, setLeavingFeature] = useState<number | null>(null);
+  const showFeature = (index: number) => {
+    if (index === activeFeature) return;
+    setLeavingFeature(activeFeature);
+    setActiveFeature(index);
   };
 
-  const onAboutScroll = () => {
-    const track = aboutTrackRef.current;
-    if (!track) return;
-    const atEnd = track.scrollLeft >= track.scrollWidth - track.clientWidth - 4;
-    const cards = Array.from(track.children) as HTMLElement[];
-    const distance = (card: HTMLElement) =>
-      Math.abs(card.offsetLeft - cards[0].offsetLeft - track.scrollLeft);
-    let nearest = 0;
-    cards.forEach((card, i) => {
-      if (distance(card) < distance(cards[nearest])) nearest = i;
-    });
-    // At the end of the track the last cards can't reach the left edge,
-    // so keep a later index chosen with the arrows.
-    setAboutIndex((current) => (atEnd && current > nearest ? current : nearest));
-  };
+  const aboutTouchX = useRef<number | null>(null);
+
+  const goToAbout = (index: number) =>
+    setAboutIndex(Math.max(0, Math.min(aboutSlides.length - 1, index)));
 
   useEffect(() => {
     const onScroll = () => {
@@ -250,21 +238,24 @@ export default function Homepage() {
           </div>
         </section>
         <div className="ks-after-hero" ref={afterHeroRef}>
-          <section className="ks-about" id="about" aria-labelledby="about-title">
+          <section
+            className={`ks-about ${aboutFont.variable}`}
+            id="about"
+            aria-labelledby="about-title"
+          >
             <div className="ks-about-card">
               <div className="ks-about-head">
                 <div>
-                  <span className="ks-about-tag">How it fits together</span>
+                  <span className="ks-about-tag">How It Fits Together</span>
                   <h2 id="about-title">
-                    Behind every great meal,
+                    Behind Every
                     <br />
-                    there’s a lot to <em>keep together.</em>
+                    <em>Great Meal.</em>
                   </h2>
                 </div>
                 <p>
-                  Orders coming in. Ingredients running low. A busy team doing
-                  their best. KitchenSync connects the moving parts of your
-                  food business, from the front counter to the stockroom.
+                  Orders, stock, and your team, connected in one place, from the
+                  front counter to the stockroom.
                 </p>
               </div>
               <div className="ks-about-body">
@@ -295,62 +286,144 @@ export default function Homepage() {
                     </button>
                   </div>
                 </div>
-                <ul
-                  className="ks-about-track"
-                  ref={aboutTrackRef}
-                  onScroll={onAboutScroll}
+                <div
+                  className="ks-about-viewport"
+                  onTouchStart={(e) => {
+                    aboutTouchX.current = e.touches[0].clientX;
+                  }}
+                  onTouchEnd={(e) => {
+                    const start = aboutTouchX.current;
+                    aboutTouchX.current = null;
+                    if (start === null) return;
+                    const dx = e.changedTouches[0].clientX - start;
+                    if (Math.abs(dx) > 40) {
+                      goToAbout(aboutIndex + (dx < 0 ? 1 : -1));
+                    }
+                  }}
                 >
-                  {aboutSlides.map((slide, i) => (
-                    <li
-                      key={slide.tag}
-                      className={`ks-about-slide ${
-                        i === aboutIndex ? "ks-about-slide-active" : ""
-                      }`}
-                    >
-                      <Image
-                        src={slide.image}
-                        alt=""
-                        fill
-                        sizes="(max-width: 760px) 85vw, 380px"
-                      />
-                      <span className="ks-about-slide-tag">{slide.tag}</span>
-                      <div className="ks-about-slide-copy">
-                        <h3>{slide.title}</h3>
-                        <p>{slide.text}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                  <ul
+                    className="ks-about-track"
+                    style={{ "--about-index": aboutIndex } as CSSProperties}
+                  >
+                    {aboutSlides.map((slide, i) => (
+                      <li
+                        key={slide.tag}
+                        className={`ks-about-slide ${
+                          i === aboutIndex ? "ks-about-slide-active" : ""
+                        }`}
+                      >
+                        <Image
+                          src={slide.image}
+                          alt=""
+                          fill
+                          sizes="(max-width: 760px) 85vw, 380px"
+                        />
+                        <span className="ks-about-slide-tag">{slide.tag}</span>
+                        <div className="ks-about-slide-copy">
+                          <h3>{slide.title}</h3>
+                          <p>{slide.text}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           </section>
 
-          <section className="ks-features-section" id="features">
+          <section
+            className={`ks-features-section ${colsFont.variable}`}
+            id="features"
+            aria-labelledby="features-title"
+          >
             <div className="ks-container">
-              <div className="ks-section-heading">
-                <div>
-                  <h2>
-                    A smoother day,
+              <div className="ks-cols">
+                <div className="ks-cols-layer">
+                  <p className="ks-cols-tagline">
+                    Four connected ways
                     <br />
-                    <em>from start to finish.</em>
-                  </h2>
+                    to care for your kitchen
+                  </p>
+                  <Asterisk
+                    className="ks-cols-mark"
+                    size={34}
+                    strokeWidth={2.4}
+                    aria-hidden="true"
+                  />
+                  <div className="ks-cols-headline">
+                    <h2 className="ks-cols-title" id="features-title">
+                      A Smoother Day,
+                      <br />
+                      From Start To Finish
+                    </h2>
+                    <Link href="/register" className="ks-cols-pill">
+                      Explore KitchenSync
+                    </Link>
+                  </div>
                 </div>
-                <p>
-                  Four connected ways to care for your service,
-                  <br className="ks-desktop-break" /> your stock, and the food
-                  you create.
-                </p>
-              </div>
-              <div className="ks-feature-grid">
-                {features.map((feature) => (
-                  <article className="ks-feature" key={feature.number}>
-                    <div className="ks-feature-top">
-                      <feature.icon size={29} strokeWidth={1.25} />
-                      <span>{feature.number}</span>
+                {/* White copies of the text above, one per column, each
+                    clipped to its column and wiped in with its photo. */}
+                {features.map((feature, i) => (
+                  <div
+                    key={feature.label}
+                    className={`ks-cols-layer ks-cols-layer-light ${
+                      i === activeFeature
+                        ? "ks-cols-layer-active"
+                        : i === leavingFeature
+                          ? "ks-cols-layer-leaving"
+                          : ""
+                    }`}
+                    style={{ "--col": i } as CSSProperties}
+                    aria-hidden="true"
+                  >
+                    <p className="ks-cols-tagline">
+                      Four connected ways
+                      <br />
+                      to care for your kitchen
+                    </p>
+                    <Asterisk
+                      className="ks-cols-mark"
+                      size={34}
+                      strokeWidth={2.4}
+                    />
+                    <div className="ks-cols-headline">
+                      <p className="ks-cols-title">
+                        A Smoother Day,
+                        <br />
+                        From Start To Finish
+                      </p>
+                      <span className="ks-cols-pill">Explore KitchenSync</span>
                     </div>
-                    <h3>{feature.title}</h3>
-                    <p>{feature.description}</p>
-                    <span className="ks-feature-label">{feature.label}</span>
+                  </div>
+                ))}
+                {features.map((feature, i) => (
+                  <article
+                    key={feature.label}
+                    className={`ks-col ${
+                      i === activeFeature
+                        ? "ks-col-active"
+                        : i === leavingFeature
+                          ? "ks-col-leaving"
+                          : ""
+                    }`}
+                    style={{ gridColumn: i + 1 }}
+                    tabIndex={0}
+                    onMouseEnter={() => showFeature(i)}
+                    onFocus={() => showFeature(i)}
+                    onClick={() => showFeature(i)}
+                  >
+                    <div className="ks-col-media">
+                      <Image
+                        src={feature.image}
+                        alt=""
+                        fill
+                        sizes="(max-width: 560px) 100vw, (max-width: 900px) 50vw, 25vw"
+                      />
+                    </div>
+                    <div className="ks-col-copy">
+                      <p>{feature.description}</p>
+                      <h3>{feature.label}</h3>
+                    </div>
                   </article>
                 ))}
               </div>

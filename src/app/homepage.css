@@ -414,53 +414,6 @@
   color: #5e625b;
   margin-bottom: 3px;
 }
-.ks-feature-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-}
-.ks-feature {
-  padding: 28px 24px 25px;
-  display: flex;
-  flex-direction: column;
-  background: #ffffff;
-  border: 1px solid #e4e5dd;
-  border-radius: 14px;
-}
-.ks-feature-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #5e625b;
-  margin-bottom: 29px;
-}
-.ks-feature-top > span {
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 19px;
-  color: #5e625b;
-}
-.ks-feature h3 {
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 22px;
-  line-height: 1.25;
-  font-weight: 400;
-  letter-spacing: -0.5px;
-  margin-bottom: 14px;
-  min-height: 55px;
-}
-.ks-feature > p {
-  color: #5e625b;
-  font-size: 11px;
-  line-height: 1.9;
-  margin-bottom: 28px;
-}
-.ks-feature-label {
-  margin-top: auto;
-  color: #5e625b;
-  font-size: 6.5px;
-  letter-spacing: 1.1px;
-  line-height: 1.8;
-}
 .ks-workspace-line {
   display: flex;
   align-items: center;
@@ -1108,12 +1061,6 @@
   .ks-businesses > span {
     padding-right: 16px;
   }
-  .ks-feature {
-    padding: 25px 19px;
-  }
-  .ks-feature h3 {
-    font-size: 20px;
-  }
   .ks-workflow-layout {
     gap: 30px;
   }
@@ -1328,32 +1275,6 @@
   .ks-desktop-break {
     display: none;
   }
-  .ks-feature-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-  }
-  .ks-feature {
-    padding: 23px 17px;
-  }
-  .ks-feature-top {
-    margin-bottom: 21px;
-  }
-  .ks-feature-top > svg {
-    width: 25px;
-  }
-  .ks-feature h3 {
-    font-size: 21px;
-    min-height: 0;
-  }
-  .ks-feature > p {
-    font-size: 10px;
-    line-height: 1.85;
-    margin-bottom: 20px;
-  }
-  .ks-feature-label {
-    font-size: 6px;
-    letter-spacing: 0.7px;
-  }
   .ks-workspace-line {
     flex-wrap: wrap;
     align-items: flex-start;
@@ -1514,16 +1435,6 @@
   .ks-header-cta {
     display: none;
   }
-  .ks-feature-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .ks-feature h3 {
-    min-height: 0;
-  }
-  .ks-feature-label {
-    font-size: 7px;
-  }
   .ks-demo-header {
     gap: 6px;
   }
@@ -1580,12 +1491,6 @@
   border-radius: 16px;
   background: #fff;
   box-shadow: 0 8px 28px #1a281d08;
-}
-.ks-home .ks-feature {
-  background: #fff;
-  border: 1px solid #e4e5dd;
-  border-radius: 14px;
-  padding: 24px;
 }
 .ks-home .ks-final-cta {
   background: var(--ks-dark-green);
@@ -2001,7 +1906,7 @@
 .ks-about-head > p {
   margin: 34px 0 0;
   color: var(--soft-ink);
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.6;
 }
 .ks-about-body {
@@ -2030,9 +1935,9 @@
 }
 .ks-about-caption {
   margin: 18px 0 0;
-  max-width: 220px;
+  max-width: 240px;
   color: var(--soft-ink);
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.55;
 }
 .ks-about-controls {
@@ -2072,27 +1977,40 @@
   outline: 2px solid var(--ks-hunter);
   outline-offset: 2px;
 }
+/* The track slides by the active index, clamped so the last cards
+   stay flush right instead of leaving an empty gap. */
+.ks-about-viewport {
+  --about-gap: 20px;
+  --about-visible: 2;
+  --about-count: 4;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+}
 .ks-about-track {
-  position: relative;
+  --about-slide: calc(
+    (100% - (var(--about-visible) - 1) * var(--about-gap)) /
+      var(--about-visible)
+  );
   display: flex;
-  gap: 20px;
+  gap: var(--about-gap);
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.ks-about-track::-webkit-scrollbar {
-  display: none;
+  transform: translateX(
+    calc(
+      min(var(--about-index), var(--about-count) - var(--about-visible)) *
+        (var(--about-slide) + var(--about-gap)) * -1
+    )
+  );
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ks-about-slide {
   position: relative;
-  flex: 0 0 calc(50% - 10px);
+  flex: 0 0 var(--about-slide);
   aspect-ratio: 1 / 1;
   overflow: hidden;
   border-radius: 10px;
-  scroll-snap-align: start;
   color: #ffffff;
   background: var(--ks-dark-green);
 }
@@ -2115,9 +2033,12 @@
   top: 20px;
   left: 20px;
   padding: 5px 10px;
+  border: 1px solid #ffffff33;
   border-radius: 7px;
-  background: #ffffffe6;
-  color: var(--ink);
+  background: #1a1a1a40;
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  color: #ffffff;
   font-family: var(--font-brand), Arial, sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -2165,8 +2086,320 @@
   .ks-home .ks-about {
     padding: 56px 0;
   }
+  .ks-about-viewport {
+    --about-visible: 1;
+    --about-gap: 14px;
+  }
   .ks-about-slide {
-    flex-basis: 85%;
     aspect-ratio: 4 / 5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ks-about-track {
+    transition: none;
+  }
+}
+
+/* About section typography: DM Sans, light headings like the reference. */
+.ks-home .ks-about,
+.ks-home .ks-about h2,
+.ks-about-tag,
+.ks-about-count,
+.ks-about-slide-tag,
+.ks-home .ks-about-slide h3 {
+  font-family: var(--font-about), Arial, sans-serif;
+}
+.ks-home .ks-about h2 {
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.ks-home .ks-about h2 em {
+  font-style: normal;
+  font-weight: 400;
+}
+.ks-about-tag,
+.ks-about-slide-tag {
+  font-weight: 400;
+}
+.ks-about-head > p,
+.ks-about-caption {
+  font-weight: 300;
+  color: #6f736b;
+}
+.ks-about-count {
+  font-weight: 300;
+  letter-spacing: -0.04em;
+}
+.ks-home .ks-about-slide h3 {
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.ks-about-slide p {
+  font-weight: 300;
+}
+
+/* ------------------------------------------------------------------
+   Features: four tall columns split by hairlines. Headline and pill
+   span the right half; hovering a column reveals its photo and line.
+   ------------------------------------------------------------------ */
+.ks-home .ks-features-section {
+  padding-block: 80px 40px;
+}
+.ks-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: clamp(540px, 72vh, 660px);
+  border-block: 1px solid #e4e5dd;
+  font-family: var(--font-cols), Arial, sans-serif;
+}
+.ks-cols > * {
+  grid-row: 1;
+}
+/* Overlay text sits on its own 4-column layer above the columns. */
+.ks-cols-layer {
+  position: relative;
+  z-index: 2;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  pointer-events: none;
+}
+/* Light copies: each one only shows over its own column's photo. */
+.ks-cols-layer-light {
+  --l: calc(var(--col) * 25%);
+  --r: calc((3 - var(--col)) * 25%);
+  z-index: 3;
+  color: #ffffff;
+  clip-path: inset(100% var(--r) 0 var(--l));
+}
+.ks-cols-layer-active,
+.ks-cols-layer-leaving {
+  transition: clip-path 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ks-cols-layer-active {
+  clip-path: inset(0 var(--r) 0 var(--l));
+}
+.ks-cols-layer-leaving {
+  clip-path: inset(0 var(--r) 100% var(--l));
+}
+.ks-cols-tagline {
+  grid-column: 2;
+  margin: 24px 22px 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ks-cols-mark {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 100px 22px 0;
+  color: var(--ink);
+}
+.ks-cols-tagline,
+.ks-cols-headline {
+  grid-row: 1;
+}
+.ks-cols-headline {
+  grid-column: 3 / 5;
+  padding: 22px 22px 0;
+}
+.ks-home .ks-cols-title {
+  margin: 0;
+  font-family: var(--font-cols), Arial, sans-serif;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.ks-cols-pill {
+  display: inline-block;
+  margin-top: 26px;
+  padding: 7px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: auto;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+.ks-cols-layer-light :is(.ks-cols-tagline, .ks-cols-mark, .ks-cols-pill),
+.ks-home .ks-cols-layer-light .ks-cols-title {
+  color: #ffffff;
+}
+.ks-cols-layer-light .ks-cols-pill {
+  border-color: #ffffff;
+  pointer-events: none;
+}
+.ks-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  border-left: 1px solid #e4e5dd;
+  cursor: default;
+  outline: none;
+}
+.ks-col:first-of-type {
+  border-left: 0;
+}
+.ks-col:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ks-hunter);
+}
+/* The photo fills the whole column. It wipes in from the bottom when
+   a column becomes active and wipes out through the top when it
+   leaves; idle columns snap back to the bottom without animating. */
+.ks-col-media {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: inset(100% 0 0 0);
+}
+.ks-col-active .ks-col-media,
+.ks-col-leaving .ks-col-media {
+  transition: clip-path 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ks-col-active .ks-col-media {
+  clip-path: inset(0 0 0 0);
+}
+.ks-col-leaving .ks-col-media {
+  clip-path: inset(0 0 100% 0);
+}
+.ks-col-media img {
+  object-fit: cover;
+  transform: scale(1.1);
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ks-col-active .ks-col-media img {
+  transform: scale(1);
+}
+.ks-col-copy {
+  position: relative;
+  z-index: 1;
+  padding: 18px 22px 24px;
+}
+.ks-col-copy > p {
+  min-height: 3.2em;
+  margin: 0 0 14px;
+  max-width: 230px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.5;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+.ks-col-active .ks-col-copy > p {
+  color: #ffffffe0;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.25s;
+}
+.ks-home .ks-col-copy h3 {
+  margin: 0;
+  font-family: var(--font-cols), Arial, sans-serif;
+  font-size: clamp(18px, 1.7vw, 24px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ink);
+  transition: color 0.4s ease;
+}
+.ks-home .ks-col-active .ks-col-copy h3 {
+  color: #ffffff;
+  transition-delay: 0.3s;
+}
+.ks-cols-pill:hover {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .ks-cols {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+  .ks-cols > * {
+    grid-row: auto;
+  }
+  .ks-cols-layer {
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ks-cols-layer-light {
+    display: none;
+  }
+  .ks-cols-headline {
+    order: -1;
+    padding: 28px 0 0;
+  }
+  .ks-cols-tagline {
+    margin: 18px 0 32px;
+  }
+  .ks-cols-mark {
+    display: none;
+  }
+  .ks-cols .ks-col {
+    grid-column: auto !important;
+    border-top: 1px solid #e4e5dd;
+  }
+  .ks-col:nth-of-type(odd) {
+    border-left: 0;
+  }
+  .ks-col-media,
+  .ks-col-active .ks-col-media,
+  .ks-col-leaving .ks-col-media {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    clip-path: none;
+    transition: none;
+  }
+  .ks-col-media img {
+    transform: none;
+  }
+  .ks-col-copy > p,
+  .ks-col-active .ks-col-copy > p {
+    color: var(--soft-ink);
+    opacity: 1;
+    transform: none;
+  }
+  .ks-home .ks-col-active .ks-col-copy h3 {
+    color: var(--ink);
+  }
+}
+@media (max-width: 560px) {
+  .ks-home .ks-features-section {
+    padding-block: 48px 28px;
+  }
+  .ks-cols {
+    grid-template-columns: 1fr;
+  }
+  .ks-col {
+    border-left: 0;
+  }
+  .ks-col-copy {
+    padding: 16px 0 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ks-col-media,
+  .ks-col-media img,
+  .ks-col-copy > p,
+  .ks-cols-layer-light {
+    transition: none;
   }
 }
