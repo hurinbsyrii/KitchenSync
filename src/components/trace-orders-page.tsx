@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Check,
   CheckCheck,
   ChevronRight,
   CircleCheck,
@@ -56,16 +55,16 @@ const filters: { value: Filter; label: string; description: string }[] = [
       "Accepted orders being prepared. Mark them ready to serve once every portion is done.",
   },
   {
-    value: "completed",
-    label: "Completed",
-    description:
-      "Ready-to-serve orders and completed servings, shown separately. Newest served orders first.",
-  },
-  {
     value: "ready",
     label: "Ready to serve",
     description:
       "Orders waiting to be served. Complete them after all food has reached the table.",
+  },
+  {
+    value: "completed",
+    label: "Completed",
+    description:
+      "Ready-to-serve orders and completed servings, shown separately. Newest served orders first.",
   },
 ];
 const stageLabels: Record<Stage, string> = {
@@ -279,7 +278,7 @@ export default function TraceOrdersPage({
         setFilter("ready");
       setMessage(
         intent.action === "complete_portion"
-          ? "Portion completion saved."
+          ? "Item marked as served."
           : intent.action === "complete_order"
             ? "Order moved to Completed. Check it before marking it ready to serve."
             : intent.action === "served"
@@ -341,40 +340,41 @@ export default function TraceOrdersPage({
     void sendAction({ action: "served", orderId });
   }
 
+  const orderTimestamp = (order: TraceOrder) =>
+    Math.max(
+      Date.parse(order.createdAt),
+      order.completedAt ? Date.parse(order.completedAt) : 0,
+    );
   const actionsDisabled = busy || failedAction !== null || loadError !== "";
   const visible = (orders ?? [])
     .filter((order) => matchesFilter(order, filter))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const ongoingSection = {
+    id: "ongoing",
+    label: "Ongoing orders",
+    orders: visible.filter((order) => !matchesFilter(order, "completed")),
+  };
+  const readySection = {
+    id: "awaiting-ready",
+    label: "Ready to serve",
+    orders: visible.filter(
+      (order) =>
+        order.status !== "COMPLETED" && matchesFilter(order, "completed"),
+    ),
+  };
+  const servedSection = {
+    id: "served",
+    label: "Complete served",
+    orders: visible
+      .filter((order) => order.status === "COMPLETED")
+      .sort((a, b) => orderTimestamp(b) - orderTimestamp(a)),
+  };
   const orderSections =
-    filter === "all" || filter === "completed"
-      ? [
-          {
-            id: "ongoing",
-            label: "Ongoing orders",
-            orders: visible.filter(
-              (order) => !matchesFilter(order, "completed"),
-            ),
-          },
-          {
-            id: "awaiting-ready",
-            label: "Ready to serve",
-            orders: visible.filter(
-              (order) =>
-                order.status !== "COMPLETED" &&
-                matchesFilter(order, "completed"),
-            ),
-          },
-          {
-            id: "served",
-            label: "Complete served",
-            orders: visible
-              .filter((order) => order.status === "COMPLETED")
-              .sort(
-                (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-              ),
-          },
-        ]
-      : [{ id: "all", label: null, orders: visible }];
+    filter === "completed"
+      ? [servedSection, readySection]
+      : filter === "all"
+        ? [ongoingSection, readySection, servedSection]
+        : [{ id: "all", label: null, orders: visible }];
 
   const ContentTag = embedded ? "section" : "main";
   return (
@@ -482,7 +482,7 @@ export default function TraceOrdersPage({
             </div>
             <span className="trace-sort">
               <Clock3 size={14} aria-hidden="true" />
-              Table number order
+              {filter === "completed" ? "Newest first" : "Table number order"}
             </span>
           </div>
           <p className="trace-filter-description">
@@ -504,62 +504,47 @@ export default function TraceOrdersPage({
                     <h2 className="trace-section-heading">{section.label}</h2>
                   )}
                   <div className="trace-grid">
-                    {groupTraceOrdersByTable(section.orders).flatMap((group) =>
-                      group.orders.map((order) => {
-                        const { total, done, stage } = progress(order);
-                        const staffEntries = traceStaffEntries(order);
-                        const waiting = Math.max(
-                          0,
-                          Math.floor(
-                            (now - Date.parse(order.createdAt)) / 60000,
-                          ),
-                        );
-                        return (
-                          <article
-                            ref={
-                              focusedOrderId === order.id
-                                ? focusedCard
-                                : undefined
-                            }
-                            className="backend-card trace-card"
-                            data-stage={stage}
-                            data-focused={focusedOrderId === order.id}
-                            key={order.id}
-                            aria-label={`Order #${order.id}`}
-                            tabIndex={
-                              focusedOrderId === order.id ? -1 : undefined
-                            }
-                          >
+                    {(section.id === "served"
+                      ? section.orders
+                      : groupTraceOrdersByTable(section.orders).flatMap(
+                          (group) => group.orders,
+                        )
+                    ).map((order) => {
+                      const { total, done, stage } = progress(order);
+                      const staffEntries = traceStaffEntries(order);
+                      const waiting = Math.max(
+                        0,
+                        Math.floor((now - Date.parse(order.createdAt)) / 60000),
+                      );
+                      return (
+                        <article
+                          ref={
+                            focusedOrderId === order.id
+                              ? focusedCard
+                              : undefined
+                          }
+                          className="backend-card trace-card"
+                          data-stage={stage}
+                          data-focused={focusedOrderId === order.id}
+                          key={order.id}
+                          aria-label={`Order #${order.id}`}
+                          tabIndex={
+                            focusedOrderId === order.id ? -1 : undefined
+                          }
+                        >
+                          <header className="trace-card-header">
                             <div className="trace-card-heading">
-                              <h3 title={order.id}>
-                                Order #{order.id.slice(0, 8)}
-                              </h3>
-                              <span className="trace-table">
-                                <Utensils size={12} aria-hidden="true" />
-                                {order.fulfilment === "dine-in"
-                                  ? `Table ${order.tableNumber || "Unassigned"}`
-                                  : order.fulfilment === "pickup"
-                                    ? "Pickup"
-                                    : "Delivery"}
-                              </span>
-                            </div>
-                            <div className="trace-status-row">
+                              <h3 title={order.id}>#{order.id.slice(0, 8)}</h3>
                               <span className="trace-stage">
-                                {stage === "pending" ? (
-                                  <Clock3 size={13} aria-hidden="true" />
-                                ) : stage === "progress" ? (
-                                  <span className="trace-dot" />
-                                ) : stage === "completed" ? (
-                                  <CircleCheck size={13} aria-hidden="true" />
-                                ) : (
-                                  <Utensils size={13} aria-hidden="true" />
-                                )}
+                                <span
+                                  className="trace-dot"
+                                  aria-hidden="true"
+                                />
                                 {order.status === "COMPLETED"
                                   ? "Served"
                                   : stageLabels[stage]}
                               </span>
                               <span className="trace-wait">
-                                <Clock3 size={12} aria-hidden="true" />
                                 {waiting} min{" "}
                                 {stage === "ready" ||
                                 order.status === "COMPLETED"
@@ -567,76 +552,101 @@ export default function TraceOrdersPage({
                                   : "waiting"}
                               </span>
                             </div>
+                            <span className="trace-table">
+                              <Utensils size={13} aria-hidden="true" />
+                              {order.fulfilment === "dine-in"
+                                ? `Table ${order.tableNumber || "Unassigned"}`
+                                : order.fulfilment === "pickup"
+                                  ? "Pickup"
+                                  : "Delivery"}
+                            </span>
+                          </header>
+                          <div className="trace-card-body">
                             {staffEntries.length > 0 && (
-                              <div className="trace-handlers">
-                                {staffEntries.map((entry) => (
-                                  <p
-                                    key={entry.label}
-                                    className="trace-handler"
-                                  >
-                                    <User size={13} aria-hidden="true" />
-                                    <span>
+                              <p className="trace-handlers">
+                                <User size={12} aria-hidden="true" />
+                                <span>
+                                  {staffEntries.map((entry, idx) => (
+                                    <span
+                                      key={entry.label}
+                                      className="trace-handler-item"
+                                    >
+                                      {idx > 0 && (
+                                        <span
+                                          className="trace-handler-sep"
+                                          aria-hidden="true"
+                                        >
+                                          {" · "}
+                                        </span>
+                                      )}
                                       {entry.label}{" "}
                                       <strong>{entry.name}</strong>
                                     </span>
-                                  </p>
-                                ))}
-                              </div>
+                                  ))}
+                                </span>
+                              </p>
                             )}
 
                             <ul
                               className="trace-dish-list"
                               aria-label="Order dishes"
                             >
-                              {order.lines.map((dish) => {
-                                const dishDone =
-                                  dish.completedQuantity >= dish.quantity;
-                                return (
-                                  <li className="trace-dish-row" key={dish.id}>
-                                    <strong>{dish.name}</strong>
-                                    <span className="trace-dish-count">
-                                      {dish.completedQuantity} of{" "}
-                                      {dish.quantity}
-                                    </span>
-                                    {dishDone ? (
-                                      <span className="trace-done">
-                                        <Check size={18} aria-hidden="true" />{" "}
-                                        Done
-                                      </span>
-                                    ) : (
-                                      <button
-                                        className="trace-portion-button"
-                                        type="button"
-                                        disabled={
-                                          actionsDisabled ||
-                                          stage === "pending" ||
-                                          order.preparationAvailable ===
-                                            false ||
-                                          order.status === "COMPLETED"
-                                        }
-                                        onClick={() =>
-                                          completePortion(
-                                            order.id,
-                                            dish.id,
-                                            dish.completedQuantity,
-                                          )
-                                        }
-                                        aria-label={
-                                          (dish.quantity === 1
-                                            ? "Mark complete"
-                                            : "Complete one portion of") +
-                                          " " +
-                                          dish.name +
-                                          " for order " +
-                                          order.id
-                                        }
+                              {order.lines.flatMap((dish) =>
+                                Array.from(
+                                  { length: dish.quantity },
+                                  (_, unitIndex) => {
+                                    const itemServed =
+                                      order.status === "COMPLETED" ||
+                                      unitIndex < dish.completedQuantity;
+                                    const itemLabel =
+                                      dish.quantity > 1
+                                        ? `Item ${unitIndex + 1} of ${dish.quantity}`
+                                        : "1 item";
+                                    return (
+                                      <li
+                                        className="trace-dish-row"
+                                        key={`${dish.id}:${unitIndex}`}
                                       >
-                                        Complete portion
-                                      </button>
-                                    )}
-                                  </li>
-                                );
-                              })}
+                                        <strong>{dish.name}</strong>
+                                        <span className="trace-dish-count">
+                                          {itemLabel}
+                                        </span>
+                                        {itemServed ? (
+                                          <span className="trace-done trace-served-badge">
+                                            <CheckCheck
+                                              size={17}
+                                              aria-hidden="true"
+                                            />{" "}
+                                            Served
+                                          </span>
+                                        ) : (
+                                          <button
+                                            className="trace-portion-button trace-serve-item-button"
+                                            type="button"
+                                            disabled={
+                                              actionsDisabled ||
+                                              stage === "pending" ||
+                                              order.preparationAvailable ===
+                                                false ||
+                                              order.status === "COMPLETED"
+                                            }
+                                            onClick={() =>
+                                              completePortion(
+                                                order.id,
+                                                dish.id,
+                                                dish.completedQuantity,
+                                              )
+                                            }
+                                            aria-label={`Serve ${dish.name} (${itemLabel}) for order ${order.id}`}
+                                          >
+                                            Serve
+                                          </button>
+                                        )}
+                                      </li>
+                                    );
+                                  },
+                                ),
+                              )}
                               {!order.lines.length && (
                                 <li className="trace-no-dishes">
                                   No dishes in this order.
@@ -647,7 +657,7 @@ export default function TraceOrdersPage({
                             <div className="trace-card-footer">
                               <div className="trace-progress-label">
                                 <span>
-                                  {done} of {total} portions complete
+                                  {done} of {total} served
                                 </span>
                                 <strong>
                                   {total ? Math.round((done / total) * 100) : 0}
@@ -745,8 +755,8 @@ export default function TraceOrdersPage({
                                     {stage === "completed"
                                       ? "Check the whole order, then mark it ready."
                                       : done === total
-                                        ? "All dishes are done. Mark this order ready to serve."
-                                        : "Complete every portion to mark this order ready to serve."}
+                                        ? "All items served. Mark this order ready to serve."
+                                        : "Serve each item as it is ready."}
                                   </p>
                                 </>
                               )}
@@ -775,10 +785,10 @@ export default function TraceOrdersPage({
                                 <strong>{formatMoney(order.totalCents)}</strong>
                               </div>
                             </details>
-                          </article>
-                        );
-                      }),
-                    )}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 </section>
               ))}
