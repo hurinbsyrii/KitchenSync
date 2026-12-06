@@ -3,20 +3,25 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   CheckCheck,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   Clock3,
   ListChecks,
+  Search,
+  SlidersHorizontal,
   User,
   Utensils,
+  X,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { api, BackendRequestError } from "@/lib/backend/client";
 import type { TraceOrder, TraceOrderAction } from "@/lib/backend/types";
 import { formatMoney } from "@/components/customer/catalog";
-import { groupOrdersByTable } from "@/lib/group-orders-by-table";
+import { groupOrdersByTable, tableLabel } from "@/lib/group-orders-by-table";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "./workspace-modern.css";
@@ -146,12 +151,19 @@ const timeFormat = new Intl.DateTimeFormat("en-MY", {
 export default function TraceOrdersPage({
   embedded = false,
   focusedOrderId,
+  onBackToOrders,
+  onClearFocusedOrder,
 }: {
   embedded?: boolean;
   focusedOrderId?: string;
+  onBackToOrders?: () => void;
+  onClearFocusedOrder?: () => void;
 }) {
   const [orders, setOrders] = useState<TraceOrder[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTable, setSelectedTable] = useState("");
+  const [dismissedOrderId, setDismissedOrderId] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -340,15 +352,57 @@ export default function TraceOrdersPage({
     void sendAction({ action: "served", orderId });
   }
 
+  function showAllOrders() {
+    setDismissedOrderId(focusedOrderId ?? null);
+    setFilter("all");
+    onClearFocusedOrder?.();
+  }
+
+  const isSingleOrderView = Boolean(
+    focusedOrderId && dismissedOrderId !== focusedOrderId,
+  );
+  const showListControls =
+    !isSingleOrderView && (filter === "all" || filter === "completed");
+  const tableOptions = new Map<string, string>();
+  for (const order of orders ?? []) {
+    if (!matchesFilter(order, filter)) continue;
+    const label = order.tableNumber?.trim();
+    if (order.fulfilment === "dine-in" && label) {
+      const key = label.toLowerCase();
+      if (!tableOptions.has(key)) tableOptions.set(key, label);
+    }
+  }
+  const activeTableKey = tableOptions.has(selectedTable) ? selectedTable : "";
+  const normalizedQuery = searchQuery.trim().replace(/^#\s*/, "").toLowerCase();
+  const hasListFilter =
+    showListControls && (normalizedQuery !== "" || activeTableKey !== "");
   const orderTimestamp = (order: TraceOrder) =>
     Math.max(
       Date.parse(order.createdAt),
       order.completedAt ? Date.parse(order.completedAt) : 0,
     );
   const actionsDisabled = busy || failedAction !== null || loadError !== "";
-  const visible = (orders ?? [])
-    .filter((order) => matchesFilter(order, filter))
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const visible = isSingleOrderView
+    ? (orders ?? []).filter((order) => order.id === focusedOrderId)
+    : (orders ?? [])
+        .filter((order) => {
+          if (!matchesFilter(order, filter)) return false;
+          if (!showListControls) return true;
+          if (activeTableKey) {
+            const label = order.tableNumber?.trim().toLowerCase() ?? "";
+            if (order.fulfilment !== "dine-in" || label !== activeTableKey)
+              return false;
+          }
+          if (normalizedQuery) {
+            const matchesId = order.id.toLowerCase().includes(normalizedQuery);
+            const matchesStaff = traceStaffEntries(order).some((entry) =>
+              entry.name.toLowerCase().includes(normalizedQuery),
+            );
+            if (!matchesId && !matchesStaff) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const ongoingSection = {
     id: "ongoing",
     label: "Ongoing orders",
@@ -369,8 +423,9 @@ export default function TraceOrdersPage({
       .filter((order) => order.status === "COMPLETED")
       .sort((a, b) => orderTimestamp(b) - orderTimestamp(a)),
   };
-  const orderSections =
-    filter === "completed"
+  const orderSections = isSingleOrderView
+    ? [{ id: "single", label: null, orders: visible }]
+    : filter === "completed"
       ? [servedSection, readySection]
       : filter === "all"
         ? [ongoingSection, readySection, servedSection]
@@ -456,38 +511,134 @@ export default function TraceOrdersPage({
           {orders === null && !loadError && (
             <LoadingIndicator>Loading kitchen orders...</LoadingIndicator>
           )}
-          <div className="trace-toolbar">
-            <div
-              className="trace-filters"
-              role="group"
-              aria-label="Filter kitchen orders"
-            >
-              {filters.map((item) => (
+          <div className="trace-nav-bar">
+            {onBackToOrders ? (
+              <button
+                type="button"
+                className="trace-back-button"
+                onClick={onBackToOrders}
+              >
+                <ArrowLeft size={15} aria-hidden="true" />
+                Back to Active orders
+              </button>
+            ) : (
+              <Link
+                className="trace-back-button"
+                href="/dashboard?tab=orders&view=active"
+              >
+                <ArrowLeft size={15} aria-hidden="true" />
+                Back to Active orders
+              </Link>
+            )}
+            {isSingleOrderView && focusedOrderId && (
+              <div className="trace-single-banner">
+                <span>
+                  Showing Order <strong>#{focusedOrderId.slice(0, 8)}</strong>
+                </span>
                 <button
-                  key={item.value}
                   type="button"
-                  aria-pressed={filter === item.value}
-                  onClick={() => setFilter(item.value)}
+                  className="trace-show-all-button"
+                  onClick={showAllOrders}
                 >
-                  {item.label}
-                  <span>
-                    {item.value === "all"
-                      ? (orders ?? []).length
-                      : (orders ?? []).filter((order) =>
-                          matchesFilter(order, item.value),
-                        ).length}
-                  </span>
+                  Show all orders
                 </button>
-              ))}
-            </div>
-            <span className="trace-sort">
-              <Clock3 size={14} aria-hidden="true" />
-              {filter === "completed" ? "Newest first" : "Table number order"}
-            </span>
+              </div>
+            )}
           </div>
-          <p className="trace-filter-description">
-            {filters.find((item) => item.value === filter)?.description}
-          </p>
+          {!isSingleOrderView && (
+            <>
+              <div className="trace-toolbar">
+                <div
+                  className="trace-filters"
+                  role="group"
+                  aria-label="Filter kitchen orders"
+                >
+                  {filters.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      aria-pressed={filter === item.value}
+                      onClick={() => setFilter(item.value)}
+                    >
+                      {item.label}
+                      <span>
+                        {item.value === "all"
+                          ? (orders ?? []).length
+                          : (orders ?? []).filter((order) =>
+                              matchesFilter(order, item.value),
+                            ).length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <span className="trace-sort">
+                  <Clock3 size={14} aria-hidden="true" />
+                  {filter === "completed"
+                    ? "Newest first"
+                    : "Table number order"}
+                </span>
+              </div>
+              <p className="trace-filter-description">
+                {filters.find((item) => item.value === filter)?.description}
+              </p>
+              {showListControls && (orders ?? []).length > 0 && (
+                <div className="trace-list-controls">
+                  <div className="trace-finder">
+                    <Search size={16} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Find order"
+                      placeholder="Find order · Order code or staff name"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        className="trace-clear-search"
+                        aria-label="Clear search"
+                        onClick={() => setSearchQuery("")}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  {tableOptions.size > 0 && (
+                    <label className="trace-table-filter">
+                      <span className="trace-sr-only">Filter by table</span>
+                      <SlidersHorizontal
+                        size={15}
+                        className="trace-table-filter-icon"
+                        aria-hidden="true"
+                      />
+                      <select
+                        value={activeTableKey}
+                        onChange={(event) =>
+                          setSelectedTable(event.target.value)
+                        }
+                      >
+                        <option value="">All orders</option>
+                        {[...tableOptions]
+                          .sort(([, a], [, b]) =>
+                            a.localeCompare(b, undefined, { numeric: true }),
+                          )
+                          .map(([key, label]) => (
+                            <option key={key} value={key}>
+                              {tableLabel(label)}
+                            </option>
+                          ))}
+                      </select>
+                      <ChevronDown
+                        size={14}
+                        className="trace-table-filter-chevron"
+                        aria-hidden="true"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </>
+          )}
           <p className="trace-announcement" role="status" aria-live="polite">
             {message}
           </p>
@@ -797,13 +948,43 @@ export default function TraceOrdersPage({
             <div className="trace-empty">
               <CircleCheck size={28} aria-hidden="true" />
               <h2>
-                {orders.length ? "No orders in this view" : "No orders yet"}
+                {isSingleOrderView
+                  ? "Order not found in Kitchen"
+                  : hasListFilter
+                    ? "No orders found"
+                    : orders.length
+                      ? "No orders in this view"
+                      : "No orders yet"}
               </h2>
               <p>
-                {orders.length
-                  ? "Choose another filter to see the other kitchen orders."
-                  : "New orders from Orders will appear here automatically."}
+                {isSingleOrderView
+                  ? "This order may have been rejected or cancelled."
+                  : hasListFilter
+                    ? "Try another order code, staff name, or table."
+                    : orders.length
+                      ? "Choose another filter to see the other kitchen orders."
+                      : "New orders from Orders will appear here automatically."}
               </p>
+              {isSingleOrderView ? (
+                <button
+                  type="button"
+                  className="trace-show-all-button"
+                  onClick={showAllOrders}
+                >
+                  Show all orders
+                </button>
+              ) : hasListFilter ? (
+                <button
+                  type="button"
+                  className="trace-show-all-button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedTable("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : null}
             </div>
           )}
           <p className="trace-history-note">

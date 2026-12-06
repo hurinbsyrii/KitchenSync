@@ -144,6 +144,24 @@ export default function WorkspaceOrders({
       window.history.replaceState(null, "", url);
     }
   }
+  function openTraceOrders(orderId?: string) {
+    setFocusedOrderId(orderId);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "orders");
+    url.searchParams.set("view", "kitchen");
+    if (orderId) url.searchParams.set("order", orderId);
+    else url.searchParams.delete("order");
+    window.history.replaceState(null, "", url);
+    onViewChange("kitchen");
+  }
+  function backToActiveOrders() {
+    clearFocusedOrder();
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "orders");
+    url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+    onViewChange("active");
+  }
   const byStatus: Record<OrderGroup, Order[]> = {
     pending: [],
     active: [],
@@ -215,19 +233,39 @@ export default function WorkspaceOrders({
           </h2>
         )}
         {view === "kitchen" ? (
-          <TraceOrdersPage embedded focusedOrderId={focusedOrderId} />
+          <TraceOrdersPage
+            embedded
+            focusedOrderId={focusedOrderId}
+            onBackToOrders={backToActiveOrders}
+            onClearFocusedOrder={clearFocusedOrder}
+          />
         ) : showEmpty ? (
-          <div className={styles.empty} role="status">
-            <Receipt size={24} aria-hidden="true" />
-            <h3>{orders.length === 0 ? "No orders yet" : "No past orders"}</h3>
-            {orders.length === 0 && (
-              <p>
-                {published
-                  ? "New customer orders will appear here."
-                  : "Publish your restaurant and menu to start receiving orders."}
-              </p>
+          <>
+            {view === "active" && (
+              <div className={styles.boardActions}>
+                <button
+                  type="button"
+                  className={styles.traceAllButton}
+                  onClick={() => openTraceOrders()}
+                >
+                  Trace orders <ArrowUpRight size={15} aria-hidden="true" />
+                </button>
+              </div>
             )}
-          </div>
+            <div className={styles.empty} role="status">
+              <Receipt size={24} aria-hidden="true" />
+              <h3>
+                {orders.length === 0 ? "No orders yet" : "No past orders"}
+              </h3>
+              {orders.length === 0 && (
+                <p>
+                  {published
+                    ? "New customer orders will appear here."
+                    : "Publish your restaurant and menu to start receiving orders."}
+                </p>
+              )}
+            </div>
+          </>
         ) : view === "active" ? (
           <ActiveOrders
             orders={grouped.active}
@@ -235,6 +273,7 @@ export default function WorkspaceOrders({
             selectedTable={selectedTable}
             focusedOrderId={focusedOrderId}
             onTableChange={onTableChange}
+            onTraceOrder={openTraceOrders}
             {...actions}
           />
         ) : (
@@ -251,6 +290,7 @@ function ActiveOrders({
   selectedTable,
   focusedOrderId,
   onTableChange,
+  onTraceOrder,
   ...actions
 }: {
   orders: Order[];
@@ -258,6 +298,7 @@ function ActiveOrders({
   selectedTable?: string;
   focusedOrderId?: string;
   onTableChange: (label?: string) => void;
+  onTraceOrder: (orderId?: string) => void;
 } & OrderActions) {
   const labels = new Map<string, string>();
   const selectedKey = selectedTable?.toLowerCase() ?? "";
@@ -276,37 +317,48 @@ function ActiveOrders({
 
   return (
     <>
-      {labels.size > 0 && (
-        <label className={styles.tableFilter}>
-          <span className={styles.visuallyHidden}>Filter by table</span>
-          <Filter
-            size={16}
-            className={styles.tableFilterIcon}
-            aria-hidden="true"
-          />
-          <select
-            value={selectedKey}
-            aria-controls="active-order-board"
-            onChange={(event) => onTableChange(labels.get(event.target.value))}
-          >
-            <option value="">All orders</option>
-            {[...labels]
-              .sort(([, a], [, b]) =>
-                a.localeCompare(b, undefined, { numeric: true }),
-              )
-              .map(([key, label]) => (
-                <option key={key} value={key}>
-                  {tableLabel(label)}
-                </option>
-              ))}
-          </select>
-          <ChevronDown
-            size={14}
-            className={styles.tableFilterChevron}
-            aria-hidden="true"
-          />
-        </label>
-      )}
+      <div className={styles.boardActions}>
+        {labels.size > 0 && (
+          <label className={styles.tableFilter}>
+            <span className={styles.visuallyHidden}>Filter by table</span>
+            <Filter
+              size={16}
+              className={styles.tableFilterIcon}
+              aria-hidden="true"
+            />
+            <select
+              value={selectedKey}
+              aria-controls="active-order-board"
+              onChange={(event) =>
+                onTableChange(labels.get(event.target.value))
+              }
+            >
+              <option value="">All orders</option>
+              {[...labels]
+                .sort(([, a], [, b]) =>
+                  a.localeCompare(b, undefined, { numeric: true }),
+                )
+                .map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {tableLabel(label)}
+                  </option>
+                ))}
+            </select>
+            <ChevronDown
+              size={14}
+              className={styles.tableFilterChevron}
+              aria-hidden="true"
+            />
+          </label>
+        )}
+        <button
+          type="button"
+          className={styles.traceAllButton}
+          onClick={() => onTraceOrder()}
+        >
+          Trace orders <ArrowUpRight size={15} aria-hidden="true" />
+        </button>
+      </div>
       <div id="active-order-board" className={styles.boardContent}>
         {selected && (
           <p className={styles.visuallyHidden} role="status">
@@ -323,6 +375,7 @@ function ActiveOrders({
             key={selectedKey}
             orders={selected ? selectedOrders : orders}
             focusedOrderId={selected ? undefined : focusedOrderId}
+            onTraceOrder={onTraceOrder}
             {...actions}
           />
         )}
@@ -393,8 +446,13 @@ function NoMatches() {
 function OrderBoard({
   orders,
   focusedOrderId,
+  onTraceOrder,
   ...actions
-}: { orders: Order[]; focusedOrderId?: string } & OrderActions) {
+}: {
+  orders: Order[];
+  focusedOrderId?: string;
+  onTraceOrder: (orderId?: string) => void;
+} & OrderActions) {
   const search = useOrderSearch(orders, focusedOrderId);
   useEffect(() => {
     if (focusedOrderId)
@@ -462,6 +520,7 @@ function OrderBoard({
                           // (Confirmed and Preparing), so only it needs them.
                           showStatus={stage.id === "kitchen"}
                           showTable
+                          onTraceOrder={onTraceOrder}
                           {...actions}
                         />
                       ))}
@@ -716,10 +775,12 @@ function OrderCard({
   busy,
   onStatusChange,
   onConfirmPayment,
+  onTraceOrder,
 }: {
   order: Order;
   showStatus?: boolean;
   showTable?: boolean;
+  onTraceOrder: (orderId?: string) => void;
 } & OrderActions) {
   const status = statuses[order.status];
   const step = nextStep[order.status];
@@ -820,6 +881,17 @@ function OrderCard({
           <Link
             className={styles.secondary}
             href={`/dashboard?tab=orders&view=kitchen&order=${encodeURIComponent(order.id)}`}
+            onClick={(event) => {
+              if (
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              onTraceOrder(order.id);
+            }}
           >
             Trace order <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
