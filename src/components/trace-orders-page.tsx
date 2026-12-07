@@ -526,26 +526,27 @@ export default function TraceOrdersPage({
               role="group"
               aria-label="Filter kitchen orders"
             >
-              {filters.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={filter === item.value}
-                  onClick={() => {
-                    setFilter(item.value);
-                    setCompletedLimit(completedPageSize);
-                  }}
-                >
-                  {item.label}
-                  <span>
-                    {
-                      (orders ?? []).filter((order) =>
-                        matchesFilter(order, item.value),
-                      ).length
-                    }
-                  </span>
-                </button>
-              ))}
+              {filters.map((item) => {
+                const count = (orders ?? []).filter((order) =>
+                  matchesFilter(order, item.value),
+                ).length;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    data-filter={item.value}
+                    aria-pressed={filter === item.value}
+                    onClick={() => {
+                      setFilter(item.value);
+                      setCompletedLimit(completedPageSize);
+                    }}
+                  >
+                    <span className="trace-filter-dot" aria-hidden="true" />
+                    <span>{item.label}</span>
+                    <span className="trace-filter-count">{count}</span>
+                  </button>
+                );
+              })}
             </div>
             {onBackToOrders ? (
               <button
