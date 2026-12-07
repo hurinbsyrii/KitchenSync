@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ChevronUp,
   CircleCheck,
-  Clock3,
   ListChecks,
   Search,
   SlidersHorizontal,
@@ -575,15 +574,9 @@ export default function TraceOrdersPage({
               </Link>
             )}
           </div>
-          <div className="trace-meta-row">
-            <p className="trace-filter-description">
-              {filters.find((item) => item.value === filter)?.description}
-            </p>
-            <span className="trace-sort">
-              <Clock3 size={13} aria-hidden="true" />
-              {filter === "completed" ? "Newest first" : "Table number order"}
-            </span>
-          </div>
+          <p className="trace-filter-description">
+            {filters.find((item) => item.value === filter)?.description}
+          </p>
           {showListControls && (orders ?? []).length > 0 && (
             <div className="trace-list-controls">
               <div className="trace-finder">
@@ -684,6 +677,9 @@ export default function TraceOrdersPage({
                           }
                           className="backend-card trace-card"
                           data-stage={stage}
+                          data-completed={
+                            order.status === "COMPLETED" ? "true" : "false"
+                          }
                           data-focused={focusedOrderId === order.id}
                           key={order.id}
                           aria-label={`Order #${order.id}`}
