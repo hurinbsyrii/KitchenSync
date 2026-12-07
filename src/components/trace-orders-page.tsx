@@ -130,6 +130,16 @@ function traceStaffEntries(
 
 const completedPageSize = 9;
 
+function formatElapsed(minutes: number) {
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const mins = minutes % 60;
+    return mins ? `${hours}h ${mins}m` : `${hours}h`;
+  }
+  return `${Math.floor(hours / 24)}d`;
+}
+
 const dateFormat = new Intl.DateTimeFormat("en-MY", {
   timeZone: "Asia/Kuala_Lumpur",
   day: "numeric",
@@ -692,47 +702,49 @@ export default function TraceOrdersPage({
                                   ? "Served"
                                   : stageLabels[stage]}
                               </span>
-                              <span className="trace-wait">
-                                {waiting} min{" "}
+                            </div>
+                            <div className="trace-card-meta">
+                              <span className="trace-table">
+                                <Utensils size={13} aria-hidden="true" />
+                                {order.fulfilment === "dine-in"
+                                  ? `Table ${order.tableNumber || "Unassigned"}`
+                                  : order.fulfilment === "pickup"
+                                    ? "Pickup"
+                                    : "Delivery"}
+                              </span>
+                              <span
+                                className="trace-wait"
+                                title={`${waiting} min ${
+                                  stage === "ready" ||
+                                  order.status === "COMPLETED"
+                                    ? "since ordered"
+                                    : "waiting"
+                                }`}
+                              >
+                                {formatElapsed(waiting)}{" "}
                                 {stage === "ready" ||
                                 order.status === "COMPLETED"
-                                  ? "since ordered"
-                                  : "waiting"}
+                                  ? "ago"
+                                  : "wait"}
                               </span>
                             </div>
-                            <span className="trace-table">
-                              <Utensils size={13} aria-hidden="true" />
-                              {order.fulfilment === "dine-in"
-                                ? `Table ${order.tableNumber || "Unassigned"}`
-                                : order.fulfilment === "pickup"
-                                  ? "Pickup"
-                                  : "Delivery"}
-                            </span>
                           </header>
                           <div className="trace-card-body">
                             {staffEntries.length > 0 && (
-                              <p className="trace-handlers">
+                              <div className="trace-handlers">
                                 <User size={12} aria-hidden="true" />
-                                <span>
-                                  {staffEntries.map((entry, idx) => (
+                                <div className="trace-handler-list">
+                                  {staffEntries.map((entry) => (
                                     <span
                                       key={entry.label}
                                       className="trace-handler-item"
                                     >
-                                      {idx > 0 && (
-                                        <span
-                                          className="trace-handler-sep"
-                                          aria-hidden="true"
-                                        >
-                                          {" · "}
-                                        </span>
-                                      )}
-                                      {entry.label}{" "}
+                                      <span>{entry.label}</span>
                                       <strong>{entry.name}</strong>
                                     </span>
                                   ))}
-                                </span>
-                              </p>
+                                </div>
+                              </div>
                             )}
 
                             <ul

@@ -1056,7 +1056,7 @@
 
 .handlerStack {
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 
 .handlerCell {
@@ -1064,19 +1064,23 @@
   align-items: center;
   gap: 6px;
   color: var(--order-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .handlerCell strong {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--order-subtle);
   color: var(--ks-dark-green);
+  font-size: 12px;
   font-weight: 600;
 }
 
 .handlerCell svg {
   flex-shrink: 0;
-  color: var(--order-muted);
+  color: var(--ks-hunter);
 }
 
 .totalCell {
