@@ -7,6 +7,7 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   CircleCheck,
   Clock3,
   ListChecks,
@@ -127,6 +128,8 @@ function traceStaffEntries(
   return entries;
 }
 
+const completedPageSize = 9;
+
 const dateFormat = new Intl.DateTimeFormat("en-MY", {
   timeZone: "Asia/Kuala_Lumpur",
   day: "numeric",
@@ -154,6 +157,7 @@ export default function TraceOrdersPage({
   const [filter, setFilter] = useState<Filter>("progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTable, setSelectedTable] = useState("");
+  const [completedLimit, setCompletedLimit] = useState(completedPageSize);
   const [dismissedOrderId, setDismissedOrderId] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [message, setMessage] = useState("");
@@ -541,7 +545,10 @@ export default function TraceOrdersPage({
                       key={item.value}
                       type="button"
                       aria-pressed={filter === item.value}
-                      onClick={() => setFilter(item.value)}
+                      onClick={() => {
+                        setFilter(item.value);
+                        setCompletedLimit(completedPageSize);
+                      }}
                     >
                       {item.label}
                       <span>
@@ -573,14 +580,20 @@ export default function TraceOrdersPage({
                       aria-label="Find order"
                       placeholder="Find order · Order code or staff name"
                       value={searchQuery}
-                      onChange={(event) => setSearchQuery(event.target.value)}
+                      onChange={(event) => {
+                        setSearchQuery(event.target.value);
+                        setCompletedLimit(completedPageSize);
+                      }}
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         className="trace-clear-search"
                         aria-label="Clear search"
-                        onClick={() => setSearchQuery("")}
+                        onClick={() => {
+                          setSearchQuery("");
+                          setCompletedLimit(completedPageSize);
+                        }}
                       >
                         <X size={16} aria-hidden="true" />
                       </button>
@@ -596,9 +609,10 @@ export default function TraceOrdersPage({
                       />
                       <select
                         value={activeTableKey}
-                        onChange={(event) =>
-                          setSelectedTable(event.target.value)
-                        }
+                        onChange={(event) => {
+                          setSelectedTable(event.target.value);
+                          setCompletedLimit(completedPageSize);
+                        }}
                       >
                         <option value="">All orders</option>
                         {[...tableOptions]
@@ -639,7 +653,7 @@ export default function TraceOrdersPage({
                   )}
                   <div className="trace-grid">
                     {(section.id === "served"
-                      ? section.orders
+                      ? section.orders.slice(0, completedLimit)
                       : groupTraceOrdersByTable(section.orders).flatMap(
                           (group) => group.orders,
                         )
@@ -924,6 +938,79 @@ export default function TraceOrdersPage({
                       );
                     })}
                   </div>
+                  {section.id === "served" &&
+                    section.orders.length > completedPageSize &&
+                    (() => {
+                      const totalCompleted = section.orders.length;
+                      const shownCount = Math.min(
+                        completedLimit,
+                        totalCompleted,
+                      );
+                      const remainingCount = totalCompleted - shownCount;
+                      const nextBatch = Math.min(
+                        completedPageSize,
+                        remainingCount,
+                      );
+                      return (
+                        <div className="trace-pagination">
+                          <div className="trace-pagination-meta">
+                            <p role="status">
+                              Showing <strong>{shownCount}</strong> of{" "}
+                              <strong>{totalCompleted}</strong> completed orders
+                            </p>
+                            <div
+                              className="trace-pagination-bar"
+                              aria-hidden="true"
+                            >
+                              <span
+                                style={{
+                                  width: `${(shownCount / totalCompleted) * 100}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                          <div className="trace-pagination-actions">
+                            {remainingCount > 0 && (
+                              <button
+                                type="button"
+                                className="trace-see-more-button"
+                                onClick={() =>
+                                  setCompletedLimit(
+                                    (current) => current + completedPageSize,
+                                  )
+                                }
+                              >
+                                <span>See more</span>
+                                <span className="trace-see-more-count">
+                                  +{nextBatch}
+                                </span>
+                                <ChevronDown
+                                  size={15}
+                                  className="trace-see-more-chevron"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            )}
+                            {completedLimit > completedPageSize && (
+                              <button
+                                type="button"
+                                className="trace-see-less-button"
+                                onClick={() =>
+                                  setCompletedLimit(completedPageSize)
+                                }
+                              >
+                                <span>Show less</span>
+                                <ChevronUp
+                                  size={15}
+                                  className="trace-see-less-chevron"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                 </section>
               ))}
           </div>

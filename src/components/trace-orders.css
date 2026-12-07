@@ -639,6 +639,135 @@ body .trace-main .trace-ready-button:disabled:hover {
   color: var(--trace-muted);
   font-size: 12px;
 }
+.trace-pagination {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px dashed #d5dbd0;
+  text-align: center;
+}
+.trace-pagination-meta {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.trace-pagination p {
+  margin: 0;
+  color: var(--trace-muted);
+  font-size: 12px;
+}
+.trace-pagination p strong {
+  color: #243b27;
+  font-weight: 600;
+}
+.trace-pagination-bar {
+  width: 160px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7ebe2;
+}
+.trace-pagination-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--trace-green);
+  transition: width 220ms ease;
+}
+.trace-pagination-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+body .trace-main .trace-see-more-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid #3c6340;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4b7850 0%, #426b47 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px #243b271f;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease;
+}
+body .trace-main .trace-see-more-button:hover {
+  transform: translateY(-1px);
+  border-color: #325637;
+  background: linear-gradient(180deg, #426b47 0%, #325637 100%);
+  color: #fff;
+  box-shadow: 0 6px 16px #243b272b;
+}
+body .trace-main .trace-see-more-button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px #243b271c;
+}
+.trace-see-more-count {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffffff26;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trace-see-more-chevron {
+  transition: transform 150ms ease;
+}
+body .trace-main .trace-see-more-button:hover .trace-see-more-chevron {
+  transform: translateY(2px);
+}
+body .trace-main .trace-see-less-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid #cfd6c9;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f6f0 100%);
+  color: #2f4f33;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px #243b270d;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+body .trace-main .trace-see-less-button:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #f4f8f1 0%, #e7efe2 100%);
+  border-color: var(--trace-green);
+  color: #243b27;
+  box-shadow: 0 4px 12px #243b2717;
+}
+body .trace-main .trace-see-less-button:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px #243b2710;
+}
+.trace-see-less-chevron {
+  transition: transform 150ms ease;
+}
+body .trace-main .trace-see-less-button:hover .trace-see-less-chevron {
+  transform: translateY(-2px);
+}
 .trace-history-note a {
   color: #243b27;
   text-decoration: underline;
