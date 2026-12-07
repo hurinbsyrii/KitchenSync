@@ -65,9 +65,8 @@ has been served or closed, the bill adds up the unpaid orders across the table.
 Customers can order more or continue to counter payment, FPX bank links, or
 DuitNow QR. Starting payment locks the visit for new orders. Owners manage the
 QR and receiving account under Dashboard → Settings → Payment settings. Staff
-use **Mark paid** in the Awaiting payment column or **Mark table bill paid**
-on the dining table card to settle the entire balance. e-Invoices remain
-available per order.
+use **Mark paid** in the Awaiting payment column to settle the entire balance.
+e-Invoices remain available per order.
 
 Existing databases need the payment migrations in order:
 [`202612070002_restaurant_payment_settings.sql`](supabase/migrations/202612070002_restaurant_payment_settings.sql)

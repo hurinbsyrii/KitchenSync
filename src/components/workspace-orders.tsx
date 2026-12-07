@@ -243,7 +243,6 @@ export default function WorkspaceOrders({
           role={actions.role}
           selectedTable={selectedTable}
           orderActionBusy={actions.busy}
-          onConfirmTableBill={confirmTableBill}
           onTablesLoaded={setDiningTables}
           onViewOrders={(label) => {
             onTableChange(label);

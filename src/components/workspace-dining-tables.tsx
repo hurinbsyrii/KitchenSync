@@ -26,18 +26,12 @@ export default function WorkspaceDiningTables({
   role,
   selectedTable,
   orderActionBusy,
-  onConfirmTableBill,
   onTablesLoaded,
   onViewOrders,
 }: {
   role: Workspace["role"];
   selectedTable?: string;
   orderActionBusy: boolean;
-  onConfirmTableBill: (
-    visitId: string,
-    amountCents: number,
-    name: string,
-  ) => void;
   onTablesLoaded: (tables: DiningTable[]) => void;
   onViewOrders: (label: string) => void;
 }) {
@@ -148,7 +142,7 @@ export default function WorkspaceDiningTables({
           <ul className={styles.tableGrid}>
             {tables.map((table) => {
               const name = tableLabel(table.label);
-              const { billAmountCents, billPaymentMethod, visitId } = table;
+              const { billAmountCents, billPaymentMethod } = table;
               const billTotal =
                 billAmountCents == null ? null : formatMoney(billAmountCents);
               const selected =
@@ -208,17 +202,6 @@ export default function WorkspaceDiningTables({
                     </DiningTableGraphic>
                   </div>
                   <div className={styles.floorActions}>
-                    {visitId && billAmountCents != null && (
-                      <button
-                        type="button"
-                        disabled={orderActionBusy || busyTable !== null}
-                        onClick={() =>
-                          onConfirmTableBill(visitId, billAmountCents, name)
-                        }
-                      >
-                        Mark table bill paid
-                      </button>
-                    )}
                     {table.openOrders > 0 ? (
                       <button
                         type="button"

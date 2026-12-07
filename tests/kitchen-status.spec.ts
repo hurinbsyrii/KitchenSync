@@ -146,6 +146,14 @@ test("staff can mark the whole table bill paid from the order board", async ({
   await expect(column.getByRole("article")).toHaveCount(2);
   const confirm = column.getByRole("button", { name: "Mark paid" });
   await expect(confirm).toHaveCount(1);
+  const diningTables = page.getByRole("region", { name: "Table availability" });
+  await expect(diningTables.getByText(/RM42\.00 due/)).toBeVisible();
+  await expect(
+    diningTables.getByRole("button", { name: "View orders for Table 3" }),
+  ).toBeVisible();
+  await expect(
+    diningTables.getByRole("button", { name: /mark.*paid/i }),
+  ).toHaveCount(0);
   await expect(column.getByText("RM42.00", { exact: true })).toBeVisible();
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("RM42.00");
