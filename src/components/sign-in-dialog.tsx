@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { api } from "@/lib/backend/client";
-import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
-import { ArrowRight, AtSign, Eye, EyeOff, KeyRound, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, AtSign, Eye, EyeOff, KeyRound } from "lucide-react";
+import { useId, useState } from "react";
 import styles from "./sign-in-dialog.module.css";
 
 export function SignInContent({
@@ -230,51 +229,11 @@ export function SignInContent({
         <button className="dialog-back" type="button" onClick={onRegister}>
           New here? Register your business
         </button>
-      ) : !standalone ? (
+      ) : (
         <Link className="dialog-back" href="/register">
           New here? Register your business
         </Link>
-      ) : null}
+      )}
     </div>
-  );
-}
-
-export default function SignInDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const headingId = useId();
-  const backdrop = useDialogBackdrop(onClose);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className="account-dialog signin-glass"
-      aria-labelledby={headingId}
-      onCancel={onClose}
-      onClose={onClose}
-      {...backdrop}
-    >
-      <button
-        className="dialog-close"
-        type="button"
-        onClick={onClose}
-        aria-label="Close sign-in dialog"
-      >
-        <X size={20} />
-      </button>
-      {open && <SignInContent headingId={headingId} />}
-    </dialog>
   );
 }

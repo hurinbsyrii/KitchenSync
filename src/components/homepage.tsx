@@ -5,7 +5,6 @@ import Link from "next/link";
 import BrandLogo, { brandFontVariable } from "@/components/brand-logo";
 import RollingLabel from "@/components/rolling-label";
 import { DM_Sans, Jost } from "next/font/google";
-import SignInDialog from "@/components/sign-in-dialog";
 import IsoBlocks from "@/components/iso-art";
 import "@/app/homepage.css";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -122,7 +121,6 @@ const aboutSlides = [
 ];
 
 export default function Homepage() {
-  const [signInOpen, setSignInOpen] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
   const [pastHero, setPastHero] = useState(false);
   const lastScrollY = useRef(0);
@@ -176,14 +174,9 @@ export default function Homepage() {
             <BrandLogo />
           </Link>
           <div className="ks-header-actions">
-            <button
-              className="ks-signin-button"
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setSignInOpen(true)}
-            >
+            <Link className="ks-signin-button" href="/login">
               Sign in
-            </button>
+            </Link>
             <Link
               href="/register"
               className="ks-button ks-header-cta ks-roll-trigger"
@@ -193,8 +186,6 @@ export default function Homepage() {
           </div>
         </header>
       </div>
-
-      <SignInDialog open={signInOpen} onClose={() => setSignInOpen(false)} />
 
       <main id="main-content">
         <section className="ks-hero" aria-labelledby="hero-title">
@@ -853,9 +844,7 @@ export default function Homepage() {
                   <Link href="/register">Register</Link>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setSignInOpen(true)}>
-                    Sign in
-                  </button>
+                  <Link href="/login">Sign in</Link>
                 </li>
               </ul>
             </div>

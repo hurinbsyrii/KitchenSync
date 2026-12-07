@@ -182,6 +182,6 @@
   padding-inline-end: 18px;
 }
 
-:global(.signin-glass) .content .intro h2 {
+:global(.signin-glass) .content .intro :is(h1, h2) {
   font-size: clamp(32px, 4vw, 46px);
 }
