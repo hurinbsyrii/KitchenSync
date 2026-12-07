@@ -309,7 +309,13 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         <div className="ks-confirmation-inline">
           <CircleCheck size={35} />
           <h2>{statusLabel[order.status]}</h2>
-          <p>Your restaurant has updated your order.</p>
+          <p>
+            {order.status === "PREPARING"
+              ? "The kitchen is preparing your order."
+              : order.status === "READY"
+                ? "Your food is ready to be served."
+                : "This order has been completed."}
+          </p>
         </div>
       ) : order.status === "CANCELLED" ? (
         <div className="ks-rejected-card">

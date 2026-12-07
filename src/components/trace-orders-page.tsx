@@ -29,15 +29,16 @@ import "./workspace-modern.css";
 import "./trace-orders.css";
 
 type Stage = TraceOrder["stage"];
-type Filter = Stage;
+type Filter = "pending" | "progress" | "completed";
 type TraceIntent =
-  | TraceOrderAction
-  | { action: "served"; orderId: string }
-  // From In progress: finish the kitchen order and mark it ready in one press.
-  // Fixed request IDs keep a retry idempotent if only the first step saved.
+  | (TraceOrderAction & {
+      completeRequestId?: string;
+      readyRequestId?: string;
+    })
   | {
-      action: "progress_ready";
+      action: "served";
       orderId: string;
+      ensureReady?: "progress" | "completed";
       completeRequestId: string;
       readyRequestId: string;
     };
@@ -52,19 +53,12 @@ const filters: { value: Filter; label: string; description: string }[] = [
     value: "progress",
     label: "In progress",
     description:
-      "Accepted orders being prepared. Mark them ready to serve once every portion is done.",
-  },
-  {
-    value: "ready",
-    label: "Ready to serve",
-    description:
-      "Orders waiting to be served. Complete them after all food has reached the table.",
+      "Accepted orders being prepared. Serve every item, then complete the order.",
   },
   {
     value: "completed",
     label: "Completed",
-    description:
-      "Ready-to-serve orders and completed servings, shown separately. Newest served orders first.",
+    description: "Completed orders, newest first.",
   },
 ];
 const stageLabels: Record<Stage, string> = {
@@ -75,11 +69,14 @@ const stageLabels: Record<Stage, string> = {
 };
 
 function matchesFilter(order: TraceOrder, filter: Filter) {
-  return filter === "completed"
-    ? order.stage === "completed" ||
-        order.stage === "ready" ||
-        order.status === "COMPLETED"
-    : order.stage === filter;
+  if (filter === "completed") return order.status === "COMPLETED";
+  if (filter === "pending") return order.stage === "pending";
+  return (
+    order.status !== "COMPLETED" &&
+    (order.stage === "progress" ||
+      order.stage === "completed" ||
+      order.stage === "ready")
+  );
 }
 
 function groupTraceOrdersByTable(orders: TraceOrder[]) {
@@ -156,19 +153,16 @@ export default function TraceOrdersPage({
   embedded = false,
   focusedOrderId,
   onBackToOrders,
-  onClearFocusedOrder,
 }: {
   embedded?: boolean;
   focusedOrderId?: string;
   onBackToOrders?: () => void;
-  onClearFocusedOrder?: () => void;
 }) {
   const [orders, setOrders] = useState<TraceOrder[] | null>(null);
   const [filter, setFilter] = useState<Filter>("progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTable, setSelectedTable] = useState("");
   const [completedLimit, setCompletedLimit] = useState(completedPageSize);
-  const [dismissedOrderId, setDismissedOrderId] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -194,7 +188,11 @@ export default function TraceOrdersPage({
         const selected = next.find((order) => order.id === focusedOrderId);
         if (selected) {
           setFilter(
-            selected.status === "COMPLETED" ? "completed" : selected.stage,
+            selected.status === "COMPLETED"
+              ? "completed"
+              : selected.stage === "pending"
+                ? "pending"
+                : "progress",
           );
           openedOrder.current = focusedOrderId;
         }
@@ -247,7 +245,22 @@ export default function TraceOrdersPage({
     setMessage("");
     setActionError("");
     try {
+      let becameReady = false;
       if (intent.action === "served") {
+        if (intent.ensureReady === "progress") {
+          await api<TraceOrder>("trace-orders/actions", {
+            requestId: intent.completeRequestId,
+            orderId: intent.orderId,
+            action: "complete_order",
+          });
+        }
+        if (intent.ensureReady) {
+          await api<TraceOrder>("trace-orders/actions", {
+            requestId: intent.readyRequestId,
+            orderId: intent.orderId,
+            action: "ready",
+          });
+        }
         await api("orders/status", { id: intent.orderId, status: "COMPLETED" });
         if (!mounted.current) return;
         setOrders((current) =>
@@ -260,17 +273,40 @@ export default function TraceOrdersPage({
         setFilter("completed");
       } else {
         let saved: TraceOrder;
-        if (intent.action === "progress_ready") {
-          await api<TraceOrder>("trace-orders/actions", {
-            requestId: intent.completeRequestId,
-            orderId: intent.orderId,
-            action: "complete_order",
-          });
+        if (intent.action === "complete_portion") {
           saved = await api<TraceOrder>("trace-orders/actions", {
-            requestId: intent.readyRequestId,
+            requestId: intent.requestId,
             orderId: intent.orderId,
-            action: "ready",
+            action: "complete_portion",
+            itemId: intent.itemId,
+            expectedCompleted: intent.expectedCompleted,
           });
+          const allServed =
+            saved.lines.length > 0 &&
+            saved.lines.every(
+              (line) => line.completedQuantity >= line.quantity,
+            );
+          if (
+            allServed &&
+            saved.status !== "READY" &&
+            saved.status !== "COMPLETED"
+          ) {
+            if (saved.stage === "progress" && intent.completeRequestId) {
+              saved = await api<TraceOrder>("trace-orders/actions", {
+                requestId: intent.completeRequestId,
+                orderId: intent.orderId,
+                action: "complete_order",
+              });
+            }
+            if (intent.readyRequestId) {
+              saved = await api<TraceOrder>("trace-orders/actions", {
+                requestId: intent.readyRequestId,
+                orderId: intent.orderId,
+                action: "ready",
+              });
+              becameReady = true;
+            }
+          }
         } else {
           saved = await api<TraceOrder>("trace-orders/actions", intent);
         }
@@ -290,17 +326,15 @@ export default function TraceOrdersPage({
         );
       }
       setFailedAction(null);
-      if (intent.action === "complete_order") setFilter("completed");
-      if (intent.action === "ready" || intent.action === "progress_ready")
-        setFilter("ready");
+      if (intent.action === "complete_order") setFilter("progress");
       setMessage(
         intent.action === "complete_portion"
-          ? "Item marked as served."
-          : intent.action === "complete_order"
-            ? "Order moved to Completed. Check it before marking it ready to serve."
-            : intent.action === "served"
-              ? "Order completed. Shown in Completed and order history."
-              : "Order is ready to serve. Customer order tracking has been updated.",
+          ? becameReady
+            ? "All items served. Order is ready to serve."
+            : "Item marked as served."
+          : intent.action === "served"
+            ? "Order completed. Shown in Completed and order history."
+            : "Order is ready to serve. Customer order tracking has been updated.",
       );
     } catch (cause) {
       if (!mounted.current) return;
@@ -336,37 +370,26 @@ export default function TraceOrdersPage({
       action: "complete_portion",
       itemId,
       expectedCompleted,
-    });
-  }
-  function markReady(orderId: string) {
-    void sendAction({
-      requestId: crypto.randomUUID(),
-      orderId,
-      action: "ready",
-    });
-  }
-  function markReadyFromProgress(orderId: string) {
-    void sendAction({
-      action: "progress_ready",
-      orderId,
       completeRequestId: crypto.randomUUID(),
       readyRequestId: crypto.randomUUID(),
     });
   }
-  function markServed(orderId: string) {
-    void sendAction({ action: "served", orderId });
+  function markServed(orderId: string, stage: Stage) {
+    void sendAction({
+      action: "served",
+      orderId,
+      ensureReady:
+        stage === "progress"
+          ? "progress"
+          : stage === "completed"
+            ? "completed"
+            : undefined,
+      completeRequestId: crypto.randomUUID(),
+      readyRequestId: crypto.randomUUID(),
+    });
   }
 
-  function showAllOrders() {
-    setDismissedOrderId(focusedOrderId ?? null);
-    setFilter("progress");
-    onClearFocusedOrder?.();
-  }
-
-  const isSingleOrderView = Boolean(
-    focusedOrderId && dismissedOrderId !== focusedOrderId,
-  );
-  const showListControls = !isSingleOrderView && filter === "completed";
+  const showListControls = filter === "completed";
   const tableOptions = new Map<string, string>();
   for (const order of orders ?? []) {
     if (!matchesFilter(order, filter)) continue;
@@ -386,46 +409,35 @@ export default function TraceOrdersPage({
       order.completedAt ? Date.parse(order.completedAt) : 0,
     );
   const actionsDisabled = busy || failedAction !== null || loadError !== "";
-  const visible = isSingleOrderView
-    ? (orders ?? []).filter((order) => order.id === focusedOrderId)
-    : (orders ?? [])
-        .filter((order) => {
-          if (!matchesFilter(order, filter)) return false;
-          if (!showListControls) return true;
-          if (activeTableKey) {
-            const label = order.tableNumber?.trim().toLowerCase() ?? "";
-            if (order.fulfilment !== "dine-in" || label !== activeTableKey)
-              return false;
-          }
-          if (normalizedQuery) {
-            const matchesId = order.id.toLowerCase().includes(normalizedQuery);
-            const matchesStaff = traceStaffEntries(order).some((entry) =>
-              entry.name.toLowerCase().includes(normalizedQuery),
-            );
-            if (!matchesId && !matchesStaff) return false;
-          }
-          return true;
-        })
-        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  const readySection = {
-    id: "awaiting-ready",
-    label: "Ready to serve",
-    orders: visible.filter(
-      (order) =>
-        order.status !== "COMPLETED" && matchesFilter(order, "completed"),
-    ),
-  };
+  const visible = (orders ?? [])
+    .filter((order) => {
+      if (!matchesFilter(order, filter)) return false;
+      if (!showListControls) return true;
+      if (activeTableKey) {
+        const label = order.tableNumber?.trim().toLowerCase() ?? "";
+        if (order.fulfilment !== "dine-in" || label !== activeTableKey)
+          return false;
+      }
+      if (normalizedQuery) {
+        const matchesId = order.id.toLowerCase().includes(normalizedQuery);
+        const matchesStaff = traceStaffEntries(order).some((entry) =>
+          entry.name.toLowerCase().includes(normalizedQuery),
+        );
+        if (!matchesId && !matchesStaff) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const servedSection = {
     id: "served",
-    label: "Complete served",
+    label: null,
     orders: visible
       .filter((order) => order.status === "COMPLETED")
       .sort((a, b) => orderTimestamp(b) - orderTimestamp(a)),
   };
-  const orderSections = isSingleOrderView
-    ? [{ id: "single", label: null, orders: visible }]
-    : filter === "completed"
-      ? [servedSection, readySection]
+  const orderSections =
+    filter === "completed"
+      ? [servedSection]
       : [{ id: "stage", label: null, orders: visible }];
 
   const ContentTag = embedded ? "section" : "main";
@@ -508,143 +520,131 @@ export default function TraceOrdersPage({
           {orders === null && !loadError && (
             <LoadingIndicator>Loading kitchen orders...</LoadingIndicator>
           )}
-          <div className="trace-nav-bar">
+          <div className="trace-toolbar">
+            <div
+              className="trace-filters"
+              role="group"
+              aria-label="Filter kitchen orders"
+            >
+              {filters.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={filter === item.value}
+                  onClick={() => {
+                    setFilter(item.value);
+                    setCompletedLimit(completedPageSize);
+                  }}
+                >
+                  {item.label}
+                  <span>
+                    {
+                      (orders ?? []).filter((order) =>
+                        matchesFilter(order, item.value),
+                      ).length
+                    }
+                  </span>
+                </button>
+              ))}
+            </div>
             {onBackToOrders ? (
               <button
                 type="button"
                 className="trace-back-button"
                 onClick={onBackToOrders}
               >
-                <ArrowLeft size={15} aria-hidden="true" />
-                Back to Active orders
+                <ArrowLeft
+                  size={14}
+                  className="trace-back-arrow"
+                  aria-hidden="true"
+                />
+                <span>Back to Active orders</span>
               </button>
             ) : (
               <Link
                 className="trace-back-button"
                 href="/dashboard?tab=orders&view=active"
               >
-                <ArrowLeft size={15} aria-hidden="true" />
-                Back to Active orders
+                <ArrowLeft
+                  size={14}
+                  className="trace-back-arrow"
+                  aria-hidden="true"
+                />
+                <span>Back to Active orders</span>
               </Link>
             )}
-            {isSingleOrderView && focusedOrderId && (
-              <div className="trace-single-banner">
-                <span>
-                  Showing Order <strong>#{focusedOrderId.slice(0, 8)}</strong>
-                </span>
-                <button
-                  type="button"
-                  className="trace-show-all-button"
-                  onClick={showAllOrders}
-                >
-                  Show all orders
-                </button>
-              </div>
-            )}
           </div>
-          {!isSingleOrderView && (
-            <>
-              <div className="trace-toolbar">
-                <div
-                  className="trace-filters"
-                  role="group"
-                  aria-label="Filter kitchen orders"
-                >
-                  {filters.map((item) => (
-                    <button
-                      key={item.value}
-                      type="button"
-                      aria-pressed={filter === item.value}
-                      onClick={() => {
-                        setFilter(item.value);
-                        setCompletedLimit(completedPageSize);
-                      }}
-                    >
-                      {item.label}
-                      <span>
-                        {
-                          (orders ?? []).filter((order) =>
-                            matchesFilter(order, item.value),
-                          ).length
-                        }
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <span className="trace-sort">
-                  <Clock3 size={14} aria-hidden="true" />
-                  {filter === "completed"
-                    ? "Newest first"
-                    : "Table number order"}
-                </span>
+          <div className="trace-meta-row">
+            <p className="trace-filter-description">
+              {filters.find((item) => item.value === filter)?.description}
+            </p>
+            <span className="trace-sort">
+              <Clock3 size={13} aria-hidden="true" />
+              {filter === "completed" ? "Newest first" : "Table number order"}
+            </span>
+          </div>
+          {showListControls && (orders ?? []).length > 0 && (
+            <div className="trace-list-controls">
+              <div className="trace-finder">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Find order"
+                  placeholder="Find order · Order code or staff name"
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setCompletedLimit(completedPageSize);
+                  }}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="trace-clear-search"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setCompletedLimit(completedPageSize);
+                    }}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                )}
               </div>
-              <p className="trace-filter-description">
-                {filters.find((item) => item.value === filter)?.description}
-              </p>
-              {showListControls && (orders ?? []).length > 0 && (
-                <div className="trace-list-controls">
-                  <div className="trace-finder">
-                    <Search size={16} aria-hidden="true" />
-                    <input
-                      type="search"
-                      aria-label="Find order"
-                      placeholder="Find order · Order code or staff name"
-                      value={searchQuery}
-                      onChange={(event) => {
-                        setSearchQuery(event.target.value);
-                        setCompletedLimit(completedPageSize);
-                      }}
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        className="trace-clear-search"
-                        aria-label="Clear search"
-                        onClick={() => {
-                          setSearchQuery("");
-                          setCompletedLimit(completedPageSize);
-                        }}
-                      >
-                        <X size={16} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  {tableOptions.size > 0 && (
-                    <label className="trace-table-filter">
-                      <span className="trace-sr-only">Filter by table</span>
-                      <SlidersHorizontal
-                        size={15}
-                        className="trace-table-filter-icon"
-                        aria-hidden="true"
-                      />
-                      <select
-                        value={activeTableKey}
-                        onChange={(event) => {
-                          setSelectedTable(event.target.value);
-                          setCompletedLimit(completedPageSize);
-                        }}
-                      >
-                        <option value="">All orders</option>
-                        {[...tableOptions]
-                          .sort(([, a], [, b]) =>
-                            a.localeCompare(b, undefined, { numeric: true }),
-                          )
-                          .map(([key, label]) => (
-                            <option key={key} value={key}>
-                              {tableLabel(label)}
-                            </option>
-                          ))}
-                      </select>
-                      <ChevronDown
-                        size={14}
-                        className="trace-table-filter-chevron"
-                        aria-hidden="true"
-                      />
-                    </label>
-                  )}
-                </div>
+              {tableOptions.size > 0 && (
+                <label className="trace-table-filter">
+                  <span className="trace-sr-only">Filter by table</span>
+                  <SlidersHorizontal
+                    size={15}
+                    className="trace-table-filter-icon"
+                    aria-hidden="true"
+                  />
+                  <select
+                    value={activeTableKey}
+                    onChange={(event) => {
+                      setSelectedTable(event.target.value);
+                      setCompletedLimit(completedPageSize);
+                    }}
+                  >
+                    <option value="">All orders</option>
+                    {[...tableOptions]
+                      .sort(([, a], [, b]) =>
+                        a.localeCompare(b, undefined, { numeric: true }),
+                      )
+                      .map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {tableLabel(label)}
+                        </option>
+                      ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    className="trace-table-filter-chevron"
+                    aria-hidden="true"
+                  />
+                </label>
               )}
-            </>
+            </div>
           )}
           <p className="trace-announcement" role="status" aria-live="polite">
             {message}
@@ -861,33 +861,6 @@ export default function TraceOrdersPage({
                                       : "Update this order in Orders."}
                                   </p>
                                 </>
-                              ) : stage === "ready" ? (
-                                <>
-                                  {filter === "completed" ? (
-                                    <p className="trace-waiting-note">
-                                      <Clock3 size={15} aria-hidden="true" />
-                                      Waiting to serve
-                                    </p>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className="trace-ready-button"
-                                      disabled={actionsDisabled}
-                                      onClick={() => markServed(order.id)}
-                                    >
-                                      <CheckCheck
-                                        size={15}
-                                        aria-hidden="true"
-                                      />
-                                      Complete order
-                                    </button>
-                                  )}
-                                  <p className="trace-ready-hint">
-                                    {filter === "completed"
-                                      ? "Open Ready to serve to complete this order."
-                                      : "Press after all food has been served to the table."}
-                                  </p>
-                                </>
                               ) : (
                                 <>
                                   <button
@@ -902,21 +875,16 @@ export default function TraceOrdersPage({
                                       (stage === "progress" &&
                                         (total === 0 || done !== total))
                                     }
-                                    onClick={() =>
-                                      stage === "progress"
-                                        ? markReadyFromProgress(order.id)
-                                        : markReady(order.id)
-                                    }
+                                    onClick={() => markServed(order.id, stage)}
                                   >
-                                    <Utensils size={15} aria-hidden="true" />
-                                    Ready to serve
+                                    <CheckCheck size={15} aria-hidden="true" />
+                                    Complete order
                                   </button>
                                   <p className="trace-ready-hint">
-                                    {stage === "completed"
-                                      ? "Check the whole order, then mark it ready."
-                                      : done === total
-                                        ? "All items served. Mark this order ready to serve."
-                                        : "Serve each item as it is ready."}
+                                    {stage === "ready" ||
+                                    (total > 0 && done === total)
+                                      ? "All items served. Press Complete order once served to the table."
+                                      : "Serve each item as it is ready."}
                                   </p>
                                 </>
                               )}
@@ -1030,35 +998,23 @@ export default function TraceOrdersPage({
             <div className="trace-empty">
               <CircleCheck size={28} aria-hidden="true" />
               <h2>
-                {isSingleOrderView
-                  ? "Order not found in Kitchen"
-                  : hasListFilter
-                    ? "No orders found"
-                    : orders.length
-                      ? "No orders in this view"
-                      : "No orders yet"}
+                {hasListFilter
+                  ? "No orders found"
+                  : orders.length
+                    ? "No orders in this view"
+                    : "No orders yet"}
               </h2>
               <p>
-                {isSingleOrderView
-                  ? "This order may have been rejected or cancelled."
-                  : hasListFilter
-                    ? "Try another order code, staff name, or table."
-                    : orders.length
-                      ? "Choose another filter to see the other kitchen orders."
-                      : "New orders from Orders will appear here automatically."}
+                {hasListFilter
+                  ? "Try another order code, staff name, or table."
+                  : orders.length
+                    ? "Choose another filter to see the other kitchen orders."
+                    : "New orders from Orders will appear here automatically."}
               </p>
-              {isSingleOrderView ? (
+              {hasListFilter && (
                 <button
                   type="button"
-                  className="trace-show-all-button"
-                  onClick={showAllOrders}
-                >
-                  Show all orders
-                </button>
-              ) : hasListFilter ? (
-                <button
-                  type="button"
-                  className="trace-show-all-button"
+                  className="trace-clear-filters-button"
                   onClick={() => {
                     setSearchQuery("");
                     setSelectedTable("");
@@ -1066,7 +1022,7 @@ export default function TraceOrdersPage({
                 >
                   Clear filters
                 </button>
-              ) : null}
+              )}
             </div>
           )}
           <p className="trace-history-note">

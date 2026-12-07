@@ -237,7 +237,6 @@ export default function WorkspaceOrders({
             embedded
             focusedOrderId={focusedOrderId}
             onBackToOrders={backToActiveOrders}
-            onClearFocusedOrder={clearFocusedOrder}
           />
         ) : showEmpty ? (
           <>
