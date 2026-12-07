@@ -28,7 +28,7 @@ import "./workspace-modern.css";
 import "./trace-orders.css";
 
 type Stage = TraceOrder["stage"];
-type Filter = "all" | Stage;
+type Filter = Stage;
 type TraceIntent =
   | TraceOrderAction
   | { action: "served"; orderId: string }
@@ -42,12 +42,6 @@ type TraceIntent =
     };
 
 const filters: { value: Filter; label: string; description: string }[] = [
-  {
-    value: "all",
-    label: "All",
-    description:
-      "Incoming and active orders oldest first; served orders newest first.",
-  },
   {
     value: "pending",
     label: "Needs review",
@@ -80,14 +74,11 @@ const stageLabels: Record<Stage, string> = {
 };
 
 function matchesFilter(order: TraceOrder, filter: Filter) {
-  return (
-    filter === "all" ||
-    (filter === "completed"
-      ? order.stage === "completed" ||
+  return filter === "completed"
+    ? order.stage === "completed" ||
         order.stage === "ready" ||
         order.status === "COMPLETED"
-      : order.stage === filter)
-  );
+    : order.stage === filter;
 }
 
 function groupTraceOrdersByTable(orders: TraceOrder[]) {
@@ -160,7 +151,7 @@ export default function TraceOrdersPage({
   onClearFocusedOrder?: () => void;
 }) {
   const [orders, setOrders] = useState<TraceOrder[] | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTable, setSelectedTable] = useState("");
   const [dismissedOrderId, setDismissedOrderId] = useState<string | null>(null);
@@ -354,15 +345,14 @@ export default function TraceOrdersPage({
 
   function showAllOrders() {
     setDismissedOrderId(focusedOrderId ?? null);
-    setFilter("all");
+    setFilter("progress");
     onClearFocusedOrder?.();
   }
 
   const isSingleOrderView = Boolean(
     focusedOrderId && dismissedOrderId !== focusedOrderId,
   );
-  const showListControls =
-    !isSingleOrderView && (filter === "all" || filter === "completed");
+  const showListControls = !isSingleOrderView && filter === "completed";
   const tableOptions = new Map<string, string>();
   for (const order of orders ?? []) {
     if (!matchesFilter(order, filter)) continue;
@@ -403,11 +393,6 @@ export default function TraceOrdersPage({
           return true;
         })
         .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  const ongoingSection = {
-    id: "ongoing",
-    label: "Ongoing orders",
-    orders: visible.filter((order) => !matchesFilter(order, "completed")),
-  };
   const readySection = {
     id: "awaiting-ready",
     label: "Ready to serve",
@@ -427,9 +412,7 @@ export default function TraceOrdersPage({
     ? [{ id: "single", label: null, orders: visible }]
     : filter === "completed"
       ? [servedSection, readySection]
-      : filter === "all"
-        ? [ongoingSection, readySection, servedSection]
-        : [{ id: "all", label: null, orders: visible }];
+      : [{ id: "stage", label: null, orders: visible }];
 
   const ContentTag = embedded ? "section" : "main";
   return (
@@ -562,11 +545,11 @@ export default function TraceOrdersPage({
                     >
                       {item.label}
                       <span>
-                        {item.value === "all"
-                          ? (orders ?? []).length
-                          : (orders ?? []).filter((order) =>
-                              matchesFilter(order, item.value),
-                            ).length}
+                        {
+                          (orders ?? []).filter((order) =>
+                            matchesFilter(order, item.value),
+                          ).length
+                        }
                       </span>
                     </button>
                   ))}
