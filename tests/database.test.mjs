@@ -447,6 +447,51 @@ test(
       },
     );
     await t.test(
+      "payment settings are owner-managed and scoped to the workspace",
+      async () => {
+        const settings = {
+          bankName: "Test Bank",
+          accountName: "Test Kitchen A",
+          accountNumber: "1234567890",
+          qrImage: "data:image/jpeg;base64,/9j/QQ==",
+        };
+        await asUser(ownerA);
+        assert.deepEqual(
+          await rpc("ks_save_payment_settings", [settings]),
+          settings,
+        );
+        const updated = {
+          ...settings,
+          accountNumber: "1098765432",
+          qrImage: "",
+        };
+        assert.deepEqual(
+          await rpc("ks_save_payment_settings", [updated]),
+          updated,
+        );
+        assert.deepEqual(await rpc("ks_owner_payment_settings"), updated);
+
+        await asUser(ownerB);
+        assert.equal(
+          (await rpc("ks_owner_payment_settings")).accountNumber,
+          "",
+        );
+        await asUser();
+        await assert.rejects(
+          rpc("ks_restaurant_payment_settings", [companyA]),
+          /permission denied/,
+        );
+        await assert.rejects(
+          rpc("ks_save_payment_settings", [settings]),
+          /permission denied/,
+        );
+        await assert.rejects(
+          rpc("ks_owner_payment_settings"),
+          /permission denied/,
+        );
+      },
+    );
+    await t.test(
       "snapshots suppress unchanged payloads and enforce existing access rules",
       async () => {
         await asUser(ownerA);
@@ -880,6 +925,7 @@ test(
           fulfilment: "dine-in",
           tableNumber: "Wrong table",
           address: "",
+          paymentMethod: "qr",
           lines: [{ itemId: menu, quantity: 1 }],
         };
         await assert.rejects(
@@ -1001,6 +1047,12 @@ test(
         assert.equal(orders[0].tableNumber, "Patio 2");
         assert.equal(orders[0].restaurantId, companyA);
         assert.equal(orders[0].tableVisitId, visit);
+        assert.equal(orders[0].payment, "qr");
+        assert.equal(orders[0].paymentStatus, "UNPAID");
+        assert.equal(
+          (await rpc("ks_customer_dining_bill", [visit, tableGuest])).status,
+          "ordering",
+        );
 
         await asUser(ownerA);
         assert.equal((await floorTable()).openOrders, 1);
@@ -1009,6 +1061,10 @@ test(
           /Finish all orders/,
         );
         const workspace = await rpc("ks_workspace");
+        assert.equal(
+          workspace.orders.find((order) => order.id === id)?.payment,
+          "qr",
+        );
         assert.equal(
           workspace.orders.find((order) => order.id === id)?.tableNumber,
           "Patio 2",
@@ -1040,7 +1096,7 @@ test(
           rpc("ks_update_table_visit", [table, visit, "clear"]),
           /collect payment/,
         );
-        await rpc("ks_confirm_counter_payment", [id]);
+        await rpc("ks_confirm_dining_bill", [visit, orders[0].totalCents]);
         assert.equal((await floorTable()).status, "ready-to-clear");
         assert.equal(
           Number(
@@ -1412,6 +1468,115 @@ test(
           !otherWorkspace.tables.some((entry) => entry.label === "Window 1"),
         );
         assert.ok(!otherWorkspace.orders.some((entry) => entry.id === unpaid));
+      },
+    );
+    await t.test(
+      "one table bill settles orders from multiple verified diners",
+      async () => {
+        await db.exec("reset role");
+        await db.query(
+          "update public.companies set published = true where id = $1",
+          [companyA],
+        );
+        await asUser(ownerA);
+        const table = await rpc("ks_create_table", ["Shared bill", 4, ""]);
+        const visit = randomUUID();
+        await rpc("ks_update_table_visit", [table, visit, "seat"]);
+        const pin = (await rpc("ks_dining_floor")).find(
+          (entry) => entry.id === table,
+        ).pin;
+        const firstGuest = "8".repeat(64),
+          secondGuest = "9".repeat(64);
+        const first = randomUUID(),
+          second = randomUUID();
+        await asUser();
+        for (const guestKey of [firstGuest, secondGuest]) {
+          assert.equal(
+            await rpc("ks_verify_table_pin", [table, visit, pin, guestKey]),
+            "granted",
+          );
+        }
+        assert.equal(
+          await rpc("ks_customer_dining_bill", [visit, guest]),
+          null,
+        );
+        await db.exec("reset role");
+        const payload = { tableCode: table, tableVisitId: visit };
+        await db.query(
+          `insert into public.orders(id,company_id,guest_key,fulfilment,table_number,status,subtotal_cents,service_cents,delivery_cents,request_payload)
+          values ($1,$3,$4,'dine-in','Shared bill','COMPLETED',1000,50,0,$6),
+                 ($2,$3,$5,'dine-in','Shared bill','READY',2000,100,0,$6)`,
+          [first, second, companyA, firstGuest, secondGuest, payload],
+        );
+        await asUser();
+        await assert.rejects(
+          rpc("ks_start_dining_bill", [visit, firstGuest, "fpx"]),
+          /until all orders are served/,
+        );
+        await asUser(ownerA);
+        await assert.rejects(
+          rpc("ks_confirm_dining_bill", [visit, 1050]),
+          /no served bill/,
+        );
+        await rpc("ks_order_status", [second, "COMPLETED"]);
+        await asUser();
+        assert.equal(
+          (await rpc("ks_customer_dining_bill", [visit, secondGuest]))
+            .amountDueCents,
+          3150,
+        );
+        const started = await rpc("ks_start_dining_bill", [
+          visit,
+          firstGuest,
+          "fpx",
+        ]);
+        assert.equal(started.status, "paying");
+        assert.equal(started.paymentDetails.accountNumber, "1098765432");
+        assert.deepEqual(
+          await rpc("ks_start_dining_bill", [visit, secondGuest, "counter"]),
+          started,
+        );
+        await db.exec("reset role");
+        await assert.rejects(
+          db.query(
+            `insert into public.orders(id,company_id,guest_key,fulfilment,table_number,subtotal_cents,service_cents,delivery_cents,request_payload)
+          values ($1,$2,$3,'dine-in','Shared bill',500,25,0,$4)`,
+            [randomUUID(), companyA, secondGuest, payload],
+          ),
+          /bill is being settled/,
+        );
+        await asUser(ownerB);
+        await assert.rejects(
+          rpc("ks_confirm_dining_bill", [visit, 3150]),
+          /unavailable/,
+        );
+        await asUser(ownerA);
+        await assert.rejects(
+          rpc("ks_confirm_counter_payment", [first]),
+          /whole table bill/,
+        );
+        await assert.rejects(
+          rpc("ks_confirm_dining_bill", [visit, 1050]),
+          /bill changed/,
+        );
+        const paidAt = await rpc("ks_confirm_dining_bill", [visit, 3150]);
+        assert.deepEqual(
+          await rpc("ks_confirm_dining_bill", [visit, 3150]),
+          paidAt,
+        );
+        await asUser();
+        assert.equal(
+          (await rpc("ks_customer_dining_bill", [visit, secondGuest])).status,
+          "paid",
+        );
+        assert.equal(
+          (await rpc("ks_customer_orders", [firstGuest]))[0].paymentStatus,
+          "PAID",
+        );
+        assert.equal(
+          (await rpc("ks_customer_orders", [secondGuest]))[0].paymentStatus,
+          "PAID",
+        );
       },
     );
   },

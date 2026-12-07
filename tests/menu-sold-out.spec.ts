@@ -293,7 +293,7 @@ for (const role of ["employee", "owner"] as const) {
       );
       await customer.goto(`${base}/customer/cart?table=${tableId}`);
       await expect(
-        customer.getByRole("link", { name: /Continue to checkout/ }),
+        customer.getByRole("link", { name: /Proceed to checkout/ }),
       ).toHaveAttribute("aria-disabled", "true");
       await expect(
         customer.getByText("Temporarily unavailable", { exact: true }),

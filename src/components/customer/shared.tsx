@@ -142,17 +142,21 @@ export function OrderDetails({
         <strong>{order.restaurantName}</strong>
       </div>
       <div>
-        <span>Payment Method</span>
+        <span>{order.tableVisitId ? "Payment" : "Payment Method"}</span>
         <strong>
-          {order.payment === "fpx"
-            ? "FPX Online Banking (preview)"
-            : order.payment === "card"
-              ? "Credit / Debit Card (preview)"
-              : order.payment === "cash-delivery"
-                ? "Cash on Delivery"
-                : order.payment === "cash-pickup"
-                  ? "Cash on Pickup"
-                  : "Pay at counter"}
+          {order.tableVisitId
+            ? "Table bill"
+            : order.payment === "fpx"
+              ? "FPX (bank link)"
+              : order.payment === "qr"
+                ? "QR payment"
+                : order.payment === "card"
+                  ? "Credit / Debit Card (preview)"
+                  : order.payment === "cash-delivery"
+                    ? "Cash on Delivery"
+                    : order.payment === "cash-pickup"
+                      ? "Cash on Pickup"
+                      : "Pay at counter"}
         </strong>
       </div>
       {order.paymentStatus && (

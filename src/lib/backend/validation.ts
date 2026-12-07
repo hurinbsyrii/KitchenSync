@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkoutPaymentMethods } from "@/lib/restaurant-payment";
 import {
   defaultMenuImage,
   defaultRestaurantImage,
@@ -135,6 +136,33 @@ export const menuSchema = z.object({
     .min(1)
     .max(100),
 });
+export const restaurantPaymentSchema = z
+  .object({
+    bankName: z.string().trim().max(120),
+    accountName: z.string().trim().max(120),
+    accountNumber: z
+      .string()
+      .trim()
+      .regex(/^(?:[0-9][0-9 -]{1,38}[0-9])?$/),
+    qrImage: z
+      .string()
+      .refine(
+        (value) =>
+          value === "" ||
+          (value.startsWith("data:") && image.safeParse(value).success),
+        "Upload a valid QR image.",
+      ),
+  })
+  .refine(
+    ({ bankName, accountName, accountNumber }) =>
+      [bankName, accountName, accountNumber].every(Boolean) ||
+      [bankName, accountName, accountNumber].every((field) => !field),
+    {
+      message:
+        "Enter the bank name, account holder, and account number together.",
+    },
+  );
+
 export const orderSchema = z
   .object({
     id,
@@ -145,6 +173,7 @@ export const orderSchema = z
     tableCode: id.optional(),
     tableVisitId: id.optional(),
     customerName: z.string().max(120).default("Guest"),
+    paymentMethod: z.enum(checkoutPaymentMethods).optional(),
     lines: z
       .array(
         z.object({ itemId: id, quantity: z.number().int().min(1).max(99) }),

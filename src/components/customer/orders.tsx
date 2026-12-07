@@ -73,7 +73,7 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
         The restaurant has your order. Follow its status here while they review
         it.
       </p>
-      <span className="ks-pending-badge">Pending Confirmation</span>
+      <span className="ks-pending-badge">Waiting for restaurant</span>
       <OrderDetails order={order} />
       <div className="ks-result-actions">
         <Link

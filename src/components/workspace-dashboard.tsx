@@ -1,4 +1,6 @@
 "use client";
+
+import { RestaurantPaymentSettings } from "@/components/restaurant-payment-settings";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
@@ -365,6 +367,12 @@ export default function WorkspaceDashboard({
                   onConfirmPayment={(id) =>
                     void action("orders/payment", { id })
                   }
+                  onConfirmTableBill={(visitId, amountCents) =>
+                    void action("dining-tables/payment", {
+                      visitId,
+                      amountCents,
+                    })
+                  }
                 />
               )}
               {tab === "expiry" && (
@@ -379,7 +387,10 @@ export default function WorkspaceDashboard({
                 <TableOrdering published={data.company.published} />
               )}
               {tab === "settings" && data.role === "owner" && (
-                <CompanySettings data={data} reload={reload} />
+                <>
+                  <CompanySettings data={data} reload={reload} />
+                  <RestaurantPaymentSettings key={data.company.id} />
+                </>
               )}
               {tab === "team" && data.role === "owner" && (
                 <TeamDirectory
@@ -596,8 +607,8 @@ function CompanySettings({
         Publish restaurant in the customer catalog
       </label>
       <p>
-        Customers can order available menu items with saved recipes. Payment is
-        cash; the service charge is 5%.
+        Customers can order available menu items with saved recipes. A 5%
+        service charge applies.
       </p>
       <button type="submit" disabled={busy}>
         {busy ? "Loading…" : "Save settings"}

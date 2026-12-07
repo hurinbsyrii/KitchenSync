@@ -11,6 +11,10 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, BackendRequestError } from "@/lib/backend/client";
 import type { CustomerTable } from "@/lib/backend/types";
+import type {
+  CheckoutPaymentMethod,
+  DiningBill,
+} from "@/lib/restaurant-payment";
 import {
   customerVisitHeader,
   customerVisitKey,
@@ -68,6 +72,10 @@ type Store = {
   clearCart: () => void;
   toggleFavourite: (id: string) => void;
   placeOrder: (input: OrderInput) => Promise<CustomerOrder>;
+  startTableBill: (
+    visitId: string,
+    method: CheckoutPaymentMethod,
+  ) => Promise<DiningBill>;
   submitReview: (
     orderId: string,
     itemId: string,
@@ -135,6 +143,16 @@ function CustomerSession({
   const locked = useRef(false);
   const orderRevision = useRef(0);
   const request = useRef<{ id: string; payload: string } | null>(null);
+  async function startTableBill(
+    visitId: string,
+    method: CheckoutPaymentMethod,
+  ) {
+    const visit = visitRef.current;
+    if (!visit) throw new Error("Your customer visit has ended.");
+    return api<DiningBill>("table/bill", { visitId, method }, undefined, {
+      [customerVisitHeader]: visit.token,
+    });
+  }
   const endTableVisit = useCallback(
     (current: CustomerVisit) => {
       if (current !== visitRef.current || locked.current) return;
@@ -668,13 +686,18 @@ function CustomerSession({
     orders,
     completedVisitOrders,
     finishVisit: () => {
+      const visit = visitRef.current;
+      const bill = tableRef.current?.bill;
       if (
-        visitRef.current &&
-        completedVisitOrders.length > 0 &&
-        completedVisitOrders.every((order) => order.paymentStatus !== "UNPAID")
-      ) {
-        endTableVisit(visitRef.current);
-      }
+        visit &&
+        (bill
+          ? bill.status === "paid"
+          : completedVisitOrders.length > 0 &&
+            completedVisitOrders.every(
+              (order) => order.paymentStatus !== "UNPAID",
+            ))
+      )
+        endTableVisit(visit);
     },
     favourites,
     identity,
@@ -701,6 +724,7 @@ function CustomerSession({
           : [...current, id],
       ),
     placeOrder,
+    startTableBill,
     submitReview,
     getOrder: (id) => orders.find((o) => o.id === id),
   };

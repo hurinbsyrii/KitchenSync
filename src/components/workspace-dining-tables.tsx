@@ -10,6 +10,7 @@ import {
 import { api } from "@/lib/backend/client";
 import type { DiningTable, Workspace } from "@/lib/backend/types";
 import { LoadingIndicator } from "./loading-indicator";
+import { formatMoney } from "./customer/catalog";
 import { tableLabel } from "@/lib/group-orders-by-table";
 import styles from "./workspace-orders.module.css";
 
@@ -19,16 +20,25 @@ const statuses = {
   "ready-to-clear": "Ready to clear",
 } as const;
 const maxVisibleChairs = 32;
+const paymentLabels = { counter: "Counter", fpx: "FPX", qr: "DuitNow QR" };
 
 export default function WorkspaceDiningTables({
   role,
   selectedTable,
   orderActionBusy,
+  onConfirmTableBill,
+  onTablesLoaded,
   onViewOrders,
 }: {
   role: Workspace["role"];
   selectedTable?: string;
   orderActionBusy: boolean;
+  onConfirmTableBill: (
+    visitId: string,
+    amountCents: number,
+    name: string,
+  ) => void;
+  onTablesLoaded: (tables: DiningTable[]) => void;
   onViewOrders: (label: string) => void;
 }) {
   const [tables, setTables] = useState<DiningTable[] | null>(null);
@@ -48,11 +58,11 @@ export default function WorkspaceDiningTables({
       for (const table of next) {
         if (table.visitId) seatRequests.current.delete(table.id);
       }
-      setTables(
-        next.sort((a, b) =>
-          a.label.localeCompare(b.label, undefined, { numeric: true }),
-        ),
+      next.sort((a, b) =>
+        a.label.localeCompare(b.label, undefined, { numeric: true }),
       );
+      setTables(next);
+      onTablesLoaded(next);
       setLoadError("");
     } catch (error) {
       if (loadRevision.current === revision)
@@ -60,7 +70,7 @@ export default function WorkspaceDiningTables({
           error instanceof Error ? error.message : "Could not load tables.",
         );
     }
-  }, [invalidateLoad]);
+  }, [invalidateLoad, onTablesLoaded]);
 
   useEffect(() => {
     const refresh = () => {
@@ -138,6 +148,9 @@ export default function WorkspaceDiningTables({
           <ul className={styles.tableGrid}>
             {tables.map((table) => {
               const name = tableLabel(table.label);
+              const { billAmountCents, billPaymentMethod, visitId } = table;
+              const billTotal =
+                billAmountCents == null ? null : formatMoney(billAmountCents);
               const selected =
                 selectedTable?.toLowerCase() ===
                 table.label.trim().toLowerCase();
@@ -180,7 +193,11 @@ export default function WorkspaceDiningTables({
                       )}
                       {table.awaitingPayment > 0 && (
                         <span className={styles.tablePayment}>
-                          {table.awaitingPayment} awaiting payment
+                          {billTotal
+                            ? `${billTotal} due`
+                            : `${table.awaitingPayment} awaiting payment`}
+                          {billPaymentMethod &&
+                            ` · ${paymentLabels[billPaymentMethod]}`}
                         </span>
                       )}
                       {!table.active && (
@@ -191,6 +208,17 @@ export default function WorkspaceDiningTables({
                     </DiningTableGraphic>
                   </div>
                   <div className={styles.floorActions}>
+                    {visitId && billAmountCents != null && (
+                      <button
+                        type="button"
+                        disabled={orderActionBusy || busyTable !== null}
+                        onClick={() =>
+                          onConfirmTableBill(visitId, billAmountCents, name)
+                        }
+                      >
+                        Mark table bill paid
+                      </button>
+                    )}
                     {table.openOrders > 0 ? (
                       <button
                         type="button"

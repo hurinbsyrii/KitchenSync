@@ -1,5 +1,9 @@
 import type { InventoryTransaction } from "@/lib/inventory";
 import type { CustomerOrder } from "@/components/customer/store";
+import type {
+  CheckoutPaymentMethod,
+  DiningBill,
+} from "@/lib/restaurant-payment";
 
 export type Supplier = {
   id: string;
@@ -113,6 +117,8 @@ export type DiningTable = RestaurantTable & {
   status: "available" | "occupied" | "ready-to-clear";
   openOrders: number;
   awaitingPayment: number;
+  billAmountCents?: number | null;
+  billPaymentMethod?: CheckoutPaymentMethod | null;
 };
 
 export type CustomerTable = {
@@ -121,6 +127,7 @@ export type CustomerTable = {
   visitId?: string | null;
   pinRequired?: boolean;
   accessGranted?: boolean;
+  bill?: DiningBill;
 };
 
 export const pendingOrderStatus = "PENDING_CONFIRMATION";

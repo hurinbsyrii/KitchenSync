@@ -14,7 +14,11 @@ import {
   ShoppingBag,
   User,
 } from "@carbon/icons-react";
-import { pendingOrderStatus, type Workspace } from "@/lib/backend/types";
+import {
+  pendingOrderStatus,
+  type DiningTable,
+  type Workspace,
+} from "@/lib/backend/types";
 import { tableLabel } from "@/lib/group-orders-by-table";
 import WorkspaceDiningTables from "./workspace-dining-tables";
 import { formatMoney } from "./customer/catalog";
@@ -107,6 +111,7 @@ function orderStaffEntries(order: Order): { label: string; name: string }[] {
 
 const orderPageSize = 20;
 
+type TableBillAction = { amountCents: number; confirm: () => void };
 type OrderActions = {
   role: Workspace["role"];
   busy: boolean;
@@ -123,6 +128,7 @@ export default function WorkspaceOrders({
   view,
   onViewChange,
   onTableChange,
+  onConfirmTableBill,
   ...actions
 }: {
   orders: Order[];
@@ -133,9 +139,33 @@ export default function WorkspaceOrders({
   view: OrderView;
   onViewChange: (view: OrderView) => void;
   onTableChange: (label?: string) => void;
+  onConfirmTableBill: (visitId: string, amountCents: number) => void;
 } & OrderActions) {
   const boardHeading = useRef<HTMLHeadingElement>(null);
   const [focusedOrderId, setFocusedOrderId] = useState(initialOrderId);
+  const [diningTables, setDiningTables] = useState<DiningTable[]>([]);
+  const tableBills = new Map<string, TableBillAction>();
+  for (const table of diningTables) {
+    const { visitId, billAmountCents } = table;
+    if (visitId && billAmountCents != null)
+      tableBills.set(visitId, {
+        amountCents: billAmountCents,
+        confirm: () =>
+          confirmTableBill(visitId, billAmountCents, tableLabel(table.label)),
+      });
+  }
+  function confirmTableBill(
+    visitId: string,
+    amountCents: number,
+    name: string,
+  ) {
+    if (
+      window.confirm(
+        `Confirm receipt of ${formatMoney(amountCents)} for ${name}'s table bill?`,
+      )
+    )
+      onConfirmTableBill(visitId, amountCents);
+  }
   function clearFocusedOrder() {
     setFocusedOrderId(undefined);
     const url = new URL(window.location.href);
@@ -213,6 +243,8 @@ export default function WorkspaceOrders({
           role={actions.role}
           selectedTable={selectedTable}
           orderActionBusy={actions.busy}
+          onConfirmTableBill={confirmTableBill}
+          onTablesLoaded={setDiningTables}
           onViewOrders={(label) => {
             onTableChange(label);
             boardHeading.current?.focus();
@@ -269,6 +301,7 @@ export default function WorkspaceOrders({
           <ActiveOrders
             orders={grouped.active}
             tables={tables}
+            tableBills={tableBills}
             selectedTable={selectedTable}
             focusedOrderId={focusedOrderId}
             onTableChange={onTableChange}
@@ -290,6 +323,7 @@ function ActiveOrders({
   focusedOrderId,
   onTableChange,
   onTraceOrder,
+  tableBills,
   ...actions
 }: {
   orders: Order[];
@@ -298,6 +332,7 @@ function ActiveOrders({
   focusedOrderId?: string;
   onTableChange: (label?: string) => void;
   onTraceOrder: (orderId?: string) => void;
+  tableBills: ReadonlyMap<string, TableBillAction>;
 } & OrderActions) {
   const labels = new Map<string, string>();
   const selectedKey = selectedTable?.toLowerCase() ?? "";
@@ -374,6 +409,7 @@ function ActiveOrders({
             key={selectedKey}
             orders={selected ? selectedOrders : orders}
             focusedOrderId={selected ? undefined : focusedOrderId}
+            tableBills={tableBills}
             onTraceOrder={onTraceOrder}
             {...actions}
           />
@@ -446,11 +482,13 @@ function OrderBoard({
   orders,
   focusedOrderId,
   onTraceOrder,
+  tableBills,
   ...actions
 }: {
   orders: Order[];
   focusedOrderId?: string;
   onTraceOrder: (orderId?: string) => void;
+  tableBills: ReadonlyMap<string, TableBillAction>;
 } & OrderActions) {
   const search = useOrderSearch(orders, focusedOrderId);
   useEffect(() => {
@@ -470,6 +508,11 @@ function OrderBoard({
   for (const order of sorted) {
     const stage = stageOf(order);
     if (stage) columns[stage].push(order);
+  }
+  const firstUnpaidOrder = new Map<string, string>();
+  for (const order of columns.payment) {
+    if (order.tableVisitId && !firstUnpaidOrder.has(order.tableVisitId))
+      firstUnpaidOrder.set(order.tableVisitId, order.id);
   }
 
   return (
@@ -519,6 +562,13 @@ function OrderBoard({
                           // (Confirmed and Preparing), so only it needs them.
                           showStatus={stage.id === "kitchen"}
                           showTable
+                          tableBill={
+                            order.tableVisitId &&
+                            firstUnpaidOrder.get(order.tableVisitId) ===
+                              order.id
+                              ? tableBills.get(order.tableVisitId)
+                              : undefined
+                          }
                           onTraceOrder={onTraceOrder}
                           {...actions}
                         />
@@ -775,11 +825,13 @@ function OrderCard({
   onStatusChange,
   onConfirmPayment,
   onTraceOrder,
+  tableBill,
 }: {
   order: Order;
   showStatus?: boolean;
   showTable?: boolean;
   onTraceOrder: (orderId?: string) => void;
+  tableBill?: TableBillAction;
 } & OrderActions) {
   const status = statuses[order.status];
   const step = nextStep[order.status];
@@ -856,6 +908,10 @@ function OrderCard({
           <span>Total</span>
           <strong>{total}</strong>
         </p>
+        {!order.tableVisitId && order.payment === "fpx" && (
+          <p>FPX (bank link)</p>
+        )}
+        {!order.tableVisitId && order.payment === "qr" && <p>QR payment</p>}
         {order.status === pendingOrderStatus && (
           <div className={styles.actions}>
             <button
@@ -912,7 +968,26 @@ function OrderCard({
             Cancel order
           </button>
         )}
-        {awaitingPayment ? (
+        {awaitingPayment && tableBill ? (
+          <>
+            <p>
+              <span>Table bill</span>
+              <strong>{formatMoney(tableBill.amountCents)}</strong>
+            </p>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={busy}
+              onClick={tableBill.confirm}
+            >
+              Mark paid
+            </button>
+          </>
+        ) : awaitingPayment && order.tableVisitId ? (
+          <p>
+            <span>Payment is confirmed on the table bill.</span>
+          </p>
+        ) : awaitingPayment ? (
           <button
             type="button"
             className={styles.primary}

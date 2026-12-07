@@ -58,6 +58,22 @@ Customer visits do not sign out the owner's or employee's workspace session.
 Run `npm.cmd run test:customer` with `KITCHENSYNC_TEST_BASE_URL` set to a running
 development server to verify these flows with mocked API data.
 
+## Dining table bills
+
+Customers can place multiple orders in the same table visit. After every order
+has been served or closed, the bill adds up the unpaid orders across the table.
+Customers can order more or continue to counter payment, FPX bank links, or
+DuitNow QR. Starting payment locks the visit for new orders. Owners manage the
+QR and receiving account under Dashboard → Settings → Payment settings. Staff
+use **Mark paid** in the Awaiting payment column or **Mark table bill paid**
+on the dining table card to settle the entire balance. e-Invoices remain
+available per order.
+
+Existing databases need the payment migrations in order:
+[`202612070002_restaurant_payment_settings.sql`](supabase/migrations/202612070002_restaurant_payment_settings.sql)
+then [`202612080001_order_payment_details.sql`](supabase/migrations/202612080001_order_payment_details.sql)
+and [`202612080002_dining_table_bills.sql`](supabase/migrations/202612080002_dining_table_bills.sql).
+
 ## Downloadable e-Invoices
 
 Completed customer orders have a **View e-Invoice** button in order history,

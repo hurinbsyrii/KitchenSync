@@ -72,13 +72,10 @@ export function CartView() {
       </Link>
       <div className="ks-page-title-row">
         <div>
-          <span className="ks-customer-eyebrow">YOUR SELECTION</span>
-          <h1>
-            <ShoppingCart size={31} /> Your cart
-          </h1>
+          <h1>Your cart</h1>
           <p>
             From <Link href={menuHref}>{restaurant?.name}</Link>
-            {table && ` · Table ${table.label}`}
+            {table && ` · ${table.label}`}
           </p>
         </div>
         <span className="ks-count-pill">
@@ -163,14 +160,13 @@ export function CartView() {
           )}
           <Link
             href={tableHref("/customer/checkout", tableCode)}
-            className={`ks-customer-button ks-button-primary ks-button-wide ${kitchenClosed || hasUnavailableItems ? "ks-button-disabled" : ""}`}
+            className={`ks-customer-button ks-button-primary ks-button-wide ks-checkout-advance ${kitchenClosed || hasUnavailableItems ? "ks-button-disabled" : ""}`}
             aria-disabled={kitchenClosed || hasUnavailableItems}
             onClick={(event) => {
               if (kitchenClosed || hasUnavailableItems) event.preventDefault();
             }}
           >
-            <ShoppingCart size={19} /> Continue to checkout{" "}
-            <ArrowRight size={18} />
+            Proceed to checkout <ArrowRight size={18} />
           </Link>
         </section>
       </div>

@@ -3,13 +3,7 @@
 import { LoadingIndicator } from "@/components/loading-indicator";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Banknote,
-  Check,
-  ShoppingCart,
-  UtensilsCrossed,
-} from "lucide-react";
+import { ArrowLeft, Check, ShoppingCart, UtensilsCrossed } from "lucide-react";
 import { useRef, useState } from "react";
 import { getCartDetails, tableHref, useCustomer } from "./store-runtime";
 import { EmptyState, SummaryRows } from "./shared";
@@ -31,6 +25,8 @@ export function CheckoutView() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submitted = useRef(false);
+  const closingBill =
+    table?.bill?.status === "paying" || table?.bill?.status === "paid";
   if (!ready)
     return (
       <div className="ks-page ks-narrow">
@@ -60,7 +56,7 @@ export function CheckoutView() {
     ? "Remove unavailable items to continue."
     : "Reduce item quantities to match available stock.";
   async function submit() {
-    if (submitted.current) return;
+    if (submitted.current || closingBill) return;
     setError("");
     if (!restaurant?.available) {
       setError("Kitchen closed. Please wait until the kitchen reopens.");
@@ -98,7 +94,6 @@ export function CheckoutView() {
       </Link>
       <div className="ks-page-title-row">
         <div>
-          <span className="ks-customer-eyebrow">ONE LAST STEP</span>
           <h1>Checkout</h1>
           <p>Check your table and total before sending your order.</p>
         </div>
@@ -116,23 +111,6 @@ export function CheckoutView() {
                 </div>
               </div>
               <p>Table: {tableNumber || "Scan the QR code at your table"}</p>
-            </div>
-          </section>
-          <section className="ks-checkout-card ks-payment-card">
-            <h2>Payment Method</h2>
-            <div className="ks-payment-method">
-              <span className="ks-payment-method-icon" aria-hidden="true">
-                <Banknote size={22} />
-              </span>
-              <div className="ks-payment-method-copy">
-                <strong>Pay at the counter</strong>
-                <span>
-                  Settle your bill with staff after your food is served.
-                </span>
-              </div>
-              <span className="ks-payment-method-check" aria-hidden="true">
-                <Check size={16} strokeWidth={3} />
-              </span>
             </div>
           </section>
         </div>
@@ -168,13 +146,19 @@ export function CheckoutView() {
               Ask staff to seat your party before placing an order.
             </p>
           )}
+          {closingBill && (
+            <p className="ks-error" role="status">
+              This table bill is being settled. Ask staff to start a new visit.
+            </p>
+          )}
           <button
             type="button"
-            className="ks-customer-button ks-button-primary ks-button-wide"
+            className="ks-customer-button ks-button-primary ks-button-wide ks-checkout-advance"
             disabled={
               submitting ||
               !restaurant?.available ||
               !table ||
+              closingBill ||
               exceedsQuantity ||
               waitingForStaff
             }
@@ -199,7 +183,7 @@ export function CheckoutView() {
             Cancel Order
           </button>
           <p className="ks-summary-footnote">
-            The restaurant will review your order after you place it.
+            Pay the table bill after your meal.
           </p>
         </aside>
       </div>

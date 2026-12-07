@@ -2,6 +2,11 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { CustomerOrder } from "../src/components/customer/store";
 import { readFile } from "node:fs/promises";
 import { generateInvoicePdf } from "../src/lib/backend/invoice-pdf";
+import QRCode from "qrcode";
+import type {
+  CheckoutPaymentMethod,
+  DiningBill,
+} from "../src/lib/restaurant-payment";
 
 const baseUrl = process.env.KITCHENSYNC_TEST_BASE_URL;
 const restaurantId = "11111111-1111-4111-8111-111111111111";
@@ -71,6 +76,49 @@ test("table visits end on completion and phone profiles restore their saved cart
   let tableVisitId: string | null = "55555555-5555-4555-8555-555555555555";
   let activePin: string | null = null;
   const tableGrants = new Set<string>();
+  const paymentQr = await QRCode.toDataURL("payment test");
+  let billEnabled = true;
+  let paymentMethod: CheckoutPaymentMethod | null = null;
+  function bill(): DiningBill {
+    const orders = [...histories.values()]
+      .flat()
+      .filter(
+        (order) =>
+          order.tableVisitId === tableVisitId &&
+          order.tableNumber === "Table 1" &&
+          !["CANCELLED", "REJECTED"].includes(order.status),
+      );
+    const unpaid = orders.filter(
+      (order) =>
+        order.status === "COMPLETED" && order.paymentStatus === "UNPAID",
+    );
+    const ready =
+      orders.length > 0 &&
+      orders.every((order) => order.status === "COMPLETED");
+    return {
+      status: !ready
+        ? "ordering"
+        : unpaid.length === 0
+          ? "paid"
+          : paymentMethod
+            ? "paying"
+            : "ready",
+      amountDueCents: unpaid.reduce(
+        (total, order) => total + order.totalCents,
+        0,
+      ),
+      unpaidCount: unpaid.length,
+      paymentMethod,
+      paymentDetails: paymentMethod
+        ? {
+            bankName: "Test Bank",
+            accountName: "Visit test kitchen",
+            accountNumber: "1234567890",
+            qrImage: paymentQr,
+          }
+        : null,
+    };
+  }
   let invoiceFailures = 1;
   let downloads = 0;
   page.on("download", () => downloads++);
@@ -108,6 +156,14 @@ test("table visits end on completion and phone profiles restore their saved cart
             ],
           },
         ];
+      } else if (pathname.endsWith("/table/bill")) {
+        expect(request.headers()["x-kitchensync-visit"]).toMatch(
+          /^[0-9a-f]{64}$/,
+        );
+        expect(request.postDataJSON().visitId).toBe(tableVisitId);
+        expect(bill().status).toBe("ready");
+        paymentMethod = request.postDataJSON().method;
+        json = bill();
       } else if (pathname.endsWith("/table/access")) {
         const visit = request.headers()["x-kitchensync-visit"];
         expect(visit).toMatch(/^[0-9a-f]{64}$/);
@@ -127,6 +183,7 @@ test("table visits end on completion and phone profiles restore their saved cart
           restaurantId,
           label: "Table 1",
           visitId: tableVisitId,
+          bill: billEnabled ? bill() : undefined,
           pinRequired: activePin !== null,
           accessGranted: tableGrants.has(
             `${tableVisitId}:${request.headers()["x-kitchensync-visit"]}`,
@@ -189,6 +246,7 @@ test("table visits end on completion and phone profiles restore their saved cart
         if (request.method() === "POST") {
           const data = request.postDataJSON();
           expect(data.tableVisitId).toBe(tableVisitId);
+          expect(data).not.toHaveProperty("paymentMethod");
           if (activePin)
             expect(tableGrants.has(`${tableVisitId}:${visit}`)).toBe(true);
           const order: CustomerOrder = {
@@ -199,6 +257,7 @@ test("table visits end on completion and phone profiles restore their saved cart
             createdAt: new Date().toISOString(),
             fulfilment: "dine-in",
             payment: "cash-dine-in",
+            paymentStatus: billEnabled ? "UNPAID" : undefined,
             address: "Test address",
             tableNumber: "Table 1",
             tableVisitId: data.tableVisitId,
@@ -231,6 +290,9 @@ test("table visits end on completion and phone profiles restore their saved cart
     await page.goto(menuUrl);
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.goto(href("checkout"));
+    await expect(
+      page.getByRole("radio", { name: "Pay at the counter" }),
+    ).toHaveCount(0);
     await page
       .getByRole("button", { name: "Place Order", exact: true })
       .click();
@@ -261,6 +323,7 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expectCart(page, 0);
   await expectHistory(page, []);
   const guestToken = await token(page);
+  await page.clock.install();
   const guestOrder = await orderAndStartAnotherCart();
   await expectHistory(page, [guestOrder]);
   // Completion at a different table must not reset this table's guest cart.
@@ -285,13 +348,37 @@ test("table visits end on completion and phone profiles restore their saved cart
   firstBill.paymentStatus = "UNPAID";
   secondBill.status = "COMPLETED";
   secondBill.paymentStatus = "UNPAID";
-  const completion = page.getByRole("dialog", {
-    name: "Your orders are complete",
-  });
+  const completion = page.getByRole("dialog", { name: "Table bill" });
   await expect(completion).toBeVisible({ timeout: 10000 });
   const amountDue = completion.locator(".ks-visit-amount-due");
-  await expect(completion.getByText(/Please pay at the counter/)).toBeVisible();
   await expect(amountDue).toHaveText("RM10.50");
+  await expect(completion.getByRole("radio")).toHaveCount(3);
+  const viewport = page.viewportSize()!;
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const title = await completion
+      .getByRole("heading", { name: "Payment method" })
+      .boundingBox();
+    const options = await completion
+      .getByRole("group", { name: "Payment method" })
+      .boundingBox();
+    expect(title!.y + title!.height).toBeLessThanOrEqual(options!.y);
+  }
+  await page.setViewportSize(viewport);
+  await completion.getByRole("button", { name: "Order more" }).click();
+  await expect(page).toHaveURL(menuUrl);
+  await expectCart(page, 1);
+  await page.getByRole("button", { name: /View table bill/ }).click();
+  await completion.getByText("DuitNow QR", { exact: true }).click();
+  await completion.getByRole("button", { name: "Continue to payment" }).click();
+  const code = completion.getByRole("img", { name: "Restaurant payment QR" });
+  await expect(code).toBeVisible();
+  await expect(completion.getByText(/Scan QR to pay.*RM10.50/)).toBeVisible();
+  await expect(completion.getByRole("timer")).toHaveText(/04:59|05:00/);
+  await page.clock.fastForward(301_000);
+  await expect(code).toBeHidden();
+  await completion.getByRole("button", { name: "Show QR again" }).click();
+  await expect(code).toBeVisible();
   await expect(
     completion.getByRole("button", { name: "Finish visit" }),
   ).toHaveCount(0);
@@ -299,11 +386,6 @@ test("table visits end on completion and phone profiles restore their saved cart
     completion.getByRole("button", { name: "View e-Invoice" }),
   ).toHaveCount(0);
   firstBill.paymentStatus = "PAID";
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(amountDue).toHaveText("RM5.25");
-  await expect(
-    completion.getByRole("button", { name: "Finish visit" }),
-  ).toHaveCount(0);
   secondBill.paymentStatus = "PAID";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(completion.getByText(/Payment confirmed/)).toBeVisible();
@@ -342,6 +424,7 @@ test("table visits end on completion and phone profiles restore their saved cart
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await completion.getByRole("button", { name: "Finish visit" }).click();
+  billEnabled = false;
   await expect(page).toHaveURL(menuUrl, { timeout: 10000 });
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectCart(page, 0);

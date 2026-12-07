@@ -18,7 +18,7 @@ import {
 
 export type Fulfilment = "delivery" | "pickup" | "dine-in";
 export type Payment =
-  "cash-delivery" | "cash-pickup" | "cash-dine-in" | "fpx" | "card";
+  "cash-delivery" | "cash-pickup" | "cash-dine-in" | "fpx" | "qr" | "card";
 export type CustomerIdentity =
   | { mode: "guest" }
   | { mode: "phone"; phone: string }

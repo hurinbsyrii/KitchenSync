@@ -60,6 +60,105 @@ test.afterAll(async () => {
   await rmdir(inventoryFixtureDir);
 });
 
+test("staff can mark the whole table bill paid from the order board", async ({
+  page,
+}) => {
+  const visitId = "44444444-4444-4444-8444-444444444444";
+  const orders: CustomerOrder[] = [1050, 3150].map((amount, index) => ({
+    id: `11112222-0000-4000-8000-00000000000${index + 1}`,
+    restaurantId,
+    restaurantName: "Bill test kitchen",
+    status: index === 0 ? "COMPLETED" : "READY",
+    fulfilment: "dine-in",
+    payment: "cash-dine-in",
+    paymentStatus: "UNPAID",
+    address: "",
+    tableNumber: "3",
+    tableVisitId: visitId,
+    createdAt: new Date().toISOString(),
+    lines: [],
+    subtotalCents: amount,
+    serviceCents: 0,
+    deliveryCents: 0,
+    totalCents: amount,
+  }));
+  let paymentCalls = 0;
+  await page.route("**/api/backend/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    let json: unknown = {};
+    if (pathname.endsWith("/workspace")) {
+      json = {
+        role: "employee",
+        company: {
+          id: restaurantId,
+          name: "Bill test kitchen",
+          published: true,
+          kitchen_open: true,
+        },
+        orders,
+        ingredients: [],
+        suppliers: [],
+        menu: [],
+        receipts: [],
+        batches: [],
+        employees: [],
+      };
+    } else if (pathname.endsWith("/dining-tables")) {
+      json = [
+        {
+          id: tableCode,
+          label: "3",
+          active: true,
+          capacity: null,
+          visitId,
+          status: paymentCalls ? "ready-to-clear" : "occupied",
+          openOrders: paymentCalls ? 0 : 2,
+          awaitingPayment: paymentCalls
+            ? 0
+            : orders.filter((order) => order.status === "COMPLETED").length,
+          billAmountCents:
+            !paymentCalls &&
+            orders.every((order) => order.status === "COMPLETED")
+              ? 4200
+              : null,
+          billPaymentMethod: "counter",
+        },
+      ];
+    } else if (pathname.endsWith("/dining-tables/payment")) {
+      expect(route.request().postDataJSON()).toEqual({
+        visitId,
+        amountCents: 4200,
+      });
+      paymentCalls++;
+      for (const order of orders) order.paymentStatus = "PAID";
+      json = { paidAt: new Date().toISOString() };
+    }
+    await route.fulfill({ json });
+  });
+  await page.goto(`${fixtureUrl}?tab=orders`);
+  const column = page.getByRole("region", { name: "Awaiting payment" });
+  await expect(column.getByRole("article")).toHaveCount(1);
+  await expect(column.getByRole("button", { name: "Mark paid" })).toHaveCount(
+    0,
+  );
+  orders[1].status = "COMPLETED";
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(column.getByRole("article")).toHaveCount(2);
+  const confirm = column.getByRole("button", { name: "Mark paid" });
+  await expect(confirm).toHaveCount(1);
+  await expect(column.getByText("RM42.00", { exact: true })).toBeVisible();
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("RM42.00");
+    await dialog.accept();
+  });
+  await confirm.click();
+  await expect(column.getByRole("article")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Clear Table 3" }),
+  ).toBeVisible();
+  expect(paymentCalls).toBe(1);
+});
+
 for (const [role, width, audioAvailable] of [
   ["owner", 1280, true],
   ["owner", 390, true],
@@ -431,7 +530,7 @@ for (const width of [1280, 390]) {
     await staff.reload();
     await expect(toggle).not.toBeChecked();
     await staff
-      .locator(".backend-kitchen-status")
+      .locator(".dash-kitchen")
       .screenshot({ path: `.next/kitchen-toggle-${width}.png` });
     await customer.screenshot({
       path: `.next/kitchen-closed-${width}.png`,
@@ -450,7 +549,7 @@ for (const width of [1280, 390]) {
 
     await customer.goto(`${baseUrl}/customer/cart?table=${tableCode}`);
     const checkout = customer.getByRole("link", {
-      name: /Continue to checkout/,
+      name: /Proceed to checkout/,
     });
     await expect(checkout).toHaveAttribute("aria-disabled", "true");
     await checkout.click({ force: true });

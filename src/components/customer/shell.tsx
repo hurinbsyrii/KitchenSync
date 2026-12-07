@@ -61,6 +61,12 @@ export function CustomerShell({ children }: { children: ReactNode }) {
     pathname === "/customer" || pathname.startsWith("/customer/restaurants/");
   const pinRequired = !!table?.pinRequired && !!table.visitId;
   const needsPin = pinRequired && !tableAccess;
+  const canSeeBill =
+    !!identity &&
+    !needsPin &&
+    (table?.bill
+      ? table.bill.status !== "ordering"
+      : completedVisitOrders.length > 0);
   const waitingToBeSeated =
     table?.pinRequired && table.visitId === null && !identity;
   const showIdentity =
@@ -156,6 +162,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      {canSeeBill && <CompletedVisit key={table?.visitId} />}
       <main id="customer-main" className="ks-main">
         {error && (
           <p className="ks-error" role="alert">
@@ -174,7 +181,6 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           children
         )}
       </main>
-      {!needsPin && completedVisitOrders.length > 0 && <CompletedVisit />}
       {showIdentity && (
         <IdentityGate tableLabel={table?.label} onContinue={finishEntry} />
       )}

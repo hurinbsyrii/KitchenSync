@@ -3134,7 +3134,7 @@
   padding: 4px 20px 14px;
 }
 
-.ks-completed-invoices > section {
+.ks-completed-invoices > .ks-completed-invoice {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -3220,7 +3220,7 @@
 }
 
 @container (width < 315px) {
-  .ks-completed-invoices > section {
+  .ks-completed-invoices > .ks-completed-invoice {
     grid-template-columns: minmax(0, 1fr);
   }
 

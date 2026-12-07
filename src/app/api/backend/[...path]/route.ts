@@ -26,6 +26,7 @@ import { validateInventory } from "@/lib/inventory";
 import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
 import { generateInvoicePdf } from "@/lib/backend/invoice-pdf";
 import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
+import { checkoutPaymentMethods } from "@/lib/restaurant-payment";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
@@ -594,6 +595,13 @@ async function handle(request: NextRequest, context: Context) {
           throw err;
         }
       }
+    } else if (path === "payment-settings" && method === "GET") {
+      await requireWorkspace(true);
+      result = await rpc("ks_owner_payment_settings");
+    } else if (path === "payment-settings" && method === "POST") {
+      await requireWorkspace(true);
+      const data = v.restaurantPaymentSchema.parse(input);
+      result = await rpc("ks_save_payment_settings", { p_data: data });
     } else if (method === "GET" && path === "catalog") {
       const response = await snapshotResponse(
         request,
@@ -676,14 +684,32 @@ async function handle(request: NextRequest, context: Context) {
         table.visitId &&
         request.headers.has(customerVisitHeader)
       ) {
+        const guest = await guestKey(request);
         table.accessGranted = await customerRpc(
           request,
           "ks_table_has_access",
           {
             p_visit: table.visitId,
-            p_guest_key: await guestKey(request),
+            p_guest_key: guest,
           },
         );
+        if (table.accessGranted) {
+          try {
+            table.bill = await customerRpc(request, "ks_customer_dining_bill", {
+              p_visit: table.visitId,
+              p_guest_key: guest,
+            });
+          } catch (error) {
+            // Keep orders and the table PIN usable until the billing migration is applied.
+            if (!(
+              error &&
+              typeof error === "object" &&
+              "code" in error &&
+              error.code === "PGRST202"
+            ))
+              throw error;
+          }
+        }
       }
       result = table;
     } else if (method === "POST" && path === "table/access") {
@@ -745,6 +771,18 @@ async function handle(request: NextRequest, context: Context) {
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
         },
+      });
+    } else if (method === "POST" && path === "table/bill") {
+      const { visitId, method: paymentMethod } = z
+        .object({
+          visitId: z.uuid(),
+          method: z.enum(checkoutPaymentMethods),
+        })
+        .parse(input);
+      result = await customerRpc(request, "ks_start_dining_bill", {
+        p_visit: visitId,
+        p_guest_key: await guestKey(request),
+        p_method: paymentMethod,
       });
     } else if (method === "GET" && path === "orders") {
       result = await customerRpc(request, "ks_customer_orders", {
@@ -816,6 +854,20 @@ async function handle(request: NextRequest, context: Context) {
             data.action === "complete_portion" ? data.expectedCompleted : null,
         });
       }
+    } else if (method === "POST" && path === "dining-tables/payment") {
+      await requireWorkspace();
+      const { visitId, amountCents } = z
+        .object({
+          visitId: z.uuid(),
+          amountCents: z.number().int().nonnegative(),
+        })
+        .parse(input);
+      result = {
+        paidAt: await rpc("ks_confirm_dining_bill", {
+          p_visit: visitId,
+          p_amount_cents: amountCents,
+        }),
+      };
     } else if (method === "POST" && path === "orders/payment") {
       await requireWorkspace();
       const { id } = z.object({ id: z.uuid() }).parse(input);
