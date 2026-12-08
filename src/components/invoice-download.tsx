@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Printer,
   ReceiptText,
   X,
 } from "lucide-react";
@@ -28,13 +29,23 @@ export function InvoiceDownload({
     filename: string;
   } | null>(null);
   const [open, setOpen] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState("");
   const requestRef = useRef<AbortController | null>(null);
+  const printFrameRef = useRef<HTMLIFrameElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previewId = useId();
   const titleId = useId();
   const backdrop = useDialogBackdrop(() => void closeWorkspacePreview());
   useEffect(() => () => requestRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      printFrameRef.current?.remove();
+      printFrameRef.current = null;
+    },
+    [],
+  );
   useEffect(() => {
     if (!document) return;
     return () => URL.revokeObjectURL(document.url);
@@ -106,14 +117,52 @@ export function InvoiceDownload({
     }
   }
 
-  const downloadLink = document && (
-    <a
-      href={document.url}
-      download={document.filename}
-      className="ks-invoice-save"
-    >
-      <Download size={16} aria-hidden="true" /> Download PDF
-    </a>
+  async function printInvoice() {
+    if (!document || printing) return;
+    printFrameRef.current?.remove();
+    const frame = window.document.createElement("iframe");
+    frame.className = "ks-invoice-print-frame";
+    frame.title = "Printable invoice";
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    printFrameRef.current = frame;
+    window.document.body.append(frame);
+    setPrinting(true);
+    setPrintError("");
+    try {
+      await printInvoicePages(frame, document.blob, document.filename);
+    } catch {
+      if (frame.isConnected) {
+        frame.remove();
+        setPrintError("Could not print the invoice. Please try again.");
+      }
+    } finally {
+      if (printFrameRef.current === frame) setPrinting(false);
+    }
+  }
+
+  const invoiceActions = document && (
+    <>
+      <div className="ks-invoice-actions">
+        <a
+          href={document.url}
+          download={document.filename}
+          className="ks-invoice-save"
+        >
+          <Download size={16} aria-hidden="true" /> Download PDF
+        </a>
+        <button
+          type="button"
+          className="ks-invoice-print"
+          onClick={() => void printInvoice()}
+          disabled={printing}
+        >
+          <Printer size={16} aria-hidden="true" />
+          {printing ? "Preparing print…" : "Print invoice"}
+        </button>
+      </div>
+      {printError && <p role="alert">{printError}</p>}
+    </>
   );
 
   return (
@@ -182,8 +231,10 @@ export function InvoiceDownload({
               </div>
             )}
           </div>
-          {downloadLink && (
-            <footer className="ks-invoice-modal-footer">{downloadLink}</footer>
+          {invoiceActions && (
+            <footer className="ks-invoice-modal-footer">
+              {invoiceActions}
+            </footer>
           )}
         </dialog>
       ) : (
@@ -205,12 +256,76 @@ export function InvoiceDownload({
               </button>
             </div>
             <InvoicePages blob={document.blob} />
-            {downloadLink}
+            {invoiceActions}
           </section>
         )
       )}
     </div>
   );
+}
+
+async function invoicePdfRenderer() {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/receipt-ocr/pdf.worker.min.mjs";
+  pdfjs.GlobalWorkerOptions.rendererSrc = "/receipt-ocr/pdf.renderer.min.mjs";
+  return pdfjs;
+}
+
+async function printInvoicePages(
+  frame: HTMLIFrameElement,
+  blob: Blob,
+  filename: string,
+) {
+  const printWindow = frame.contentWindow;
+  const printDocument = frame.contentDocument;
+  if (!printWindow || !printDocument)
+    throw new Error("Print frame unavailable.");
+  printDocument.title = filename.replace(/\.pdf$/i, "");
+  const style = printDocument.createElement("style");
+  style.textContent = `
+    @page { size: A4; margin: 0; }
+    body { margin: 0; }
+    canvas {
+      display: block;
+      width: 210mm;
+      height: 297mm;
+      object-fit: contain;
+    }
+    canvas + canvas { break-before: page; }
+  `;
+  printDocument.head.append(style);
+
+  const pdfjs = await invoicePdfRenderer();
+  const data = new Uint8Array(await blob.arrayBuffer());
+  if (!frame.isConnected) return;
+  const task = pdfjs.getDocument({
+    data,
+    useSystemFonts: false,
+    ownerDocument: printDocument,
+  });
+  try {
+    const pdf = await task.promise;
+    for (
+      let number = 1;
+      frame.isConnected && number <= pdf.numPages;
+      number++
+    ) {
+      const page = await pdf.getPage(number);
+      const viewport = page.getViewport({ scale: 3 });
+      const canvas = printDocument.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvas, viewport, intent: "print" }).promise;
+      printDocument.body.append(canvas);
+    }
+  } finally {
+    await task.destroy();
+  }
+  if (!frame.isConnected) return;
+  printWindow.addEventListener("afterprint", () => frame.remove(), {
+    once: true,
+  });
+  printWindow.print();
 }
 
 function InvoicePages({
@@ -233,11 +348,8 @@ function InvoicePages({
     let rendering: RenderTask | undefined;
     async function render() {
       try {
-        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+        const pdfjs = await invoicePdfRenderer();
         if (!active) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = "/receipt-ocr/pdf.worker.min.mjs";
-        pdfjs.GlobalWorkerOptions.rendererSrc =
-          "/receipt-ocr/pdf.renderer.min.mjs";
         const data = new Uint8Array(await blob.arrayBuffer());
         if (!active) return;
         task = pdfjs.getDocument({ data, useSystemFonts: false });

@@ -5,7 +5,7 @@
 }
 
 .ks-invoice-download > button,
-.ks-invoice-save {
+.ks-invoice-actions > :is(a, button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -90,16 +90,62 @@
   font-size: 12px;
 }
 
-.ks-invoice-download .ks-invoice-preview a.ks-invoice-save {
-  width: 100%;
+.ks-invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ks-invoice-actions > :is(a, button) {
+  flex: 1 0 auto;
+}
+
+.ks-invoice-preview .ks-invoice-actions {
   margin-top: 10px;
+}
+
+.ks-invoice-preview .ks-invoice-actions > :is(a, button) {
   padding: 11px 14px;
   border-radius: 9px;
-  background: #426b47;
-  color: #fff;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.ks-invoice-preview .ks-invoice-save {
+  background: #426b47;
+  color: #fff;
+}
+
+.ks-invoice-actions > .ks-invoice-print {
+  border: 1px solid #426b47;
+  background: #fff;
+  color: #315839;
+  cursor: pointer;
+}
+
+.ks-invoice-actions > .ks-invoice-print:hover:not(:disabled) {
+  background: #f0f5ef;
+}
+
+.ks-invoice-actions > .ks-invoice-print:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.ks-invoice-actions + p[role="alert"] {
+  margin: 8px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.ks-invoice-print-frame {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  border: 0;
 }
 
 .ks-invoice-pages > button:disabled {
@@ -258,16 +304,18 @@ html:has(.ks-invoice-modal[open]) {
   border-top: 1px solid var(--invoice-line);
 }
 
-.ks-invoice-modal .ks-invoice-save {
-  width: 100%;
+.ks-invoice-modal .ks-invoice-actions > :is(a, button) {
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 4px;
-  background: var(--ks-dark-green);
-  color: #fff;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.ks-invoice-modal .ks-invoice-save {
+  background: var(--ks-dark-green);
+  color: #fff;
 }
 
 .ks-invoice-modal .ks-invoice-save:hover {

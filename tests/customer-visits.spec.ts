@@ -551,6 +551,37 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expect(
     preview.getByRole("img", { name: "e-Invoice page 1" }),
   ).toBeVisible();
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const frame = document.querySelector<HTMLIFrameElement>(
+        'iframe[title="Printable invoice"]',
+      );
+      const printWindow = frame?.contentWindow;
+      if (!printWindow) return;
+      observer.disconnect();
+      printWindow.print = () => {
+        const pages = Array.from(
+          printWindow.document.querySelectorAll("canvas"),
+        );
+        document.body.dataset.invoicePrinted = String(
+          pages.filter(
+            (canvas) =>
+              canvas.getContext("2d")?.getImageData(0, 0, 1, 1).data[3],
+          ).length,
+        );
+        printWindow.dispatchEvent(new Event("afterprint"));
+      };
+    });
+    observer.observe(document.body, { childList: true });
+  });
+  await preview.getByRole("button", { name: "Print invoice" }).click();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-invoice-printed",
+    "1",
+  );
+  await expect(page.locator('iframe[title="Printable invoice"]')).toHaveCount(
+    0,
+  );
   const detailsBounds = await page.locator(".ks-status-summary").boundingBox();
   const previewBounds = await preview.boundingBox();
   expect(previewBounds!.y).toBeGreaterThan(
