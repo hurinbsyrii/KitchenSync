@@ -3188,6 +3188,252 @@
   margin: 0;
 }
 
+.ks-completed-reviews {
+  margin-top: 2px;
+  border: 1px solid #e4e8e5;
+  border-radius: 10px;
+  background: #f9fbf9;
+}
+
+.ks-completed-reviews-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ks-completed-reviews-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.ks-customer .ks-completed-reviews-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #1f3323;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ks-completed-reviews-title svg {
+  color: #d48917;
+}
+
+.ks-completed-reviews-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ks-completed-reviews-chevron {
+  color: #626b66;
+  transition: transform 180ms ease;
+}
+
+.ks-completed-reviews[open] .ks-completed-reviews-chevron {
+  transform: rotate(180deg);
+}
+
+.ks-completed-reviews-count {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid #d5e2d2;
+  border-radius: 999px;
+  background: #eef5ec;
+  color: #2c5b34;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-completed-review-list {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.ks-completed-review-card {
+  display: grid;
+  border: 1px solid #e4e8e5;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ks-customer .ks-completed-review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ks-customer .ks-completed-review-top:hover {
+  background: #f7faf6;
+}
+
+.ks-customer .ks-completed-review-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ks-customer .ks-completed-review-name strong {
+  color: #1f2a1c;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ks-customer .ks-completed-review-qty {
+  color: #626b66;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-customer .ks-completed-review-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ks-customer .ks-completed-review-hint {
+  color: #3a6841;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ks-completed-review-chevron {
+  color: #626b66;
+  transition: transform 180ms ease;
+}
+
+.ks-completed-review-card[data-open="true"] .ks-completed-review-chevron {
+  transform: rotate(180deg);
+}
+
+.ks-completed-review-form {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 11px;
+}
+
+.ks-completed-review-done {
+  display: grid;
+  gap: 6px;
+  padding: 0 12px 11px;
+}
+
+.ks-completed-star-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ks-completed-star-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: #d9911b;
+  cursor: pointer;
+}
+
+.ks-completed-review-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #dce2da;
+  border-radius: 8px;
+  background: #fbfcfa;
+  color: #202329;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.ks-completed-review-form textarea:focus {
+  outline: none;
+  border-color: #426b47;
+  background: #ffffff;
+}
+
+.ks-completed-review-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ks-completed-review-actions small {
+  color: #737780;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-customer .ks-completed-review-actions .ks-customer-button {
+  min-height: 32px;
+  padding: 6px 13px;
+  font-size: 12px;
+}
+
+.ks-completed-review-done {
+  display: grid;
+  gap: 6px;
+}
+
+.ks-completed-review-done-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ks-completed-review-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #d9911b;
+}
+
+.ks-completed-review-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid #bfe0c4;
+  border-radius: 999px;
+  background: #e9f6eb;
+  color: #216132;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ks-completed-review-done p {
+  margin: 0;
+  color: #364038;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ks-completed-review-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+}
+
 .ks-completed-visit-footer {
   display: flex;
   align-items: center;

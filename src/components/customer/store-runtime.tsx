@@ -620,8 +620,8 @@ function CustomerSession({
     const restaurantId = orders.find(
       (order) => order.id === orderId,
     )?.restaurantId;
-    setOrders((current) =>
-      current.map((order) =>
+    const applyReview = (list: CustomerOrder[]) =>
+      list.map((order) =>
         order.id === orderId
           ? {
               ...order,
@@ -630,8 +630,9 @@ function CustomerSession({
               ),
             }
           : order,
-      ),
-    );
+      );
+    setOrders(applyReview);
+    setCompletedVisitOrders(applyReview);
     if (restaurantId) {
       setRestaurants((current) =>
         current.map((restaurant) => {
