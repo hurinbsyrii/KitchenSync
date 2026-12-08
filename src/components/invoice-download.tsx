@@ -37,7 +37,7 @@ export function InvoiceDownload({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previewId = useId();
   const titleId = useId();
-  const backdrop = useDialogBackdrop(() => void closeWorkspacePreview());
+  const backdrop = useDialogBackdrop(() => void closePreview());
   useEffect(() => () => requestRef.current?.abort(), []);
   useEffect(
     () => () => {
@@ -52,18 +52,14 @@ export function InvoiceDownload({
   }, [document]);
 
   function preview() {
-    if (workspace) {
-      const dialog = dialogRef.current;
-      if (!dialog || dialog.open) return;
-      dialog.showModal();
-      setOpen(true);
-    } else if (document) {
-      setOpen(!open);
-    }
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    setOpen(true);
     if (!document) void loadInvoice();
   }
 
-  async function closeWorkspacePreview() {
+  async function closePreview() {
     const dialog = dialogRef.current;
     if (!dialog?.open || dialog.hasAttribute("data-closing")) return;
     dialog.setAttribute("data-closing", "");
@@ -105,7 +101,6 @@ export function InvoiceDownload({
             ?.match(/filename="([^"]+)"/)?.[1] ||
           `KitchenSync-Invoice-${orderId}.pdf`,
       });
-      if (!workspace) setOpen(true);
     } catch (cause) {
       if (controller.signal.aborted) return;
       setError(
@@ -174,92 +169,57 @@ export function InvoiceDownload({
           workspace ? undefined : "ks-customer-button ks-button-outline"
         }
         onClick={preview}
-        disabled={!workspace && busy}
-        aria-busy={!workspace && busy}
-        aria-haspopup={workspace ? "dialog" : undefined}
-        aria-expanded={workspace ? undefined : open}
+        aria-haspopup="dialog"
         aria-controls={previewId}
       >
         <ReceiptText size={16} aria-hidden="true" />
-        {!workspace && busy
-          ? "Preparing preview..."
-          : !workspace && open
-            ? "Hide e-Invoice"
-            : "View e-Invoice"}
+        View e-Invoice
       </button>
-      {!workspace && error && <p role="alert">{error}</p>}
-      {workspace ? (
-        <dialog
-          ref={dialogRef}
-          id={previewId}
-          className="ks-invoice-modal"
-          aria-labelledby={titleId}
-          onCancel={(event) => {
-            event.preventDefault();
-            void closeWorkspacePreview();
-          }}
-          onClose={() => {
-            setOpen(false);
-            triggerRef.current?.focus({ preventScroll: true });
-          }}
-          {...backdrop}
-        >
-          <header className="ks-invoice-modal-heading">
-            <div>
-              <h2 id={titleId}>e-Invoice preview</h2>
-              <p>Order #{orderId.slice(0, 8)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void closeWorkspacePreview()}
-              aria-label="Close invoice preview"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </header>
-          <div className="ks-invoice-modal-body">
-            {open && document && (
-              <InvoicePages blob={document.blob} scrollable />
-            )}
-            {busy && <p role="status">Loading invoice…</p>}
-            {error && (
-              <div className="ks-invoice-modal-error">
-                <p role="alert">{error}</p>
-                <button type="button" onClick={() => void loadInvoice()}>
-                  Retry
-                </button>
-              </div>
-            )}
+      <dialog
+        ref={dialogRef}
+        id={previewId}
+        className="ks-invoice-modal"
+        data-variant={workspace ? "drawer" : "popup"}
+        aria-labelledby={titleId}
+        onCancel={(event) => {
+          event.preventDefault();
+          void closePreview();
+        }}
+        onClose={() => {
+          setOpen(false);
+          triggerRef.current?.focus({ preventScroll: true });
+        }}
+        {...backdrop}
+      >
+        <header className="ks-invoice-modal-heading">
+          <div>
+            <h2 id={titleId}>e-Invoice preview</h2>
+            <p>Order #{orderId.slice(0, 8)}</p>
           </div>
-          {invoiceActions && (
-            <footer className="ks-invoice-modal-footer">
-              {invoiceActions}
-            </footer>
-          )}
-        </dialog>
-      ) : (
-        open &&
-        document && (
-          <section
-            id={previewId}
-            className="ks-invoice-preview"
-            aria-label="e-Invoice preview"
+          <button
+            type="button"
+            onClick={() => void closePreview()}
+            aria-label="Close invoice preview"
           >
-            <div className="ks-invoice-preview-heading">
-              <strong>e-Invoice</strong>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close invoice preview"
-              >
-                <X size={16} />
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="ks-invoice-modal-body">
+          {open && document && <InvoicePages blob={document.blob} scrollable />}
+          {busy && <p role="status">Loading invoice…</p>}
+          {error && (
+            <div className="ks-invoice-modal-error">
+              <p role="alert">{error}</p>
+              <button type="button" onClick={() => void loadInvoice()}>
+                Retry
               </button>
             </div>
-            <InvoicePages blob={document.blob} />
-            {invoiceActions}
-          </section>
-        )
-      )}
+          )}
+        </div>
+        {invoiceActions && (
+          <footer className="ks-invoice-modal-footer">{invoiceActions}</footer>
+        )}
+      </dialog>
     </div>
   );
 }

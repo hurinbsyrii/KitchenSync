@@ -282,6 +282,25 @@ html:has(.ks-invoice-modal[open]) {
 
 .ks-invoice-modal-error p {
   margin: 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.ks-invoice-modal-error button {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid #d3d7cc;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ks-dark-green);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ks-invoice-modal-error button:hover {
+  border-color: var(--ks-hunter);
+  background: #f0f5ef;
 }
 
 .ks-invoice-modal .ks-invoice-paper {
@@ -322,8 +341,36 @@ html:has(.ks-invoice-modal[open]) {
   background: var(--ks-hunter);
 }
 
+.ks-invoice-modal[data-variant="popup"] {
+  width: min(500px, calc(100% - 32px));
+  height: min(680px, calc(100dvh - 32px));
+  border: 1px solid #dfe5dc;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px #192b204d;
+}
+
+.ks-invoice-modal[data-variant="popup"] .ks-invoice-modal-heading > button,
+.ks-invoice-modal[data-variant="popup"] .ks-invoice-pages > button,
+.ks-invoice-modal[data-variant="popup"] .ks-invoice-actions > :is(a, button) {
+  border-radius: 9px;
+}
+
+.ks-invoice-modal[data-variant="popup"] {
+  width: min(500px, calc(100% - 32px));
+  height: min(680px, calc(100dvh - 32px));
+  border: 1px solid #dfe5dc;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px #192b204d;
+}
+
+.ks-invoice-modal[data-variant="popup"] .ks-invoice-modal-heading > button,
+.ks-invoice-modal[data-variant="popup"] .ks-invoice-pages > button,
+.ks-invoice-modal[data-variant="popup"] .ks-invoice-actions > :is(a, button) {
+  border-radius: 9px;
+}
+
 @media (min-width: 900px) {
-  .ks-invoice-modal {
+  .ks-invoice-modal[data-variant="drawer"] {
     --invoice-motion: 380ms;
     --invoice-closed-transform: translateX(100%) scale(0.98);
     --invoice-closed-radius: 4px 0 0 4px;

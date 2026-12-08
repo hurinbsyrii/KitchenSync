@@ -116,12 +116,30 @@ export function SummaryRows({
   );
 }
 
+export function formatPaymentMethod(order: CustomerOrder) {
+  return order.tableVisitId
+    ? "Table bill"
+    : order.payment === "fpx"
+      ? "FPX (bank link)"
+      : order.payment === "qr"
+        ? "QR payment"
+        : order.payment === "card"
+          ? "Credit / Debit Card (preview)"
+          : order.payment === "cash-delivery"
+            ? "Cash on Delivery"
+            : order.payment === "cash-pickup"
+              ? "Cash on Pickup"
+              : "Pay at counter";
+}
+
 export function OrderDetails({
   order,
   confirmed = false,
+  showTotal = true,
 }: {
   order: CustomerOrder;
   confirmed?: boolean;
+  showTotal?: boolean;
 }) {
   const { restaurants } = useCustomer();
   const preparationMinutes = restaurants.find(
@@ -131,9 +149,10 @@ export function OrderDetails({
     confirmed &&
     preparationMinutes &&
     preparationMinutes !== "Ask the restaurant";
+  const paymentMethod = formatPaymentMethod(order);
   return (
     <div className="ks-order-details">
-      <div>
+      <div className="ks-order-details-id">
         <span>Order ID</span>
         <strong>#{order.id}</strong>
       </div>
@@ -142,32 +161,10 @@ export function OrderDetails({
         <strong>{order.restaurantName}</strong>
       </div>
       <div>
-        <span>{order.tableVisitId ? "Payment" : "Payment Method"}</span>
-        <strong>
-          {order.tableVisitId
-            ? "Table bill"
-            : order.payment === "fpx"
-              ? "FPX (bank link)"
-              : order.payment === "qr"
-                ? "QR payment"
-                : order.payment === "card"
-                  ? "Credit / Debit Card (preview)"
-                  : order.payment === "cash-delivery"
-                    ? "Cash on Delivery"
-                    : order.payment === "cash-pickup"
-                      ? "Cash on Pickup"
-                      : "Pay at counter"}
-        </strong>
-      </div>
-      {order.paymentStatus && (
-        <div>
-          <span>Payment Status</span>
-          <strong>{order.paymentStatus === "PAID" ? "Paid" : "Unpaid"}</strong>
-        </div>
-      )}
-      <div>
         <span>Table Number</span>
-        <strong>{order.tableNumber || "Not applicable"}</strong>
+        <strong>
+          {order.tableNumber ? `Table ${order.tableNumber}` : "Not applicable"}
+        </strong>
       </div>
       <div>
         <span>{showPreparation ? "Estimated Preparation" : "Order Time"}</span>
@@ -175,10 +172,27 @@ export function OrderDetails({
           {showPreparation ? preparationMinutes : dateTime(order.createdAt)}
         </strong>
       </div>
-      <div className="ks-order-details-total">
-        <span>Total Amount</span>
-        <strong>{formatMoney(order.totalCents)}</strong>
+      <div>
+        <span>{order.tableVisitId ? "Payment" : "Payment Method"}</span>
+        <strong>{paymentMethod}</strong>
       </div>
+      {order.paymentStatus && (
+        <div>
+          <span>Payment Status</span>
+          <strong
+            className="ks-order-payment-pill"
+            data-paid={order.paymentStatus === "PAID" ? "true" : "false"}
+          >
+            {order.paymentStatus === "PAID" ? "Paid" : "Unpaid"}
+          </strong>
+        </div>
+      )}
+      {showTotal && (
+        <div className="ks-order-details-total">
+          <span>Total Amount</span>
+          <strong>{formatMoney(order.totalCents)}</strong>
+        </div>
+      )}
     </div>
   );
 }

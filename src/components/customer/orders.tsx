@@ -3,15 +3,17 @@
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { InvoiceDownload } from "@/components/invoice-download";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   ChefHat,
   CircleCheck,
+  ClipboardList,
   Clock3,
   ConciergeBell,
+  Copy,
   Info,
   PackageOpen,
   ReceiptText,
@@ -24,7 +26,12 @@ import {
 import { formatMoney } from "./catalog";
 import type { OrderLine } from "./store";
 import { tableHref, useCustomer } from "./store-runtime";
-import { dateTime, EmptyState, OrderDetails } from "./shared";
+import {
+  dateTime,
+  EmptyState,
+  formatPaymentMethod,
+  OrderDetails,
+} from "./shared";
 
 const statusLabel: Record<string, string> = {
   PENDING_CONFIRMATION: "Pending confirmation",
@@ -342,22 +349,119 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         </div>
       )}
       <section className="ks-summary-card ks-status-summary">
-        <h2>Order Details</h2>
-        <OrderDetails order={order} />
-        <div className="ks-order-lines">
-          {order.lines.map((line) => (
-            <div key={line.itemId}>
-              <span>
-                {line.quantity} × {line.name}
-              </span>
-              <strong>{formatMoney(line.quantity * line.priceCents)}</strong>
+        <div className="ks-status-summary-head">
+          <div className="ks-status-summary-left">
+            <div className="ks-status-summary-title">
+              <ConciergeBell size={20} aria-hidden="true" />
+              <h2>Order Details</h2>
             </div>
-          ))}
+            <div className="ks-status-summary-badges">
+              <span className="ks-status-summary-place">
+                {order.tableNumber
+                  ? `Table ${order.tableNumber}`
+                  : order.fulfilment === "pickup"
+                    ? "Pickup"
+                    : order.fulfilment === "delivery"
+                      ? "Delivery"
+                      : "Dine-in"}
+              </span>
+              {order.paymentStatus && (
+                <span
+                  className="ks-status-paid-pill"
+                  data-paid={order.paymentStatus === "PAID" ? "true" : "false"}
+                >
+                  {order.paymentStatus === "PAID" ? (
+                    <Check size={13} strokeWidth={2.6} aria-hidden="true" />
+                  ) : (
+                    <Clock3 size={13} strokeWidth={2.4} aria-hidden="true" />
+                  )}
+                  {order.paymentStatus === "PAID" ? "Paid" : "Unpaid"}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="ks-status-summary-right">
+            <div className="ks-status-time">
+              <span>Order Time</span>
+              <strong>{dateTime(order.createdAt)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="ks-receipt-section">
+          <div className="ks-receipt-section-title">
+            <ClipboardList size={15} aria-hidden="true" />
+            <span>ORDER INFO</span>
+          </div>
+          <div className="ks-receipt-info-rows">
+            <div>
+              <span>Order ID</span>
+              <div className="ks-receipt-id-value">
+                <strong>#{order.id}</strong>
+                <CopyOrderIdButton orderId={order.id} />
+              </div>
+            </div>
+            <div>
+              <span>Restaurant</span>
+              <strong>{order.restaurantName}</strong>
+            </div>
+            <div>
+              <span>Payment Method</span>
+              <strong>{formatPaymentMethod(order)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="ks-receipt-tear" aria-hidden="true" />
+
+        <div className="ks-receipt-section">
+          <div className="ks-receipt-section-title">
+            <ShoppingCart size={15} aria-hidden="true" />
+            <span>ITEMS &amp; BILLING</span>
+          </div>
+          <div className="ks-receipt-billing-box">
+            <div className="ks-order-lines" aria-label="Ordered items">
+              <span className="ks-order-lines-label">ITEMS ORDERED</span>
+              {order.lines.map((line) => (
+                <div className="ks-order-line-row" key={line.itemId}>
+                  <span className="ks-order-line-item">
+                    <span className="ks-order-line-qty">{line.quantity}×</span>
+                    <span>{line.name}</span>
+                  </span>
+                  <strong>
+                    {formatMoney(line.quantity * line.priceCents)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+            <div className="ks-order-fee-rows">
+              <div>
+                <span>Subtotal</span>
+                <span>{formatMoney(order.subtotalCents)}</span>
+              </div>
+              {order.serviceCents > 0 && (
+                <div>
+                  <span>Service Charge (5%)</span>
+                  <span>{formatMoney(order.serviceCents)}</span>
+                </div>
+              )}
+              {order.deliveryCents > 0 && (
+                <div>
+                  <span>Delivery Fee</span>
+                  <span>{formatMoney(order.deliveryCents)}</span>
+                </div>
+              )}
+            </div>
+            <div className="ks-order-summary-total">
+              <span>Total Amount</span>
+              <strong>{formatMoney(order.totalCents)}</strong>
+            </div>
+            {order.status === "COMPLETED" &&
+              order.paymentStatus !== "UNPAID" &&
+              !order.sample && <InvoiceDownload orderId={order.id} />}
+          </div>
         </div>
       </section>
-      {order.status === "COMPLETED" &&
-        order.paymentStatus !== "UNPAID" &&
-        !order.sample && <InvoiceDownload orderId={order.id} />}
       {order.status === "COMPLETED" && order.reviewable !== false && (
         <section
           id="reviews"
@@ -384,6 +488,44 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+function CopyOrderIdButton({ orderId }: { orderId: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(orderId);
+      setCopied(true);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard API unavailable in non-HTTPS contexts without permission.
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="ks-copy-id-button"
+      onClick={() => void copyId()}
+      aria-label={copied ? "Order ID copied" : "Copy order ID"}
+      title={copied ? "Copied!" : "Copy order ID"}
+    >
+      {copied ? (
+        <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+      ) : (
+        <Copy size={14} aria-hidden="true" />
+      )}
+    </button>
   );
 }
 
