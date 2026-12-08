@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
+  ChevronUp,
   Close,
   DeliveryTruck,
   Filter,
@@ -92,24 +93,37 @@ function locationLabel(order: Order) {
   return tableLabel(table);
 }
 
-function orderStaffEntries(order: Order): { label: string; name: string }[] {
-  const entries: { label: string; name: string }[] = [];
+function orderStaffEntries(order: Order): {
+  kind: "started" | "ready" | "completed" | "rejected";
+  label: string;
+  name: string;
+}[] {
+  const entries: {
+    kind: "started" | "ready" | "completed" | "rejected";
+    label: string;
+    name: string;
+  }[] = [];
   if (order.handledByName) {
     entries.push({
+      kind: order.status === "REJECTED" ? "rejected" : "started",
       label: order.status === "REJECTED" ? "Rejected by" : "Started by",
       name: order.handledByName,
     });
   }
   if (order.readyByName) {
-    entries.push({ label: "Ready by", name: order.readyByName });
+    entries.push({ kind: "ready", label: "Ready by", name: order.readyByName });
   }
   if (order.completedByName) {
-    entries.push({ label: "Completed by", name: order.completedByName });
+    entries.push({
+      kind: "completed",
+      label: "Completed by",
+      name: order.completedByName,
+    });
   }
   return entries;
 }
 
-const orderPageSize = 20;
+const orderPageSize = 10;
 
 type TableBillAction = { amountCents: number; confirm: () => void };
 type OrderActions = {
@@ -660,21 +674,61 @@ function OrderHistoryTable({ orders }: { orders: Order[] }) {
           </table>
         </div>
       )}
-      {sorted.length > orderPageSize && (
-        <div className={styles.pagination}>
-          <p role="status">
-            Showing {visible.length} of {sorted.length} orders
-          </p>
-          {visible.length < sorted.length && (
-            <button
-              type="button"
-              onClick={() => setLimit(visible.length + orderPageSize)}
-            >
-              Load more <ChevronDown size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
+      {sorted.length > orderPageSize &&
+        (() => {
+          const totalOrders = sorted.length;
+          const shownCount = visible.length;
+          const remainingCount = totalOrders - shownCount;
+          const nextBatch = Math.min(orderPageSize, remainingCount);
+          return (
+            <div className={styles.pagination}>
+              <div className={styles.paginationMeta}>
+                <p role="status">
+                  Showing <strong>{shownCount}</strong> of{" "}
+                  <strong>{totalOrders}</strong> orders
+                </p>
+                <div className={styles.paginationBar} aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${(shownCount / totalOrders) * 100}%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <div className={styles.paginationActions}>
+                {remainingCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.seeMoreButton}
+                    onClick={() => setLimit(shownCount + orderPageSize)}
+                  >
+                    <span>See more</span>
+                    <span className={styles.seeMoreCount}>+{nextBatch}</span>
+                    <ChevronDown
+                      size={15}
+                      className={styles.seeMoreChevron}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+                {limit > orderPageSize && (
+                  <button
+                    type="button"
+                    className={styles.seeLessButton}
+                    onClick={() => setLimit(orderPageSize)}
+                  >
+                    <ChevronUp
+                      size={15}
+                      className={styles.seeLessChevron}
+                      aria-hidden="true"
+                    />
+                    <span>Show less</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
     </>
   );
 }
@@ -707,7 +761,11 @@ function HistoryRow({
 
   return (
     // One tbody per order keeps the row and its details together.
-    <tbody className={styles.historyGroup} data-open={open || undefined}>
+    <tbody
+      className={styles.historyGroup}
+      data-status={status.key}
+      data-open={open || undefined}
+    >
       <tr
         className={styles.historyRow}
         // The whole row toggles for mouse users; the button is the
@@ -748,7 +806,11 @@ function HistoryRow({
           {staffEntries.length > 0 ? (
             <div className={styles.handlerStack}>
               {staffEntries.map((entry) => (
-                <span key={entry.label} className={styles.handlerCell}>
+                <span
+                  key={entry.label}
+                  className={styles.handlerCell}
+                  data-kind={entry.kind}
+                >
                   <User size={14} aria-hidden="true" />
                   <span>
                     {entry.label} <strong>{entry.name}</strong>

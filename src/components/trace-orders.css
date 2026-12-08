@@ -601,7 +601,7 @@ body .trace-main .trace-card-heading h3 {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-body .trace-main .trace-portion-button {
+body .trace-main .trace-card button.trace-portion-button {
   justify-self: end;
   padding: 5px 13px;
   min-height: 31px;
@@ -620,22 +620,22 @@ body .trace-main .trace-portion-button {
     box-shadow 120ms ease,
     color 120ms ease;
 }
-body .trace-main .trace-portion-button:hover:enabled {
+body .trace-main .trace-card button.trace-portion-button:hover:enabled {
   transform: translateY(-1px);
   background: #eef2ea;
   border-color: var(--trace-green);
 }
-body .trace-main .trace-portion-button:disabled {
+body .trace-main .trace-card button.trace-portion-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-body .trace-main .trace-serve-item-button {
+body .trace-main .trace-card button.trace-serve-item-button {
   border-color: #2f6b9f;
   background: linear-gradient(180deg, #3c86c9 0%, #2a6cad 100%);
   color: #fff;
   box-shadow: 0 2px 6px #2a6cad29;
 }
-body .trace-main .trace-serve-item-button:hover:enabled {
+body .trace-main .trace-card button.trace-serve-item-button:hover:enabled {
   border-color: #245a8d;
   background: linear-gradient(180deg, #3379b8 0%, #245f9b 100%);
   color: #fff;
@@ -707,8 +707,8 @@ body .trace-main .trace-serve-item-button:hover:enabled {
 .trace-card[data-completed="true"] .trace-progress > span {
   background: linear-gradient(90deg, #439b56 0%, #2d7a40 100%);
 }
-body .trace-main .trace-ready-button,
-.trace-review-order {
+body .trace-main .trace-card button.trace-ready-button,
+body .trace-main .trace-card .trace-review-order {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -737,24 +737,34 @@ body .trace-main .trace-card[data-stage="pending"] .trace-review-order {
   background: linear-gradient(180deg, #e5932b 0%, #c87516 100%);
   box-shadow: 0 3px 10px #c875162b;
 }
-body .trace-main .trace-ready-button[hidden] {
+body .trace-main .trace-card button.trace-ready-button[hidden] {
   display: none;
 }
-body .trace-main .trace-ready-button:hover:enabled,
-body .trace-main .trace-review-order:hover {
+body .trace-main .trace-card button.trace-ready-button:hover:enabled,
+body .trace-main .trace-card .trace-review-order:hover {
   transform: translateY(-1px);
-  filter: brightness(0.96);
+  border-color: #246132;
+  background: linear-gradient(180deg, #358145 0%, #246032 100%);
   color: #fff;
   box-shadow: 0 5px 14px #243b272e;
 }
-body .trace-main .trace-ready-button:active:enabled,
-body .trace-main .trace-review-order:active {
-  background: #243b27;
-  border-color: #243b27;
+body .trace-main .trace-card[data-stage="pending"] .trace-review-order:hover {
+  border-color: #b4660f;
+  background: linear-gradient(180deg, #d78520 0%, #b56710 100%);
+  color: #fff;
+  box-shadow: 0 5px 14px #c8751636;
+}
+body .trace-main .trace-card button.trace-ready-button:active:enabled,
+body .trace-main .trace-card .trace-review-order:active {
+  transform: translateY(0);
+  background: #21562d;
+  border-color: #21562d;
+  color: #fff;
   box-shadow: none;
 }
-body .trace-main .trace-ready-button:disabled,
-body .trace-main .trace-ready-button:disabled:hover {
+body .trace-main .trace-card button.trace-ready-button:disabled,
+body .trace-main .trace-card button.trace-ready-button:disabled:hover {
+  transform: none;
   background: #f0f2ed;
   color: var(--trace-muted);
   border-color: var(--trace-line);
@@ -866,39 +876,47 @@ body .trace-main .trace-see-more-button {
   gap: 8px;
   min-height: 40px;
   padding: 8px 18px;
-  border: 1px solid #3c6340;
+  border: 1px solid #cfd6c9;
   border-radius: 999px;
-  background: linear-gradient(180deg, #4b7850 0%, #426b47 100%);
-  color: #fff;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f6f0 100%);
+  color: #2f4f33;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 12px #243b271f;
+  box-shadow: 0 2px 6px #243b270d;
   transition:
     transform 150ms ease,
     box-shadow 150ms ease,
     background 150ms ease,
-    border-color 150ms ease;
+    border-color 150ms ease,
+    color 150ms ease;
 }
 body .trace-main .trace-see-more-button:hover {
   transform: translateY(-1px);
-  border-color: #325637;
-  background: linear-gradient(180deg, #426b47 0%, #325637 100%);
-  color: #fff;
-  box-shadow: 0 6px 16px #243b272b;
+  background: linear-gradient(180deg, #f4f8f1 0%, #e7efe2 100%);
+  border-color: var(--trace-green);
+  color: #243b27;
+  box-shadow: 0 4px 12px #243b2717;
 }
 body .trace-main .trace-see-more-button:active {
   transform: translateY(0);
-  box-shadow: 0 2px 6px #243b271c;
+  box-shadow: 0 1px 4px #243b2710;
 }
 .trace-see-more-count {
   padding: 2px 7px;
   border-radius: 999px;
-  background: #ffffff26;
-  color: #fff;
+  background: #e4efe1;
+  color: #26592e;
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+body .trace-main .trace-see-more-button:hover .trace-see-more-count {
+  background: #d3e5ce;
+  color: #1d4924;
 }
 .trace-see-more-chevron {
   transition: transform 150ms ease;

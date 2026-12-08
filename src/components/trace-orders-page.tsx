@@ -690,15 +690,18 @@ export default function TraceOrdersPage({
                           <header className="trace-card-header">
                             <div className="trace-card-heading">
                               <h3 title={order.id}>#{order.id.slice(0, 8)}</h3>
-                              <span className="trace-stage">
-                                <span
-                                  className="trace-dot"
-                                  aria-hidden="true"
-                                />
-                                {order.status === "COMPLETED"
-                                  ? "Served"
-                                  : stageLabels[stage]}
-                              </span>
+                              {(order.status === "COMPLETED" ||
+                                stage !== "ready") && (
+                                <span className="trace-stage">
+                                  <span
+                                    className="trace-dot"
+                                    aria-hidden="true"
+                                  />
+                                  {order.status === "COMPLETED"
+                                    ? "Served"
+                                    : stageLabels[stage]}
+                                </span>
+                              )}
                             </div>
                             <div className="trace-card-meta">
                               <span className="trace-table">
