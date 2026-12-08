@@ -1332,7 +1332,7 @@
 }
 .ks-customer .ks-progress {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 36px 0 32px;
 }
 .ks-customer .ks-progress-step {
@@ -1351,8 +1351,13 @@
   top: 18px;
   left: calc(50% + 22px);
   width: calc(100% - 44px);
-  height: 2px;
+  height: 2.5px;
+  border-radius: 99px;
   background: #e9eaf0;
+  transition: background-color 200ms ease;
+}
+.ks-customer .ks-progress-done:not(:last-child)::after {
+  background: #426b47;
 }
 .ks-customer .ks-progress-dot {
   display: grid;
@@ -1365,6 +1370,11 @@
   color: #737780;
   font-size: 12px;
   font-weight: 700;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
 }
 .ks-customer .ks-progress-done .ks-progress-dot {
   border-color: #426b47;
@@ -1375,6 +1385,7 @@
   border-color: #426b47;
   background: #e7eee4;
   color: #243b27;
+  box-shadow: 0 0 0 4px #426b471f;
 }
 .ks-customer .ks-progress-step strong {
   max-width: 120px;

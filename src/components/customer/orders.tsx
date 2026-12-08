@@ -10,6 +10,8 @@ import {
   Check,
   ChefHat,
   CircleCheck,
+  Clock3,
+  ConciergeBell,
   Info,
   PackageOpen,
   ReceiptText,
@@ -26,12 +28,22 @@ import { dateTime, EmptyState, OrderDetails } from "./shared";
 
 const statusLabel: Record<string, string> = {
   PENDING_CONFIRMATION: "Pending confirmation",
-  CONFIRMED: "Confirmed",
+  CONFIRMED: "Preparing",
   PREPARING: "Preparing",
   READY: "Ready to serve",
   COMPLETED: "Completed",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
+};
+
+const statusBadgeTone: Record<string, string> = {
+  PENDING_CONFIRMATION: "ks-pending-badge",
+  CONFIRMED: "ks-confirmed-badge",
+  PREPARING: "ks-confirmed-badge",
+  READY: "ks-confirmed-badge",
+  COMPLETED: "ks-confirmed-badge",
+  REJECTED: "ks-rejected-badge",
+  CANCELLED: "ks-cancelled-badge",
 };
 
 export function OrderPlacedView({ orderId }: { orderId: string }) {
@@ -56,9 +68,7 @@ export function OrderPlacedView({ orderId }: { orderId: string }) {
         action="View Orders"
       />
     );
-  if (order.status === "CONFIRMED")
-    return <OrderConfirmedView orderId={orderId} />;
-  if (["PREPARING", "READY", "COMPLETED"].includes(order.status))
+  if (["CONFIRMED", "PREPARING", "READY", "COMPLETED"].includes(order.status))
     return <OrderStatusView orderId={orderId} />;
   if (order.status === "REJECTED" || order.status === "CANCELLED")
     return <OrderStatusView orderId={orderId} />;
@@ -155,28 +165,11 @@ export function OrdersView() {
             </div>
             <div className="ks-order-list-end">
               <span
-                className={
-                  ["CONFIRMED", "PREPARING", "READY", "COMPLETED"].includes(
-                    order.status,
-                  )
-                    ? "ks-confirmed-badge"
-                    : order.status === "REJECTED"
-                      ? "ks-rejected-badge"
-                      : order.status === "CANCELLED"
-                        ? "ks-cancelled-badge"
-                        : "ks-pending-badge"
-                }
+                className={statusBadgeTone[order.status] ?? "ks-pending-badge"}
               >
                 {statusLabel[order.status]}
               </span>
-              <Link
-                href={tableHref(
-                  order.status === "CONFIRMED"
-                    ? `/customer/orders/${order.id}/confirmed`
-                    : `/customer/orders/${order.id}`,
-                  tableCode,
-                )}
-              >
+              <Link href={tableHref(`/customer/orders/${order.id}`, tableCode)}>
                 View Order <ArrowRight size={16} />
               </Link>
               {order.status === "COMPLETED" &&
@@ -226,19 +219,27 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       />
     );
   const steps = [
-    "Order placed",
-    "Confirmed",
-    "Preparing",
-    "Ready to serve",
-    "Completed",
+    { label: "Order placed", icon: Clock3 },
+    { label: "Preparing", icon: ChefHat },
+    { label: "Ready to serve", icon: ConciergeBell },
+    { label: "Completed", icon: CircleCheck },
   ];
-  const progress = [
-    "PENDING_CONFIRMATION",
+  const progress =
+    order.status === "PENDING_CONFIRMATION"
+      ? 0
+      : order.status === "CONFIRMED" || order.status === "PREPARING"
+        ? 1
+        : order.status === "READY"
+          ? 2
+          : order.status === "COMPLETED"
+            ? 3
+            : -1;
+  const isActiveFlow = [
     "CONFIRMED",
     "PREPARING",
     "READY",
     "COMPLETED",
-  ].indexOf(order.status);
+  ].includes(order.status);
   return (
     <div className="ks-page ks-status-page">
       <Link href={tableHref("/customer/orders", tableCode)} className="ks-back">
@@ -252,69 +253,65 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             {order.restaurantName} · {dateTime(order.createdAt)}
           </p>
         </div>
-        <span
-          className={
-            ["CONFIRMED", "PREPARING", "READY", "COMPLETED"].includes(
-              order.status,
-            )
-              ? "ks-confirmed-badge"
-              : order.status === "REJECTED"
-                ? "ks-rejected-badge"
-                : order.status === "CANCELLED"
-                  ? "ks-cancelled-badge"
-                  : "ks-pending-badge"
-          }
-        >
+        <span className={statusBadgeTone[order.status] ?? "ks-pending-badge"}>
           {statusLabel[order.status]}
         </span>
       </div>
-      <div className="ks-progress" aria-label="Order progress">
-        {steps.map((step, index) => (
-          <div
-            className={`ks-progress-step ${index < progress ? "ks-progress-done" : index === progress ? "ks-progress-current" : ""}`}
-            key={step}
-          >
-            <span className="ks-progress-dot">
-              {index < progress ? <Check size={17} /> : index + 1}
-            </span>
-            <strong>{step}</strong>
-            {index === 0 && <small>{dateTime(order.createdAt)}</small>}
-          </div>
-        ))}
+      <div
+        className="ks-progress"
+        data-status={order.status}
+        aria-label="Order progress"
+      >
+        {steps.map((step, index) => {
+          const StepIcon = step.icon;
+          const isDone =
+            progress >= 0 &&
+            (index < progress ||
+              (order.status === "COMPLETED" && index === progress));
+          const isCurrent =
+            progress >= 0 && index === progress && order.status !== "COMPLETED";
+          return (
+            <div
+              className={`ks-progress-step ${isDone ? "ks-progress-done" : isCurrent ? "ks-progress-current" : ""}`}
+              key={step.label}
+            >
+              <span className="ks-progress-dot">
+                {isDone ? (
+                  <Check size={17} strokeWidth={2.5} />
+                ) : (
+                  <StepIcon size={16} strokeWidth={2} />
+                )}
+              </span>
+              <strong>{step.label}</strong>
+              {index === 0 && <small>{dateTime(order.createdAt)}</small>}
+            </div>
+          );
+        })}
       </div>
       {order.status === "PENDING_CONFIRMATION" ? (
         <div className="ks-waiting-card">
           <span>
-            <ChefHat size={38} />
+            <Clock3 size={34} />
           </span>
           <h2>Awaiting confirmation</h2>
           <p>The restaurant is reviewing your order.</p>
         </div>
-      ) : order.status === "CONFIRMED" ? (
-        <div className="ks-confirmation-inline">
-          <CircleCheck size={35} />
-          <h2>Order confirmed!</h2>
-          <p>The restaurant has accepted your order.</p>
-          <Link
-            href={tableHref(
-              `/customer/orders/${order.id}/confirmed`,
-              tableCode,
-            )}
-            className="ks-customer-button ks-button-primary"
-          >
-            View Confirmation <ArrowRight size={17} />
-          </Link>
-        </div>
-      ) : ["PREPARING", "READY", "COMPLETED"].includes(order.status) ? (
-        <div className="ks-confirmation-inline">
-          <CircleCheck size={35} />
+      ) : isActiveFlow ? (
+        <div className="ks-confirmation-inline" data-status={order.status}>
+          {order.status === "READY" ? (
+            <ConciergeBell size={35} />
+          ) : order.status === "COMPLETED" ? (
+            <CircleCheck size={35} />
+          ) : (
+            <ChefHat size={35} />
+          )}
           <h2>{statusLabel[order.status]}</h2>
           <p>
-            {order.status === "PREPARING"
-              ? "The kitchen is preparing your order."
-              : order.status === "READY"
-                ? "Your food is ready to be served."
-                : "This order has been completed."}
+            {order.status === "READY"
+              ? "Your food is ready and will be served shortly."
+              : order.status === "COMPLETED"
+                ? "Your order is complete. Enjoy your meal!"
+                : "The kitchen has started preparing your order."}
           </p>
         </div>
       ) : order.status === "CANCELLED" ? (

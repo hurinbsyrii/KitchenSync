@@ -751,62 +751,60 @@ export default function TraceOrdersPage({
                               className="trace-dish-list"
                               aria-label="Order dishes"
                             >
-                              {order.lines.flatMap((dish) =>
-                                Array.from(
-                                  { length: dish.quantity },
-                                  (_, unitIndex) => {
-                                    const itemServed =
-                                      order.status === "COMPLETED" ||
-                                      unitIndex < dish.completedQuantity;
-                                    const itemLabel =
-                                      dish.quantity > 1
-                                        ? `Item ${unitIndex + 1} of ${dish.quantity}`
-                                        : "1 item";
-                                    return (
-                                      <li
-                                        className="trace-dish-row"
-                                        key={`${dish.id}:${unitIndex}`}
-                                      >
-                                        <strong>{dish.name}</strong>
+                              {order.lines.map((dish) => {
+                                const itemServed =
+                                  order.status === "COMPLETED" ||
+                                  dish.completedQuantity >= dish.quantity;
+                                return (
+                                  <li className="trace-dish-row" key={dish.id}>
+                                    <div className="trace-dish-title">
+                                      <span className="trace-dish-qty">
+                                        {dish.quantity}×
+                                      </span>
+                                      <strong>{dish.name}</strong>
+                                    </div>
+                                    <div className="trace-dish-actions">
+                                      {dish.quantity > 1 && !itemServed && (
                                         <span className="trace-dish-count">
-                                          {itemLabel}
+                                          {dish.completedQuantity}/
+                                          {dish.quantity}
                                         </span>
-                                        {itemServed ? (
-                                          <span className="trace-done trace-served-badge">
-                                            <CheckCheck
-                                              size={17}
-                                              aria-hidden="true"
-                                            />{" "}
-                                            Served
-                                          </span>
-                                        ) : (
-                                          <button
-                                            className="trace-portion-button trace-serve-item-button"
-                                            type="button"
-                                            disabled={
-                                              actionsDisabled ||
-                                              stage === "pending" ||
-                                              order.preparationAvailable ===
-                                                false ||
-                                              order.status === "COMPLETED"
-                                            }
-                                            onClick={() =>
-                                              completePortion(
-                                                order.id,
-                                                dish.id,
-                                                dish.completedQuantity,
-                                              )
-                                            }
-                                            aria-label={`Serve ${dish.name} (${itemLabel}) for order ${order.id}`}
-                                          >
-                                            Serve
-                                          </button>
-                                        )}
-                                      </li>
-                                    );
-                                  },
-                                ),
-                              )}
+                                      )}
+                                      {itemServed ? (
+                                        <span className="trace-done trace-served-badge">
+                                          <CheckCheck
+                                            size={17}
+                                            aria-hidden="true"
+                                          />{" "}
+                                          Served
+                                        </span>
+                                      ) : (
+                                        <button
+                                          className="trace-portion-button trace-serve-item-button"
+                                          type="button"
+                                          disabled={
+                                            actionsDisabled ||
+                                            stage === "pending" ||
+                                            order.preparationAvailable ===
+                                              false ||
+                                            order.status === "COMPLETED"
+                                          }
+                                          onClick={() =>
+                                            completePortion(
+                                              order.id,
+                                              dish.id,
+                                              dish.completedQuantity,
+                                            )
+                                          }
+                                          aria-label={`Serve ${dish.name} (${dish.completedQuantity + 1} of ${dish.quantity}) for order ${order.id}`}
+                                        >
+                                          Serve
+                                        </button>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
                               {!order.lines.length && (
                                 <li className="trace-no-dishes">
                                   No dishes in this order.
