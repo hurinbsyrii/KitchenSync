@@ -25,6 +25,7 @@ export function CompletedVisit() {
   const [open, setOpen] = useState(true);
   const [method, setMethod] = useState<CheckoutPaymentMethod>("counter");
   const [startedBill, setStartedBill] = useState<DiningBill | null>(null);
+  const [bankSelected, setBankSelected] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -41,6 +42,8 @@ export function CompletedVisit() {
     bill?.amountDueCents ??
     legacyUnpaidOrders.reduce((sum, order) => sum + order.totalCents, 0);
   const awaitingPayment = unpaidCount > 0;
+  const awaitingBankConfirmation =
+    bill?.status === "paying" && bill.paymentMethod === "fpx" && bankSelected;
   const canContinueOrdering = bill?.status === "ready" && !busy;
   const showDialog =
     open || bill?.status === "paying" || bill?.status === "paid";
@@ -140,7 +143,12 @@ export function CompletedVisit() {
             </p>
           </>
         )}
-        {bill?.status === "paying" && <BillPaymentDetails bill={bill} />}
+        {bill?.status === "paying" && (
+          <BillPaymentDetails
+            bill={bill}
+            onBankSelected={() => setBankSelected(true)}
+          />
+        )}
         {awaitingPayment && !bill && (
           <p className="ks-payment-note">
             Please pay at the counter. This screen updates once staff confirm
@@ -173,10 +181,17 @@ export function CompletedVisit() {
       <footer className="ks-completed-visit-footer">
         {awaitingPayment ? (
           <>
-            <span>
-              {bill?.status === "paying"
-                ? "Awaiting payment confirmation"
-                : "Amount due"}
+            <span className="ks-bill-payment-status" role="status">
+              {awaitingBankConfirmation && (
+                <span className="app-spinner" aria-hidden="true" />
+              )}
+              <span>
+                {awaitingBankConfirmation
+                  ? "Waiting for staff to confirm payment…"
+                  : bill?.status === "paying"
+                    ? "Awaiting payment confirmation"
+                    : "Amount due"}
+              </span>
             </span>
             <strong className="ks-visit-amount-due">
               {formatMoney(amountDue)}

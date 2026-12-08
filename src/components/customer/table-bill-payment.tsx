@@ -138,7 +138,13 @@ export function BillPaymentMethod({
   );
 }
 
-export function BillPaymentDetails({ bill }: { bill: DiningBill }) {
+export function BillPaymentDetails({
+  bill,
+  onBankSelected,
+}: {
+  bill: DiningBill;
+  onBankSelected: () => void;
+}) {
   const [bank, setBank] = useState("");
   const settings = bill.paymentDetails;
   const isBankPayment = bill.paymentMethod === "fpx";
@@ -146,7 +152,9 @@ export function BillPaymentDetails({ bill }: { bill: DiningBill }) {
   function chooseBank(name: string) {
     setBank(name);
     const selected = onlineBankLinks.find((item) => item.name === name);
-    if (selected) window.open(selected.url, "_blank", "noopener,noreferrer");
+    if (!selected) return;
+    window.open(selected.url, "_blank", "noopener,noreferrer");
+    onBankSelected();
   }
 
   if (bill.paymentMethod === "counter") {

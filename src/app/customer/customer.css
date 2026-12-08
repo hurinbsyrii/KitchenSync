@@ -3190,6 +3190,17 @@
   flex-shrink: 0;
 }
 
+.ks-bill-payment-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ks-bill-payment-status .app-spinner {
+  width: 16px;
+  height: 16px;
+}
+
 .ks-visit-payment {
   justify-self: start;
   padding: 3px 8px;

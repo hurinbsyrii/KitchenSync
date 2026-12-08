@@ -633,5 +633,35 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expect(pinInput).toHaveCount(0);
   await expectCart(page, 0);
   await expectHistory(page, []);
+
+  // A customer who opens their bank waits for staff to confirm the transfer.
+  billEnabled = true;
+  paymentMethod = null;
+  const bankPaymentToken = await token(page);
   await orderAndStartAnotherCart();
+  const [bankOrder] = histories.get(bankPaymentToken)!;
+  bankOrder.status = "COMPLETED";
+  await expect(completion).toBeVisible({ timeout: 10000 });
+  await completion.getByText("FPX", { exact: true }).click();
+  await completion.getByRole("button", { name: "Continue to payment" }).click();
+
+  const status = completion.getByRole("status");
+  const spinner = status.locator(".app-spinner");
+  await expect(status).toHaveText("Awaiting payment confirmation");
+  await expect(spinner).toHaveCount(0);
+  await context.route("https://www.cimbclicks.com.my/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "Mock bank login" }),
+  );
+  const bankPage = context.waitForEvent("page");
+  await completion.getByLabel("Choose your bank").selectOption("CIMB");
+  const bank = await bankPage;
+  await expect(bank).toHaveURL("https://www.cimbclicks.com.my/clicks/#/");
+  await bank.close();
+  await expect(status).toHaveText("Waiting for staff to confirm payment…");
+  await expect(spinner).toBeVisible();
+
+  bankOrder.paymentStatus = "PAID";
+  await page.clock.fastForward(5000);
+  await expect(completion.getByText(/Payment confirmed/)).toBeVisible();
+  await expect(spinner).toHaveCount(0);
 });
