@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { ArrowUpRight, PackagePlus } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  PackagePlus,
+  SlidersHorizontal,
+} from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Batch, Workspace } from "@/lib/backend/types";
 import { stockExpiry } from "@/lib/stock-expiry";
@@ -84,7 +89,31 @@ export default function StockExpiryTable({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterWrapRef = useRef<HTMLDivElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (!filterWrapRef.current?.contains(event.target as Node)) {
+        setFilterOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setFilterOpen(false);
+        filterTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filterOpen]);
   const focusRow = useCallback((row: HTMLTableRowElement | null) => {
     row?.focus();
   }, []);
@@ -199,28 +228,80 @@ export default function StockExpiryTable({
         </Link>
       </div>
 
-      <div
-        className="stock-expiry-filters"
-        role="group"
-        aria-label="Show batches"
-      >
-        {filters.map((item) => {
-          const total = count(item.id);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className="stock-expiry-filter"
-              data-filter={item.id}
-              data-empty={total === 0 || undefined}
-              aria-pressed={filter === item.id}
-              onClick={() => changeFilter(item.id)}
-            >
-              <span>{item.label}</span>
-              <strong>{total}</strong>
-            </button>
-          );
-        })}
+      <div className="stock-expiry-filter-dropdown" ref={filterWrapRef}>
+        <button
+          ref={filterTriggerRef}
+          type="button"
+          className="stock-expiry-filter-trigger"
+          aria-expanded={filterOpen}
+          aria-controls="stock-expiry-filter-stack"
+          aria-label={filter !== "all" ? "Filters (1 active)" : "Filters"}
+          data-active={filter !== "all" || undefined}
+          onClick={() => setFilterOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>
+            {filter === "all"
+              ? "Filters"
+              : (filters.find((item) => item.id === filter)?.label ??
+                "Filters")}
+          </span>
+          {filter !== "all" && (
+            <span className="stock-expiry-filter-active-badge">1</span>
+          )}
+          <ChevronDown
+            size={15}
+            className="stock-expiry-filter-chevron"
+            aria-hidden="true"
+          />
+        </button>
+        {filterOpen && (
+          <div
+            id="stock-expiry-filter-stack"
+            className="stock-expiry-filter-stack"
+            role="region"
+            aria-label="Filter stock batches"
+          >
+            <div className="stock-expiry-filter-card">
+              <p className="stock-expiry-filter-card-title">Batch status</p>
+              <div
+                className="stock-expiry-filters"
+                role="group"
+                aria-label="Show batches"
+              >
+                {filters.map((item) => {
+                  const total = count(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="stock-expiry-filter"
+                      data-filter={item.id}
+                      data-empty={total === 0 || undefined}
+                      aria-pressed={filter === item.id}
+                      onClick={() => changeFilter(item.id)}
+                    >
+                      <span>{item.label}</span>
+                      <strong>{total}</strong>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {filter !== "all" && (
+              <div className="stock-expiry-filter-card stock-expiry-filter-card-footer">
+                <span>1 filter active</span>
+                <button
+                  type="button"
+                  className="stock-expiry-filter-reset"
+                  onClick={() => changeFilter("all")}
+                >
+                  Reset
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {message && (

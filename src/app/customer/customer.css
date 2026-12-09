@@ -1271,6 +1271,195 @@
   gap: 12px;
   margin-top: 22px;
 }
+.ks-customer .ks-orders-filters {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 16px;
+}
+.ks-customer .ks-orders-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 164px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid #d5dbd7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #202329;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ks-customer .ks-orders-filter-trigger:hover,
+.ks-customer .ks-orders-filter-trigger[aria-expanded="true"] {
+  border-color: #426b47;
+  background: #f5f9f5;
+}
+.ks-customer .ks-orders-filter-trigger[data-active] > svg:first-child {
+  color: #426b47;
+}
+.ks-customer .ks-orders-filter-chevron {
+  margin-left: auto;
+  color: #4f5460;
+  transition: transform 160ms ease;
+}
+.ks-customer
+  .ks-orders-filter-trigger[aria-expanded="true"]
+  .ks-orders-filter-chevron {
+  transform: rotate(180deg);
+}
+.ks-customer .ks-orders-filter-active-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #426b47;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ks-customer .ks-orders-filter-stack {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100vw - 32px));
+}
+.ks-customer .ks-orders-filter-card {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid #d5dbd7;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow:
+    0 10px 24px #25293818,
+    0 2px 6px #2529380d;
+  transform-origin: top center;
+}
+.ks-customer .ks-orders-filter-card:nth-child(1) {
+  z-index: 2;
+}
+.ks-customer .ks-orders-filter-card:nth-child(2) {
+  z-index: 1;
+}
+.ks-customer .ks-orders-filter-card-title {
+  margin: 0 0 8px;
+  color: #5f6571;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ks-customer .ks-orders-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ks-customer .ks-orders-filter-pills > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #e1e4ea;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4f5460;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ks-customer .ks-orders-filter-pills > button:hover {
+  border-color: #426b47;
+  color: #202329;
+}
+.ks-customer .ks-orders-filter-pills > button[aria-pressed="true"] {
+  border-color: #426b47;
+  background: #426b47;
+  color: #ffffff;
+}
+.ks-customer .ks-orders-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f0f2f0;
+  color: #202329;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ks-customer
+  .ks-orders-filter-pills
+  > button[aria-pressed="true"]
+  .ks-orders-filter-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.ks-customer .ks-orders-filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.ks-customer .ks-orders-filter-footer span {
+  color: #5f6571;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ks-customer .ks-orders-filter-reset {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid #d5dbd7;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #426b47;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ks-customer .ks-orders-filter-reset:hover {
+  background: #f5f9f5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ks-customer .ks-orders-filter-card:nth-child(1) {
+    animation: ksOrdersStackIn1 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ks-customer .ks-orders-filter-card:nth-child(2) {
+    animation: ksOrdersStackIn2 300ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+  }
+}
+@keyframes ksOrdersStackIn1 {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes ksOrdersStackIn2 {
+  from {
+    opacity: 0;
+    transform: translateY(-44px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .ks-customer .ks-orders-list {
   display: grid;
   gap: 14px;

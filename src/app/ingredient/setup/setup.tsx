@@ -3,6 +3,7 @@
 import {
   Boxes,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -14,6 +15,7 @@ import {
   Phone,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   Truck,
   Utensils,
@@ -160,6 +162,30 @@ export default function IngredientSetup({
   const [role, setRole] = useState<Workspace["role"] | null>(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
+  const [stockFilterOpen, setStockFilterOpen] = useState(false);
+  const stockFilterWrapRef = useRef<HTMLDivElement>(null);
+  const stockFilterTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!stockFilterOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (!stockFilterWrapRef.current?.contains(event.target as Node)) {
+        setStockFilterOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setStockFilterOpen(false);
+        stockFilterTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [stockFilterOpen]);
   const [supplierFilter, setSupplierFilter] = useState<
     "all" | "used" | "unused"
   >("all");
@@ -825,35 +851,104 @@ export default function IngredientSetup({
                     Ingredient Management
                   </h2>
                   <div
-                    className="inventory-chips"
-                    role="group"
-                    aria-label="Stock status"
+                    className="inventory-filter-dropdown"
+                    ref={stockFilterWrapRef}
                   >
-                    {(
-                      [
-                        ["all", "All", ingredients.length],
-                        ["low", "Low stock", lowStockCount],
-                        ["in", "In stock", ingredients.length - lowStockCount],
-                      ] as const
-                    ).map(([value, label, total]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="inventory-chip"
-                        data-tone={value}
-                        data-empty={total === 0 || undefined}
-                        aria-pressed={stockFilter === value}
-                        onClick={() => {
-                          if (value === stockFilter) return;
-                          morphList(() => {
-                            setStockFilter(value);
-                            setPage(1);
-                          });
-                        }}
+                    <button
+                      ref={stockFilterTriggerRef}
+                      type="button"
+                      className="inventory-filter-trigger"
+                      aria-expanded={stockFilterOpen}
+                      aria-controls="ingredient-stock-filter-stack"
+                      aria-label={
+                        stockFilter !== "all" ? "Filters (1 active)" : "Filters"
+                      }
+                      data-active={stockFilter !== "all" || undefined}
+                      onClick={() => setStockFilterOpen((open) => !open)}
+                    >
+                      <SlidersHorizontal size={15} aria-hidden="true" />
+                      <span>
+                        {stockFilter === "low"
+                          ? "Low stock"
+                          : stockFilter === "in"
+                            ? "In stock"
+                            : "Filters"}
+                      </span>
+                      {stockFilter !== "all" && (
+                        <span className="inventory-filter-active-badge">1</span>
+                      )}
+                      <ChevronDown
+                        size={15}
+                        className="inventory-filter-chevron"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {stockFilterOpen && (
+                      <div
+                        id="ingredient-stock-filter-stack"
+                        className="inventory-filter-stack"
+                        role="region"
+                        aria-label="Filter ingredients by stock status"
                       >
-                        {label} <strong>{total}</strong>
-                      </button>
-                    ))}
+                        <div className="inventory-filter-card">
+                          <p className="inventory-filter-card-title">
+                            Stock status
+                          </p>
+                          <div
+                            className="inventory-chips"
+                            role="group"
+                            aria-label="Stock status"
+                          >
+                            {(
+                              [
+                                ["all", "All", ingredients.length],
+                                ["low", "Low stock", lowStockCount],
+                                [
+                                  "in",
+                                  "In stock",
+                                  ingredients.length - lowStockCount,
+                                ],
+                              ] as const
+                            ).map(([value, label, total]) => (
+                              <button
+                                key={value}
+                                type="button"
+                                className="inventory-chip"
+                                data-tone={value}
+                                data-empty={total === 0 || undefined}
+                                aria-pressed={stockFilter === value}
+                                onClick={() => {
+                                  if (value === stockFilter) return;
+                                  morphList(() => {
+                                    setStockFilter(value);
+                                    setPage(1);
+                                  });
+                                }}
+                              >
+                                {label} <strong>{total}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {stockFilter !== "all" && (
+                          <div className="inventory-filter-card inventory-filter-card-footer">
+                            <span>1 filter active</span>
+                            <button
+                              type="button"
+                              className="inventory-filter-reset"
+                              onClick={() => {
+                                morphList(() => {
+                                  setStockFilter("all");
+                                  setPage(1);
+                                });
+                              }}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="inventory-search">
                     <Search size={16} />

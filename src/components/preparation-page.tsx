@@ -9,6 +9,7 @@ import {
 } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   ChevronRight,
   CircleAlert,
   CircleCheck,
@@ -19,6 +20,7 @@ import {
   Pencil,
   Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
@@ -397,6 +399,30 @@ type ActivityFilter = "all" | "prepared" | "adjustments";
 
 function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterWrapRef = useRef<HTMLDivElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (!filterWrapRef.current?.contains(event.target as Node)) {
+        setFilterOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setFilterOpen(false);
+        filterTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filterOpen]);
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
   const runs = data.preparations ?? [];
   const adjustments = (data.preparationMovements ?? []).filter(
@@ -449,18 +475,74 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
         <div>
           <h2 id="prep-history-title">Preparation history</h2>
         </div>
-        <div className="prep-filters" role="group" aria-label="Filter history">
-          {filters.map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
+        <div className="prep-filter-dropdown" ref={filterWrapRef}>
+          <button
+            ref={filterTriggerRef}
+            type="button"
+            className="prep-filter-trigger"
+            aria-expanded={filterOpen}
+            aria-controls="prep-history-filter-stack"
+            aria-label={filter !== "all" ? "Filters (1 active)" : "Filters"}
+            data-active={filter !== "all" || undefined}
+            onClick={() => setFilterOpen((open) => !open)}
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span>
+              {filter === "all"
+                ? "Filters"
+                : (filters.find(([value]) => value === filter)?.[1] ??
+                  "Filters")}
+            </span>
+            {filter !== "all" && (
+              <span className="prep-filter-active-badge">1</span>
+            )}
+            <ChevronDown
+              size={15}
+              className="prep-filter-chevron"
+              aria-hidden="true"
+            />
+          </button>
+          {filterOpen && (
+            <div
+              id="prep-history-filter-stack"
+              className="prep-filter-stack"
+              role="region"
+              aria-label="Filter preparation history"
             >
-              {label}
-              <span className="prep-filter-count">{count}</span>
-            </button>
-          ))}
+              <div className="prep-filter-card">
+                <p className="prep-filter-card-title">Activity</p>
+                <div
+                  className="prep-filters"
+                  role="group"
+                  aria-label="Filter history"
+                >
+                  {filters.map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={filter === value}
+                      onClick={() => setFilter(value)}
+                    >
+                      {label}
+                      <span className="prep-filter-count">{count}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {filter !== "all" && (
+                <div className="prep-filter-card prep-filter-card-footer">
+                  <span>1 filter active</span>
+                  <button
+                    type="button"
+                    className="prep-filter-reset"
+                    onClick={() => setFilter("all")}
+                  >
+                    Reset
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </header>
       {groups.length === 0 ? (

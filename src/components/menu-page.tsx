@@ -15,15 +15,14 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   ChevronDown,
   CircleCheck,
   CookingPot,
   ImagePlus,
-  ListFilter,
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Utensils,
   X,
 } from "lucide-react";
@@ -80,66 +79,82 @@ function categoryLabel(name: string) {
   return name === "All" ? "All categories" : name;
 }
 
-function CategoryDropdown({
-  value,
-  onChange,
+function MenuFilterDropdown({
+  category,
+  onCategoryChange,
+  categoryCounts,
+  availability,
+  onAvailabilityChange,
+  margin,
+  onMarginChange,
+  hasMenuItems,
+  counts,
 }: {
-  value: string;
-  onChange: (name: string) => void;
+  category: string;
+  onCategoryChange: (name: string) => void;
+  categoryCounts: Record<string, number>;
+  availability: "all" | "available" | "sold-out";
+  onAvailabilityChange: (value: "all" | "available" | "sold-out") => void;
+  margin: "all" | "review" | "profitable";
+  onMarginChange: (value: "all" | "review" | "profitable") => void;
+  hasMenuItems: boolean;
+  counts: {
+    total: number;
+    available: number;
+    soldOut: number;
+    review: number;
+    profitable: number;
+  };
 }) {
-  const listId = useId();
+  const panelId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const selectedIndex = Math.max(
-    categories.findIndex(({ name }) => name === value),
-    0,
-  );
+  const activeCount =
+    (category !== "All" ? 1 : 0) +
+    (availability !== "all" ? 1 : 0) +
+    (margin !== "all" ? 1 : 0);
 
   useEffect(() => {
     if (!open) return;
-    listRef.current?.focus();
     function handlePointerDown(event: PointerEvent) {
       if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
     document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open]);
 
-  function openList() {
-    setActive(selectedIndex);
-    setOpen(true);
-  }
-
-  function choose(index: number) {
-    onChange(categories[index].name);
-    setOpen(false);
-    buttonRef.current?.focus();
-  }
-
   return (
-    <div className={styles.categoryDropdown} ref={wrapRef}>
+    <div className={styles.filterDropdown} ref={wrapRef}>
       <button
         ref={buttonRef}
         type="button"
         className={styles.categoryTrigger}
-        aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={listId}
-        aria-label={`Menu category: ${categoryLabel(value)}`}
-        data-active={value !== "All" || undefined}
-        onClick={() => (open ? setOpen(false) : openList())}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            openList();
-          }
-        }}
+        aria-controls={panelId}
+        aria-label={
+          activeCount > 0 ? `Filters (${activeCount} active)` : "Filters"
+        }
+        data-active={activeCount > 0 || undefined}
+        onClick={() => setOpen((current) => !current)}
       >
-        <ListFilter size={16} aria-hidden="true" />
-        <span>{categoryLabel(value)}</span>
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        <span>
+          {activeCount === 1 && category !== "All" ? category : "Filters"}
+        </span>
+        {activeCount > 0 && (
+          <span className={styles.filterActiveBadge}>{activeCount}</span>
+        )}
         <ChevronDown
           className={styles.categoryChevron}
           size={16}
@@ -147,58 +162,115 @@ function CategoryDropdown({
         />
       </button>
       {open && (
-        <ul
-          ref={listRef}
-          id={listId}
-          role="listbox"
-          tabIndex={-1}
-          aria-label="Menu category"
-          aria-activedescendant={`${listId}-${active}`}
-          className={styles.categoryList}
-          onBlur={(event) => {
-            if (!wrapRef.current?.contains(event.relatedTarget as Node)) {
-              setOpen(false);
-            }
-          }}
-          onKeyDown={(event) => {
-            const last = categories.length - 1;
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              setActive((index) => Math.min(index + 1, last));
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              setActive((index) => Math.max(index - 1, 0));
-            } else if (event.key === "Home") {
-              event.preventDefault();
-              setActive(0);
-            } else if (event.key === "End") {
-              event.preventDefault();
-              setActive(last);
-            } else if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              choose(active);
-            } else if (event.key === "Escape" || event.key === "Tab") {
-              if (event.key === "Escape") event.preventDefault();
-              setOpen(false);
-              if (event.key === "Escape") buttonRef.current?.focus();
-            }
-          }}
+        <div
+          id={panelId}
+          className={styles.filterStack}
+          role="region"
+          aria-label="Menu filters"
         >
-          {categories.map(({ name }, index) => (
-            <li
-              key={name}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={name === value}
-              data-active={index === active || undefined}
-              onPointerEnter={() => setActive(index)}
-              onClick={() => choose(index)}
+          <div className={styles.filterCard}>
+            <p className={styles.filterCardTitle}>Category</p>
+            <div
+              className={styles.filterGroup}
+              role="group"
+              aria-label="Filter by category"
             >
-              <span>{categoryLabel(name)}</span>
-              {name === value && <Check size={15} aria-hidden="true" />}
-            </li>
-          ))}
-        </ul>
+              {categories.map(({ name }) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={styles.filterPill}
+                  aria-pressed={category === name}
+                  onClick={() => onCategoryChange(name)}
+                >
+                  <span>{categoryLabel(name)}</span>
+                  <span className={styles.filterCount}>
+                    {categoryCounts[name] ?? 0}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {hasMenuItems && (
+            <>
+              <div className={styles.filterCard}>
+                <p className={styles.filterCardTitle}>Availability</p>
+                <div
+                  className={styles.filterGroup}
+                  role="group"
+                  aria-label="Filter by availability"
+                >
+                  {(
+                    [
+                      ["all", "All", counts.total],
+                      ["available", "Available", counts.available],
+                      ["sold-out", "Sold out", counts.soldOut],
+                    ] as const
+                  ).map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={styles.filterPill}
+                      aria-pressed={availability === value}
+                      onClick={() => onAvailabilityChange(value)}
+                    >
+                      <span>{label}</span>
+                      <span className={styles.filterCount}>{count}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className={styles.filterCard}>
+                <p className={styles.filterCardTitle}>Profit margin</p>
+                <div
+                  className={styles.filterGroup}
+                  role="group"
+                  aria-label="Filter by profit margin"
+                >
+                  {(
+                    [
+                      ["all", "All margins", counts.total],
+                      ["review", "Needs price review", counts.review],
+                      ["profitable", "Profitable", counts.profitable],
+                    ] as const
+                  ).map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={styles.filterPill}
+                      aria-pressed={margin === value}
+                      onClick={() => onMarginChange(value)}
+                    >
+                      <span>{label}</span>
+                      <span className={styles.filterCount}>{count}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeCount > 0 && (
+            <div className={`${styles.filterCard} ${styles.filterCardFooter}`}>
+              <span>
+                {activeCount} {activeCount === 1 ? "filter" : "filters"} active
+              </span>
+              <button
+                type="button"
+                className={styles.filterResetLink}
+                onClick={() => {
+                  onCategoryChange("All");
+                  onAvailabilityChange("all");
+                  onMarginChange("all");
+                }}
+              >
+                Reset
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
@@ -316,6 +388,12 @@ function MenuEditor({
   const [editor, setEditor] = useState<SavedMenu | "new" | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [availabilityFilter, setAvailabilityFilter] = useState<
+    "all" | "available" | "sold-out"
+  >("all");
+  const [marginFilter, setMarginFilter] = useState<
+    "all" | "review" | "profitable"
+  >("all");
   const [savingItems, setSavingItems] = useState<Set<string>>(new Set());
   const [toggleMessage, setToggleMessage] = useState<{ text: string } | null>(
     null,
@@ -455,12 +533,62 @@ function MenuEditor({
   }
 
   const query = search.trim().toLowerCase();
-  const filtered = data.menu
-    .filter(
-      (item) =>
-        (category === "All" || item.category === category) &&
-        item.name.toLowerCase().includes(query),
-    )
+  const searchMatches = data.menu.filter((item) =>
+    item.name.toLowerCase().includes(query),
+  );
+  const categoryCounts: Record<string, number> = {
+    All: searchMatches.length,
+  };
+  for (const item of searchMatches) {
+    categoryCounts[item.category] = (categoryCounts[item.category] ?? 0) + 1;
+  }
+  const baseMatches = searchMatches.filter(
+    (item) => category === "All" || item.category === category,
+  );
+  const isItemSoldOut = (item: SavedMenu) => {
+    const remaining = item.available_quantity ?? item.remaining_quantity;
+    return Boolean(item.sold_out) || remaining === 0;
+  };
+  const getItemPriceEvaluation = (item: SavedMenu) => {
+    const pricing = calculateMenuPricing(data, item.recipes, item.category);
+    if (!pricing.hasValidRecipe) return null;
+    return evaluateMenuPrice(item.price_cents, pricing);
+  };
+  const isItemReviewNeeded = (item: SavedMenu) => {
+    const evaluation = getItemPriceEvaluation(item);
+    return (
+      evaluation?.status === "below-cost" ||
+      evaluation?.status === "below-minimum"
+    );
+  };
+  const isItemProfitable = (item: SavedMenu) => {
+    const evaluation = getItemPriceEvaluation(item);
+    return (
+      evaluation?.status === "profitable" || evaluation?.status === "optimal"
+    );
+  };
+  const availableCount = baseMatches.filter(
+    (item) => !isItemSoldOut(item),
+  ).length;
+  const soldOutCount = baseMatches.length - availableCount;
+  const reviewCount = baseMatches.filter(isItemReviewNeeded).length;
+  const profitableCount = baseMatches.filter(isItemProfitable).length;
+  const filtered = baseMatches
+    .filter((item) => {
+      if (availabilityFilter === "available" && isItemSoldOut(item)) {
+        return false;
+      }
+      if (availabilityFilter === "sold-out" && !isItemSoldOut(item)) {
+        return false;
+      }
+      if (marginFilter === "review" && !isItemReviewNeeded(item)) {
+        return false;
+      }
+      if (marginFilter === "profitable" && !isItemProfitable(item)) {
+        return false;
+      }
+      return true;
+    })
     .sort(
       (a, b) =>
         a.name.localeCompare(b.name, "en", {
@@ -468,6 +596,11 @@ function MenuEditor({
           sensitivity: "base",
         }) || a.id.localeCompare(b.id),
     );
+  const hasActiveFilter =
+    category !== "All" ||
+    search.trim() !== "" ||
+    availabilityFilter !== "all" ||
+    marginFilter !== "all";
   return (
     <>
       {menuHeader}
@@ -511,7 +644,25 @@ function MenuEditor({
           </p>
         )}
         <div className={styles.toolbar}>
-          <CategoryDropdown value={category} onChange={setCategory} />
+          <div className={styles.toolbarFilters}>
+            <MenuFilterDropdown
+              category={category}
+              onCategoryChange={setCategory}
+              categoryCounts={categoryCounts}
+              availability={availabilityFilter}
+              onAvailabilityChange={setAvailabilityFilter}
+              margin={marginFilter}
+              onMarginChange={setMarginFilter}
+              hasMenuItems={data.menu.length > 0}
+              counts={{
+                total: baseMatches.length,
+                available: availableCount,
+                soldOut: soldOutCount,
+                review: reviewCount,
+                profitable: profitableCount,
+              }}
+            />
+          </div>
           <div className={styles.searchActions}>
             <label className={styles.search}>
               <Search size={17} aria-hidden="true" />
@@ -664,11 +815,25 @@ function MenuEditor({
             </h2>
             <p>
               {data.menu.length
-                ? "Try another name or category."
+                ? "Try another name, category, or filter."
                 : data.role === "owner"
                   ? "Choose New dish to add an item and its recipe."
                   : "Dishes appear here when the owner adds them."}
             </p>
+            {data.menu.length > 0 && hasActiveFilter && (
+              <button
+                type="button"
+                className={styles.clearFilters}
+                onClick={() => {
+                  setCategory("All");
+                  setSearch("");
+                  setAvailabilityFilter("all");
+                  setMarginFilter("all");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         )}
       </section>

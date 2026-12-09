@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 
 type RecipeIngredient = {
@@ -289,6 +294,31 @@ export default function IngredientDeductionPage() {
   );
   const [selectedOrderId, setSelectedOrderId] = useState<string>("ORD-1042");
   const [filter, setFilter] = useState<OrderFilter>("all");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterWrapRef = useRef<HTMLDivElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (!filterWrapRef.current?.contains(event.target as Node)) {
+        setFilterOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setFilterOpen(false);
+        filterTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filterOpen]);
   const [simDish, setSimDish] = useState<string>("chicken-chop");
   const [simServings, setSimServings] = useState<number>(2);
   const [banner, setBanner] = useState<{
@@ -554,9 +584,22 @@ export default function IngredientDeductionPage() {
     (sum, t) => sum + t.deductions.length,
     0,
   );
+  const orderQuery = orderSearch.trim().toLowerCase();
+  const activeFilterCount = filter !== "all" ? 1 : 0;
   const filteredOrders = orders.filter((o) => {
-    if (filter === "pending") return !o.deducted;
-    if (filter === "deducted") return o.deducted;
+    if (filter === "pending" && o.deducted) return false;
+    if (filter === "deducted" && !o.deducted) return false;
+    if (orderQuery) {
+      const haystack = [
+        o.id,
+        o.customer,
+        o.confirmedAt,
+        ...o.items.map((item) => RECIPES[item.menuId]?.name ?? item.menuId),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(orderQuery)) return false;
+    }
     return true;
   });
   const aggregatedRows = selectedOrder
@@ -658,31 +701,102 @@ export default function IngredientDeductionPage() {
           )}
 
           <div className="deduction-workspace-grid">
-            <section className="deduction-card">
+            <section className="deduction-card deduction-card-orders">
               <div className="deduction-card-heading">
                 <h2>Confirmed Orders</h2>
                 <span className="deduction-badge">{orders.length} Orders</span>
               </div>
 
               <div className="deduction-card-content">
-                <div className="deduction-filter-bar" role="tablist">
-                  {(["all", "pending", "deducted"] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      className={`deduction-filter-chip ${filter === tab ? "active" : ""}`}
-                      onClick={() => setFilter(tab)}
+                <label className="deduction-order-search">
+                  <Search size={14} aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="Search confirmed orders"
+                    placeholder="Search order ID, table, or dish…"
+                    value={orderSearch}
+                    onChange={(event) => setOrderSearch(event.target.value)}
+                  />
+                </label>
+                <div className="deduction-filter-dropdown" ref={filterWrapRef}>
+                  <button
+                    ref={filterTriggerRef}
+                    type="button"
+                    className="deduction-filter-trigger"
+                    aria-expanded={filterOpen}
+                    aria-controls="deduction-filter-stack"
+                    aria-label={
+                      activeFilterCount > 0
+                        ? `Filters (${activeFilterCount} active)`
+                        : "Filters"
+                    }
+                    data-active={activeFilterCount > 0 || undefined}
+                    onClick={() => setFilterOpen((open) => !open)}
+                  >
+                    <SlidersHorizontal size={14} aria-hidden="true" />
+                    <span>Filters</span>
+                    {activeFilterCount > 0 && (
+                      <span className="deduction-filter-active-badge">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                    <ChevronDown
+                      size={14}
+                      className="deduction-filter-chevron"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {filterOpen && (
+                    <div
+                      id="deduction-filter-stack"
+                      className="deduction-filter-stack"
+                      role="region"
+                      aria-label="Filter confirmed orders"
                     >
-                      {tab === "all"
-                        ? "All"
-                        : tab === "pending"
-                          ? "Pending"
-                          : "Deducted"}
-                    </button>
-                  ))}
+                      <div className="deduction-filter-card">
+                        <p className="deduction-filter-card-title">Status</p>
+                        <div className="deduction-filter-bar" role="tablist">
+                          {(["all", "pending", "deducted"] as const).map(
+                            (tab) => (
+                              <button
+                                key={tab}
+                                type="button"
+                                className={`deduction-filter-chip ${filter === tab ? "active" : ""}`}
+                                onClick={() => setFilter(tab)}
+                              >
+                                {tab === "all"
+                                  ? "All"
+                                  : tab === "pending"
+                                    ? "Pending"
+                                    : "Deducted"}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      </div>
+
+                      {activeFilterCount > 0 && (
+                        <div className="deduction-filter-card deduction-filter-card-footer">
+                          <span>1 filter active</span>
+                          <button
+                            type="button"
+                            className="deduction-filter-reset"
+                            onClick={() => setFilter("all")}
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="deduction-order-list">
+                  {filteredOrders.length === 0 && (
+                    <p className="deduction-order-empty">
+                      No confirmed orders match your search or filter.
+                    </p>
+                  )}
                   {filteredOrders.map((order) => {
                     const isSelected = order.id === selectedOrder?.id;
                     const orderServings = order.items.reduce(

@@ -96,34 +96,187 @@
   box-shadow: none;
 }
 
+.statusDropdown {
+  position: relative;
+  flex: none;
+}
+
+.directory .statusTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 152px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid #ffffff38;
+  border-radius: 10px;
+  background: #10261b66;
+  color: #f3f7f4;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.directory .statusTrigger:hover,
+.directory .statusTrigger[aria-expanded="true"] {
+  border-color: #ffffff66;
+  background: #10261b99;
+}
+
+.statusChevron {
+  margin-left: auto;
+  opacity: 0.85;
+  transition: transform 160ms ease;
+}
+
+.statusTrigger[aria-expanded="true"] .statusChevron {
+  transform: rotate(180deg);
+}
+
+.statusActiveBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--team-mint);
+  color: var(--team-forest);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.statusStack {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(290px, calc(100vw - 32px));
+}
+
+.statusCard {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid #bfcec6;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 12px 28px #10261b2e,
+    0 2px 6px #10261b14;
+  transform-origin: top right;
+}
+
+.statusCard:nth-child(1) {
+  z-index: 2;
+}
+
+.statusCard:nth-child(2) {
+  z-index: 1;
+}
+
+.statusCardTitle {
+  margin: 0 0 8px;
+  color: #5b6e61;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .statusFilters {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid #ffffff30;
-  border-radius: 11px;
-  background: #10261b55;
+  gap: 6px;
 }
 
 .directory .statusFilters button {
-  min-height: 34px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #e3eee6;
-  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #bfcec6;
+  border-radius: 999px;
+  background: #fff;
+  color: #3d524b;
+  font-size: 12.5px;
   font-weight: 650;
+  cursor: pointer;
 }
 
 .directory .statusFilters button:hover {
-  background: #ffffff18;
+  border-color: #9bb8aa;
+  background: #f4f8f5;
+  color: #1f2e24;
 }
 
 .directory .statusFilters button[aria-pressed="true"] {
-  background: var(--team-mint);
+  border-color: var(--team-forest);
+  background: var(--team-forest);
+  color: #fff;
+}
+
+.statusCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.statusCardFooter span {
+  color: #5b6e61;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.directory .statusReset {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid #bfcec6;
+  border-radius: 6px;
+  background: #fff;
   color: var(--team-forest);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.directory .statusReset:hover {
+  background: #f4f8f5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statusCard:nth-child(1) {
+    animation: teamStackIn1 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .statusCard:nth-child(2) {
+    animation: teamStackIn2 300ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+  }
+}
+
+@keyframes teamStackIn1 {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes teamStackIn2 {
+  from {
+    opacity: 0;
+    transform: translateY(-44px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .directory .header :focus-visible {

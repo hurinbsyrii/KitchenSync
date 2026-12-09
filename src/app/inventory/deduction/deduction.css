@@ -238,6 +238,10 @@
   box-shadow: 0 4px 18px #252a3406;
 }
 
+.deduction-card.deduction-card-orders {
+  overflow: visible;
+}
+
 .deduction-card-heading {
   height: 60px;
   padding: 0 20px;
@@ -369,6 +373,217 @@
 }
 
 /* Orders List */
+.deduction-filter-dropdown {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.deduction-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 1px solid #c9ced8;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deduction-filter-trigger:hover,
+.deduction-filter-trigger[aria-expanded="true"] {
+  border-color: #2f5d42;
+  background: #f4f8f5;
+}
+
+.deduction-filter-trigger[data-active] > svg:first-child {
+  color: #2f5d42;
+}
+
+.deduction-filter-chevron {
+  margin-left: auto;
+  color: #667080;
+  transition: transform 160ms ease;
+}
+
+.deduction-filter-trigger[aria-expanded="true"] .deduction-filter-chevron {
+  transform: rotate(180deg);
+}
+
+.deduction-filter-active-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #2f5d42;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.deduction-filter-stack {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deduction-filter-card {
+  position: relative;
+  padding: 10px 12px;
+  border: 1px solid #c9ced8;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow:
+    0 10px 24px rgba(31, 41, 55, 0.12),
+    0 2px 6px rgba(31, 41, 55, 0.06);
+  transform-origin: top center;
+}
+
+.deduction-filter-card:nth-child(1) {
+  z-index: 3;
+}
+
+.deduction-filter-card:nth-child(2) {
+  z-index: 2;
+}
+
+.deduction-filter-card:nth-child(3) {
+  z-index: 1;
+}
+
+.deduction-filter-card-title {
+  margin: 0 0 7px;
+  color: #667080;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.deduction-filter-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+}
+
+.deduction-filter-card-footer span {
+  color: #667080;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.deduction-filter-reset {
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid #c9ced8;
+  border-radius: 5px;
+  background: #fff;
+  color: #2f5d42;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deduction-filter-reset:hover {
+  background: #f4f8f5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deduction-filter-card:nth-child(1) {
+    animation: deductionStackIn1 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .deduction-filter-card:nth-child(2) {
+    animation: deductionStackIn2 300ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+  }
+
+  .deduction-filter-card:nth-child(3) {
+    animation: deductionStackIn3 320ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+}
+
+@keyframes deductionStackIn1 {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes deductionStackIn2 {
+  from {
+    opacity: 0;
+    transform: translateY(-38px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes deductionStackIn3 {
+  from {
+    opacity: 0;
+    transform: translateY(-56px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.deduction-order-search {
+  position: relative;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.deduction-order-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: #667080;
+  pointer-events: none;
+}
+
+.deduction-order-search input {
+  width: 100%;
+  height: 34px;
+  padding: 6px 10px 6px 30px;
+  border: 1px solid #c9ced8;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 12px;
+}
+
+.deduction-order-empty {
+  padding: 16px 12px;
+  border: 1px dashed #c9ced8;
+  border-radius: 4px;
+  text-align: center;
+  color: #667080;
+  font-size: 12px;
+}
+
 .deduction-filter-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   FileText,
@@ -20,7 +21,9 @@ import {
   RotateCcw,
   ScanLine,
   Scissors,
+  Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
@@ -143,6 +146,33 @@ export default function InventoryPage() {
   const [convertingRaw, setConvertingRaw] = useState(false);
   const [convertNotice, setConvertNotice] = useState("");
   const [showAllHistory, setShowAllHistory] = useState(false);
+  const [historyFilterOpen, setHistoryFilterOpen] = useState(false);
+  const historyFilterRef = useRef<HTMLDivElement>(null);
+  const historyFilterTriggerRef = useRef<HTMLButtonElement>(null);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historySupplier, setHistorySupplier] = useState("all");
+  const [historyDate, setHistoryDate] = useState("");
+
+  useEffect(() => {
+    if (!historyFilterOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (!historyFilterRef.current?.contains(event.target as Node)) {
+        setHistoryFilterOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setHistoryFilterOpen(false);
+        historyFilterTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [historyFilterOpen]);
   const busy =
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
@@ -151,6 +181,42 @@ export default function InventoryPage() {
     (i) => i.kind !== "prepared",
   );
   const transactions = workspace?.receipts ?? [];
+  const historySuppliers = Array.from(
+    new Set(
+      transactions
+        .map((t) => t.receipt.supplier?.trim())
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+  const historyQuery = historySearch.trim().toLowerCase();
+  const historyActiveCount =
+    (historySupplier !== "all" ? 1 : 0) + (historyDate !== "" ? 1 : 0);
+  const hasHistoryFilter = historyActiveCount > 0;
+  const filteredTransactions = transactions.filter((transaction) => {
+    const supplierLabel = transaction.receipt.supplier?.trim() || "";
+    if (historySupplier !== "all" && supplierLabel !== historySupplier) {
+      return false;
+    }
+    if (historyDate) {
+      const confirmedDay = transaction.confirmed_at.slice(0, 10);
+      const purchaseDay = transaction.receipt.purchase_date?.slice(0, 10) || "";
+      if (confirmedDay !== historyDate && purchaseDay !== historyDate) {
+        return false;
+      }
+    }
+    if (historyQuery) {
+      const haystack = [
+        transaction.receipt.receipt_number || "manual entry",
+        supplierLabel,
+        transaction.notes || "",
+        ...transaction.items.map((item) => item.ingredient_name),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(historyQuery)) return false;
+    }
+    return true;
+  });
   const supplierName = receiptNameKey(details.supplier);
   const supplierMatches = suppliers.filter(
     (entry) => receiptNameKey(entry.name) === supplierName,
@@ -1557,100 +1623,227 @@ export default function InventoryPage() {
                 </p>
               ) : (
                 <>
-                  <div className="inventory-transactions">
-                    {(showAllHistory
-                      ? transactions
-                      : transactions.slice(0, 5)
-                    ).map((transaction) => {
-                      const when = new Date(transaction.confirmed_at);
-                      const valid = !Number.isNaN(when.getTime());
-                      return (
-                        <details key={transaction.id}>
-                          <summary>
-                            <span
-                              className="inventory-history-date"
-                              aria-hidden="true"
-                            >
-                              <strong>{valid ? when.getDate() : "–"}</strong>
-                              {valid
-                                ? when.toLocaleString(undefined, {
-                                    month: "short",
-                                  })
-                                : ""}
-                            </span>
-                            <span>
-                              {transaction.receipt.receipt_number ||
-                                "Manual entry"}
-                              <small>
-                                {transaction.receipt.supplier || "No supplier"}{" "}
-                                · {transaction.items.length}{" "}
-                                {transaction.items.length === 1
-                                  ? "ingredient"
-                                  : "ingredients"}{" "}
-                                ·{" "}
-                                {valid
-                                  ? when.toLocaleTimeString(undefined, {
-                                      hour: "numeric",
-                                      minute: "2-digit",
-                                    })
-                                  : "Unknown date"}
-                              </small>
-                            </span>
-                            <strong>
-                              {money(
-                                inventoryTotal(transaction.items),
-                                transaction.receipt.currency,
-                              )}
-                            </strong>
-                            <ChevronRight
-                              size={16}
-                              className="inventory-history-chevron"
-                              aria-hidden="true"
-                            />
-                          </summary>
-                          <div>
-                            <p>
-                              Receipt supplier:{" "}
-                              {transaction.receipt.supplier || "Not specified"}{" "}
-                              · Purchase date:{" "}
-                              {transaction.receipt.purchase_date ||
-                                "Not specified"}
-                            </p>
-                            {transaction.items.map((item) => (
-                              <p key={item.id}>
-                                <strong>{item.ingredient_name}</strong> ·{" "}
-                                {item.quantity} {formatUnitDisplay(item.unit)}{" "}
-                                at{" "}
-                                {money(
-                                  Number(item.unit_price),
-                                  transaction.receipt.currency,
-                                )}{" "}
-                                · {item.supplier}
-                                <br />
-                                <small>
-                                  Received {item.received_date} · Expires{" "}
-                                  {item.expiry_date}
-                                </small>
-                              </p>
-                            ))}
-                            {transaction.notes && (
-                              <p>Notes: {transaction.notes}</p>
-                            )}
-                          </div>
-                        </details>
-                      );
-                    })}
-                  </div>
-                  {transactions.length > 5 && (
-                    <button
-                      type="button"
-                      className="inventory-history-more"
-                      onClick={() => setShowAllHistory((value) => !value)}
+                  <div className="inventory-history-toolbar">
+                    <div
+                      className="inventory-history-filters"
+                      ref={historyFilterRef}
                     >
-                      {showAllHistory
-                        ? "Show fewer"
-                        : `Show all ${transactions.length} deliveries`}
-                    </button>
+                      <button
+                        ref={historyFilterTriggerRef}
+                        type="button"
+                        className="inventory-history-trigger"
+                        aria-expanded={historyFilterOpen}
+                        aria-controls="inventory-history-filter-stack"
+                        aria-label={
+                          historyActiveCount > 0
+                            ? `Filters (${historyActiveCount} active)`
+                            : "Filters"
+                        }
+                        data-active={hasHistoryFilter || undefined}
+                        onClick={() => setHistoryFilterOpen((open) => !open)}
+                      >
+                        <SlidersHorizontal size={15} aria-hidden="true" />
+                        <span>Filters</span>
+                        {historyActiveCount > 0 && (
+                          <span className="inventory-history-active-badge">
+                            {historyActiveCount}
+                          </span>
+                        )}
+                        <ChevronDown
+                          size={15}
+                          className="inventory-history-trigger-chevron"
+                          aria-hidden="true"
+                        />
+                      </button>
+                      {historyFilterOpen && (
+                        <div
+                          id="inventory-history-filter-stack"
+                          className="inventory-history-stack"
+                          role="region"
+                          aria-label="Filter recent deliveries"
+                        >
+                          {historySuppliers.length > 0 && (
+                            <div className="inventory-history-card">
+                              <p className="inventory-history-card-title">
+                                Supplier
+                              </p>
+                              <select
+                                aria-label="Filter by supplier"
+                                className="inventory-history-select"
+                                value={historySupplier}
+                                onChange={(event) =>
+                                  setHistorySupplier(event.target.value)
+                                }
+                              >
+                                <option value="all">All suppliers</option>
+                                {historySuppliers.map((name) => (
+                                  <option key={name} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          <div className="inventory-history-card">
+                            <p className="inventory-history-card-title">
+                              Delivery date
+                            </p>
+                            <input
+                              type="date"
+                              aria-label="Filter by delivery date"
+                              className="inventory-history-date-input"
+                              value={historyDate}
+                              onChange={(event) =>
+                                setHistoryDate(event.target.value)
+                              }
+                            />
+                          </div>
+
+                          {hasHistoryFilter && (
+                            <div className="inventory-history-card inventory-history-card-footer">
+                              <span>
+                                {historyActiveCount}{" "}
+                                {historyActiveCount === 1
+                                  ? "filter"
+                                  : "filters"}{" "}
+                                active
+                              </span>
+                              <button
+                                type="button"
+                                className="inventory-history-clear"
+                                onClick={() => {
+                                  setHistorySupplier("all");
+                                  setHistoryDate("");
+                                }}
+                              >
+                                Reset
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <label className="inventory-history-search">
+                      <Search size={15} aria-hidden="true" />
+                      <input
+                        type="search"
+                        aria-label="Search deliveries"
+                        placeholder="Search receipt, supplier, or ingredient…"
+                        value={historySearch}
+                        onChange={(event) =>
+                          setHistorySearch(event.target.value)
+                        }
+                      />
+                    </label>
+                  </div>
+                  {!filteredTransactions.length ? (
+                    <p className="inventory-help">
+                      No deliveries match the selected filters.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="inventory-transactions">
+                        {(showAllHistory
+                          ? filteredTransactions
+                          : filteredTransactions.slice(0, 5)
+                        ).map((transaction) => {
+                          const when = new Date(transaction.confirmed_at);
+                          const valid = !Number.isNaN(when.getTime());
+                          return (
+                            <details key={transaction.id}>
+                              <summary>
+                                <span
+                                  className="inventory-history-date"
+                                  aria-hidden="true"
+                                >
+                                  <strong>
+                                    {valid ? when.getDate() : "–"}
+                                  </strong>
+                                  {valid
+                                    ? when.toLocaleString(undefined, {
+                                        month: "short",
+                                      })
+                                    : ""}
+                                </span>
+                                <span>
+                                  {transaction.receipt.receipt_number ||
+                                    "Manual entry"}
+                                  <small>
+                                    {transaction.receipt.supplier ||
+                                      "No supplier"}{" "}
+                                    · {transaction.items.length}{" "}
+                                    {transaction.items.length === 1
+                                      ? "ingredient"
+                                      : "ingredients"}{" "}
+                                    ·{" "}
+                                    {valid
+                                      ? when.toLocaleTimeString(undefined, {
+                                          hour: "numeric",
+                                          minute: "2-digit",
+                                        })
+                                      : "Unknown date"}
+                                  </small>
+                                </span>
+                                <strong>
+                                  {money(
+                                    inventoryTotal(transaction.items),
+                                    transaction.receipt.currency,
+                                  )}
+                                </strong>
+                                <ChevronRight
+                                  size={16}
+                                  className="inventory-history-chevron"
+                                  aria-hidden="true"
+                                />
+                              </summary>
+                              <div>
+                                <p>
+                                  Receipt supplier:{" "}
+                                  {transaction.receipt.supplier ||
+                                    "Not specified"}{" "}
+                                  · Purchase date:{" "}
+                                  {transaction.receipt.purchase_date ||
+                                    "Not specified"}
+                                </p>
+                                {transaction.items.map((item) => (
+                                  <p key={item.id}>
+                                    <strong>{item.ingredient_name}</strong> ·{" "}
+                                    {item.quantity}{" "}
+                                    {formatUnitDisplay(item.unit)} at{" "}
+                                    {money(
+                                      Number(item.unit_price),
+                                      transaction.receipt.currency,
+                                    )}{" "}
+                                    · {item.supplier}
+                                    <br />
+                                    <small>
+                                      Received {item.received_date} · Expires{" "}
+                                      {item.expiry_date}
+                                    </small>
+                                  </p>
+                                ))}
+                                {transaction.notes && (
+                                  <p>Notes: {transaction.notes}</p>
+                                )}
+                              </div>
+                            </details>
+                          );
+                        })}
+                      </div>
+                      {filteredTransactions.length > 5 && (
+                        <button
+                          type="button"
+                          className="inventory-history-more"
+                          onClick={() => setShowAllHistory((value) => !value)}
+                        >
+                          {showAllHistory
+                            ? "Show fewer"
+                            : `Show all ${filteredTransactions.length} deliveries`}
+                        </button>
+                      )}
+                    </>
                   )}
                 </>
               )}

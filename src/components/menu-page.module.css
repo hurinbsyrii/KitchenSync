@@ -310,6 +310,246 @@
   color: var(--menu-ink);
 }
 
+.toolbarFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filterDropdown {
+  position: relative;
+  flex: none;
+}
+
+.filterActiveBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--menu-green);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.filterStack {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(350px, calc(100vw - 32px));
+}
+
+.filterCard {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid var(--toolbar-line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 10px 24px #24433818,
+    0 2px 6px #2443380d;
+  transform-origin: top center;
+}
+
+.filterCard:nth-child(1) {
+  z-index: 4;
+}
+
+.filterCard:nth-child(2) {
+  z-index: 3;
+}
+
+.filterCard:nth-child(3) {
+  z-index: 2;
+}
+
+.filterCard:nth-child(4) {
+  z-index: 1;
+}
+
+.filterCardTitle {
+  margin: 0 0 8px;
+  color: var(--menu-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.main button.filterPill[type] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid #bfcec6;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--menu-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main button.filterPill[type]:hover {
+  border-color: #9bb8aa;
+  background: var(--menu-wash);
+  color: var(--menu-ink);
+}
+
+.main button.filterPill[type][aria-pressed="true"] {
+  border-color: var(--menu-green);
+  background: var(--menu-green);
+  color: #fff;
+}
+
+.filterCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #eef4f1;
+  color: var(--menu-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.main button.filterPill[type][aria-pressed="true"] .filterCount {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.filterCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.filterCardFooter span {
+  color: var(--menu-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.main button.filterResetLink[type] {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid #bfcec6;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--menu-green);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main button.filterResetLink[type]:hover {
+  background: var(--menu-wash);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .filterCard:nth-child(1) {
+    animation: stackCardIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .filterCard:nth-child(2) {
+    animation: stackCardSecondIn 300ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+  }
+
+  .filterCard:nth-child(3) {
+    animation: stackCardThirdIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+
+  .filterCard:nth-child(4) {
+    animation: stackCardFourthIn 340ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+  }
+}
+
+@keyframes stackCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes stackCardSecondIn {
+  from {
+    opacity: 0;
+    transform: translateY(-44px) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes stackCardThirdIn {
+  from {
+    opacity: 0;
+    transform: translateY(-64px) scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes stackCardFourthIn {
+  from {
+    opacity: 0;
+    transform: translateY(-76px) scale(0.88);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.main button.clearFilters[type] {
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border: 1px solid #bfcec6;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--menu-green);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main button.clearFilters[type]:hover {
+  background: var(--menu-wash);
+}
+
 /* No focus highlight on the search field; it keeps its normal look */
 .main .search input:is(:focus, :focus-visible) {
   border-color: var(--toolbar-line);
