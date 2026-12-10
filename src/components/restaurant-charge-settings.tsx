@@ -191,11 +191,7 @@ export function RestaurantChargeSettingsCard() {
 
           <div className="ks-charge-extras-head">
             <h3>Additional charges ({extras.length})</h3>
-            <button
-              type="button"
-              className="ks-charge-add"
-              onClick={addExtra}
-            >
+            <button type="button" className="ks-charge-add" onClick={addExtra}>
               <Plus size={15} aria-hidden="true" />
               Add charge
             </button>

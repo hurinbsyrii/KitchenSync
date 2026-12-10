@@ -183,9 +183,7 @@ export const restaurantChargesSchema = z.object({
     .finite()
     .min(0, "Service charge cannot be negative.")
     .max(100, "Service charge must be 100% or less."),
-  extras: z
-    .array(extraChargeSchema)
-    .default([]),
+  extras: z.array(extraChargeSchema).default([]),
 });
 
 export const orderSchema = z
