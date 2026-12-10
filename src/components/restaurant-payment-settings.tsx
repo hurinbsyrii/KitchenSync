@@ -71,8 +71,13 @@ export function RestaurantPaymentSettings() {
   }
 
   return (
-    <form className="backend-card" onSubmit={save}>
-      <h2>Payment settings</h2>
+    <form className="backend-card restaurant-payment-settings" onSubmit={save}>
+      <div className="restaurant-settings-card-heading">
+        <h2>Payment details</h2>
+        <p>
+          Enter the account details and QR code customers can use at checkout.
+        </p>
+      </div>
       {settings ? (
         <fieldset disabled={busy}>
           <p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { BadgeCheck, Plus, ReceiptText, Sparkles, Trash2 } from "lucide-react";
+import { BadgeCheck, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import { formatMoney } from "@/components/customer/catalog";
 import {
@@ -160,19 +160,12 @@ export function RestaurantChargeSettingsCard() {
     <form className="backend-card ks-charge-settings" onSubmit={save}>
       <header className="ks-charge-hero">
         <span className="ks-charge-hero-icon">
-          <ReceiptText size={21} aria-hidden="true" />
+          <ReceiptText size={20} aria-hidden="true" />
         </span>
         <div>
-          <span className="ks-charge-kicker">CHECKOUT CONTROL</span>
           <h2>Service &amp; additional charges</h2>
-          <p>
-            Set clear, predictable fees. Customers see every charge before they
-            place an order.
-          </p>
+          <p>Choose the charges customers will see at checkout.</p>
         </div>
-        <span className="ks-charge-live">
-          <i /> Live preview
-        </span>
       </header>
       {loaded ? (
         <fieldset disabled={busy}>
@@ -184,9 +177,6 @@ export function RestaurantChargeSettingsCard() {
 
           <section className="ks-charge-service">
             <div className="ks-charge-section-title">
-              <span className="ks-charge-section-icon">
-                <Sparkles size={16} aria-hidden="true" />
-              </span>
               <div>
                 <h3>Service charge</h3>
                 <p>Applied to the order subtotal</p>
@@ -219,7 +209,6 @@ export function RestaurantChargeSettingsCard() {
 
           <div className="ks-charge-extras-head">
             <div>
-              <span className="ks-charge-kicker">OPTIONAL FEES</span>
               <h3>
                 Additional charges <span>{extras.length}</span>
               </h3>
@@ -236,10 +225,8 @@ export function RestaurantChargeSettingsCard() {
                 <Plus size={18} aria-hidden="true" />
               </span>
               <span>
-                <strong>No extra charges yet</strong>
-                <small>
-                  Add SST, packaging, or another fee. Add as many as you need.
-                </small>
+                <strong>No additional charges yet</strong>
+                <small>Add SST, packaging, or another fee if needed.</small>
               </span>
             </p>
           ) : (
@@ -319,7 +306,6 @@ export function RestaurantChargeSettingsCard() {
                 <strong>Customer preview</strong>
                 <small>Example order · RM50.00 subtotal</small>
               </span>
-              <span className="ks-charge-preview-tag">ESTIMATE</span>
             </div>
             <div className="ks-charge-preview-row">
               <span>Subtotal</span>

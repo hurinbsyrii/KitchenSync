@@ -30,7 +30,6 @@ import {
   BellRing,
   X,
 } from "lucide-react";
-import { WorkflowHint } from "./workspace-guide";
 import WorkspaceSidebar from "./workspace-sidebar";
 import WorkspaceSearch from "./workspace-search";
 import DashboardAnalytics from "./dashboard-analytics";
@@ -388,13 +387,29 @@ export default function WorkspaceDashboard({
                 <TableOrdering published={data.company.published} />
               )}
               {tab === "settings" && data.role === "owner" && (
-                <>
+                <div className="restaurant-settings-page">
+                  <header className="restaurant-settings-heading">
+                    <div>
+                      <span>RESTAURANT</span>
+                      <h1>Restaurant settings</h1>
+                      <p>
+                        Manage your public profile, order charges, and payment
+                        details.
+                      </p>
+                    </div>
+                    <span
+                      className={`restaurant-settings-status${data.company.published ? "is-published" : ""}`}
+                    >
+                      <i />
+                      {data.company.published ? "Published" : "Unpublished"}
+                    </span>
+                  </header>
                   <CompanySettings data={data} reload={reload} />
                   <RestaurantChargeSettingsCard
                     key={`charges-${data.company.id}`}
                   />
                   <RestaurantPaymentSettings key={data.company.id} />
-                </>
+                </div>
               )}
               {tab === "team" && data.role === "owner" && (
                 <TeamDirectory
@@ -504,23 +519,18 @@ function CompanySettings({
     await persistCompanySettings(image, "Restaurant settings saved.");
   }
   return (
-    <form ref={formRef} className="backend-card" onSubmit={submit}>
-      <WorkflowHint
-        step="STEP 5 OF 5 · PUBLISH"
-        title="Make your restaurant ready for customers"
-      >
+    <form
+      ref={formRef}
+      className="backend-card restaurant-profile-settings"
+      onSubmit={submit}
+    >
+      <div className="restaurant-settings-card-heading">
+        <h2>Restaurant profile</h2>
         <p>
-          Review your restaurant details below. Before publishing, save an
-          available menu item with a recipe and receive stock for its
-          ingredients.
+          These details appear on your restaurant page and in the customer
+          catalog.
         </p>
-        <p>
-          After saving, open your public menu from Overview. Use Orders to
-          review incoming orders; accepting an order deducts recipe stock
-          automatically.
-        </p>
-      </WorkflowHint>
-      <h2>Restaurant settings</h2>
+      </div>
       <div className="backend-menu-photo">
         <Image
           key={image}
@@ -610,10 +620,6 @@ function CompanySettings({
         <input name="published" type="checkbox" defaultChecked={c.published} />
         Publish restaurant in the customer catalog
       </label>
-      <p>
-        Customers can order available menu items with saved recipes. Configure
-        your service charge and extra fees below.
-      </p>
       <button type="submit" disabled={busy}>
         {busy ? "Loading…" : "Save settings"}
       </button>
