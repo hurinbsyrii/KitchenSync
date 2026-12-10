@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { BadgeCheck, Plus, ReceiptText, Sparkles, Trash2 } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import { formatMoney } from "@/components/customer/catalog";
 import {
@@ -158,7 +158,22 @@ export function RestaurantChargeSettingsCard() {
 
   return (
     <form className="backend-card ks-charge-settings" onSubmit={save}>
-      <h2>Service &amp; additional charges</h2>
+      <header className="ks-charge-hero">
+        <span className="ks-charge-hero-icon">
+          <ReceiptText size={21} aria-hidden="true" />
+        </span>
+        <div>
+          <span className="ks-charge-kicker">CHECKOUT CONTROL</span>
+          <h2>Service &amp; additional charges</h2>
+          <p>
+            Set clear, predictable fees. Customers see every charge before they
+            place an order.
+          </p>
+        </div>
+        <span className="ks-charge-live">
+          <i /> Live preview
+        </span>
+      </header>
       {loaded ? (
         <fieldset disabled={busy}>
           <p>
@@ -167,47 +182,75 @@ export function RestaurantChargeSettingsCard() {
             customer receipts.
           </p>
 
-          <label>
-            Service charge (%)
-            <input
-              name="serviceRate"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={100}
-              step="0.01"
-              required
-              value={serviceRate}
-              onChange={(event) => {
-                setServiceRate(event.target.value);
-                setMessage("");
-              }}
-            />
-          </label>
+          <section className="ks-charge-service">
+            <div className="ks-charge-section-title">
+              <span className="ks-charge-section-icon">
+                <Sparkles size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>Service charge</h3>
+                <p>Applied to the order subtotal</p>
+              </div>
+            </div>
+            <label className="ks-charge-rate-field">
+              <span>Rate</span>
+              <span className="ks-charge-input-wrap">
+                <input
+                  name="serviceRate"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  required
+                  value={serviceRate}
+                  onChange={(event) => {
+                    setServiceRate(event.target.value);
+                    setMessage("");
+                  }}
+                />
+                <span>%</span>
+              </span>
+            </label>
+          </section>
           <p className="ks-charge-hint">
-            Set to <code>0</code> if your restaurant does not charge a service
-            fee.
+            Enter <code>0</code> if you do not charge a service fee.
           </p>
 
           <div className="ks-charge-extras-head">
-            <h3>Additional charges ({extras.length})</h3>
+            <div>
+              <span className="ks-charge-kicker">OPTIONAL FEES</span>
+              <h3>
+                Additional charges <span>{extras.length}</span>
+              </h3>
+            </div>
             <button type="button" className="ks-charge-add" onClick={addExtra}>
               <Plus size={15} aria-hidden="true" />
-              Add charge
+              Add a charge
             </button>
           </div>
 
           {extras.length === 0 ? (
             <p className="ks-charge-empty">
-              No additional charges configured. Click{" "}
-              <strong>Add charge</strong> to add SST, packaging, or other fees.
+              <span className="ks-charge-empty-icon">
+                <Plus size={18} aria-hidden="true" />
+              </span>
+              <span>
+                <strong>No extra charges yet</strong>
+                <small>
+                  Add SST, packaging, or another fee. Add as many as you need.
+                </small>
+              </span>
             </p>
           ) : (
             <div className="ks-charge-list">
               {extras.map((row, index) => (
                 <div className="ks-charge-row" key={row.id}>
-                  <label>
-                    Charge name
+                  <span className="ks-charge-row-number">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <label className="ks-charge-name-field">
+                    <span>Charge name</span>
                     <input
                       type="text"
                       maxLength={40}
@@ -220,7 +263,7 @@ export function RestaurantChargeSettingsCard() {
                     />
                   </label>
                   <label>
-                    Type
+                    <span>Calculation</span>
                     <select
                       value={row.type}
                       onChange={(event) =>
@@ -234,14 +277,18 @@ export function RestaurantChargeSettingsCard() {
                     </select>
                   </label>
                   <label>
-                    {row.type === "percent" ? "Rate (%)" : "Amount (RM)"}
+                    <span>
+                      {row.type === "percent" ? "Rate (%)" : "Amount (RM)"}
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
                       min={0.01}
                       max={row.type === "percent" ? 100 : 1000}
                       step="0.01"
-                      placeholder={row.type === "percent" ? "6" : "1.00"}
+                      placeholder={
+                        row.type === "percent" ? "e.g. 6" : "e.g. 1.00"
+                      }
                       value={row.value}
                       required
                       onChange={(event) =>
@@ -256,6 +303,7 @@ export function RestaurantChargeSettingsCard() {
                     onClick={() => removeExtra(row.id)}
                   >
                     <Trash2 size={16} aria-hidden="true" />
+                    <span className="ks-charge-remove-label">Remove</span>
                   </button>
                 </div>
               ))}
@@ -263,9 +311,16 @@ export function RestaurantChargeSettingsCard() {
           )}
 
           <div className="ks-charge-preview" aria-label="Example order preview">
-            <span className="ks-charge-preview-title">
-              Preview on RM50.00 order
-            </span>
+            <div className="ks-charge-preview-heading">
+              <span className="ks-charge-preview-icon">
+                <ReceiptText size={16} aria-hidden="true" />
+              </span>
+              <span>
+                <strong>Customer preview</strong>
+                <small>Example order · RM50.00 subtotal</small>
+              </span>
+              <span className="ks-charge-preview-tag">ESTIMATE</span>
+            </div>
             <div className="ks-charge-preview-row">
               <span>Subtotal</span>
               <span>{formatMoney(previewSubtotal)}</span>
@@ -294,8 +349,17 @@ export function RestaurantChargeSettingsCard() {
       ) : (
         !error && <p role="status">Loading charge settings…</p>
       )}
-      {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
+      {message && (
+        <p className="ks-charge-feedback is-success" role="status">
+          <BadgeCheck size={17} aria-hidden="true" />
+          {message}
+        </p>
+      )}
+      {error && (
+        <p className="ks-charge-feedback is-error" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
