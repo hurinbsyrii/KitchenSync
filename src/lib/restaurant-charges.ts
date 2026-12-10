@@ -23,8 +23,6 @@ export const defaultChargeSettings: RestaurantChargeSettings = {
   extras: [],
 };
 
-export const maxExtraCharges = 5;
-
 function round2(value: number) {
   return Math.round(value * 100) / 100;
 }
@@ -51,7 +49,6 @@ export function normalizeChargeSettings(
             Number.isFinite(item.value) &&
             item.value > 0,
         )
-        .slice(0, maxExtraCharges)
         .map((item) => ({
           name: item.name.trim().slice(0, 40),
           type: item.type,

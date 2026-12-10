@@ -1,14 +1,12 @@
 begin;
 
--- Each restaurant sets its own service charge rate and up to five extra
+-- Each restaurant sets its own service charge rate and any number of extra
 -- charges (percentage of subtotal or a fixed RM amount per order).
 -- Restaurants without a saved row keep the original 5% service charge.
 create table if not exists public.restaurant_charge_settings (
   company_id uuid primary key references public.companies(id) on delete cascade,
   service_rate numeric(5,2) not null default 5 check (service_rate between 0 and 100),
-  extra_charges jsonb not null default '[]'::jsonb check (
-    jsonb_typeof(extra_charges) = 'array' and jsonb_array_length(extra_charges) <= 5
-  )
+  extra_charges jsonb not null default '[]'::jsonb check (jsonb_typeof(extra_charges) = 'array')
 );
 alter table public.restaurant_charge_settings enable row level security;
 revoke all on public.restaurant_charge_settings from public, anon, authenticated;
@@ -66,9 +64,8 @@ begin
   if rate is null or rate < 0 or rate > 100 then
     raise exception 'Service charge must be between 0%% and 100%%';
   end if;
-  if jsonb_typeof(coalesce(p_data->'extras', '[]'::jsonb)) <> 'array'
-    or jsonb_array_length(coalesce(p_data->'extras', '[]'::jsonb)) > 5 then
-    raise exception 'Add up to 5 extra charges';
+  if jsonb_typeof(coalesce(p_data->'extras', '[]'::jsonb)) <> 'array' then
+    raise exception 'Extra charges must be an array';
   end if;
   for item in select value from jsonb_array_elements(coalesce(p_data->'extras', '[]'::jsonb)) loop
     charge_name := trim(coalesce(item->>'name', ''));

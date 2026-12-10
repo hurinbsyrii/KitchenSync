@@ -7,7 +7,6 @@ import { formatMoney } from "@/components/customer/catalog";
 import {
   calculateOrderCharges,
   formatChargeLabel,
-  maxExtraCharges,
   type ExtraChargeType,
   type RestaurantChargeSettings,
 } from "@/lib/restaurant-charges";
@@ -60,7 +59,6 @@ export function RestaurantChargeSettingsCard() {
   }, []);
 
   function addExtra() {
-    if (extras.length >= maxExtraCharges) return;
     setExtras((current) => [
       ...current,
       { id: makeDraftId(), name: "", type: "percent", value: "" },
@@ -192,14 +190,11 @@ export function RestaurantChargeSettingsCard() {
           </p>
 
           <div className="ks-charge-extras-head">
-            <h3>
-              Additional charges ({extras.length}/{maxExtraCharges})
-            </h3>
+            <h3>Additional charges ({extras.length})</h3>
             <button
               type="button"
               className="ks-charge-add"
               onClick={addExtra}
-              disabled={extras.length >= maxExtraCharges}
             >
               <Plus size={15} aria-hidden="true" />
               Add charge
