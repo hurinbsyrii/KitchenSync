@@ -21,6 +21,10 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import { api, BackendRequestError } from "@/lib/backend/client";
 import type { TraceOrder, TraceOrderAction } from "@/lib/backend/types";
 import { formatMoney } from "@/components/customer/catalog";
+import {
+  formatChargeLabel,
+  orderChargeBreakdown,
+} from "@/lib/restaurant-charges";
 import { groupOrdersByTable, tableLabel } from "@/lib/group-orders-by-table";
 import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
@@ -900,11 +904,16 @@ export default function TraceOrdersPage({
                                   {timeFormat.format(new Date(order.createdAt))}
                                 </time>
                               </p>
-                              {order.serviceCents > 0 && (
-                                <div className="trace-total">
-                                  <span>Service charge</span>
-                                  <span>{formatMoney(order.serviceCents)}</span>
-                                </div>
+                              {orderChargeBreakdown(order).map(
+                                (charge, index) => (
+                                  <div
+                                    className="trace-total"
+                                    key={`${charge.name}-${index}`}
+                                  >
+                                    <span>{formatChargeLabel(charge)}</span>
+                                    <span>{formatMoney(charge.cents)}</span>
+                                  </div>
+                                ),
                               )}
                               <div className="trace-total">
                                 <span>Order total</span>

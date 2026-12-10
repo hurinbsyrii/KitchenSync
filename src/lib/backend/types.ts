@@ -1,4 +1,5 @@
 import type { InventoryTransaction } from "@/lib/inventory";
+import type { OrderChargeLine } from "@/lib/restaurant-charges";
 import type { CustomerOrder } from "@/components/customer/store";
 import type {
   CheckoutPaymentMethod,
@@ -196,6 +197,7 @@ export type TraceOrder = {
   subtotalCents: number;
   serviceCents: number;
   totalCents: number;
+  charges?: OrderChargeLine[];
   lines: {
     id: string;
     itemId: string;

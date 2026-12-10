@@ -27,7 +27,8 @@ import {
   type CustomerVisit,
 } from "@/lib/customer-visit";
 import { customerPhoneKey } from "./phone";
-import { serviceRate, type Restaurant, type RestaurantReview } from "./catalog";
+import { calculateOrderCharges } from "@/lib/restaurant-charges";
+import { type Restaurant, type RestaurantReview } from "./catalog";
 import type {
   CartLine,
   CustomerIdentity,
@@ -753,10 +754,15 @@ export function getCartDetails(cart: CartLine[], restaurants: Restaurant[]) {
     (sum, l) => sum + l.item.priceCents * l.quantity,
     0,
   );
+  const { lines: chargeLines, totalChargesCents } = calculateOrderCharges(
+    subtotalCents,
+    restaurant?.charges,
+  );
   return {
     restaurant,
     lines,
     subtotalCents,
-    serviceCents: Math.round(subtotalCents * serviceRate),
+    serviceCents: totalChargesCents,
+    chargeLines,
   };
 }

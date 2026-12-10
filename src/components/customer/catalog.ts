@@ -1,3 +1,5 @@
+import type { RestaurantChargeSettings } from "@/lib/restaurant-charges";
+
 export type Cuisine = "Local" | "Western" | "Asian" | "Drinks";
 export type MenuCategory = "Main Course" | "Snacks" | "Drinks" | "Dessert";
 
@@ -38,6 +40,7 @@ export type Restaurant = {
   address: string;
   available: boolean;
   halal: boolean;
+  charges?: RestaurantChargeSettings;
   menu: MenuItem[];
 };
 

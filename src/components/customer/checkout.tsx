@@ -12,10 +12,8 @@ export function CheckoutView() {
   const router = useRouter();
   const { ready, cart, placeOrder, clearCart, restaurants, table, tableCode } =
     useCustomer();
-  const { restaurant, lines, subtotalCents, serviceCents } = getCartDetails(
-    cart,
-    restaurants,
-  );
+  const { restaurant, lines, subtotalCents, serviceCents, chargeLines } =
+    getCartDetails(cart, restaurants);
   const menuHref = tableHref(
     `/customer/restaurants/${table?.restaurantId ?? restaurant?.id ?? ""}`,
     tableCode,
@@ -123,6 +121,7 @@ export function CheckoutView() {
           <SummaryRows
             subtotal={subtotalCents}
             service={serviceCents}
+            charges={chargeLines}
             total={totalCents}
           />
           {error && (

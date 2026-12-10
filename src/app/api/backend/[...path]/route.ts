@@ -602,6 +602,13 @@ async function handle(request: NextRequest, context: Context) {
       await requireWorkspace(true);
       const data = v.restaurantPaymentSchema.parse(input);
       result = await rpc("ks_save_payment_settings", { p_data: data });
+    } else if (path === "charge-settings" && method === "GET") {
+      await requireWorkspace(true);
+      result = await rpc("ks_owner_charge_settings");
+    } else if (path === "charge-settings" && method === "POST") {
+      await requireWorkspace(true);
+      const data = v.restaurantChargesSchema.parse(input);
+      result = await rpc("ks_save_charge_settings", { p_data: data });
     } else if (method === "GET" && path === "catalog") {
       const response = await snapshotResponse(
         request,

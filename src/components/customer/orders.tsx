@@ -25,6 +25,10 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
+import {
+  formatChargeLabel,
+  orderChargeBreakdown,
+} from "@/lib/restaurant-charges";
 import { formatMoney } from "./catalog";
 import type { OrderLine } from "./store";
 import { tableHref, useCustomer } from "./store-runtime";
@@ -572,12 +576,12 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
                 <span>Subtotal</span>
                 <span>{formatMoney(order.subtotalCents)}</span>
               </div>
-              {order.serviceCents > 0 && (
-                <div>
-                  <span>Service Charge (5%)</span>
-                  <span>{formatMoney(order.serviceCents)}</span>
+              {orderChargeBreakdown(order).map((charge, index) => (
+                <div key={`${charge.name}-${index}`}>
+                  <span>{formatChargeLabel(charge)}</span>
+                  <span>{formatMoney(charge.cents)}</span>
                 </div>
-              )}
+              ))}
               {order.deliveryCents > 0 && (
                 <div>
                   <span>Delivery Fee</span>

@@ -3,6 +3,10 @@ import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import type { OrderInvoice } from "@/lib/invoice";
+import {
+  formatChargeLabel,
+  orderChargeBreakdown,
+} from "@/lib/restaurant-charges";
 
 const ink = rgb(0.12, 0.17, 0.22);
 const muted = rgb(0.39, 0.44, 0.48);
@@ -176,13 +180,17 @@ export async function generateInvoicePdf(invoice: OrderInvoice) {
     }
     y -= 12;
   }
-  ensure(190);
-  y -= 10;
-  for (const [label, amount] of [
+  const chargeRows: [string, number][] = orderChargeBreakdown(invoice).map(
+    (line) => [formatChargeLabel(line), line.cents],
+  );
+  const summaryRows: [string, number][] = [
     ["Subtotal", invoice.subtotalCents],
-    ["Service charge", invoice.serviceCents],
+    ...chargeRows,
     ["Delivery fee", invoice.deliveryCents],
-  ] as const) {
+  ];
+  ensure(144 + summaryRows.length * 23);
+  y -= 10;
+  for (const [label, amount] of summaryRows) {
     text(label, 330, y);
     right(money(amount), 543, y);
     y -= 23;

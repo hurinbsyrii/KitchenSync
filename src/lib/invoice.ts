@@ -1,3 +1,5 @@
+import type { OrderChargeLine } from "./restaurant-charges";
+
 export type OrderInvoice = {
   number: string;
   issuedAt: string;
@@ -13,6 +15,7 @@ export type OrderInvoice = {
   serviceCents: number;
   deliveryCents: number;
   totalCents: number;
+  charges?: OrderChargeLine[];
 };
 
 export function invoiceFilename(invoice: Pick<OrderInvoice, "number">) {

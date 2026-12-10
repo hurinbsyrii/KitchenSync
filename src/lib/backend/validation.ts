@@ -163,6 +163,32 @@ export const restaurantPaymentSchema = z
     },
   );
 
+const extraChargeSchema = z
+  .object({
+    name: z.string().trim().min(1, "Enter a charge name.").max(40),
+    type: z.enum(["percent", "fixed"]),
+    value: z.coerce.number().finite().positive("Enter a value above 0."),
+  })
+  .refine(
+    ({ type, value }) => (type === "percent" ? value <= 100 : value <= 1000),
+    {
+      message:
+        "Percentage charges must be 100% or less, and fixed charges RM1,000 or less.",
+    },
+  );
+
+export const restaurantChargesSchema = z.object({
+  serviceRate: z.coerce
+    .number()
+    .finite()
+    .min(0, "Service charge cannot be negative.")
+    .max(100, "Service charge must be 100% or less."),
+  extras: z
+    .array(extraChargeSchema)
+    .max(5, "Add up to 5 additional charges.")
+    .default([]),
+});
+
 export const orderSchema = z
   .object({
     id,

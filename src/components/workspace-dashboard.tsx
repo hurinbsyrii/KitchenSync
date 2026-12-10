@@ -1,6 +1,7 @@
 "use client";
 
 import { RestaurantPaymentSettings } from "@/components/restaurant-payment-settings";
+import { RestaurantChargeSettingsCard } from "@/components/restaurant-charge-settings";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
@@ -389,6 +390,9 @@ export default function WorkspaceDashboard({
               {tab === "settings" && data.role === "owner" && (
                 <>
                   <CompanySettings data={data} reload={reload} />
+                  <RestaurantChargeSettingsCard
+                    key={`charges-${data.company.id}`}
+                  />
                   <RestaurantPaymentSettings key={data.company.id} />
                 </>
               )}
@@ -607,8 +611,8 @@ function CompanySettings({
         Publish restaurant in the customer catalog
       </label>
       <p>
-        Customers can order available menu items with saved recipes. A 5%
-        service charge applies.
+        Customers can order available menu items with saved recipes. Configure
+        your service charge and extra fees below.
       </p>
       <button type="submit" disabled={busy}>
         {busy ? "Loading…" : "Save settings"}

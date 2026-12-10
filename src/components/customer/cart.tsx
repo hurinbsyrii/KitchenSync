@@ -25,10 +25,8 @@ export function CartView() {
     table,
     tableCode,
   } = useCustomer();
-  const { restaurant, lines, subtotalCents, serviceCents } = getCartDetails(
-    cart,
-    restaurants,
-  );
+  const { restaurant, lines, subtotalCents, serviceCents, chargeLines } =
+    getCartDetails(cart, restaurants);
   const menuHref = tableHref(
     `/customer/restaurants/${table?.restaurantId ?? restaurant?.id ?? ""}`,
     tableCode,
@@ -144,6 +142,7 @@ export function CartView() {
           <SummaryRows
             subtotal={subtotalCents}
             service={serviceCents}
+            charges={chargeLines}
             total={subtotalCents + serviceCents}
           />
           {kitchenClosed ? (

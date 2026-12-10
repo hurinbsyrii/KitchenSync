@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { OrderChargeLine } from "@/lib/restaurant-charges";
 import {
   getRestaurant,
   serviceRate,
@@ -66,6 +67,7 @@ export type CustomerOrder = {
   serviceCents: number;
   deliveryCents: number;
   totalCents: number;
+  charges?: OrderChargeLine[];
   status: OrderStatus;
   paymentStatus?: "UNPAID" | "PAID" | null;
   handledBy?: string | null;

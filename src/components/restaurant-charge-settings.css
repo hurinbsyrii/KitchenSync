@@ -1,0 +1,144 @@
+.ks-charge-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.ks-charge-hint {
+  margin: -4px 0 18px;
+  color: #626b66;
+  font-size: 12px;
+}
+
+.ks-charge-extras-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 10px;
+}
+
+.ks-charge-extras-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #25352b;
+}
+
+.backend-main .ks-charge-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1px solid #d2ddd0;
+  border-radius: 999px;
+  background: #edf4ea;
+  color: #2f5434;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.backend-main .ks-charge-add:hover:not(:disabled) {
+  border-color: #b7cbb4;
+  background: #e1edd9;
+}
+
+.ks-charge-empty {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px dashed #d7e0ce;
+  border-radius: 10px;
+  background: #f6f8f4;
+  color: #5e6a61;
+  font-size: 13px;
+}
+
+.ks-charge-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ks-charge-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.5fr) minmax(130px, 1fr) minmax(105px, 0.8fr)
+    auto;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e5e8df;
+  border-radius: 12px;
+  background: #f9faf7;
+}
+
+.ks-charge-row label {
+  margin: 0;
+}
+
+.backend-main .ks-charge-remove {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #ecd5d3;
+  border-radius: 10px;
+  background: #fff5f4;
+  color: #a34432;
+}
+
+.backend-main .ks-charge-remove:hover:not(:disabled) {
+  background: #fce7e5;
+  border-color: #dfa8a3;
+}
+
+.ks-charge-preview {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #e2e6dc;
+  border-radius: 12px;
+  background: #f6f8f3;
+  font-size: 13px;
+}
+
+.ks-charge-preview-title {
+  color: #626b66;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.ks-charge-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #4b574e;
+}
+
+.ks-charge-preview-row.is-total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #dfe4d9;
+  color: #25352b;
+  font-size: 14px;
+}
+
+@media (max-width: 720px) {
+  .ks-charge-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ks-charge-row > label:first-child {
+    grid-column: 1 / -1;
+  }
+  .backend-main .ks-charge-remove {
+    justify-self: end;
+  }
+}

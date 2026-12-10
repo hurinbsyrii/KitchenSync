@@ -27,6 +27,7 @@ export function mergeOrdersIntoTrace(
       orderCompletedBy: order.orderCompletedBy ?? source.completedBy ?? null,
       orderCompletedByName:
         order.orderCompletedByName ?? source.completedByName ?? null,
+      charges: order.charges ?? source.charges,
     };
   });
   const known = new Set(enrichedTraced.map((order) => order.id));
@@ -61,6 +62,7 @@ export function mergeOrdersIntoTrace(
       subtotalCents: order.subtotalCents,
       serviceCents: order.serviceCents,
       totalCents: order.totalCents,
+      charges: order.charges,
       lines: order.lines.map((line) => ({
         // Display-only fallback; kitchen actions require the RPC's real IDs.
         id: `workspace:${order.id}:${line.itemId}`,

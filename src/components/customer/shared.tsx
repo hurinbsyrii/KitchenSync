@@ -3,6 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, X, type LucideIcon } from "lucide-react";
+import {
+  formatChargeLabel,
+  orderChargeBreakdown,
+  type OrderChargeLine,
+} from "@/lib/restaurant-charges";
 import { formatMoney } from "./catalog";
 import { useCustomer } from "./store-runtime";
 import type { CustomerOrder } from "./store";
@@ -84,24 +89,32 @@ export function EmptyState({
 export function SummaryRows({
   subtotal,
   service,
+  charges,
   delivery,
   total,
 }: {
   subtotal: number;
   service: number;
+  charges?: OrderChargeLine[];
   delivery?: number;
   total: number;
 }) {
+  const chargeRows =
+    charges !== undefined
+      ? charges.filter((line) => line.cents > 0)
+      : orderChargeBreakdown({ serviceCents: service });
   return (
     <div className="ks-summary-rows">
       <div>
         <span>Subtotal</span>
         <strong>{formatMoney(subtotal)}</strong>
       </div>
-      <div>
-        <span>Service Charge (5%)</span>
-        <strong>{formatMoney(service)}</strong>
-      </div>
+      {chargeRows.map((charge, index) => (
+        <div key={`${charge.name}-${index}`}>
+          <span>{formatChargeLabel(charge)}</span>
+          <strong>{formatMoney(charge.cents)}</strong>
+        </div>
+      ))}
       {delivery !== undefined && (
         <div>
           <span>Delivery Fee</span>
