@@ -1473,15 +1473,16 @@
   font-size: 14px;
 }
 .backend-main .dash-header .dash-greeting {
-  margin: 0 0 6px;
+  margin: 0 0 2px;
+  padding: 0.04em 0.14em 0.16em 0;
   color: var(--ks-ink, #1b2d22);
   font-family:
-    "Snell Roundhand", "Apple Chancery", "Brush Script MT", Georgia, cursive;
-  font-size: clamp(40px, 4.6vw, 58px);
+    "Didot", "Bodoni MT", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: clamp(38px, 4.3vw, 54px);
   font-style: italic;
   font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   transform-origin: bottom left;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1492,13 +1493,11 @@
 @keyframes dashGreetingGrow {
   from {
     opacity: 0;
-    transform: translateY(14px) scaleY(0.25);
-    clip-path: inset(100% 0 0 0);
+    transform: translateY(14px) scaleY(0.3);
   }
   to {
     opacity: 1;
     transform: translateY(0) scaleY(1);
-    clip-path: inset(0 0 0 0);
   }
 }
 .dash-header-actions {
