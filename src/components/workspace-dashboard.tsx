@@ -31,7 +31,6 @@ import {
   X,
 } from "lucide-react";
 import WorkspaceSidebar from "./workspace-sidebar";
-import WorkspaceSearch from "./workspace-search";
 import DashboardAnalytics from "./dashboard-analytics";
 import TeamDirectory from "./team-directory";
 import { TableOrdering } from "./table-ordering";
@@ -48,13 +47,13 @@ import "@/components/workspace-modern.css";
 
 type Tab = "overview" | "orders" | "tables" | "settings" | "team" | "expiry";
 const sections = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "overview", label: "Dashboard", icon: LayoutDashboard },
   { id: "orders", label: "Orders", icon: ClipboardList },
   { id: "expiry", label: "Stock & expiry", icon: Boxes },
   { id: "tables", label: "Table QR codes", icon: QrCode, ownerOnly: true },
   {
     id: "settings",
-    label: "Settings",
+    label: "Restaurant settings",
     icon: SlidersHorizontal,
     ownerOnly: true,
   },
@@ -187,7 +186,21 @@ export default function WorkspaceDashboard({
       />
       <div className="employee-body">
         <header className="employee-topbar">
-          <WorkspaceSearch role={data?.role} />
+          <div className="workspace-topbar-heading">
+            <h1 className="workspace-topbar-title">
+              {sections.find((section) => section.id === tab)?.label ??
+                "Dashboard"}
+            </h1>
+            {tab !== "overview" && (
+              <p className="workspace-topbar-subtitle">
+                {tab === "orders"
+                  ? "Manage dining tables and track orders through the kitchen."
+                  : tab === "team"
+                    ? "Manage employee accounts and workspace access."
+                    : "Review orders, check stock, and manage your restaurant."}
+              </p>
+            )}
+          </div>
           <span className="employee-owner-badge">
             <ShieldCheck size={14} />
             {data?.company.name || "Kitchen workspace"}
@@ -223,27 +236,21 @@ export default function WorkspaceDashboard({
               </button>
             </div>
           )}
-          {tab !== "team" && (
+          {tab !== "team" && (tab === "overview" || data) && (
             <div className="dash-header">
               <div>
-                <h1>
-                  {tab === "overview"
-                    ? data
-                      ? greetingFor(new Date())
-                      : "Dashboard"
-                    : sections.find((section) => section.id === tab)?.label}
-                </h1>
-                <p>
-                  {tab === "overview" && data
-                    ? `${new Date().toLocaleDateString(undefined, {
+                {tab === "overview" && data && (
+                  <>
+                    <p className="dash-greeting">{greetingFor(new Date())}</p>
+                    <p>
+                      {`${new Date().toLocaleDateString(undefined, {
                         weekday: "long",
                         day: "numeric",
                         month: "long",
-                      })} · ${data.company.name}`
-                    : tab === "orders"
-                      ? "Manage dining tables and track orders through the kitchen."
-                      : "Review orders, check stock, and manage your restaurant."}
-                </p>
+                      })} · ${data.company.name}`}
+                    </p>
+                  </>
+                )}
               </div>
               {data && (
                 <div className="dash-header-actions">

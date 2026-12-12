@@ -34,6 +34,9 @@ export default function EmployeeAccountPage() {
     <div className="employee-workspace">
       <WorkspaceSidebar active="team" />
       <div className="employee-body">
+        <header className="employee-topbar">
+          <h1 className="workspace-topbar-title">Team</h1>
+        </header>
         <main className="employee-main">
           <h1>Invite an employee</h1>
           <p>

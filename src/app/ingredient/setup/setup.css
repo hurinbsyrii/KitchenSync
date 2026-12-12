@@ -1278,6 +1278,7 @@
 .inventory-workspace .inventory-main .inventory-tools {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 10px 12px;
   padding: 14px 16px;
@@ -1348,7 +1349,7 @@
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  z-index: 25;
+  z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1406,27 +1407,17 @@
   background: #eaf3e8;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .inventory-filter-card:nth-child(1) {
-    animation: ingredientStackIn1 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .inventory-filter-card {
+    animation: ingredientStackIn 140ms ease-out both;
   }
   .inventory-filter-card:nth-child(2) {
-    animation: ingredientStackIn2 300ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+    animation-delay: 20ms;
   }
 }
-@keyframes ingredientStackIn1 {
+@keyframes ingredientStackIn {
   from {
     opacity: 0;
-    transform: translateY(-12px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes ingredientStackIn2 {
-  from {
-    opacity: 0;
-    transform: translateY(-44px) scale(0.92);
+    transform: translateY(-4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -1444,22 +1435,22 @@
   align-items: center;
   gap: 7px;
   min-height: 34px;
-  padding: 0 5px 0 13px;
-  border: 1px solid #e6e7e1;
-  border-radius: 999px;
+  padding: 5px 11px;
+  border: 1px solid #bfcec6;
+  border-radius: 6px;
   background: #ffffff;
   color: #3d433e;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .inventory-chip strong {
   display: grid;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   place-items: center;
-  border-radius: 999px;
-  background: #f1f2ec;
+  border-radius: 4px;
+  background: #0000000f;
   font-size: 11px;
   font-weight: 600;
 }
@@ -1480,12 +1471,13 @@
   color: #ffffff;
 }
 .inventory-workspace .inventory-main .inventory-search {
-  flex: 1 1 220px;
-  max-width: 320px;
-  min-height: 36px;
-  margin-left: auto;
-  border-radius: 999px;
-  background: #f7f8f4;
+  flex: 1 1 240px;
+  width: min(100%, 300px);
+  max-width: 300px;
+  min-height: 38px;
+  border: 1px solid #bfcec6;
+  border-radius: 6px;
+  background: #ffffff;
 }
 
 /* Rows */

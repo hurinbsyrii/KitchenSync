@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronRight,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -239,13 +238,7 @@ export default function EmployeeAccountPage() {
 
       <div className="employee-body">
         <header className="employee-topbar">
-          <nav aria-label="Breadcrumb">
-            <Link href="/dashboard">Dashboard</Link>
-            <ChevronRight size={13} aria-hidden="true" />
-            <Link href="/dashboard?tab=team">Team</Link>
-            <ChevronRight size={13} aria-hidden="true" />
-            <strong aria-current="page">Add employee</strong>
-          </nav>
+          <h1 className="workspace-topbar-title">Team</h1>
           <span className="employee-owner-badge">
             <ShieldCheck size={14} aria-hidden="true" /> Owner access
           </span>

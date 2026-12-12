@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -22,6 +23,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Utensils,
   X,
@@ -339,11 +341,28 @@ export default function MenuPage() {
       </a>
       <WorkspaceSidebar active="menu" />
       <div className="employee-body">
+        <header className="employee-topbar">
+          <div className="workspace-topbar-heading">
+            <h1 className="workspace-topbar-title">Menu &amp; recipes</h1>
+            {data && (
+              <p className="workspace-topbar-subtitle">
+                {data.role === "employee"
+                  ? "View dishes, update sales limits, and mark items sold out."
+                  : "Manage dishes, recipes, and prices for your restaurant."}
+              </p>
+            )}
+          </div>
+          {data && (
+            <span className="employee-owner-badge">
+              <ShieldCheck size={14} aria-hidden="true" />
+              {data.company.name || "Kitchen workspace"}
+            </span>
+          )}
+        </header>
         <main
           className={`employee-main backend-main ${styles.main}`}
           id="menu-main"
         >
-          {!data && <h1 className={styles.title}>Menu &amp; recipes</h1>}
           {error && (
             <p className="backend-message" role="alert">
               {error}
@@ -418,6 +437,19 @@ function MenuEditor({
     const timer = window.setTimeout(() => setToggleMessage(null), 3000);
     return () => window.clearTimeout(timer);
   }, [toggleMessage]);
+
+  const itemPriceStatus = useMemo(() => {
+    const map = new Map<
+      string,
+      ReturnType<typeof evaluateMenuPrice>["status"]
+    >();
+    for (const item of data.menu) {
+      const pricing = calculateMenuPricing(data, item.recipes, item.category);
+      if (!pricing.hasValidRecipe) continue;
+      map.set(item.id, evaluateMenuPrice(item.price_cents, pricing).status);
+    }
+    return map;
+  }, [data]);
 
   function show(next: typeof editor) {
     shouldFocus.current = true;
@@ -511,16 +543,6 @@ function MenuEditor({
           })}
         </nav>
       )}
-      <header className={styles.heading}>
-        <h1 ref={heading} tabIndex={-1} className={styles.title}>
-          Menu &amp; recipes
-        </h1>
-        <p>
-          {data.role === "employee"
-            ? "View dishes, update sales limits, and mark items sold out."
-            : "Manage dishes, recipes, and prices for your restaurant."}
-        </p>
-      </header>
     </>
   );
   if (showComponents) {
@@ -549,23 +571,13 @@ function MenuEditor({
     const remaining = item.available_quantity ?? item.remaining_quantity;
     return Boolean(item.sold_out) || remaining === 0;
   };
-  const getItemPriceEvaluation = (item: SavedMenu) => {
-    const pricing = calculateMenuPricing(data, item.recipes, item.category);
-    if (!pricing.hasValidRecipe) return null;
-    return evaluateMenuPrice(item.price_cents, pricing);
-  };
   const isItemReviewNeeded = (item: SavedMenu) => {
-    const evaluation = getItemPriceEvaluation(item);
-    return (
-      evaluation?.status === "below-cost" ||
-      evaluation?.status === "below-minimum"
-    );
+    const status = itemPriceStatus.get(item.id);
+    return status === "below-cost" || status === "below-minimum";
   };
   const isItemProfitable = (item: SavedMenu) => {
-    const evaluation = getItemPriceEvaluation(item);
-    return (
-      evaluation?.status === "profitable" || evaluation?.status === "optimal"
-    );
+    const status = itemPriceStatus.get(item.id);
+    return status === "profitable" || status === "optimal";
   };
   const availableCount = baseMatches.filter(
     (item) => !isItemSoldOut(item),

@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 
 type RecipeIngredient = {
@@ -612,13 +607,9 @@ export default function IngredientDeductionPage() {
 
       <div className="deduction-body">
         <header className="deduction-topbar">
-          <nav className="deduction-breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/dashboard">Dashboard</Link>
-            <ChevronRight size={13} />
-            <Link href="/inventory">Inventory</Link>
-            <ChevronRight size={13} />
-            <strong>Automatic Ingredients Deduction</strong>
-          </nav>
+          <h1 className="workspace-topbar-title">
+            Suppliers &amp; ingredients
+          </h1>
           <div className="deduction-topbar-actions">
             <button
               type="button"
@@ -708,87 +699,92 @@ export default function IngredientDeductionPage() {
               </div>
 
               <div className="deduction-card-content">
-                <label className="deduction-order-search">
-                  <Search size={14} aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Search confirmed orders"
-                    placeholder="Search order ID, table, or dish…"
-                    value={orderSearch}
-                    onChange={(event) => setOrderSearch(event.target.value)}
-                  />
-                </label>
-                <div className="deduction-filter-dropdown" ref={filterWrapRef}>
-                  <button
-                    ref={filterTriggerRef}
-                    type="button"
-                    className="deduction-filter-trigger"
-                    aria-expanded={filterOpen}
-                    aria-controls="deduction-filter-stack"
-                    aria-label={
-                      activeFilterCount > 0
-                        ? `Filters (${activeFilterCount} active)`
-                        : "Filters"
-                    }
-                    data-active={activeFilterCount > 0 || undefined}
-                    onClick={() => setFilterOpen((open) => !open)}
+                <div className="deduction-order-toolbar">
+                  <div
+                    className="deduction-filter-dropdown"
+                    ref={filterWrapRef}
                   >
-                    <SlidersHorizontal size={14} aria-hidden="true" />
-                    <span>Filters</span>
-                    {activeFilterCount > 0 && (
-                      <span className="deduction-filter-active-badge">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                    <ChevronDown
-                      size={14}
-                      className="deduction-filter-chevron"
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {filterOpen && (
-                    <div
-                      id="deduction-filter-stack"
-                      className="deduction-filter-stack"
-                      role="region"
-                      aria-label="Filter confirmed orders"
+                    <button
+                      ref={filterTriggerRef}
+                      type="button"
+                      className="deduction-filter-trigger"
+                      aria-expanded={filterOpen}
+                      aria-controls="deduction-filter-stack"
+                      aria-label={
+                        activeFilterCount > 0
+                          ? `Filters (${activeFilterCount} active)`
+                          : "Filters"
+                      }
+                      data-active={activeFilterCount > 0 || undefined}
+                      onClick={() => setFilterOpen((open) => !open)}
                     >
-                      <div className="deduction-filter-card">
-                        <p className="deduction-filter-card-title">Status</p>
-                        <div className="deduction-filter-bar" role="tablist">
-                          {(["all", "pending", "deducted"] as const).map(
-                            (tab) => (
-                              <button
-                                key={tab}
-                                type="button"
-                                className={`deduction-filter-chip ${filter === tab ? "active" : ""}`}
-                                onClick={() => setFilter(tab)}
-                              >
-                                {tab === "all"
-                                  ? "All"
-                                  : tab === "pending"
-                                    ? "Pending"
-                                    : "Deducted"}
-                              </button>
-                            ),
-                          )}
-                        </div>
-                      </div>
-
+                      <SlidersHorizontal size={14} aria-hidden="true" />
+                      <span>Filters</span>
                       {activeFilterCount > 0 && (
-                        <div className="deduction-filter-card deduction-filter-card-footer">
-                          <span>1 filter active</span>
-                          <button
-                            type="button"
-                            className="deduction-filter-reset"
-                            onClick={() => setFilter("all")}
-                          >
-                            Reset
-                          </button>
-                        </div>
+                        <span className="deduction-filter-active-badge">
+                          {activeFilterCount}
+                        </span>
                       )}
-                    </div>
-                  )}
+                      <ChevronDown
+                        size={14}
+                        className="deduction-filter-chevron"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {filterOpen && (
+                      <div
+                        id="deduction-filter-stack"
+                        className="deduction-filter-stack"
+                        role="region"
+                        aria-label="Filter confirmed orders"
+                      >
+                        <div className="deduction-filter-card">
+                          <p className="deduction-filter-card-title">Status</p>
+                          <div className="deduction-filter-bar" role="tablist">
+                            {(["all", "pending", "deducted"] as const).map(
+                              (tab) => (
+                                <button
+                                  key={tab}
+                                  type="button"
+                                  className={`deduction-filter-chip ${filter === tab ? "active" : ""}`}
+                                  onClick={() => setFilter(tab)}
+                                >
+                                  {tab === "all"
+                                    ? "All"
+                                    : tab === "pending"
+                                      ? "Pending"
+                                      : "Deducted"}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        </div>
+
+                        {activeFilterCount > 0 && (
+                          <div className="deduction-filter-card deduction-filter-card-footer">
+                            <span>1 filter active</span>
+                            <button
+                              type="button"
+                              className="deduction-filter-reset"
+                              onClick={() => setFilter("all")}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <label className="deduction-order-search">
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Search confirmed orders"
+                      placeholder="Search order ID, table, or dish…"
+                      value={orderSearch}
+                      onChange={(event) => setOrderSearch(event.target.value)}
+                    />
+                  </label>
                 </div>
 
                 <div className="deduction-order-list">

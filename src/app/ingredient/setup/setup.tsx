@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
   Coffee,
   Info,
   Mail,
@@ -29,7 +28,6 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { flushSync } from "react-dom";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { IngredientUnit, SavedMenu, Workspace } from "@/lib/backend/types";
@@ -189,6 +187,30 @@ export default function IngredientSetup({
   const [supplierFilter, setSupplierFilter] = useState<
     "all" | "used" | "unused"
   >("all");
+  const [supplierFilterOpen, setSupplierFilterOpen] = useState(false);
+  const supplierFilterWrapRef = useRef<HTMLDivElement>(null);
+  const supplierFilterTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!supplierFilterOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (!supplierFilterWrapRef.current?.contains(event.target as Node)) {
+        setSupplierFilterOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSupplierFilterOpen(false);
+        supplierFilterTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [supplierFilterOpen]);
   const [page, setPage] = useState<number | null>(null);
   const [modal, setModal] = useState<Modal | null>(null);
   const [ingredientValues, setIngredientValues] = useState(emptyIngredient);
@@ -263,29 +285,6 @@ export default function IngredientSetup({
       active = false;
     };
   }, []);
-
-  // Changing a filter chip morphs the list: rows that stay glide to their
-  // new place, rows that leave fade out and new rows fade in.
-  function morphList(update: () => void) {
-    const doc = document as Document & {
-      startViewTransition?: (callback: () => void) => {
-        finished: Promise<void>;
-      };
-    };
-    if (
-      !doc.startViewTransition ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      update();
-      return;
-    }
-    document.documentElement.setAttribute("data-inventory-morph", "");
-    doc
-      .startViewTransition(() => flushSync(update))
-      .finished.finally(() =>
-        document.documentElement.removeAttribute("data-inventory-morph"),
-      );
-  }
 
   function switchTab(next: Tab) {
     setTab(next);
@@ -723,22 +722,18 @@ export default function IngredientSetup({
 
       <div className="inventory-body">
         <header className="inventory-topbar">
-          <span>
-            Workspace <ChevronRight size={13} /> Ingredient{" "}
-            <ChevronRight size={13} /> <strong>Setup</strong>
-          </span>
-          <span className="inventory-topbar-label">
-            <ClipboardList size={15} /> Ingredient setup
-          </span>
+          <div className="workspace-topbar-heading">
+            <h1 className="workspace-topbar-title">
+              Suppliers &amp; ingredients
+            </h1>
+            <p className="workspace-topbar-subtitle">
+              Manage your kitchen ingredients and suppliers in one place.
+            </p>
+          </div>
         </header>
         <main id="inventory-main" className="inventory-main">
           <div className="inventory-intro">
-            <div>
-              <h1>
-                Ingredient &amp; supplier <em>setup.</em>
-              </h1>
-              <p>Manage your kitchen ingredients and suppliers in one place.</p>
-            </div>
+            <div />
             <button
               className="inventory-primary"
               type="button"
@@ -919,10 +914,8 @@ export default function IngredientSetup({
                                 aria-pressed={stockFilter === value}
                                 onClick={() => {
                                   if (value === stockFilter) return;
-                                  morphList(() => {
-                                    setStockFilter(value);
-                                    setPage(1);
-                                  });
+                                  setStockFilter(value);
+                                  setPage(1);
                                 }}
                               >
                                 {label} <strong>{total}</strong>
@@ -937,10 +930,8 @@ export default function IngredientSetup({
                               type="button"
                               className="inventory-filter-reset"
                               onClick={() => {
-                                morphList(() => {
-                                  setStockFilter("all");
-                                  setPage(1);
-                                });
+                                setStockFilter("all");
+                                setPage(1);
                               }}
                             >
                               Reset
@@ -1394,35 +1385,102 @@ export default function IngredientSetup({
                 <div className="inventory-tools">
                   <h2 className="inventory-list-title">Supplier Management</h2>
                   <div
-                    className="inventory-chips"
-                    role="group"
-                    aria-label="Supplier usage"
+                    className="inventory-filter-dropdown"
+                    ref={supplierFilterWrapRef}
                   >
-                    {(
-                      [
-                        ["all", "All", suppliers.length],
-                        ["used", "In use", usedSuppliers],
-                        ["unused", "Unused", suppliers.length - usedSuppliers],
-                      ] as const
-                    ).map(([value, label, total]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="inventory-chip"
-                        data-tone={value}
-                        data-empty={total === 0 || undefined}
-                        aria-pressed={supplierFilter === value}
-                        onClick={() => {
-                          if (value === supplierFilter) return;
-                          morphList(() => {
-                            setSupplierFilter(value);
-                            setPage(1);
-                          });
-                        }}
+                    <button
+                      ref={supplierFilterTriggerRef}
+                      type="button"
+                      className="inventory-filter-trigger"
+                      aria-expanded={supplierFilterOpen}
+                      aria-controls="supplier-usage-filter-stack"
+                      aria-label={
+                        supplierFilter !== "all"
+                          ? "Filters (1 active)"
+                          : "Filters"
+                      }
+                      data-active={supplierFilter !== "all" || undefined}
+                      onClick={() => setSupplierFilterOpen((open) => !open)}
+                    >
+                      <SlidersHorizontal size={15} aria-hidden="true" />
+                      <span>
+                        {supplierFilter === "used"
+                          ? "In use"
+                          : supplierFilter === "unused"
+                            ? "Unused"
+                            : "Filters"}
+                      </span>
+                      {supplierFilter !== "all" && (
+                        <span className="inventory-filter-active-badge">1</span>
+                      )}
+                      <ChevronDown
+                        size={15}
+                        className="inventory-filter-chevron"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {supplierFilterOpen && (
+                      <div
+                        id="supplier-usage-filter-stack"
+                        className="inventory-filter-stack"
+                        role="region"
+                        aria-label="Filter suppliers by usage"
                       >
-                        {label} <strong>{total}</strong>
-                      </button>
-                    ))}
+                        <div className="inventory-filter-card">
+                          <p className="inventory-filter-card-title">
+                            Supplier usage
+                          </p>
+                          <div
+                            className="inventory-chips"
+                            role="group"
+                            aria-label="Supplier usage"
+                          >
+                            {(
+                              [
+                                ["all", "All", suppliers.length],
+                                ["used", "In use", usedSuppliers],
+                                [
+                                  "unused",
+                                  "Unused",
+                                  suppliers.length - usedSuppliers,
+                                ],
+                              ] as const
+                            ).map(([value, label, total]) => (
+                              <button
+                                key={value}
+                                type="button"
+                                className="inventory-chip"
+                                data-tone={value}
+                                data-empty={total === 0 || undefined}
+                                aria-pressed={supplierFilter === value}
+                                onClick={() => {
+                                  if (value === supplierFilter) return;
+                                  setSupplierFilter(value);
+                                  setPage(1);
+                                }}
+                              >
+                                {label} <strong>{total}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {supplierFilter !== "all" && (
+                          <div className="inventory-filter-card inventory-filter-card-footer">
+                            <span>1 filter active</span>
+                            <button
+                              type="button"
+                              className="inventory-filter-reset"
+                              onClick={() => {
+                                setSupplierFilter("all");
+                                setPage(1);
+                              }}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="inventory-search">
                     <Search size={16} />

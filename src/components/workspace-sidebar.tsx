@@ -29,6 +29,7 @@ import {
 } from "./workspace-nav";
 import { useWorkspaceNotifications } from "./workspace-notifications";
 import { useDialogBackdrop } from "@/lib/use-dialog-backdrop";
+import WorkspaceSearch from "./workspace-search";
 import "./workspace-sidebar.css";
 import "./workspace-modern.css";
 
@@ -342,6 +343,9 @@ export default function WorkspaceSidebar({
             <SidePanelClose size={18} aria-hidden="true" />
           )}
         </button>
+      </div>
+      <div className="workspace-sidebar-search">
+        <WorkspaceSearch role={user?.role} />
       </div>
       <nav aria-label="Workspace" className="workspace-nav">
         {groups.map((group) => (

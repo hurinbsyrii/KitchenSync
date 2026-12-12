@@ -19,13 +19,13 @@ import {
   PackageCheck,
   Pencil,
   Plus,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
-import WorkspaceSearch from "@/components/workspace-search";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { api } from "@/lib/backend/client";
 import { usePreparationMutation } from "@/lib/backend/use-preparation-mutation";
@@ -278,7 +278,7 @@ export default function PreparationPage({
       <WorkspaceSidebar active="preparation" />
       <div className="employee-body">
         <header className="employee-topbar">
-          <WorkspaceSearch role={data?.role} />
+          <h1 className="workspace-topbar-title">Kitchen preparation</h1>
           <span className="employee-owner-badge">
             <ShieldCheck size={14} aria-hidden="true" />
             {data?.company.name || "Kitchen workspace"}
@@ -288,11 +288,6 @@ export default function PreparationPage({
           className="employee-main backend-main preparation-main"
           id="preparation-main"
         >
-          <div className="prep-header">
-            <div>
-              <h1>Kitchen preparation</h1>
-            </div>
-          </div>
           {ready && (
             <div
               className="prep-views"
@@ -399,6 +394,7 @@ type ActivityFilter = "all" | "prepared" | "adjustments";
 
 function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [historySearch, setHistorySearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const filterWrapRef = useRef<HTMLDivElement>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
@@ -429,6 +425,7 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
     (movement) =>
       movement.reason === "waste" || movement.reason === "correction",
   );
+  const historyQuery = historySearch.trim().toLowerCase();
   const entries = [
     ...(filter === "adjustments"
       ? []
@@ -444,7 +441,19 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
           at: movement.created_at,
           movement,
         }))),
-  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  ]
+    .filter((entry) => {
+      if (!historyQuery) return true;
+      const itemId =
+        entry.kind === "run"
+          ? entry.run.component_id
+          : entry.movement.ingredient_id;
+      const itemName = ingredients.get(itemId)?.name ?? "";
+      const note =
+        entry.kind === "adjustment" ? (entry.movement.note ?? "") : "";
+      return `${itemName} ${note}`.toLowerCase().includes(historyQuery);
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const groups: { day: string; items: typeof entries }[] = [];
   for (const entry of entries) {
@@ -475,6 +484,8 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
         <div>
           <h2 id="prep-history-title">Preparation history</h2>
         </div>
+      </header>
+      <div className="prep-history-toolbar">
         <div className="prep-filter-dropdown" ref={filterWrapRef}>
           <button
             ref={filterTriggerRef}
@@ -544,7 +555,17 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
             </div>
           )}
         </div>
-      </header>
+        <label className="prep-history-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search preparation history"
+            placeholder="Search prepared items or notes…"
+            value={historySearch}
+            onChange={(event) => setHistorySearch(event.target.value)}
+          />
+        </label>
+      </div>
       {groups.length === 0 ? (
         <p className="prep-card-empty">
           {filter === "adjustments"

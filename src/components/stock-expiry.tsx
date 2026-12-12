@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import Link from "next/link";
 import {
   ArrowUpRight,
   ChevronDown,
   PackagePlus,
+  Search,
   SlidersHorizontal,
 } from "lucide-react";
 import { api } from "@/lib/backend/client";
@@ -89,6 +89,8 @@ export default function StockExpiryTable({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [batchSearch, setBatchSearch] = useState("");
+  const [batchDate, setBatchDate] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const filterWrapRef = useRef<HTMLDivElement>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
@@ -122,26 +124,16 @@ export default function StockExpiryTable({
     return () => window.clearInterval(timer);
   }, []);
 
-  // Switching filters morphs the list: rows that stay glide to their new
-  // place, rows that leave fade out, and new rows fade in.
   function changeFilter(next: Filter) {
     if (next === filter) return;
-    const doc = document as Document & {
-      startViewTransition?: (update: () => void) => unknown;
-    };
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (!doc.startViewTransition || reduce) {
-      setFilter(next);
-      return;
-    }
-    doc.startViewTransition(() => {
-      flushSync(() => setFilter(next));
-    });
+    setFilter(next);
   }
 
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+  const supplierNames = new Map(
+    (data.suppliers ?? []).map((item) => [item.id, item.name]),
+  );
+  const searchQuery = batchSearch.trim().toLowerCase();
   const batches = data.batches
     .filter((batch) => batch.quantity > 0)
     .map((batch) => ({
@@ -149,6 +141,27 @@ export default function StockExpiryTable({
       ingredient: ingredients.get(batch.ingredient_id),
       expiry: stockExpiry(batch, now),
     }))
+    .filter(({ batch, ingredient }) => {
+      if (batchDate) {
+        const receivedDay = batch.received_date?.slice(0, 10) ?? "";
+        const expiryDay = batch.expiry_date?.slice(0, 10) ?? "";
+        const useByDay = batch.use_by?.slice(0, 10) ?? "";
+        if (
+          receivedDay !== batchDate &&
+          expiryDay !== batchDate &&
+          useByDay !== batchDate
+        ) {
+          return false;
+        }
+      }
+      if (!searchQuery) return true;
+      const supplierName = ingredient
+        ? (supplierNames.get(ingredient.supplierId) ?? "")
+        : "";
+      return `${ingredient?.name ?? ""} ${supplierName} ${ingredient?.unit ?? ""} ${batch.received_date ?? ""}`
+        .toLowerCase()
+        .includes(searchQuery);
+    })
     .sort(
       (a, b) =>
         a.expiry.deadline - b.expiry.deadline ||
@@ -208,6 +221,8 @@ export default function StockExpiryTable({
     { id: "Available", label: "Fresh" },
     { id: "Date unknown", label: "No date" },
   ];
+  const activeFilterCount =
+    (filter !== "all" ? 1 : 0) + (batchDate !== "" ? 1 : 0);
   const shown = groups.filter(
     (group) => filter === "all" || group.filter === filter,
   );
@@ -228,80 +243,116 @@ export default function StockExpiryTable({
         </Link>
       </div>
 
-      <div className="stock-expiry-filter-dropdown" ref={filterWrapRef}>
-        <button
-          ref={filterTriggerRef}
-          type="button"
-          className="stock-expiry-filter-trigger"
-          aria-expanded={filterOpen}
-          aria-controls="stock-expiry-filter-stack"
-          aria-label={filter !== "all" ? "Filters (1 active)" : "Filters"}
-          data-active={filter !== "all" || undefined}
-          onClick={() => setFilterOpen((open) => !open)}
-        >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            {filter === "all"
-              ? "Filters"
-              : (filters.find((item) => item.id === filter)?.label ??
-                "Filters")}
-          </span>
-          {filter !== "all" && (
-            <span className="stock-expiry-filter-active-badge">1</span>
-          )}
-          <ChevronDown
-            size={15}
-            className="stock-expiry-filter-chevron"
-            aria-hidden="true"
-          />
-        </button>
-        {filterOpen && (
-          <div
-            id="stock-expiry-filter-stack"
-            className="stock-expiry-filter-stack"
-            role="region"
-            aria-label="Filter stock batches"
+      <div className="stock-expiry-toolbar">
+        <div className="stock-expiry-filter-dropdown" ref={filterWrapRef}>
+          <button
+            ref={filterTriggerRef}
+            type="button"
+            className="stock-expiry-filter-trigger"
+            aria-expanded={filterOpen}
+            aria-controls="stock-expiry-filter-stack"
+            aria-label={
+              activeFilterCount > 0
+                ? `Filters (${activeFilterCount} active)`
+                : "Filters"
+            }
+            data-active={activeFilterCount > 0 || undefined}
+            onClick={() => setFilterOpen((open) => !open)}
           >
-            <div className="stock-expiry-filter-card">
-              <p className="stock-expiry-filter-card-title">Batch status</p>
-              <div
-                className="stock-expiry-filters"
-                role="group"
-                aria-label="Show batches"
-              >
-                {filters.map((item) => {
-                  const total = count(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="stock-expiry-filter"
-                      data-filter={item.id}
-                      data-empty={total === 0 || undefined}
-                      aria-pressed={filter === item.id}
-                      onClick={() => changeFilter(item.id)}
-                    >
-                      <span>{item.label}</span>
-                      <strong>{total}</strong>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            {filter !== "all" && (
-              <div className="stock-expiry-filter-card stock-expiry-filter-card-footer">
-                <span>1 filter active</span>
-                <button
-                  type="button"
-                  className="stock-expiry-filter-reset"
-                  onClick={() => changeFilter("all")}
-                >
-                  Reset
-                </button>
-              </div>
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span>
+              {activeFilterCount === 1 && filter !== "all"
+                ? (filters.find((item) => item.id === filter)?.label ??
+                  "Filters")
+                : "Filters"}
+            </span>
+            {activeFilterCount > 0 && (
+              <span className="stock-expiry-filter-active-badge">
+                {activeFilterCount}
+              </span>
             )}
-          </div>
-        )}
+            <ChevronDown
+              size={15}
+              className="stock-expiry-filter-chevron"
+              aria-hidden="true"
+            />
+          </button>
+          {filterOpen && (
+            <div
+              id="stock-expiry-filter-stack"
+              className="stock-expiry-filter-stack"
+              role="region"
+              aria-label="Filter stock batches"
+            >
+              <div className="stock-expiry-filter-card">
+                <p className="stock-expiry-filter-card-title">Batch status</p>
+                <div
+                  className="stock-expiry-filters"
+                  role="group"
+                  aria-label="Show batches"
+                >
+                  {filters.map((item) => {
+                    const total = count(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="stock-expiry-filter"
+                        data-filter={item.id}
+                        data-empty={total === 0 || undefined}
+                        aria-pressed={filter === item.id}
+                        onClick={() => changeFilter(item.id)}
+                      >
+                        <span>{item.label}</span>
+                        <strong>{total}</strong>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="stock-expiry-filter-card">
+                <p className="stock-expiry-filter-card-title">
+                  Received or expiry date
+                </p>
+                <input
+                  type="date"
+                  aria-label="Filter by received or expiry date"
+                  className="stock-expiry-date-input"
+                  value={batchDate}
+                  onChange={(event) => setBatchDate(event.target.value)}
+                />
+              </div>
+              {activeFilterCount > 0 && (
+                <div className="stock-expiry-filter-card stock-expiry-filter-card-footer">
+                  <span>
+                    {activeFilterCount}{" "}
+                    {activeFilterCount === 1 ? "filter" : "filters"} active
+                  </span>
+                  <button
+                    type="button"
+                    className="stock-expiry-filter-reset"
+                    onClick={() => {
+                      changeFilter("all");
+                      setBatchDate("");
+                    }}
+                  >
+                    Reset
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <label className="stock-expiry-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search batches"
+            placeholder="Search ingredient or supplier…"
+            value={batchSearch}
+            onChange={(event) => setBatchSearch(event.target.value)}
+          />
+        </label>
       </div>
 
       {message && (

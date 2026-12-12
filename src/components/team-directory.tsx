@@ -90,28 +90,15 @@ export default function TeamDirectory({
   );
 
   return (
-    <section className={styles.directory} aria-labelledby="team-heading">
+    <section className={styles.directory} aria-label="Team">
       <header className={styles.header}>
         <div className={styles.heading}>
-          <div>
-            <h1 id="team-heading">Team</h1>
-            <p>Manage employee accounts and workspace access.</p>
-          </div>
+          <div />
           <Link className={styles.add} href="/employees/new">
             <Plus size={17} aria-hidden="true" /> Add employee
           </Link>
         </div>
         <div className={styles.filters}>
-          <label className={styles.search}>
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search team"
-              placeholder="Search team"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
           <div className={styles.statusDropdown} ref={filterWrapRef}>
             <button
               ref={filterTriggerRef}
@@ -181,6 +168,16 @@ export default function TeamDirectory({
               </div>
             )}
           </div>
+          <label className={styles.search}>
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search team"
+              placeholder="Search team"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
         </div>
       </header>
       <p className="sr-only" role="status">

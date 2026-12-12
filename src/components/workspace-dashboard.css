@@ -605,10 +605,41 @@
 .backend-card.stock-expiry {
   overflow: visible;
 }
+.stock-expiry-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 22px 0 16px;
+}
 .stock-expiry-filter-dropdown {
   position: relative;
-  display: inline-block;
-  margin: 22px 0 16px;
+  flex: none;
+}
+.stock-expiry-search {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 300px;
+  min-width: 180px;
+}
+.stock-expiry-search svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  transform: translateY(-50%);
+  color: #3d524b;
+  pointer-events: none;
+}
+.backend-main .stock-expiry .stock-expiry-search input {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px 8px 34px;
+  border: 1px solid #bfcec6;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2e24;
+  font-size: 13px;
 }
 .backend-main .stock-expiry .stock-expiry-filter-trigger {
   display: inline-flex;
@@ -663,7 +694,7 @@
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  z-index: 25;
+  z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -681,10 +712,23 @@
   transform-origin: top center;
 }
 .stock-expiry-filter-card:nth-child(1) {
-  z-index: 2;
+  z-index: 3;
 }
 .stock-expiry-filter-card:nth-child(2) {
+  z-index: 2;
+}
+.stock-expiry-filter-card:nth-child(3) {
   z-index: 1;
+}
+.stock-expiry-date-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #d5ddd6;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2e24;
+  font-size: 13px;
 }
 .stock-expiry-filter-card-title {
   margin: 0 0 8px;
@@ -722,28 +766,20 @@
   background: #eaf3e8;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .stock-expiry-filter-card:nth-child(1) {
-    animation: stockExpiryStackIn1 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .stock-expiry-filter-card {
+    animation: stockExpiryStackIn 140ms ease-out both;
   }
   .stock-expiry-filter-card:nth-child(2) {
-    animation: stockExpiryStackIn2 300ms cubic-bezier(0.22, 1, 0.36, 1) 65ms
-      both;
+    animation-delay: 20ms;
+  }
+  .stock-expiry-filter-card:nth-child(3) {
+    animation-delay: 40ms;
   }
 }
-@keyframes stockExpiryStackIn1 {
+@keyframes stockExpiryStackIn {
   from {
     opacity: 0;
-    transform: translateY(-12px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes stockExpiryStackIn2 {
-  from {
-    opacity: 0;
-    transform: translateY(-44px) scale(0.92);
+    transform: translateY(-4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -760,29 +796,30 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
+  gap: 7px;
+  min-height: 34px;
   margin: 0;
-  padding: 0 6px 0 14px;
-  border: 1px solid #e6e7e1;
-  border-radius: 999px;
-  background: transparent;
+  padding: 5px 11px;
+  border: 1px solid #bfcec6;
+  border-radius: 6px;
+  background: #fff;
   color: #3d433e;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 .backend-main .stock-expiry .stock-expiry-filter:hover {
-  border-color: #cfd3c8;
+  border-color: #9bb8aa;
+  background: #f4f8f5;
 }
 .stock-expiry-filter strong {
   display: grid;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   place-items: center;
-  border-radius: 999px;
-  background: #f1f2ec;
+  border-radius: 4px;
+  background: #0000000f;
   color: #3d433e;
   font-size: 12px;
   font-weight: 600;
@@ -1434,6 +1471,35 @@
   margin: 0;
   color: #6b6b6b;
   font-size: 14px;
+}
+.backend-main .dash-header .dash-greeting {
+  margin: 0 0 6px;
+  color: var(--ks-ink, #1b2d22);
+  font-family:
+    "Snell Roundhand", "Apple Chancery", "Brush Script MT", Georgia, cursive;
+  font-size: clamp(40px, 4.6vw, 58px);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  transform-origin: bottom left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backend-main .dash-header .dash-greeting {
+    animation: dashGreetingGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes dashGreetingGrow {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scaleY(0.25);
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+    clip-path: inset(0 0 0 0);
+  }
 }
 .dash-header-actions {
   display: flex;

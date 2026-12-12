@@ -642,13 +642,12 @@ export default function InventoryPage() {
       <WorkspaceSidebar active="inventory" />
       <div className="inventory-body">
         <header className="inventory-topbar">
-          <nav aria-label="Breadcrumb">
-            <Link href="/dashboard">Dashboard</Link>
-            <ChevronRight size={13} />
-            <span>Ingredient &amp; Supplier</span>
-            <ChevronRight size={13} />
-            <strong>Inventory update</strong>
-          </nav>
+          <div className="workspace-topbar-heading">
+            <h1 className="workspace-topbar-title">Receive stock</h1>
+            <p className="workspace-topbar-subtitle">
+              Record supplier deliveries with received and expiry dates.
+            </p>
+          </div>
           <span className="inventory-badge">
             <ShieldCheck size={14} />
             Company workspace
@@ -656,12 +655,7 @@ export default function InventoryPage() {
         </header>
         <main id="inventory-main" className="inventory-main">
           <div className="inventory-heading">
-            <div>
-              <h1>
-                Receive <em>stock.</em>
-              </h1>
-              <p>Record supplier deliveries with received and expiry dates.</p>
-            </div>
+            <div />
             <button
               type="button"
               className="inventory-button inventory-button-light"

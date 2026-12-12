@@ -574,7 +574,29 @@ body :is(.employee-workspace, .inventory-workspace) {
   border-bottom: 1px solid #f0f0f0;
   background: transparent;
 }
+.workspace-topbar-heading {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.workspace-topbar-title {
+  margin: 0;
+  color: var(--ks-ink, #1b2d22);
+  font-family: var(--font-brand), Arial, sans-serif;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.workspace-topbar-subtitle {
+  margin: 0;
+  color: #626b65;
+  font-family: var(--font-brand), Arial, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
 :is(.employee-topbar, .inventory-topbar) .employee-owner-badge {
+  margin-left: auto;
   gap: 8px;
   padding: 8px 14px;
   border: 1px solid #ebebeb;

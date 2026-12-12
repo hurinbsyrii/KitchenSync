@@ -18,6 +18,7 @@ import {
   Info,
   PackageOpen,
   ReceiptText,
+  Search,
   Send,
   ShoppingCart,
   SlidersHorizontal,
@@ -118,6 +119,7 @@ export function OrdersView() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "completed" | "closed"
   >("all");
+  const [orderSearch, setOrderSearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const filterWrapRef = useRef<HTMLDivElement>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
@@ -161,10 +163,22 @@ export function OrdersView() {
   const activeCount = orders.filter((o) => isActive(o.status)).length;
   const completedCount = orders.filter((o) => o.status === "COMPLETED").length;
   const closedCount = orders.filter((o) => isClosed(o.status)).length;
+  const orderQuery = orderSearch.trim().toLowerCase();
   const filteredOrders = orders.filter((order) => {
-    if (statusFilter === "active") return isActive(order.status);
-    if (statusFilter === "completed") return order.status === "COMPLETED";
-    if (statusFilter === "closed") return isClosed(order.status);
+    if (statusFilter === "active" && !isActive(order.status)) return false;
+    if (statusFilter === "completed" && order.status !== "COMPLETED")
+      return false;
+    if (statusFilter === "closed" && !isClosed(order.status)) return false;
+    if (orderQuery) {
+      const haystack = [
+        order.id,
+        order.restaurantName,
+        ...order.lines.map((line) => line.name),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(orderQuery)) return false;
+    }
     return true;
   });
   return (
@@ -180,78 +194,90 @@ export function OrdersView() {
         </div>
       </div>
       {orders.length > 0 && (
-        <div className="ks-orders-filters" ref={filterWrapRef}>
-          <button
-            ref={filterTriggerRef}
-            type="button"
-            className="ks-orders-filter-trigger"
-            aria-expanded={filterOpen}
-            aria-controls="ks-orders-filter-stack"
-            aria-label={
-              statusFilter !== "all" ? "Filters (1 active)" : "Filters"
-            }
-            data-active={statusFilter !== "all" || undefined}
-            onClick={() => setFilterOpen((open) => !open)}
-          >
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            <span>Filters</span>
-            {statusFilter !== "all" && (
-              <span className="ks-orders-filter-active-badge">1</span>
-            )}
-            <ChevronDown
-              size={15}
-              className="ks-orders-filter-chevron"
-              aria-hidden="true"
-            />
-          </button>
-          {filterOpen && (
-            <div
-              id="ks-orders-filter-stack"
-              className="ks-orders-filter-stack"
-              role="region"
-              aria-label="Filter orders by status"
+        <div className="ks-orders-toolbar">
+          <div className="ks-orders-filters" ref={filterWrapRef}>
+            <button
+              ref={filterTriggerRef}
+              type="button"
+              className="ks-orders-filter-trigger"
+              aria-expanded={filterOpen}
+              aria-controls="ks-orders-filter-stack"
+              aria-label={
+                statusFilter !== "all" ? "Filters (1 active)" : "Filters"
+              }
+              data-active={statusFilter !== "all" || undefined}
+              onClick={() => setFilterOpen((open) => !open)}
             >
-              <div className="ks-orders-filter-card">
-                <p className="ks-orders-filter-card-title">Order status</p>
-                <div
-                  className="ks-orders-filter-pills"
-                  role="group"
-                  aria-label="Order status options"
-                >
-                  {(
-                    [
-                      ["all", "All", orders.length],
-                      ["active", "Active", activeCount],
-                      ["completed", "Completed", completedCount],
-                      ["closed", "Cancelled / Rejected", closedCount],
-                    ] as const
-                  ).map(([value, label, count]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={statusFilter === value}
-                      onClick={() => setStatusFilter(value)}
-                    >
-                      <span>{label}</span>
-                      <span className="ks-orders-filter-count">{count}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              <span>Filters</span>
               {statusFilter !== "all" && (
-                <div className="ks-orders-filter-card ks-orders-filter-footer">
-                  <span>1 filter active</span>
-                  <button
-                    type="button"
-                    className="ks-orders-filter-reset"
-                    onClick={() => setStatusFilter("all")}
-                  >
-                    Reset
-                  </button>
-                </div>
+                <span className="ks-orders-filter-active-badge">1</span>
               )}
-            </div>
-          )}
+              <ChevronDown
+                size={15}
+                className="ks-orders-filter-chevron"
+                aria-hidden="true"
+              />
+            </button>
+            {filterOpen && (
+              <div
+                id="ks-orders-filter-stack"
+                className="ks-orders-filter-stack"
+                role="region"
+                aria-label="Filter orders by status"
+              >
+                <div className="ks-orders-filter-card">
+                  <p className="ks-orders-filter-card-title">Order status</p>
+                  <div
+                    className="ks-orders-filter-pills"
+                    role="group"
+                    aria-label="Order status options"
+                  >
+                    {(
+                      [
+                        ["all", "All", orders.length],
+                        ["active", "Active", activeCount],
+                        ["completed", "Completed", completedCount],
+                        ["closed", "Cancelled / Rejected", closedCount],
+                      ] as const
+                    ).map(([value, label, count]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={statusFilter === value}
+                        onClick={() => setStatusFilter(value)}
+                      >
+                        <span>{label}</span>
+                        <span className="ks-orders-filter-count">{count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {statusFilter !== "all" && (
+                  <div className="ks-orders-filter-card ks-orders-filter-footer">
+                    <span>1 filter active</span>
+                    <button
+                      type="button"
+                      className="ks-orders-filter-reset"
+                      onClick={() => setStatusFilter("all")}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <label className="ks-orders-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search orders"
+              placeholder="Search order #, restaurant, or dish…"
+              value={orderSearch}
+              onChange={(event) => setOrderSearch(event.target.value)}
+            />
+          </label>
         </div>
       )}
       <div className="ks-orders-list">

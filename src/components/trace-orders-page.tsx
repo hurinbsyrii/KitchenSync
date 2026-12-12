@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ChevronUp,
   CircleCheck,
-  ListChecks,
   Search,
   SlidersHorizontal,
   User,
@@ -463,11 +462,12 @@ export default function TraceOrdersPage({
       <div className={embedded ? undefined : "employee-body"}>
         {!embedded && (
           <header className="employee-topbar">
-            <nav aria-label="Breadcrumb">
-              <Link href="/dashboard">Workspace</Link>
-              <ChevronRight size={13} aria-hidden="true" />
-              <strong>Trace Orders</strong>
-            </nav>
+            <div className="workspace-topbar-heading">
+              <h1 className="workspace-topbar-title">Orders</h1>
+              <p className="workspace-topbar-subtitle">
+                See what’s cooking, what’s done, and what’s ready for the table.
+              </p>
+            </div>
           </header>
         )}
         <ContentTag
@@ -477,21 +477,6 @@ export default function TraceOrdersPage({
           id={embedded ? undefined : "trace-main"}
           aria-label={embedded ? "Kitchen orders" : undefined}
         >
-          {!embedded && (
-            <div className="employee-heading backend-heading">
-              <div>
-                <h1>Trace Orders</h1>
-                <p>
-                  See what’s cooking, what’s done, and what’s ready for the
-                  table.
-                </p>
-              </div>
-              <span className="employee-heading-icon">
-                <ListChecks size={28} strokeWidth={1.4} />
-              </span>
-            </div>
-          )}
-
           {loadError && (
             <div className="backend-message" role="alert">
               {loadError} {orders !== null && "Showing the last loaded orders."}

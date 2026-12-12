@@ -68,6 +68,28 @@
   --brand-size: 21px;
 }
 
+.workspace-sidebar-search {
+  margin-bottom: 12px;
+}
+
+.workspace-sidebar-search .workspace-search {
+  max-width: 100%;
+  min-height: 38px;
+  padding: 0 8px 0 12px;
+  background: #ffffff;
+  border-color: #e2e6e1;
+}
+
+.workspace-sidebar-search .workspace-search input {
+  padding: 7px 0;
+  font-size: 13px;
+}
+
+.workspace-sidebar-search .workspace-search kbd {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
 .workspace-nav {
   display: flex;
   flex-direction: column;
@@ -554,6 +576,10 @@
 
   .is-collapsed .workspace-nav a {
     position: relative;
+  }
+
+  .is-collapsed .workspace-sidebar-search {
+    display: none;
   }
 
   .is-collapsed .workspace-order-count {
