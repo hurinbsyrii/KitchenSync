@@ -6,8 +6,8 @@ import {
   ArrowLeft,
   CheckCheck,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  ChevronUp,
   CircleCheck,
   Search,
   SlidersHorizontal,
@@ -164,7 +164,7 @@ export default function TraceOrdersPage({
   const [filter, setFilter] = useState<Filter>("progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTable, setSelectedTable] = useState("");
-  const [completedLimit, setCompletedLimit] = useState(completedPageSize);
+  const [completedPage, setCompletedPage] = useState(0);
   const [now, setNow] = useState(0);
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -441,6 +441,17 @@ export default function TraceOrdersPage({
     filter === "completed"
       ? [servedSection]
       : [{ id: "stage", label: null, orders: visible }];
+  const completedPageCount = Math.ceil(
+    servedSection.orders.length / completedPageSize,
+  );
+  const currentCompletedPage = Math.min(
+    completedPage,
+    Math.max(0, completedPageCount - 1),
+  );
+  const visibleCompletedOrders = servedSection.orders.slice(
+    currentCompletedPage * completedPageSize,
+    (currentCompletedPage + 1) * completedPageSize,
+  );
 
   const ContentTag = embedded ? "section" : "main";
   return (
@@ -526,7 +537,7 @@ export default function TraceOrdersPage({
                     aria-pressed={filter === item.value}
                     onClick={() => {
                       setFilter(item.value);
-                      setCompletedLimit(completedPageSize);
+                      setCompletedPage(0);
                     }}
                   >
                     <span className="trace-filter-dot" aria-hidden="true" />
@@ -577,7 +588,7 @@ export default function TraceOrdersPage({
                   value={searchQuery}
                   onChange={(event) => {
                     setSearchQuery(event.target.value);
-                    setCompletedLimit(completedPageSize);
+                    setCompletedPage(0);
                   }}
                 />
                 {searchQuery && (
@@ -587,7 +598,7 @@ export default function TraceOrdersPage({
                     aria-label="Clear search"
                     onClick={() => {
                       setSearchQuery("");
-                      setCompletedLimit(completedPageSize);
+                      setCompletedPage(0);
                     }}
                   >
                     <X size={16} aria-hidden="true" />
@@ -606,7 +617,7 @@ export default function TraceOrdersPage({
                     value={activeTableKey}
                     onChange={(event) => {
                       setSelectedTable(event.target.value);
-                      setCompletedLimit(completedPageSize);
+                      setCompletedPage(0);
                     }}
                   >
                     <option value="">All orders</option>
@@ -640,13 +651,14 @@ export default function TraceOrdersPage({
                 <section
                   key={section.id}
                   aria-label={section.label ?? "Kitchen orders"}
+                  data-paginated={section.id === "served" || undefined}
                 >
                   {section.label && (
                     <h2 className="trace-section-heading">{section.label}</h2>
                   )}
                   <div className="trace-grid">
                     {(section.id === "served"
-                      ? section.orders.slice(0, completedLimit)
+                      ? visibleCompletedOrders
                       : groupTraceOrdersByTable(section.orders).flatMap(
                           (group) => group.orders,
                         )
@@ -910,79 +922,55 @@ export default function TraceOrdersPage({
                       );
                     })}
                   </div>
-                  {section.id === "served" &&
-                    section.orders.length > completedPageSize &&
-                    (() => {
-                      const totalCompleted = section.orders.length;
-                      const shownCount = Math.min(
-                        completedLimit,
-                        totalCompleted,
-                      );
-                      const remainingCount = totalCompleted - shownCount;
-                      const nextBatch = Math.min(
-                        completedPageSize,
-                        remainingCount,
-                      );
-                      return (
-                        <div className="trace-pagination">
-                          <div className="trace-pagination-meta">
-                            <p role="status">
-                              Showing <strong>{shownCount}</strong> of{" "}
-                              <strong>{totalCompleted}</strong> completed orders
-                            </p>
-                            <div
-                              className="trace-pagination-bar"
-                              aria-hidden="true"
-                            >
-                              <span
-                                style={{
-                                  width: `${(shownCount / totalCompleted) * 100}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                          <div className="trace-pagination-actions">
-                            {remainingCount > 0 && (
-                              <button
-                                type="button"
-                                className="trace-see-more-button"
-                                onClick={() =>
-                                  setCompletedLimit(
-                                    (current) => current + completedPageSize,
-                                  )
-                                }
-                              >
-                                <span>See more</span>
-                                <span className="trace-see-more-count">
-                                  +{nextBatch}
-                                </span>
-                                <ChevronDown
-                                  size={15}
-                                  className="trace-see-more-chevron"
-                                  aria-hidden="true"
-                                />
-                              </button>
-                            )}
-                            {completedLimit > completedPageSize && (
-                              <button
-                                type="button"
-                                className="trace-see-less-button"
-                                onClick={() =>
-                                  setCompletedLimit(completedPageSize)
-                                }
-                              >
-                                <span>Show less</span>
-                                <ChevronUp
-                                  size={15}
-                                  className="trace-see-less-chevron"
-                                  aria-hidden="true"
-                                />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })()}
+                  {section.id === "served" && completedPageCount > 1 && (
+                    <nav
+                      className="trace-pagination"
+                      aria-label="Completed order pages"
+                    >
+                      <p className="trace-pagination-meta" role="status">
+                        Showing{" "}
+                        <strong>
+                          {currentCompletedPage * completedPageSize + 1}–
+                          {currentCompletedPage * completedPageSize +
+                            visibleCompletedOrders.length}
+                        </strong>{" "}
+                        of <strong>{section.orders.length}</strong> completed
+                        orders
+                      </p>
+                      <div className="trace-pagination-actions">
+                        <button
+                          type="button"
+                          className="trace-page-button"
+                          onClick={() => {
+                            if (currentCompletedPage > 0)
+                              setCompletedPage(currentCompletedPage - 1);
+                          }}
+                          aria-disabled={currentCompletedPage === 0}
+                          aria-label="Previous completed orders"
+                        >
+                          <ChevronLeft size={17} aria-hidden="true" />
+                        </button>
+                        <span className="trace-page-number">
+                          Page {currentCompletedPage + 1} of{" "}
+                          {completedPageCount}
+                        </span>
+                        <button
+                          type="button"
+                          className="trace-page-button"
+                          onClick={() => {
+                            if (currentCompletedPage < completedPageCount - 1)
+                              setCompletedPage(currentCompletedPage + 1);
+                          }}
+                          aria-disabled={
+                            currentCompletedPage >= completedPageCount - 1
+                          }
+                          aria-label="Next completed orders"
+                        >
+                          <ChevronRight size={17} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </nav>
+                  )}
                 </section>
               ))}
           </div>
@@ -1010,6 +998,7 @@ export default function TraceOrdersPage({
                   onClick={() => {
                     setSearchQuery("");
                     setSelectedTable("");
+                    setCompletedPage(0);
                   }}
                 >
                   Clear filters

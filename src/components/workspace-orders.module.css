@@ -1468,28 +1468,25 @@
 .orders .pagination button.pageButton {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 7px 12px;
-  border: 1px solid #cdd7c8;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #ffffff 0%, #f3f7f1 100%);
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #2b5031;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 2px 6px #243b270d;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
 }
 
 .orders .pagination button.pageButton:hover:not(:disabled) {
-  border-color: var(--ks-hunter);
-  background: linear-gradient(180deg, #f3f8f1 0%, #e5efe2 100%);
   color: #1f3e24;
+}
+
+.orders .pagination button.pageButton:focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 2px;
 }
 
 .orders .pagination button.pageButton:disabled {
