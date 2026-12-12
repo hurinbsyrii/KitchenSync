@@ -2,10 +2,10 @@ import { InvoiceDownload } from "./invoice-download";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
-  ChevronUp,
   Close,
   DeliveryTruck,
   Filter,
@@ -606,13 +606,21 @@ function historyStatus(order: Order) {
 }
 
 function OrderHistoryTable({ orders }: { orders: Order[] }) {
-  const [limit, setLimit] = useState(orderPageSize);
+  const [page, setPage] = useState(0);
+  const [pageDirection, setPageDirection] = useState<"next" | "previous">(
+    "next",
+  );
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const search = useOrderSearch(orders);
   const sorted = [...search.matches].sort(
     (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
   );
-  const visible = sorted.slice(0, limit);
+  const pageCount = Math.ceil(sorted.length / orderPageSize);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const visible = sorted.slice(
+    currentPage * orderPageSize,
+    (currentPage + 1) * orderPageSize,
+  );
   const toggle = (id: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -628,13 +636,17 @@ function OrderHistoryTable({ orders }: { orders: Order[] }) {
         count={sorted.length}
         onChange={(value) => {
           search.setValue(value);
-          setLimit(orderPageSize);
+          setPage(0);
         }}
       />
       {sorted.length === 0 ? (
         <NoMatches />
       ) : (
-        <div className={styles.historyWrap}>
+        <div
+          key={currentPage}
+          className={styles.historyWrap}
+          data-page-direction={pageDirection}
+        >
           <table
             className={styles.history}
             aria-label="Past orders, newest first"
@@ -674,61 +686,47 @@ function OrderHistoryTable({ orders }: { orders: Order[] }) {
           </table>
         </div>
       )}
-      {sorted.length > orderPageSize &&
-        (() => {
-          const totalOrders = sorted.length;
-          const shownCount = visible.length;
-          const remainingCount = totalOrders - shownCount;
-          const nextBatch = Math.min(orderPageSize, remainingCount);
-          return (
-            <div className={styles.pagination}>
-              <div className={styles.paginationMeta}>
-                <p role="status">
-                  Showing <strong>{shownCount}</strong> of{" "}
-                  <strong>{totalOrders}</strong> orders
-                </p>
-                <div className={styles.paginationBar} aria-hidden="true">
-                  <span
-                    style={{
-                      width: `${(shownCount / totalOrders) * 100}%`,
-                    }}
-                  />
-                </div>
-              </div>
-              <div className={styles.paginationActions}>
-                {remainingCount > 0 && (
-                  <button
-                    type="button"
-                    className={styles.seeMoreButton}
-                    onClick={() => setLimit(shownCount + orderPageSize)}
-                  >
-                    <span>See more</span>
-                    <span className={styles.seeMoreCount}>+{nextBatch}</span>
-                    <ChevronDown
-                      size={15}
-                      className={styles.seeMoreChevron}
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
-                {limit > orderPageSize && (
-                  <button
-                    type="button"
-                    className={styles.seeLessButton}
-                    onClick={() => setLimit(orderPageSize)}
-                  >
-                    <ChevronUp
-                      size={15}
-                      className={styles.seeLessChevron}
-                      aria-hidden="true"
-                    />
-                    <span>Show less</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })()}
+      {pageCount > 1 && (
+        <nav className={styles.pagination} aria-label="Order history pages">
+          <p className={styles.paginationMeta} role="status">
+            Showing{" "}
+            <strong>
+              {currentPage * orderPageSize + 1}–
+              {currentPage * orderPageSize + visible.length}
+            </strong>{" "}
+            of <strong>{sorted.length}</strong> orders
+          </p>
+          <div className={styles.paginationActions}>
+            <button
+              type="button"
+              className={styles.pageButton}
+              onClick={() => {
+                setPageDirection("previous");
+                setPage(currentPage - 1);
+              }}
+              disabled={currentPage === 0}
+              aria-label="Previous orders"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </button>
+            <span className={styles.pageNumber}>
+              Page {currentPage + 1} of {pageCount}
+            </span>
+            <button
+              type="button"
+              className={styles.pageButton}
+              onClick={() => {
+                setPageDirection("next");
+                setPage(currentPage + 1);
+              }}
+              disabled={currentPage >= pageCount - 1}
+              aria-label="Next orders"
+            >
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
+      )}
     </>
   );
 }

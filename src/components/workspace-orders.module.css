@@ -923,6 +923,44 @@
   overflow-x: auto;
 }
 
+.historyWrap[data-page-direction="next"] .history {
+  animation: historyPageNext 180ms ease-out both;
+}
+
+.historyWrap[data-page-direction="previous"] .history {
+  animation: historyPagePrevious 180ms ease-out both;
+}
+
+@keyframes historyPageNext {
+  from {
+    opacity: 0.65;
+    transform: translateX(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes historyPagePrevious {
+  from {
+    opacity: 0.65;
+    transform: translateX(-18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .historyWrap[data-page-direction] .history {
+    animation: none;
+  }
+}
+
 .orders .history {
   width: 100%;
   /* Workspace tables get a global min-width; this one adapts instead by
@@ -1400,64 +1438,41 @@
 
 .pagination {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
   margin-top: 22px;
   padding-top: 18px;
   border-top: 1px dashed #d3dccf;
-  text-align: center;
+  text-align: left;
 }
 
 .paginationMeta {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-
-.orders .pagination p {
   margin: 0;
   color: var(--order-muted);
   font-size: 12.5px;
 }
 
-.orders .pagination p strong {
+.paginationMeta strong {
   color: var(--ks-dark-green);
   font-weight: 700;
 }
 
-.paginationBar {
-  width: 168px;
-  height: 5px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e4ece1;
-}
-
-.paginationBar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #4b8f59 0%, #316c3e 100%);
-  transition: width 220ms ease;
-}
-
 .paginationActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.orders .pagination button.seeMoreButton {
+.orders .pagination button.pageButton {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 8px 18px;
+  min-height: 38px;
+  padding: 7px 12px;
   border: 1px solid #cdd7c8;
-  border-radius: 999px;
+  border-radius: 10px;
   background: linear-gradient(180deg, #ffffff 0%, #f3f7f1 100%);
   color: #2b5031;
   font-family: inherit;
@@ -1466,94 +1481,45 @@
   cursor: pointer;
   box-shadow: 0 2px 6px #243b270d;
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
     background 150ms ease,
     border-color 150ms ease,
     color 150ms ease;
 }
 
-.orders .pagination button.seeMoreButton:hover {
-  transform: translateY(-1px);
+.orders .pagination button.pageButton:hover:not(:disabled) {
   border-color: var(--ks-hunter);
   background: linear-gradient(180deg, #f3f8f1 0%, #e5efe2 100%);
   color: #1f3e24;
-  box-shadow: 0 4px 12px #243b2717;
 }
 
-.orders .pagination button.seeMoreButton:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 4px #243b2710;
+.orders .pagination button.pageButton:disabled {
+  color: #929b8e;
+  cursor: not-allowed;
+  opacity: 0.58;
 }
 
-.seeMoreCount {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #e4efe1;
-  color: #26592e;
-  font-size: 11px;
-  font-weight: 700;
+.pageNumber {
+  min-width: 76px;
+  color: var(--order-muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  transition:
-    background 150ms ease,
-    color 150ms ease;
+  text-align: center;
 }
 
-.orders .pagination button.seeMoreButton:hover .seeMoreCount {
-  background: #d3e5ce;
-  color: #1d4924;
-}
+@media (max-width: 540px) {
+  .pagination {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
 
-.seeMoreChevron {
-  transition: transform 150ms ease;
-}
+  .paginationMeta {
+    text-align: center;
+  }
 
-.orders .pagination button.seeMoreButton:hover .seeMoreChevron {
-  transform: translateY(2px);
-}
-
-.orders .pagination button.seeLessButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 8px 18px;
-  border: 1px solid #cdd7c8;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffffff 0%, #f3f7f1 100%);
-  color: #2b5031;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 2px 6px #243b270d;
-  transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
-    background 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
-}
-
-.orders .pagination button.seeLessButton:hover {
-  transform: translateY(-1px);
-  border-color: var(--ks-hunter);
-  background: linear-gradient(180deg, #f3f8f1 0%, #e5efe2 100%);
-  color: #1f3e24;
-  box-shadow: 0 4px 12px #243b2717;
-}
-
-.orders .pagination button.seeLessButton:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 4px #243b2710;
-}
-
-.seeLessChevron {
-  transition: transform 150ms ease;
-}
-
-.orders .pagination button.seeLessButton:hover .seeLessChevron {
-  transform: translateY(-2px);
+  .paginationActions {
+    justify-content: center;
+  }
 }
 
 .empty {
