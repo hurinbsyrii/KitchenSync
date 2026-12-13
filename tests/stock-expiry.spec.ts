@@ -356,7 +356,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await expect(table.getByRole("row", { name: /Cooked rice/ })).toHaveCount(
       0,
     );
-    await delivery.getByRole("button", { name: "Convert to pieces" }).click();
+    await delivery.getByRole("button", { name: "Split ingredient" }).click();
     const dialog = page.getByRole("dialog", { name: "Convert Ayam" });
     await expect(dialog).toContainText("5 kg available");
     await expect(dialog.locator('input[type="datetime-local"]')).toHaveCount(0);
@@ -366,7 +366,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await expect(dialog).toHaveCount(0);
     const remainder = table.getByRole("row", { name: /Ayam.*4 kg raw/ });
     await expect(remainder).toContainText("12 pcs · drumstick");
-    await remainder.getByRole("button", { name: "Convert to pieces" }).click();
+    await remainder.getByRole("button", { name: "Split ingredient" }).click();
     await expect(dialog).toContainText("4 kg available");
     await dialog.getByLabel("Quantity to convert").fill("4");
     await dialog.getByLabel("Output label").fill("drumstick");
@@ -376,7 +376,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       table.getByRole("row", { name: /Ayam.*20 pcs/ }),
     ).toBeVisible();
     await expect(
-      table.getByRole("button", { name: "Convert to pieces" }),
+      table.getByRole("button", { name: "Split ingredient" }),
     ).toHaveCount(0);
   });
 

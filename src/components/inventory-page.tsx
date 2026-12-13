@@ -2,14 +2,15 @@
 import "@/components/workspace-modern.css";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   ChevronDown,
   ChevronRight,
   CircleCheck,
+  ExternalLink,
   FileText,
   History,
   Info,
@@ -24,9 +25,9 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
@@ -93,6 +94,14 @@ type EditableItemField = Exclude<
   | "conversion"
 >;
 type SelectedReceipt = { file: File; url: string };
+
+function formatReceiptSize(bytes: number) {
+  const kilobytes = bytes / 1024;
+  if (kilobytes < 1) return `${bytes} B`;
+  if (kilobytes < 1024) return `${kilobytes.toFixed(1)} KB`;
+  return `${(kilobytes / 1024).toFixed(2)} MB`;
+}
+
 type FieldProps = {
   label: string;
   error?: string;
@@ -121,7 +130,150 @@ function money(value: number, currency: string) {
   return `${currency || "MYR"} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function ReceiptSupplierDropdown({
+  suppliers,
+  value,
+  disabled,
+  onChange,
+}: {
+  suppliers: Workspace["suppliers"];
+  value: string;
+  disabled: boolean;
+  onChange: (id: string) => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const activeOption = useRef<HTMLLIElement>(null);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const options = [{ id: "new", name: "Create supplier" }, ...suppliers];
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.id === value),
+  );
+  const highlightedIndex = Math.min(activeIndex, options.length - 1);
+  const expanded = open && !disabled;
+  const listId = "receipt-supplier-options";
+
+  useEffect(() => {
+    if (!expanded) return;
+    function closeOutside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [expanded]);
+
+  useEffect(() => {
+    if (expanded) activeOption.current?.scrollIntoView({ block: "nearest" });
+  }, [expanded, highlightedIndex]);
+
+  function openOptions() {
+    setActiveIndex(selectedIndex);
+    setOpen(true);
+  }
+
+  function choose(id: string) {
+    setOpen(false);
+    if (id !== value) onChange(id);
+  }
+
+  return (
+    <div className="inventory-field inventory-supplier-dropdown" ref={root}>
+      <label htmlFor="receipt-supplier-choice">Receipt supplier *</label>
+      <button
+        type="button"
+        id="receipt-supplier-choice"
+        className="inventory-supplier-trigger"
+        role="combobox"
+        aria-controls={expanded ? listId : undefined}
+        aria-expanded={expanded}
+        aria-required="true"
+        aria-activedescendant={
+          expanded ? `${listId}-${highlightedIndex}` : undefined
+        }
+        disabled={disabled}
+        onBlur={() => setOpen(false)}
+        onClick={() => (expanded ? setOpen(false) : openOptions())}
+        onKeyDown={(event) => {
+          switch (event.key) {
+            case "ArrowDown":
+            case "ArrowUp": {
+              event.preventDefault();
+              if (!expanded) {
+                openOptions();
+              } else {
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setActiveIndex(
+                  Math.max(
+                    0,
+                    Math.min(highlightedIndex + step, options.length - 1),
+                  ),
+                );
+              }
+              break;
+            }
+            case "Home":
+            case "End":
+              if (!expanded) break;
+              event.preventDefault();
+              setActiveIndex(event.key === "Home" ? 0 : options.length - 1);
+              break;
+            case "Enter":
+            case " ":
+              if (!expanded) break;
+              event.preventDefault();
+              choose(options[highlightedIndex].id);
+              break;
+            case "Escape":
+              if (!expanded) break;
+              event.preventDefault();
+              setOpen(false);
+              break;
+          }
+        }}
+      >
+        <span>{options[selectedIndex].name}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {expanded && (
+        <ul
+          id={listId}
+          className="inventory-supplier-options"
+          role="listbox"
+          aria-label="Receipt suppliers"
+        >
+          {options.map((option, index) => (
+            <li
+              key={option.id}
+              id={`${listId}-${index}`}
+              ref={index === highlightedIndex ? activeOption : undefined}
+              role="option"
+              aria-selected={index === selectedIndex}
+              data-active={index === highlightedIndex || undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(option.id)}
+            >
+              <span>{option.name}</span>
+              {index === selectedIndex && (
+                <Check size={16} aria-hidden="true" />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function InventoryPage() {
+  const [deliveryView, setDeliveryView] = useState<
+    "history" | "choose" | "editor"
+  >("history");
+  const [deliveryMethod, setDeliveryMethod] = useState<"scan" | "manual">(
+    "scan",
+  );
+  const previousDeliveryScreen = useRef("history:scan");
+  const deliveryMethodDialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<SelectedReceipt | null>(null);
   const [stage, setStage] = useState<Stage>("empty");
   const [validating, setValidating] = useState(false);
@@ -180,6 +332,34 @@ export default function InventoryPage() {
   const busy =
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
+  const editingDelivery = deliveryView === "editor";
+  const compactReceipt = Boolean(selected && items.length && !busy);
+  const hasDraft = stage !== "confirmed" && Boolean(selected || items.length);
+  const showDeliveryDetails =
+    deliveryMethod === "manual" ||
+    items.length > 0 ||
+    stage === "confirmed" ||
+    stage === "error" ||
+    Boolean(recognizedText || scanWarnings.length);
+
+  useEffect(() => {
+    const deliveryScreen = `${deliveryView}:${deliveryMethod}`;
+    if (previousDeliveryScreen.current === deliveryScreen) return;
+    previousDeliveryScreen.current = deliveryScreen;
+    if (deliveryView === "choose" && !deliveryMethodDialog.current?.open) {
+      deliveryMethodDialog.current?.showModal();
+    }
+    const focusTarget =
+      deliveryView === "history"
+        ? "add-delivery"
+        : deliveryView === "choose"
+          ? "delivery-method-heading"
+          : deliveryMethod === "scan"
+            ? "receipt-heading"
+            : "items-heading";
+    document.getElementById(focusTarget)?.focus();
+  }, [deliveryView, deliveryMethod]);
+
   const suppliers = workspace?.suppliers ?? [];
   const ingredients = (workspace?.ingredients ?? []).filter(
     (i) => i.kind !== "prepared" && !isConvertedRawIngredient(i),
@@ -477,7 +657,7 @@ export default function InventoryPage() {
       setStage("extracted");
       setMessage(
         draft.items.length
-          ? "Receipt read locally. Check every suggestion, fill the blank fields, and add expiry dates before confirming."
+          ? "Receipt scanned. Review the details and add expiry dates before confirming."
           : "Receipt text is ready. No ingredient rows were identified; use the recognized text to add ingredients manually.",
       );
     } catch (error) {
@@ -651,6 +831,17 @@ export default function InventoryPage() {
     if (fileInput.current) fileInput.current.value = "";
   }
 
+  function startDelivery(method: "scan" | "manual") {
+    deliveryMethodDialog.current?.close();
+    setDeliveryMethod(method);
+    setDeliveryView("editor");
+    setHistoryFilterOpen(false);
+    if (method === "manual") {
+      edit();
+      setItems([{ ...blankItem(), choice: "new" }]);
+    }
+  }
+
   return (
     <div className="inventory-workspace">
       <a href="#inventory-main" className="inventory-skip">
@@ -671,7 +862,36 @@ export default function InventoryPage() {
           </span>
         </header>
         <main id="inventory-main" className="inventory-main">
-          {workspace && ingredients.length === 0 && (
+          {editingDelivery && (
+            <div className="inventory-delivery-navigation">
+              <button
+                type="button"
+                className="inventory-button inventory-button-light"
+                disabled={busy}
+                onClick={() => {
+                  if (stage === "confirmed") resetDraft();
+                  setDeliveryView("history");
+                }}
+              >
+                <ArrowLeft size={15} aria-hidden="true" /> Back to recent
+                deliveries
+              </button>
+              {hasDraft && (
+                <button
+                  type="button"
+                  className="inventory-button inventory-button-light"
+                  disabled={busy}
+                  onClick={() => {
+                    resetDraft();
+                    setDeliveryView("choose");
+                  }}
+                >
+                  Discard draft
+                </button>
+              )}
+            </div>
+          )}
+          {editingDelivery && workspace && ingredients.length === 0 && (
             <p className="inventory-setup-strip" role="note">
               <Info size={15} aria-hidden="true" />
               Add your suppliers and ingredients first, so deliveries have
@@ -681,21 +901,22 @@ export default function InventoryPage() {
               </Link>
             </p>
           )}
-          <div className="inventory-modules">
+          <div className="inventory-modules" hidden={!editingDelivery}>
             <section
               className="inventory-card inventory-receipt"
               aria-labelledby="receipt-heading"
+              hidden={deliveryMethod !== "scan"}
             >
               <div className="inventory-card-heading">
-                <span className="inventory-icon">
-                  <ReceiptText size={21} />
-                </span>
-                <div>
-                  <h2 id="receipt-heading">Scan a receipt</h2>
-                  <p>We read it on your device. You check every line.</p>
-                </div>
+                <ReceiptText size={20} aria-hidden="true" />
+                <h2 id="receipt-heading" tabIndex={-1}>
+                  Scan a receipt
+                </h2>
               </div>
-              <div className="inventory-card-content">
+              <div
+                className="inventory-card-content inventory-receipt-content"
+                data-compact={compactReceipt || undefined}
+              >
                 <input
                   ref={fileInput}
                   className="inventory-sr-only"
@@ -722,41 +943,45 @@ export default function InventoryPage() {
                       }
                     }}
                   >
-                    <span className="inventory-upload-icon">
-                      <Upload size={27} strokeWidth={1.4} />
-                    </span>
-                    <h3>Let your receipt do the typing.</h3>
-                    <p>
-                      Drop your purchase receipt here,
-                      <br />
-                      or choose a file to get started.
-                    </p>
                     <button
                       type="button"
                       className="inventory-button inventory-button-light"
                       disabled={busy}
                       onClick={() => fileInput.current?.click()}
                     >
-                      <Plus size={15} />
+                      <Upload size={15} aria-hidden="true" />
                       Choose receipt
                     </button>
                     <small>
-                      JPG, JPEG, PNG or PDF · up to 8 MB · PDFs up to 5 pages
+                      Or drop a JPG, PNG or PDF here. Up to 8 MB and 5 PDF
+                      pages.
                     </small>
                   </div>
                 ) : (
                   <>
                     <div className="inventory-file-bar">
-                      <FileText size={16} />
-                      <span>
-                        {selected.file.name}
+                      <FileText size={17} aria-hidden="true" />
+                      <div className="inventory-file-details">
+                        <span title={selected.file.name}>
+                          {selected.file.name}
+                        </span>
                         <small>
-                          {(selected.file.size / 1024 / 1024).toFixed(2)} MB ·{" "}
+                          {formatReceiptSize(selected.file.size)} ·{" "}
                           {selected.file.type === "application/pdf"
                             ? "PDF document"
                             : "Receipt image"}
                         </small>
-                      </span>
+                      </div>
+                      <a
+                        className="inventory-icon-button"
+                        href={selected.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Open receipt in a new tab"
+                        title="Open receipt in a new tab"
+                      >
+                        <ExternalLink size={16} aria-hidden="true" />
+                      </a>
                       <button
                         type="button"
                         className="inventory-icon-button"
@@ -765,53 +990,12 @@ export default function InventoryPage() {
                         disabled={busy}
                         onClick={() => fileInput.current?.click()}
                       >
-                        <RotateCcw size={16} />
-                      </button>
-                    </div>
-                    <div className="inventory-preview">
-                      {selected.file.type === "application/pdf" ? (
-                        <object
-                          type="application/pdf"
-                          data={selected.url}
-                          aria-label="Purchase receipt PDF preview"
-                        >
-                          <p>
-                            PDF preview is unavailable.{" "}
-                            <a
-                              href={selected.url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Open receipt PDF
-                            </a>
-                          </p>
-                        </object>
-                      ) : (
-                        <Image
-                          src={selected.url}
-                          alt="Uploaded purchase receipt"
-                          width={900}
-                          height={1200}
-                          unoptimized
-                        />
-                      )}
-                    </div>
-                    <div className="inventory-preview-actions">
-                      <a href={selected.url} target="_blank" rel="noreferrer">
-                        Open full receipt <ArrowRight size={12} />
-                      </a>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => fileInput.current?.click()}
-                      >
-                        Replace receipt
+                        <RotateCcw size={16} aria-hidden="true" />
                       </button>
                     </div>
                     {items.length > 0 && stage !== "confirmed" && (
-                      <p className="inventory-help">
-                        Replacing or rescanning replaces the current draft.
-                        Confirmed history stays below.
+                      <p className="inventory-receipt-draft-note inventory-help">
+                        Replacing or rescanning the receipt clears your edits.
                       </p>
                     )}
                   </>
@@ -826,14 +1010,16 @@ export default function InventoryPage() {
                 )}
                 <button
                   type="button"
-                  className="inventory-button inventory-button-primary inventory-scan"
+                  className={`inventory-button ${compactReceipt ? "inventory-button-light" : "inventory-button-primary"} inventory-scan`}
                   disabled={!selected || busy || stage === "confirmed"}
                   onClick={() => void scan()}
                 >
-                  {busy ? (
-                    <LoaderCircle size={17} className="inventory-spin" />
-                  ) : (
-                    <Sparkles size={17} />
+                  {busy && (
+                    <LoaderCircle
+                      size={17}
+                      className="inventory-spin"
+                      aria-hidden="true"
+                    />
                   )}
                   {busy
                     ? validating
@@ -842,11 +1028,17 @@ export default function InventoryPage() {
                         ? "Preparing local scanner…"
                         : "Reading receipt…"
                     : stage === "error"
-                      ? "Retry free scan"
+                      ? "Retry scan"
                       : items.length
-                        ? "Scan again for free"
-                        : "Scan receipt for free"}
-                  {!busy && <ArrowRight size={16} />}
+                        ? "Scan again"
+                        : "Scan receipt"}
+                  {!busy && !compactReceipt && (
+                    <ArrowRight
+                      size={16}
+                      className="inventory-scan-arrow"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
                 {busy && !validating && scanProgress && (
                   <div className="inventory-ocr-progress">
@@ -879,102 +1071,92 @@ export default function InventoryPage() {
                   )}
                   {validating ? "Checking file format…" : stageLabels[stage]}
                 </div>
-                <p className="inventory-privacy">
-                  <ShieldCheck size={13} />
-                  Free and private: your receipt stays in your browser, and
-                  nothing is saved until you confirm.
-                </p>
               </div>
-              {selected && !items.length && (
-                <div className="inventory-receipt-tip">
-                  <Sparkles size={17} />
-                  <p>
-                    <strong>For the best scan</strong>, include the whole
-                    receipt with readable text and good lighting. Printed Latin
-                    text works best. Check every suggestion.
-                  </p>
-                </div>
-              )}
             </section>
 
             <section
               className="inventory-card inventory-editor"
               aria-labelledby="items-heading"
+              hidden={!showDeliveryDetails}
             >
               <div className="inventory-card-heading">
-                <span className="inventory-icon">
-                  <PackageCheck size={21} />
-                </span>
-                <div>
-                  <h2 id="items-heading">
-                    Delivery details{" "}
-                    {recognizedText && (
-                      <span className="inventory-ai-tag">OCR</span>
-                    )}
-                  </h2>
-                  <p>Check each line, then review before saving.</p>
-                </div>
+                <PackageCheck size={20} aria-hidden="true" />
+                <h2 id="items-heading" tabIndex={-1}>
+                  Delivery details{" "}
+                  {recognizedText && (
+                    <span className="inventory-ai-tag">OCR</span>
+                  )}
+                </h2>
               </div>
               <div className="inventory-editor-content" aria-busy={busy}>
-                {message && (
-                  <p
-                    className={`inventory-feedback ${stage === "error" || Object.keys(errors).length ? "inventory-feedback-error" : "inventory-feedback-success"}`}
-                    role={
-                      stage === "error" || Object.keys(errors).length
-                        ? "alert"
-                        : "status"
-                    }
-                  >
-                    {message}
-                  </p>
-                )}
-                {scanWarnings.length > 0 && (
-                  <div className="inventory-ocr-warnings">
-                    <Info size={15} />
-                    <ul>
-                      {scanWarnings.map((warning) => (
-                        <li key={warning}>{warning}</li>
-                      ))}
-                    </ul>
+                {(message || scanWarnings.length > 0 || recognizedText) && (
+                  <div className="inventory-editor-intro">
+                    {(message || scanWarnings.length > 0) && (
+                      <div className="inventory-editor-status">
+                        {message && (
+                          <p
+                            className={`inventory-feedback ${stage === "error" || Object.keys(errors).length ? "inventory-feedback-error" : "inventory-feedback-success"}`}
+                            role={
+                              stage === "error" || Object.keys(errors).length
+                                ? "alert"
+                                : "status"
+                            }
+                          >
+                            {message}
+                          </p>
+                        )}
+                        {scanWarnings.length > 0 && (
+                          <div className="inventory-ocr-warnings">
+                            <Info size={15} />
+                            <ul>
+                              {scanWarnings.map((warning) => (
+                                <li key={warning}>{warning}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {recognizedText && (
+                      <details className="inventory-recognized-text">
+                        <summary>
+                          <FileText size={15} />
+                          Recognized receipt text
+                        </summary>
+                        <p className="inventory-help">
+                          Correct any text the scanner misread, then rebuild the
+                          suggestions. This replaces your current ingredient
+                          edits.
+                        </p>
+                        <label
+                          htmlFor="recognized-receipt-text"
+                          className="inventory-sr-only"
+                        >
+                          Recognized receipt text
+                        </label>
+                        <textarea
+                          id="recognized-receipt-text"
+                          value={recognizedText}
+                          maxLength={200000}
+                          rows={10}
+                          disabled={locked}
+                          spellCheck={false}
+                          onChange={(event) => {
+                            edit();
+                            setRecognizedText(event.target.value);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="inventory-button inventory-button-light"
+                          disabled={locked}
+                          onClick={rebuildFromText}
+                        >
+                          Rebuild suggestions from text
+                        </button>
+                      </details>
+                    )}
                   </div>
-                )}
-                {recognizedText && (
-                  <details className="inventory-recognized-text">
-                    <summary>
-                      <FileText size={15} />
-                      Recognized receipt text
-                    </summary>
-                    <p className="inventory-help">
-                      Correct any text the scanner misread, then rebuild the
-                      suggestions. This replaces your current ingredient edits.
-                    </p>
-                    <label
-                      htmlFor="recognized-receipt-text"
-                      className="inventory-sr-only"
-                    >
-                      Recognized receipt text
-                    </label>
-                    <textarea
-                      id="recognized-receipt-text"
-                      value={recognizedText}
-                      maxLength={200000}
-                      rows={10}
-                      disabled={locked}
-                      spellCheck={false}
-                      onChange={(event) => {
-                        edit();
-                        setRecognizedText(event.target.value);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="inventory-button inventory-button-light"
-                      disabled={locked}
-                      onClick={rebuildFromText}
-                    >
-                      Rebuild suggestions from text
-                    </button>
-                  </details>
                 )}
                 {!items.length && stage !== "confirmed" && (
                   <div className="inventory-empty">
@@ -990,10 +1172,7 @@ export default function InventoryPage() {
                       type="button"
                       className="inventory-button inventory-button-light"
                       disabled={locked}
-                      onClick={() => {
-                        edit();
-                        setItems([{ ...blankItem(), choice: "new" }]);
-                      }}
+                      onClick={() => startDelivery("manual")}
                     >
                       <Plus size={15} /> Enter delivery manually
                     </button>
@@ -1014,37 +1193,25 @@ export default function InventoryPage() {
                       disabled={locked}
                     >
                       <legend className="inventory-section-label">
-                        RECEIPT DETAILS
+                        Receipt details
                       </legend>
                       <div className="inventory-details-grid">
-                        <div className="inventory-field">
-                          <label htmlFor="receipt-supplier-choice">
-                            Receipt supplier *
-                          </label>
-                          <select
-                            id="receipt-supplier-choice"
-                            value={supplier?.id ?? "new"}
-                            onChange={(event) => {
-                              edit();
-                              const id = event.target.value;
-                              const existing = suppliers.find(
-                                (entry) => entry.id === id,
-                              );
-                              setDetails((current) => ({
-                                ...current,
-                                supplier: existing?.name ?? "",
-                                supplier_id: existing?.id ?? "",
-                              }));
-                            }}
-                          >
-                            <option value="new">Create supplier</option>
-                            {suppliers.map((entry) => (
-                              <option key={entry.id} value={entry.id}>
-                                {entry.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                        <ReceiptSupplierDropdown
+                          suppliers={suppliers}
+                          value={supplier?.id ?? "new"}
+                          disabled={locked}
+                          onChange={(id) => {
+                            edit();
+                            const existing = suppliers.find(
+                              (entry) => entry.id === id,
+                            );
+                            setDetails((current) => ({
+                              ...current,
+                              supplier: existing?.name ?? "",
+                              supplier_id: existing?.id ?? "",
+                            }));
+                          }}
+                        />
                         {!supplier && (
                           <Field
                             id="receipt-supplier"
@@ -1085,7 +1252,7 @@ export default function InventoryPage() {
                             id="receipt-currency"
                             className="inventory-static-field"
                           >
-                            Currency (default) : {details.currency || "MYR"}
+                            {details.currency || "MYR"}
                           </div>
                         </div>
                         <Field
@@ -1104,9 +1271,9 @@ export default function InventoryPage() {
                         />
                       </div>
                       <div className="inventory-items-heading">
-                        <span className="inventory-section-label">
-                          INGREDIENTS <span>({items.length})</span>
-                        </span>
+                        <h3 className="inventory-section-label">
+                          Ingredients <span>({items.length})</span>
+                        </h3>
                         <span className="inventory-help">* Required</span>
                       </div>
                       {errors.items && (
@@ -1251,15 +1418,18 @@ export default function InventoryPage() {
                                 </p>
                               ) : (
                                 <div className="inventory-item-grid">
-                                  {!ingredient &&
-                                    field(
-                                      "ingredient_name",
-                                      "Ingredient name *",
-                                      {
-                                        maxLength: 120,
-                                        placeholder: "Ingredient",
-                                      },
-                                    )}
+                                  {!ingredient && (
+                                    <div className="inventory-item-wide">
+                                      {field(
+                                        "ingredient_name",
+                                        "Ingredient name *",
+                                        {
+                                          maxLength: 120,
+                                          placeholder: "Ingredient",
+                                        },
+                                      )}
+                                    </div>
+                                  )}
                                   {field("quantity", "Quantity *", {
                                     type: "number",
                                     min: "0.000001",
@@ -1332,25 +1502,27 @@ export default function InventoryPage() {
                                             )}
                                         </div>
                                         {parsedUnit.baseUnit === "part" && (
-                                          <Field
-                                            id={`item-${item.id}-unit-part`}
-                                            label="Part (e.g. leg, thigh, breast, whole) *"
-                                            value={parsedUnit.partName}
-                                            maxLength={60}
-                                            placeholder="e.g. drumstick"
-                                            error={unitErr}
-                                            required
-                                            onChange={(e) =>
-                                              changeItem(
-                                                item.id,
-                                                "unit",
-                                                buildMeasurementUnit(
-                                                  "part",
-                                                  e.target.value,
-                                                ),
-                                              )
-                                            }
-                                          />
+                                          <div className="inventory-item-wide">
+                                            <Field
+                                              id={`item-${item.id}-unit-part`}
+                                              label="Part (e.g. leg, thigh, breast, whole) *"
+                                              value={parsedUnit.partName}
+                                              maxLength={60}
+                                              placeholder="e.g. drumstick"
+                                              error={unitErr}
+                                              required
+                                              onChange={(e) =>
+                                                changeItem(
+                                                  item.id,
+                                                  "unit",
+                                                  buildMeasurementUnit(
+                                                    "part",
+                                                    e.target.value,
+                                                  ),
+                                                )
+                                              }
+                                            />
+                                          </div>
                                         )}
                                       </>
                                     );
@@ -1427,7 +1599,7 @@ export default function InventoryPage() {
                                       <Scissors size={16} aria-hidden="true" />
                                       {item.conversion
                                         ? "Edit conversion"
-                                        : "Convert to pieces"}
+                                        : "Split ingredient"}
                                     </button>
                                     {item.conversion && (
                                       <span>
@@ -1584,9 +1756,9 @@ export default function InventoryPage() {
                     {items.length > 0 && stage !== "confirmed" && (
                       <div className="inventory-total">
                         <span>
+                          <small>Delivery total</small>
                           {activeItems.length} ingredient
                           {activeItems.length === 1 ? "" : "s"}
-                          <small>Calculated from quantity × unit price</small>
                         </span>
                         <strong>{money(total, details.currency)}</strong>
                       </div>
@@ -1605,10 +1777,13 @@ export default function InventoryPage() {
                           type="button"
                           className="inventory-button inventory-button-primary"
                           disabled={saving}
-                          onClick={resetDraft}
+                          onClick={() => {
+                            resetDraft();
+                            setDeliveryView("choose");
+                          }}
                         >
                           <Plus size={15} />
-                          Start next receipt
+                          Add another delivery
                         </button>
                       ) : (
                         <button
@@ -1637,21 +1812,31 @@ export default function InventoryPage() {
           <section
             className="inventory-history inventory-card"
             aria-labelledby="history-heading"
+            hidden={editingDelivery}
           >
             <div className="inventory-card-heading">
-              <span className="inventory-icon">
-                <History size={21} />
-              </span>
-              <div>
-                <h2 id="history-heading">Recent deliveries</h2>
-                <p>Confirmed receipts and manual entries.</p>
-              </div>
+              <History size={20} aria-hidden="true" />
+              <h2 id="history-heading">Recent deliveries</h2>
               <Link
                 href="/dashboard?tab=expiry"
                 className="inventory-history-link"
               >
                 View stock levels <ArrowRight size={14} />
               </Link>
+              <button
+                id="add-delivery"
+                type="button"
+                className="inventory-button inventory-button-primary"
+                aria-haspopup={hasDraft ? undefined : "dialog"}
+                aria-controls={hasDraft ? undefined : "delivery-method"}
+                onClick={() => {
+                  setHistoryFilterOpen(false);
+                  setDeliveryView(hasDraft ? "editor" : "choose");
+                }}
+              >
+                <Plus size={15} aria-hidden="true" />
+                {hasDraft ? "Resume delivery" : "Add delivery"}
+              </button>
             </div>
             <div className="inventory-history-content">
               {!transactions.length ? (
@@ -1886,6 +2071,47 @@ export default function InventoryPage() {
               )}
             </div>
           </section>
+          <dialog
+            id="delivery-method"
+            ref={deliveryMethodDialog}
+            className="inventory-delivery-method"
+            aria-labelledby="delivery-method-heading"
+            onClose={() => {
+              setDeliveryView((view) => (view === "choose" ? "history" : view));
+            }}
+          >
+            <div className="inventory-delivery-method-heading">
+              <h2 id="delivery-method-heading" tabIndex={-1}>
+                Add delivery
+              </h2>
+              <button
+                type="button"
+                className="inventory-icon-button"
+                aria-label="Close"
+                onClick={() => deliveryMethodDialog.current?.close()}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="inventory-delivery-options">
+              <button
+                type="button"
+                className="inventory-button inventory-button-light"
+                onClick={() => startDelivery("scan")}
+              >
+                <ReceiptText size={32} strokeWidth={1.6} aria-hidden="true" />
+                <span>Scan a receipt</span>
+              </button>
+              <button
+                type="button"
+                className="inventory-button inventory-button-light"
+                onClick={() => startDelivery("manual")}
+              >
+                <PackageCheck size={32} strokeWidth={1.6} aria-hidden="true" />
+                <span>Enter delivery manually</span>
+              </button>
+            </div>
+          </dialog>
           <footer className="inventory-page-footer">
             <span>KitchenSync · A little more in sync.</span>
             <span>

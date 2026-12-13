@@ -30,17 +30,7 @@ const MIX = [
   { key: "delivery", label: "Delivery", color: "var(--ks-orange)" },
 ] as const;
 
-/* Tilted tag positions for the top-dishes cloud (percent of the tile). */
-const TAG_SPOTS = [
-  { left: 6, top: 52, rotate: -12 },
-  { left: 30, top: 18, rotate: 8 },
-  { left: 54, top: 50, rotate: -6 },
-  { left: 72, top: 14, rotate: 14 },
-  { left: 22, top: 72, rotate: 6 },
-  { left: 46, top: 78, rotate: -10 },
-  { left: 76, top: 66, rotate: -16 },
-  { left: 4, top: 16, rotate: 10 },
-];
+const TOP_DISH_LIMIT = 8;
 
 const DAY_MS = 86400000;
 
@@ -169,7 +159,7 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
     }
     const topDishes = [...dishes.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, TAG_SPOTS.length);
+      .slice(0, TOP_DISH_LIMIT);
 
     // Busy hours: weekday x hour counts across the range.
     const heat = Array.from({ length: 7 }, () => Array(24).fill(0) as number[]);
@@ -433,31 +423,25 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
           <Delta value={stats.averageChange} />
         </article>
 
-        {/* Top dishes tag cloud */}
+        {/* Top dishes */}
         <article className="bento-tile bento-dishes">
           <span className="bento-pill">top dishes</span>
           <Corner href="/menu" label="Open menu" />
           {stats.topDishes.length ? (
             <ol className="bento-tags">
-              {stats.topDishes.map(([name, count], index) => {
-                const spot = TAG_SPOTS[index];
-                return (
-                  <li
-                    key={name}
-                    data-top={index === 0 || undefined}
-                    style={{
-                      left: `${spot.left}%`,
-                      top: `${spot.top}%`,
-                      transform: `rotate(${spot.rotate}deg)`,
-                      fontSize: `${12 + Math.round((count / topCount) * 6)}px`,
-                    }}
-                    title={`${count} sold`}
-                  >
-                    {name}
-                    <span className="bento-tag-count">{count}</span>
-                  </li>
-                );
-              })}
+              {stats.topDishes.map(([name, count], index) => (
+                <li
+                  key={name}
+                  data-top={index === 0 || undefined}
+                  style={{
+                    fontSize: `${12 + Math.round((count / topCount) * 6)}px`,
+                  }}
+                  title={`${count} sold`}
+                >
+                  <span className="bento-tag-name">{name}</span>
+                  <span className="bento-tag-count">{count}</span>
+                </li>
+              ))}
             </ol>
           ) : (
             <p className="bento-empty">

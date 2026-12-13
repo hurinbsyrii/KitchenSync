@@ -152,11 +152,65 @@ for (const width of [1280, 390]) {
           .evaluate((element) => element.clientWidth),
       )
       .toBeGreaterThan(width > 640 ? 900 : 300);
-    await page.getByRole("button", { name: "Enter delivery manually" }).click();
-    await page
-      .getByLabel("Receipt supplier", { exact: false })
-      .selectOption(supplierId);
+    const history = page.getByRole("region", { name: "Recent deliveries" });
+    const addDelivery = history.getByRole("button", { name: "Add delivery" });
+    await expect(history).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Scan a receipt" }),
+    ).toBeHidden();
+    await addDelivery.click();
+    const deliveryMethod = page.getByRole("dialog", { name: "Add delivery" });
+    await expect(deliveryMethod).toBeVisible();
+    const [scanOption, manualOption] = await deliveryMethod
+      .locator(".inventory-delivery-options")
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { top, left, right } = button.getBoundingClientRect();
+          return { top, left, right };
+        }),
+      );
+    expect(scanOption.top).toBe(manualOption.top);
+    expect(scanOption.right).toBeLessThan(manualOption.left);
+    await page.keyboard.press("Escape");
+    await expect(deliveryMethod).toBeHidden();
+    await expect(addDelivery).toBeFocused();
+    await addDelivery.click();
+    await deliveryMethod
+      .getByRole("button", { name: "Scan a receipt" })
+      .click();
+    await expect(deliveryMethod).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Choose receipt" }),
+    ).toBeVisible();
+    await expect(history).toBeHidden();
+    const backToHistory = page.getByRole("button", {
+      name: "Back to recent deliveries",
+    });
+    await backToHistory.click();
+    await addDelivery.click();
+    await deliveryMethod
+      .getByRole("button", { name: "Enter delivery manually" })
+      .click();
+    await expect(deliveryMethod).toBeHidden();
+    const supplierDropdown = page.getByRole("combobox", {
+      name: "Receipt supplier",
+    });
+    await supplierDropdown.press("ArrowDown");
+    const supplierOptions = page.getByRole("listbox", {
+      name: "Receipt suppliers",
+    });
+    await expect(supplierOptions).toBeVisible();
+    await supplierDropdown.press("ArrowDown");
+    await supplierDropdown.press("Enter");
+    await expect(supplierOptions).toBeHidden();
+    await expect(supplierDropdown).toHaveText("Flour Supplier");
     await page.getByLabel("Purchase date (if known)").fill("2026-11-30");
+    await backToHistory.click();
+    await history.getByRole("button", { name: "Resume delivery" }).click();
+    await expect(page.getByLabel("Purchase date (if known)")).toHaveValue(
+      "2026-11-30",
+    );
     const row1 = page.getByRole("listitem", {
       name: "Ingredient 1",
       exact: true,
@@ -185,7 +239,7 @@ for (const width of [1280, 390]) {
       row1.getByLabel("Expiry date", { exact: false }),
     ).toHaveAttribute("aria-invalid", "true");
     await row1.getByLabel("Expiry date", { exact: false }).fill("2026-12-03");
-    await row1.getByRole("button", { name: "Convert to pieces" }).click();
+    await row1.getByRole("button", { name: "Split ingredient" }).click();
     const dialog = page.getByRole("dialog", { name: "Convert Flour" });
     await expect(dialog).toContainText("Expires 2026-12-03");
     await expect(dialog.locator('input[type="datetime-local"]')).toHaveCount(0);
@@ -247,6 +301,9 @@ for (const width of [1280, 390]) {
       "2026-12-03",
       "2026-12-10",
     ]);
+    await backToHistory.click();
+    await expect(history).toBeVisible();
+    await expect(addDelivery).toBeVisible();
     await page.goto(`${base}/codex-receive-stock-test?view=stock`);
     const stockRows = page
       .getByRole("table", { name: "Stock batches" })

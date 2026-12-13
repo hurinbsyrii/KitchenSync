@@ -235,7 +235,7 @@
   font-weight: 600;
 }
 
-/* Peak hour: tall photo with vertical type. */
+/* Peak hour photo and caption. */
 .bento-peak-photo {
   object-fit: cover;
   opacity: 0.55;
@@ -249,39 +249,40 @@
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.02;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  align-self: flex-end;
 }
 
-/* Top dishes: tilted tags. */
+/* Top dishes in ranked, wrapping rows. */
 .bento-tags {
-  position: relative;
-  flex: 1;
-  min-height: 130px;
-  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
 .bento-tags li {
-  position: absolute;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   padding: 5px 12px;
   border: 1px solid #2a2a2a;
   border-radius: 6px;
   background: #fff;
   font-weight: 500;
-  white-space: nowrap;
-  transform-origin: center;
 }
 .bento-tags li[data-top] {
   border-color: var(--ks-dark-green, #243b27);
   background: var(--ks-dark-green, #243b27);
   color: #fff;
 }
+.bento-tag-name {
+  overflow-wrap: anywhere;
+}
 .bento-tag-count {
+  flex-shrink: 0;
   font-size: 11px;
   opacity: 0.6;
 }
@@ -376,23 +377,8 @@
       "hours"
       "cover";
   }
-  .bento-wrap .bento-peak-text {
-    writing-mode: horizontal-tb;
-    transform: none;
-    align-self: flex-start;
-  }
   .bento-heat-cell {
     height: 12px;
-  }
-  .bento-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 6px;
-    min-height: 0;
-    padding: 6px 0;
-  }
-  .bento-tags li {
-    position: static;
   }
 }
 @media (prefers-reduced-motion: reduce) {

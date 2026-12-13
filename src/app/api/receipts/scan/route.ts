@@ -3,7 +3,7 @@ export function POST() {
   return Response.json(
     {
       error:
-        "Receipt scanning now runs free in your browser. Open /inventory and choose Scan receipt for free.",
+        "Receipt scanning now runs free in your browser. Open /inventory and choose Scan receipt.",
     },
     { status: 410, headers: { "Cache-Control": "no-store" } },
   );

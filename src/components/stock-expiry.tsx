@@ -838,7 +838,7 @@ function WasteRow({
             aria-haspopup="dialog"
             onClick={onConvert}
           >
-            Convert to pieces
+            Split ingredient
             <Scissors size={14} aria-hidden="true" />
           </button>
         )}
