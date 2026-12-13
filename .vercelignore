@@ -1,4 +1,4 @@
-.tools/
-services/
-supabase/
-.github/
+/.tools/
+/services/
+/supabase/
+/.github/
