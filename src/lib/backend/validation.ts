@@ -231,6 +231,31 @@ export const orderSchema = z
         path: ["lines"],
       });
   });
+const stockConversionSchema = z.object({
+  sourceQuantity: quantity.positive(),
+  parts: z
+    .array(
+      z.object({
+        partName: z
+          .string()
+          .trim()
+          .min(1)
+          .max(60)
+          .regex(/^[^()]+$/, "Part name cannot contain parentheses."),
+        quantity: quantity.positive(),
+        unitPrice: quantity,
+      }),
+    )
+    .min(1)
+    .max(24)
+    .refine(
+      (parts) =>
+        new Set(
+          parts.map((part) => part.partName.replace(/\s+/g, " ").toLowerCase()),
+        ).size === parts.length,
+      "Combine duplicate part names.",
+    ),
+});
 export const receiptInputSchema = z.object({
   id,
   receipt: z.object({
@@ -255,6 +280,7 @@ export const receiptInputSchema = z.object({
         total_price: z.number().nullable(),
         received_date: z.string().max(10),
         expiry_date: z.string().max(10),
+        conversion: stockConversionSchema.optional(),
       }),
     )
     .min(1)
@@ -314,34 +340,13 @@ export const preparedAdjustmentSchema = z.object({
   reason: z.enum(["waste", "correction"]),
   note: z.string().trim().min(1).max(500),
 });
-export const splitPreparationSchema = z
-  .object({
+export const splitPreparationSchema = stockConversionSchema
+  .extend({
     requestId: id,
     sourceIngredientId: id,
-    sourceQuantity: quantity.positive(),
-    useBy: z.iso.datetime({ offset: true }),
-    parts: z
-      .array(
-        z.object({
-          partName: z
-            .string()
-            .trim()
-            .min(1)
-            .max(60)
-            .regex(/^[^()]+$/, "Part name cannot contain parentheses."),
-          quantity: quantity.positive(),
-          unitPrice: quantity,
-        }),
-      )
-      .min(1)
-      .max(24),
+    sourceBatchId: id.optional(),
+    useBy: z.iso.datetime({ offset: true }).optional(),
   })
-  .refine(
-    (value) =>
-      new Set(
-        value.parts.map((part) =>
-          part.partName.trim().replace(/\s+/g, " ").toLowerCase(),
-        ),
-      ).size === value.parts.length,
-    "Combine duplicate part names.",
-  );
+  .refine((value) => Boolean(value.sourceBatchId || value.useBy), {
+    message: "Choose a source batch or enter a use-by time.",
+  });

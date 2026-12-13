@@ -74,10 +74,16 @@ export type Batch = {
   expiry_date: string | null;
   use_by?: string | null;
   preparation_id?: string | null;
+  source_batch_id?: string | null;
 };
 export type RawSplitPreset = {
   sourceIngredientId: string;
   parts: { partName: string; ratio: number }[];
+};
+export type StockSplitSource = {
+  id: string;
+  sourceIngredientId: string;
+  partName: string;
 };
 export type PreparationRecipe = {
   componentId: string;

@@ -16,6 +16,7 @@ import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
 import type {
   CustomerTable,
   RestaurantTable,
+  StockSplitSource,
   TraceOrder,
   Workspace,
 } from "@/lib/backend/types";
@@ -356,6 +357,24 @@ async function handle(request: NextRequest, context: Context) {
       );
       if (response) return response;
       result = decodeWorkspaceUnits((await rpc("ks_workspace")) as Workspace);
+    } else if (method === "GET" && path === "stock/split-sources") {
+      const { db, membership } = await requireWorkspace();
+      const ids = z
+        .array(z.uuid())
+        .min(1)
+        .max(100)
+        .parse(request.nextUrl.searchParams.getAll("run"));
+      const { data, error } = await db
+        .from("preparation_runs")
+        .select(
+          "id,sourceIngredientId:payload->>sourceIngredientId,partName:payload->>partName",
+        )
+        .eq("company_id", membership.company_id)
+        .in("id", ids)
+        .not("payload->>splitRunId", "is", null)
+        .returns<StockSplitSource[]>();
+      if (error) throw error;
+      result = data;
     } else if (method === "POST" && path === "kitchen/status") {
       await requireWorkspace();
       const { open } = v.kitchenStatusSchema.parse(input);
@@ -510,7 +529,13 @@ async function handle(request: NextRequest, context: Context) {
       await requireWorkspace();
       const { requestId, ...data } = v.splitPreparationSchema.parse(input);
       result = {
-        id: await rpc("ks_prepare_split", { p_id: requestId, p_data: data }),
+        id: await rpc(
+          data.sourceBatchId ? "ks_prepare_delivery_split" : "ks_prepare_split",
+          {
+            p_id: requestId,
+            p_data: data,
+          },
+        ),
       };
     } else if (method === "POST" && path === "preparation/adjustments") {
       await requireWorkspace();
@@ -562,9 +587,12 @@ async function handle(request: NextRequest, context: Context) {
       const errors = validateInventory(data.receipt, data.items);
       if (Object.keys(errors).length)
         throw new ApiError(Object.values(errors)[0]);
+      const confirmReceipt = data.items.some((item) => item.conversion)
+        ? "ks_confirm_receipt_with_conversions"
+        : "ks_confirm_receipt";
       try {
         result = {
-          id: await rpc("ks_confirm_receipt", { p_id: id, p_data: data }),
+          id: await rpc(confirmReceipt, { p_id: id, p_data: data }),
         };
       } catch (err) {
         const msg =
@@ -586,7 +614,7 @@ async function handle(request: NextRequest, context: Context) {
             };
           });
           result = {
-            id: await rpc("ks_confirm_receipt", {
+            id: await rpc(confirmReceipt, {
               p_id: id,
               p_data: { ...data, items: fallbackItems },
             }),

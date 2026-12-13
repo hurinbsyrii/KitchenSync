@@ -8,6 +8,7 @@ const base = process.env.KITCHENSYNC_TEST_BASE_URL;
 const fixtureDir = path.join(process.cwd(), "src/app/codex-receive-stock-test");
 const ingredientId = "11111111-1111-4111-8111-111111111111";
 const supplierId = "22222222-2222-4222-8222-222222222222";
+const pieceId = "33333333-3333-4333-8333-333333333333";
 let created = false;
 test.use({
   channel: "chrome",
@@ -61,6 +62,17 @@ for (const width of [1280, 390]) {
     await page.route("**/api/backend/receipt-aliases", (route) =>
       route.fulfill({ json: [] }),
     );
+    await page.route("**/api/backend/stock/split-sources?*", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: "rice-split",
+            sourceIngredientId: ingredientId,
+            partName: "pcs",
+          },
+        ],
+      }),
+    );
     await page.route("**/api/backend/workspace", (route) =>
       route.fulfill({
         json: {
@@ -84,11 +96,21 @@ for (const width of [1280, 390]) {
               unit: "kg",
               unitAmount: 1,
               currentStock: batches.reduce(
-                (sum, batch) => sum + batch.quantity,
+                (sum, batch) =>
+                  sum +
+                  (batch.ingredient_id === ingredientId ? batch.quantity : 0),
                 0,
               ),
               minimumStock: 2,
               supplierId,
+            },
+            {
+              id: pieceId,
+              name: "Flour · part (pcs)",
+              kind: "raw",
+              unit: "part (pcs)",
+              currentStock: 4,
+              minimumStock: 0,
             },
           ],
         },
@@ -99,14 +121,27 @@ for (const width of [1280, 390]) {
         .request()
         .postDataJSON() as InventoryTransaction;
       receipts.push({ ...transaction, confirmed_at: "2026-11-30T16:30:00Z" });
-      for (const item of transaction.items)
-        batches.push({
+      for (const item of transaction.items) {
+        const received = {
           id: item.id,
           ingredient_id: item.ingredient_id!,
-          quantity: Number(item.quantity),
+          quantity:
+            Number(item.quantity) - (item.conversion?.sourceQuantity ?? 0),
           received_date: item.received_date,
           expiry_date: item.expiry_date,
-        });
+        };
+        batches.push(received);
+        if (item.conversion) {
+          batches.push({
+            ...received,
+            id: "converted-pieces",
+            preparation_id: "rice-split",
+            ingredient_id: pieceId,
+            source_batch_id: item.id,
+            quantity: item.conversion.parts[0].quantity,
+          });
+        }
+      }
       await route.fulfill({ json: { id: transaction.id } });
     });
     await page.goto(`${base}/codex-receive-stock-test`);
@@ -150,6 +185,13 @@ for (const width of [1280, 390]) {
       row1.getByLabel("Expiry date", { exact: false }),
     ).toHaveAttribute("aria-invalid", "true");
     await row1.getByLabel("Expiry date", { exact: false }).fill("2026-12-03");
+    await row1.getByRole("button", { name: "Convert to pieces" }).click();
+    const dialog = page.getByRole("dialog", { name: "Convert Flour" });
+    await expect(dialog).toContainText("Expires 2026-12-03");
+    await expect(dialog.locator('input[type="datetime-local"]')).toHaveCount(0);
+    await dialog.getByLabel("Pieces produced").fill("4");
+    await dialog.getByRole("button", { name: "Confirm conversion" }).click();
+    await expect(dialog).toHaveCount(0);
     await page
       .getByRole("button", { name: "Add ingredient", exact: true })
       .click();
@@ -196,6 +238,11 @@ for (const width of [1280, 390]) {
     ).toHaveAttribute("href", "/dashboard?tab=expiry");
     expect(receipts).toHaveLength(1);
     expect(receipts[0].receipt.supplier_id).toBe(supplierId);
+    expect(receipts[0].items[0].conversion).toEqual({
+      sourceQuantity: 1,
+      parts: [{ partName: "pcs", quantity: 4, unitPrice: 0.75 }],
+    });
+    expect(receipts[0].items[1].conversion).toBeUndefined();
     expect(receipts[0].items.map((item) => item.expiry_date)).toEqual([
       "2026-12-03",
       "2026-12-10",
@@ -205,10 +252,12 @@ for (const width of [1280, 390]) {
       .getByRole("table", { name: "Stock batches" })
       .locator("tbody tr[data-status]");
     await expect(stockRows).toHaveCount(2);
-    await expect(stockRows.nth(0)).toContainText("3 Dec 2026");
-    await expect(stockRows.nth(0)).toContainText("Expiring soon");
-    await expect(stockRows.nth(1)).toContainText("10 Dec 2026");
-    await expect(stockRows.nth(1)).toContainText("Available");
+    await expect(stockRows.nth(0)).toContainText("10 Dec 2026");
+    await expect(stockRows.nth(0)).toContainText("Available");
+    await expect(stockRows.nth(1)).toContainText("3 Dec 2026");
+    await expect(stockRows.nth(1)).toContainText("Expiring soon");
+    await expect(stockRows.nth(1)).toContainText("4 kg raw");
+    await expect(stockRows.nth(1)).toContainText("4 pcs");
     expect(errors).toEqual([]);
   });
 }

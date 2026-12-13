@@ -225,6 +225,161 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await rmdir(fixtureDir);
   });
 
+  test("a delivery displays raw and converted stock in one row and converts its remainder", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(now);
+    let conversions = 0;
+    await page.route("**/api/backend/preparation/split", async (route) => {
+      expect(route.request().postDataJSON()).toMatchObject({
+        sourceBatchId: "ayam-batch",
+        sourceIngredientId: "ayam",
+        sourceQuantity: conversions === 0 ? 1 : 4,
+        parts: [{ partName: "drumstick", quantity: conversions === 0 ? 4 : 8 }],
+      });
+      expect(route.request().postDataJSON()).not.toHaveProperty("useBy");
+      conversions++;
+      await route.fulfill({ json: { id: "conversion" } });
+    });
+    await page.route("**/api/backend/account", (route) =>
+      route.fulfill({ json: { user: null, membership: null, profile: null } }),
+    );
+    await page.route("**/api/backend/stock/split-sources?*", (route) => {
+      expect(new URL(route.request().url()).searchParams.getAll("run")).toEqual(
+        ["split-run"],
+      );
+      return route.fulfill({
+        json: [
+          {
+            id: "split-run",
+            sourceIngredientId: "ayam",
+            partName: "drumstick",
+          },
+        ],
+      });
+    });
+    await page.route("**/api/backend/workspace", (route) =>
+      route.fulfill({
+        json: {
+          role: "owner",
+          company: {
+            id: "company",
+            name: "Test kitchen",
+            published: true,
+            kitchen_open: true,
+          },
+          orders: [],
+          receipts: [],
+          employees: [],
+          menu: [],
+          suppliers: [],
+          ingredients: [
+            {
+              id: "ayam",
+              name: "Ayam",
+              unit: "kg",
+              kind: "raw",
+              currentStock: 5,
+              minimumStock: 0,
+            },
+            {
+              id: "part",
+              name: "Older ingredient name · part (drumstick)",
+              unit: "part (drumstick)",
+              kind: "raw",
+              currentStock: 8,
+              minimumStock: 0,
+            },
+            {
+              id: "cooked",
+              name: "Cooked rice",
+              unit: "pcs",
+              kind: "prepared",
+              currentStock: 5,
+              minimumStock: 0,
+            },
+          ],
+          batches: [
+            {
+              ...raw,
+              id: "ayam-batch",
+              quantity: [5, 4, 0][conversions],
+              ingredient_id: "ayam",
+              expiry_date: "2026-12-09",
+            },
+            {
+              ...raw,
+              id: "part-batch",
+              ingredient_id: "part",
+              preparation_id: "split-run",
+              quantity: [8, 12, 20][conversions],
+              source_batch_id: "ayam-batch",
+              expiry_date: "2026-12-09",
+            },
+            {
+              ...raw,
+              id: "cooked-batch",
+              ingredient_id: "cooked",
+              expiry_date: null,
+              use_by: "2026-11-30T17:45:00Z",
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(`${base}${fixturePath}?batch=part-batch`);
+    const table = page.getByRole("table", { name: "Stock batches" });
+    const delivery = table.getByRole("row", { name: /Ayam.*5 kg raw/ });
+    await expect(delivery).toBeFocused();
+    await expect(delivery).toContainText("8 pcs · drumstick");
+    await expect(
+      delivery.getByRole("link", { name: "Manage prepared stock" }),
+    ).toHaveCount(0);
+    await expect(delivery.locator("td time")).toHaveCount(1);
+    await expect(table.locator("tr[data-status]")).toHaveCount(2);
+    await delivery.getByRole("button", { name: "Record waste" }).click();
+    await delivery
+      .getByRole("combobox", { name: "Stock to discard for Ayam" })
+      .selectOption("part-batch");
+    await expect(
+      delivery.getByRole("spinbutton", {
+        name: "Discard quantity for drumstick, batch part-batch",
+      }),
+    ).toHaveAttribute("max", "8");
+    await delivery
+      .getByRole("button", { name: "Cancel recording waste for Ayam" })
+      .click();
+
+    const search = page.getByRole("searchbox", { name: "Search batches" });
+    await search.fill("drumstick");
+    await expect(delivery).toBeVisible();
+    await expect(table.getByRole("row", { name: /Cooked rice/ })).toHaveCount(
+      0,
+    );
+    await delivery.getByRole("button", { name: "Convert to pieces" }).click();
+    const dialog = page.getByRole("dialog", { name: "Convert Ayam" });
+    await expect(dialog).toContainText("5 kg available");
+    await expect(dialog.locator('input[type="datetime-local"]')).toHaveCount(0);
+    await dialog.getByLabel("Output label").fill("drumstick");
+    await dialog.getByLabel("Pieces produced").fill("4");
+    await dialog.getByRole("button", { name: "Confirm conversion" }).click();
+    await expect(dialog).toHaveCount(0);
+    const remainder = table.getByRole("row", { name: /Ayam.*4 kg raw/ });
+    await expect(remainder).toContainText("12 pcs · drumstick");
+    await remainder.getByRole("button", { name: "Convert to pieces" }).click();
+    await expect(dialog).toContainText("4 kg available");
+    await dialog.getByLabel("Quantity to convert").fill("4");
+    await dialog.getByLabel("Output label").fill("drumstick");
+    await dialog.getByLabel("Pieces produced").fill("8");
+    await dialog.getByRole("button", { name: "Confirm conversion" }).click();
+    await expect(
+      table.getByRole("row", { name: /Ayam.*20 pcs/ }),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("button", { name: "Convert to pieces" }),
+    ).toHaveCount(0);
+  });
+
   test("stock and expiry links open their records and keep separate unread counts", async ({
     page,
   }) => {
@@ -543,11 +698,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             .evaluate((element) => element.clientWidth),
         )
         .toBeGreaterThan(width > 640 ? 900 : 300);
-      await expect(rows.nth(0)).toContainText("Batch -expired");
+      await expect(rows.nth(0)).toContainText("Batch raw-far");
       await expect(rows.nth(1)).toContainText("Cooked rice");
       await expect(rows.nth(1)).toContainText("Expiring soon");
       await expect(rows.nth(2)).toContainText("Batch aw-today");
-      await expect(rows.nth(5)).toContainText("No expiry recorded");
+      await expect(rows.nth(4)).toContainText("No expiry recorded");
+      await expect(rows.nth(5)).toContainText("Batch -expired");
       await expect(
         page.getByText("Opening balance", { exact: true }),
       ).toHaveCount(0);
@@ -572,8 +728,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await expect(
         page.getByRole("link", { name: "Manage prepared stock" }),
       ).toHaveAttribute("href", "/preparation");
-      await rows
-        .first()
+      const expiredRow = table.locator('tr[data-status="Expired"]');
+      await expiredRow
         .getByRole("button", { name: "Record waste", exact: true })
         .click();
       const input = page.getByRole("spinbutton", {
@@ -581,7 +737,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         exact: true,
       });
       await expect(input).toBeFocused();
-      const submit = rows.first().getByRole("button", {
+      const submit = expiredRow.getByRole("button", {
         name: "Save waste",
         exact: true,
       });
@@ -618,7 +774,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         .getByRole("button", { name: "Refresh balances", exact: true })
         .click();
       await expect(submit).toBeEnabled();
-      await expect(rows.first()).toContainText("3.75");
+      await expect(expiredRow).toContainText("3.75");
       expect(errors).toEqual([]);
       await expect(reminder).not.toBeVisible();
     });

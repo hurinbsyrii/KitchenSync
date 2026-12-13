@@ -15,8 +15,9 @@ test(
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema public,auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`);
     const directory = new URL("../supabase/migrations/", import.meta.url);
+    const rawPiecesMigration = "202612130002_raw_stock_pieces.sql";
     for (const file of (await readdir(directory))
-      .filter((f) => f.endsWith(".sql"))
+      .filter((f) => f.endsWith(".sql") && f !== rawPiecesMigration)
       .sort())
       await db.exec(await readFile(new URL(file, directory), "utf8"));
     async function user(id) {
@@ -628,18 +629,68 @@ test(
           Number((beforeChicken - 4).toFixed(4)),
         );
 
+        const legacy = await workspace();
+        const existingDrumstick = legacy.ingredients.find(
+          (item) => item.name === "Raw chicken · part (drumstick)",
+        );
+        assert.equal(existingDrumstick.kind, "prepared");
+        const wing = legacy.ingredients.find(
+          (item) => item.name === "Raw chicken · part (wing)",
+        );
+        const cookedWingRun = randomUUID();
+        await rpc("ks_prepare_batch", [
+          cookedWingRun,
+          {
+            componentId: wing.id,
+            portions: 1,
+            expectedPortions: 1,
+            useBy: splitExpiry,
+            ingredients: [{ ingredientId: chicken, quantity: 0.125 }],
+          },
+        ]);
+        await db.exec("reset role");
+        await db.exec(
+          await readFile(new URL(rawPiecesMigration, directory), "utf8"),
+        );
+        await user(a.id);
         const ws = await workspace();
+        const rawWing = ws.ingredients.find(
+          (item) => item.name === wing.name && item.kind === "raw",
+        );
+        assert.equal(rawWing.currentStock, 8);
+        assert.equal(
+          ws.ingredients.find((item) => item.id === wing.id).currentStock,
+          1,
+        );
+        assert.equal(
+          ws.preparedBatches.filter((batch) => batch.ingredient_id === wing.id)
+            .length,
+          1,
+        );
+        assert.equal(
+          ws.preparations.some((run) => run.id === cookedWingRun),
+          true,
+        );
+        assert.equal(
+          ws.preparations.some((run) => run.component_id === rawWing.id),
+          false,
+        );
         const drumstick = ws.ingredients.find(
           (i) => i.name === "Raw chicken · part (drumstick)",
         );
         assert.ok(drumstick);
-        assert.equal(drumstick.kind, "prepared");
+        assert.equal(drumstick.kind, "raw");
+        assert.equal(drumstick.id, existingDrumstick.id);
         assert.equal(drumstick.unit, "part (drumstick)");
         assert.equal(drumstick.currentStock, 8);
         assert.equal(drumstick.availableStock, 8);
 
-        const drumBatch = ws.preparedBatches.find(
+        const drumBatch = ws.batches.find(
           (b) => b.ingredient_id === drumstick.id,
+        );
+        assert.equal(
+          ws.preparedBatches.some((b) => b.ingredient_id === drumstick.id),
+          false,
         );
         assert.equal(Number(drumBatch.unit_price), 3.25);
 
@@ -684,6 +735,158 @@ test(
         assert.equal(await total(drumstick.id), 6);
         await rpc("ks_order_status", [guestOrderId, "CANCELLED"]);
         assert.equal(await total(drumstick.id), 8);
+        const cookedDrumsticks = await rpc("ks_save_component", [
+          {
+            name: "Cooked drumsticks",
+            recipes: [{ ingredientId: drumstick.id, quantity: 2 }],
+          },
+        ]);
+        await rpc("ks_prepare_batch", [
+          randomUUID(),
+          {
+            componentId: cookedDrumsticks,
+            portions: 1,
+            expectedPortions: 1,
+            useBy: splitExpiry,
+            ingredients: [{ ingredientId: drumstick.id, quantity: 2 }],
+          },
+        ]);
+        assert.equal(await total(drumstick.id), 6);
+        assert.equal(await total(cookedDrumsticks), 1);
+        await rpc("ks_record_waste", [drumBatch.id, 1, randomUUID()]);
+        assert.equal(await total(drumstick.id), 5);
+      },
+    );
+    await t.test(
+      "receive and convert atomically, then convert only the same batch with its original dates",
+      async () => {
+        await user(a.id);
+        const received = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kuala_Lumpur",
+        }).format(new Date());
+        const expiry = new Date(Date.now() + 7 * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        const line = {
+          id: randomUUID(),
+          ingredient_id: chicken,
+          ingredient_name: "Raw chicken",
+          supplier: "Supplier",
+          quantity: "5",
+          unit: "kg",
+          unit_price: "10",
+          received_date: received,
+          expiry_date: expiry,
+        };
+        const parts = [{ partName: "leg", quantity: 6, unitPrice: 2 }];
+        const payload = {
+          receipt: {
+            currency: "MYR",
+            supplier: "Supplier",
+            supplier_id: supplier,
+            purchase_date: received,
+          },
+          items: [{ ...line, conversion: { sourceQuantity: 2, parts } }],
+        };
+        const invalidId = randomUUID();
+        await assert.rejects(
+          rpc("ks_confirm_receipt_with_conversions", [
+            invalidId,
+            {
+              ...payload,
+              items: [{ ...line, conversion: { sourceQuantity: 6, parts } }],
+            },
+          ]),
+          /enough unexpired stock/,
+        );
+        assert.equal(
+          await scalar(
+            "select count(*)::int from public.receipts where id=$1",
+            [invalidId],
+          ),
+          0,
+        );
+
+        const receiptId = randomUUID();
+        await rpc("ks_confirm_receipt_with_conversions", [receiptId, payload]);
+        await rpc("ks_confirm_receipt_with_conversions", [receiptId, payload]);
+        const sourceId = await scalar(
+          "select id from public.ingredient_batches where receipt_id=$1 and source_batch_id is null",
+          [receiptId],
+        );
+        const remaining = async () =>
+          Number(
+            await scalar(
+              "select quantity from public.ingredient_batches where id=$1",
+              [sourceId],
+            ),
+          );
+        const pieces = () =>
+          db.query(
+            "select quantity::int, received_date::text, expiry_date::text, use_by, receipt_id from public.ingredient_batches where source_batch_id=$1 order by quantity desc",
+            [sourceId],
+          );
+        assert.equal(await remaining(), 3);
+        const receivedWorkspace = await workspace();
+        const rawLeg = receivedWorkspace.ingredients.find(
+          (item) => item.name === "Raw chicken · part (leg)",
+        );
+        assert.equal(rawLeg.kind, "raw");
+        assert.equal(
+          receivedWorkspace.preparedBatches.some(
+            (batch) => batch.ingredient_id === rawLeg.id,
+          ),
+          false,
+        );
+        assert.deepEqual((await pieces()).rows, [
+          {
+            quantity: 6,
+            received_date: received,
+            expiry_date: expiry,
+            use_by: null,
+            receipt_id: receiptId,
+          },
+        ]);
+
+        const another = {
+          sourceIngredientId: chicken,
+          sourceBatchId: sourceId,
+          sourceQuantity: 1,
+          parts: [{ ...parts[0], quantity: 3 }],
+        };
+        const laterId = randomUUID();
+        await assert.rejects(
+          rpc("ks_prepare_delivery_split", [
+            randomUUID(),
+            { ...another, sourceQuantity: 4 },
+          ]),
+          /enough unexpired stock/,
+        );
+        await rpc("ks_prepare_delivery_split", [laterId, another]);
+        await rpc("ks_prepare_delivery_split", [laterId, another]);
+        assert.equal(await remaining(), 2);
+        assert.deepEqual(
+          (await pieces()).rows.map((part) => [
+            part.quantity,
+            part.expiry_date,
+          ]),
+          [
+            [6, expiry],
+            [3, expiry],
+          ],
+        );
+        assert.equal(
+          (await workspace()).batches.filter(
+            (batch) => batch.source_batch_id === sourceId,
+          ).length,
+          2,
+        );
+
+        await user(b.id);
+        await assert.rejects(
+          rpc("ks_prepare_delivery_split", [randomUUID(), another]),
+          /Raw ingredient not found|enough unexpired stock/,
+        );
       },
     );
   },

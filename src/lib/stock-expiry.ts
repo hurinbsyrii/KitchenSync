@@ -1,5 +1,14 @@
 import type { Batch, Ingredient } from "./backend/types";
 import { lowStockLimit } from "./stock-limits";
+import { parseMeasurementUnit } from "./units";
+
+export function isConvertedRawIngredient(ingredient: Ingredient | undefined) {
+  return (
+    ingredient?.kind === "raw" &&
+    !ingredient.supplierId &&
+    Boolean(parseMeasurementUnit(ingredient.unit).partName)
+  );
+}
 
 const dayMs = 86_400_000;
 const malaysiaDay = new Intl.DateTimeFormat("en-CA", {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BellRing, Boxes, ClipboardList, Clock3, X } from "lucide-react";
 import type { Workspace } from "@/lib/backend/types";
 import {
+  isConvertedRawIngredient,
   stockExpiry,
   stockExpiryReminder,
   stockLevelReminders,
@@ -284,9 +285,12 @@ export default function StockReminderWidget({
                 {stockReminders.map(
                   ({ ingredient, stock, limit, severity, key }) => {
                     const prepared = ingredient.kind === "prepared";
-                    const unit = prepared
-                      ? "portions"
-                      : formatUnitDisplay(ingredient.unit);
+                    const countedRaw = isConvertedRawIngredient(ingredient);
+                    const unit = countedRaw
+                      ? "pcs"
+                      : prepared
+                        ? "portions"
+                        : formatUnitDisplay(ingredient.unit);
                     return (
                       <li
                         key={ingredient.id}
@@ -295,7 +299,11 @@ export default function StockReminderWidget({
                       >
                         <Link
                           className="stock-reminder-link"
-                          href={`${prepared ? "/preparation" : "/ingredient/setup"}?ingredient=${encodeURIComponent(ingredient.id)}`}
+                          href={
+                            countedRaw
+                              ? "/dashboard?tab=expiry"
+                              : `${prepared ? "/preparation" : "/ingredient/setup"}?ingredient=${encodeURIComponent(ingredient.id)}`
+                          }
                           prefetch={false}
                           onClick={() => openItem(key)}
                         >
@@ -373,9 +381,12 @@ export default function StockReminderWidget({
                           </span>
                           <span>
                             {quantityFormat.format(batch.quantity)}{" "}
-                            {ingredient?.kind === "prepared" || batch.use_by
-                              ? "portions"
-                              : formatUnitDisplay(ingredient?.unit)}
+                            {isConvertedRawIngredient(ingredient)
+                              ? "pcs"
+                              : ingredient?.kind === "prepared" ||
+                                  (!ingredient?.kind && batch.use_by)
+                                ? "portions"
+                                : formatUnitDisplay(ingredient?.unit)}
                             {" · Batch "}
                             {batch.id.slice(-8)}
                           </span>

@@ -1,0 +1,122 @@
+.inventory-convert-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(600px, calc(100vw - 24px));
+  padding: 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #252a34;
+  box-shadow: 0 20px 60px #00000028;
+}
+
+.inventory-convert-dialog::backdrop {
+  background: #14201966;
+  backdrop-filter: blur(4px);
+}
+
+.inventory-convert-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.inventory-convert-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #252a34;
+}
+
+.inventory-convert-close {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #667080;
+}
+
+.inventory-convert-intro {
+  margin: 0 0 16px;
+  color: #667080;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.inventory-convert-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.inventory-convert-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #414956;
+}
+
+.inventory-convert-fields :is(input, select) {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #c9ced8;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #252a34;
+  font-size: 13px;
+}
+
+.inventory-convert-output {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.inventory-convert-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+@media (max-width: 600px) {
+  .inventory-convert-output {
+    grid-template-columns: 1fr;
+  }
+}
+
+.inventory-convert-dialog button {
+  cursor: pointer;
+}
+.inventory-convert-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.inventory-convert-action {
+  padding: 8px 12px;
+  border: 1px solid #dbe3d9;
+  border-radius: 7px;
+  background: #f4f7f2;
+  color: #315839;
+  font-weight: 600;
+}
+.inventory-convert-action[data-primary] {
+  border-color: #426b47;
+  background: #426b47;
+  color: white;
+}
+.inventory-convert-error {
+  color: #a23535;
+  font-size: 13px;
+}

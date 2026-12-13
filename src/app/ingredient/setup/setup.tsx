@@ -32,6 +32,7 @@ import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { api } from "@/lib/backend/client";
 import type { IngredientUnit, SavedMenu, Workspace } from "@/lib/backend/types";
 import { defaultLowStockLimit, lowStockLimit } from "@/lib/stock-limits";
+import { isConvertedRawIngredient } from "@/lib/stock-expiry";
 import {
   PREDEFINED_UNITS,
   buildMeasurementUnit,
@@ -252,7 +253,7 @@ export default function IngredientSetup({
   function applyWorkspaceData(data: Workspace) {
     setIngredients(
       (data.ingredients ?? [])
-        .filter((i) => i.kind !== "prepared")
+        .filter((i) => i.kind !== "prepared" && !isConvertedRawIngredient(i))
         .map((ingredient) => ({
           ...ingredient,
           minimumStock: lowStockLimit(ingredient.unit, ingredient.minimumStock),

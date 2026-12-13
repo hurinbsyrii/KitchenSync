@@ -1,5 +1,10 @@
 import { isValidDate, type Receipt } from "./receipt";
 
+export type StockConversion = {
+  sourceQuantity: number;
+  parts: { partName: string; quantity: number; unitPrice: number }[];
+};
+
 export type InventoryItem = {
   id: string;
   ingredient_name: string;
@@ -12,6 +17,7 @@ export type InventoryItem = {
   supplier: string;
   received_date: string;
   expiry_date: string;
+  conversion?: StockConversion;
 };
 export type ReceiptDetails = {
   receipt_number: string;
@@ -127,6 +133,13 @@ export function validateInventory(
     if (!isValidDate(item.expiry_date) || item.expiry_date < item.received_date)
       errors[`${item.id}.expiry_date`] =
         "Use an expiry date on or after receipt.";
+    if (item.conversion) {
+      if (item.conversion.sourceQuantity > Number(item.quantity))
+        errors[`${item.id}.conversion`] =
+          "The conversion exceeds this line’s received quantity.";
+      else if (item.expiry_date < localDate())
+        errors[`${item.id}.conversion`] = "Choose stock that has not expired.";
+    }
   }
   return errors;
 }

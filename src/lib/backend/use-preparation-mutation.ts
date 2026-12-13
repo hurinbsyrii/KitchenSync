@@ -32,5 +32,5 @@ export function usePreparationMutation(reload: () => Promise<void>) {
       setBusy(false);
     }
   }
-  return { busy, message, save };
+  return { busy, message, save, clearMessage: () => setMessage("") };
 }

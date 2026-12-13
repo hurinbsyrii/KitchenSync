@@ -58,9 +58,10 @@ const stockQuantity = new Intl.NumberFormat("en-MY", {
 });
 
 function formatTime(value: string | number) {
-  return dateTimeInMalaysia.format(
-    typeof value === "string" ? new Date(value) : value,
-  );
+  const timestamp = typeof value === "string" ? Date.parse(value) : value;
+  return Number.isFinite(timestamp)
+    ? dateTimeInMalaysia.format(timestamp)
+    : "No expiry recorded";
 }
 
 function formatUseBy(deadline: number, now: number) {
@@ -420,7 +421,9 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
     };
   }, [filterOpen]);
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
-  const runs = data.preparations ?? [];
+  const runs = (data.preparations ?? []).filter(
+    (run) => ingredients.get(run.component_id)?.kind !== "raw",
+  );
   const adjustments = (data.preparationMovements ?? []).filter(
     (movement) =>
       movement.reason === "waste" || movement.reason === "correction",
