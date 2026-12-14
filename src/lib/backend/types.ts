@@ -51,6 +51,8 @@ export type Company = {
   image: string;
   published: boolean;
   kitchen_open: boolean;
+  menu_overhead_percent?: number;
+  menu_profit_margin_percent?: number;
 };
 export type SavedMenu = {
   id: string;

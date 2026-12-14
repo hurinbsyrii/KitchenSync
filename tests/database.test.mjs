@@ -492,6 +492,41 @@ test(
       },
     );
     await t.test(
+      "menu pricing settings are scoped to each restaurant",
+      async () => {
+        await asUser(ownerA);
+        const catalog = await rpc("ks_catalog");
+        const before = await rpc("ks_read_snapshot", ["workspace", null]);
+        assert.equal(before.data.company.menu_overhead_percent, 15);
+        assert.equal(before.data.company.menu_profit_margin_percent, 25);
+
+        await rpc("ks_save_menu_pricing_settings", [0, 30.5]);
+        const after = await rpc("ks_read_snapshot", [
+          "workspace",
+          before.revision,
+        ]);
+        assert.equal(after.data.company.menu_overhead_percent, 0);
+        assert.equal(after.data.company.menu_profit_margin_percent, 30.5);
+        assert.deepEqual(after.data.menu, before.data.menu);
+        assert.deepEqual(await rpc("ks_catalog"), catalog);
+        await assert.rejects(
+          rpc("ks_save_menu_pricing_settings", [15, 100]),
+          /check constraint/,
+        );
+
+        await asUser(ownerB);
+        assert.equal(
+          (await rpc("ks_workspace")).company.menu_profit_margin_percent,
+          25,
+        );
+        await asUser();
+        await assert.rejects(
+          rpc("ks_save_menu_pricing_settings", [15, 20]),
+          /permission denied/,
+        );
+      },
+    );
+    await t.test(
       "snapshots suppress unchanged payloads and enforce existing access rules",
       async () => {
         await asUser(ownerA);
@@ -565,6 +600,10 @@ test(
         const employeeWorkspace = await rpc("ks_workspace");
         assert.equal(employeeWorkspace.role, "employee");
         assert.equal(employeeWorkspace.company.id, companyA);
+        await assert.rejects(
+          rpc("ks_save_menu_pricing_settings", [15, 20]),
+          /owner|access denied/i,
+        );
         const trace = await rpc("ks_read_snapshot", ["trace-orders", null]);
         assert.deepEqual(trace.data.traced, await rpc("ks_trace_orders"));
         assert.deepEqual(trace.data.orders, employeeWorkspace.orders);

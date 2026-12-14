@@ -642,21 +642,6 @@ body :is(.employee-workspace, .inventory-workspace) {
   gap: 12px;
   min-width: 0;
 }
-.menu-pricing-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.menu-pricing-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #252a34;
-}
 .menu-pricing-badge {
   display: inline-flex;
   align-items: center;
@@ -666,10 +651,6 @@ body :is(.employee-workspace, .inventory-workspace) {
   font-weight: 600;
   background: #e7eee4;
   color: #426b47;
-}
-.menu-pricing-guide[data-status="below-cost"] .menu-pricing-badge {
-  background: #fce8e6;
-  color: #b33c32;
 }
 .menu-pricing-guide[data-status="below-minimum"] .menu-pricing-badge {
   background: #fef5d8;
@@ -699,7 +680,7 @@ body :is(.employee-workspace, .inventory-workspace) {
   gap: 6px 12px;
   min-width: 0;
 }
-.menu-pricing-stat span {
+.menu-pricing-stat > span:first-child {
   font-size: 12px;
   color: #737c8b;
 }
@@ -710,10 +691,6 @@ body :is(.employee-workspace, .inventory-workspace) {
 }
 .menu-pricing-guide[data-status="below-cost"] .menu-pricing-stat strong {
   color: #b33c32;
-}
-.menu-pricing-stat small {
-  font-size: 11px;
-  color: #737c8b;
 }
 .menu-pricing-feedback {
   margin: 0;

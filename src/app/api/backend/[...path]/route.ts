@@ -375,6 +375,43 @@ async function handle(request: NextRequest, context: Context) {
         .returns<StockSplitSource[]>();
       if (error) throw error;
       result = data;
+    } else if (method === "GET" && path === "stock/ingredient-parts") {
+      const { db, membership } = await requireWorkspace();
+      const ids = z
+        .array(z.uuid())
+        .min(1)
+        .max(100)
+        .parse(request.nextUrl.searchParams.getAll("ingredient"));
+      const parents = new Map<string, string | null>();
+      const pageSize = 500;
+      for (let start = 0; ; start += pageSize) {
+        const { data, error } = await db
+          .from("preparation_runs")
+          .select(
+            "component_id,sourceIngredientId:payload->>sourceIngredientId",
+          )
+          .eq("company_id", membership.company_id)
+          .in("component_id", ids)
+          .not("payload->>splitRunId", "is", null)
+          .order("id")
+          .range(start, start + pageSize - 1)
+          .returns<
+            { component_id: string; sourceIngredientId: string | null }[]
+          >();
+        if (error) throw error;
+        for (const { component_id, sourceIngredientId } of data) {
+          if (!sourceIngredientId || sourceIngredientId === component_id)
+            continue;
+          if (!parents.has(component_id))
+            parents.set(component_id, sourceIngredientId);
+          else if (parents.get(component_id) !== sourceIngredientId)
+            parents.set(component_id, null);
+        }
+        if (data.length < pageSize) break;
+      }
+      result = Object.fromEntries(
+        [...parents].filter(([, parent]) => parent !== null),
+      );
     } else if (method === "POST" && path === "kitchen/status") {
       await requireWorkspace();
       const { open } = v.kitchenStatusSchema.parse(input);
@@ -637,6 +674,14 @@ async function handle(request: NextRequest, context: Context) {
       await requireWorkspace(true);
       const data = v.restaurantChargesSchema.parse(input);
       result = await rpc("ks_save_charge_settings", { p_data: data });
+    } else if (path === "menu-pricing-settings" && method === "POST") {
+      await requireWorkspace(true);
+      const data = v.menuPricingSettingsSchema.parse(input);
+      await rpc("ks_save_menu_pricing_settings", {
+        p_overhead_percent: data.overheadPercent,
+        p_profit_margin_percent: data.profitMarginPercent,
+      });
+      result = data;
     } else if (method === "GET" && path === "catalog") {
       const response = await snapshotResponse(
         request,

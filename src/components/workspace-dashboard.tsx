@@ -2,6 +2,7 @@
 
 import { RestaurantPaymentSettings } from "@/components/restaurant-payment-settings";
 import { RestaurantChargeSettingsCard } from "@/components/restaurant-charge-settings";
+import { RestaurantMenuPricingSettings } from "@/components/restaurant-menu-pricing-settings";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
@@ -400,8 +401,8 @@ export default function WorkspaceDashboard({
                       <span>RESTAURANT</span>
                       <h1>Restaurant settings</h1>
                       <p>
-                        Manage your public profile, order charges, and payment
-                        details.
+                        Manage your public profile, menu pricing, order charges,
+                        and payment details.
                       </p>
                     </div>
                     <span
@@ -412,6 +413,10 @@ export default function WorkspaceDashboard({
                     </span>
                   </header>
                   <CompanySettings data={data} reload={reload} />
+                  <RestaurantMenuPricingSettings
+                    key={`menu-pricing-${data.company.id}`}
+                    company={data.company}
+                  />
                   <RestaurantChargeSettingsCard
                     key={`charges-${data.company.id}`}
                   />

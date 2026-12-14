@@ -1,3 +1,4 @@
+import IngredientPicker from "./ingredient-picker";
 import {
   useEffect,
   useId,
@@ -9,8 +10,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  Check,
-  ChevronDown,
   ChevronRight,
   CircleCheck,
   CookingPot,
@@ -591,157 +590,5 @@ function ComponentDrawer({
       </aside>
     </div>,
     document.body,
-  );
-}
-
-function IngredientPicker({
-  label,
-  value,
-  options,
-  invalid,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: Ingredient[];
-  invalid: boolean;
-  onChange: (id: string) => void;
-}) {
-  const listId = useId();
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const selected = options.find((o) => o.id === value);
-  const matches = query.trim()
-    ? options.filter((o) =>
-        o.name.toLowerCase().includes(query.trim().toLowerCase()),
-      )
-    : options;
-  const activeIndex = Math.min(active, Math.max(matches.length - 1, 0));
-
-  useEffect(() => {
-    if (!open) return;
-    searchRef.current?.focus();
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
-  function openList() {
-    setQuery("");
-    setActive(
-      Math.max(
-        options.findIndex((o) => o.id === value),
-        0,
-      ),
-    );
-    setOpen(true);
-  }
-
-  function choose(option: Ingredient | undefined) {
-    if (!option) return;
-    onChange(option.id);
-    setOpen(false);
-    buttonRef.current?.focus();
-  }
-
-  return (
-    <div className={styles.picker} ref={wrapRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={styles.pickerTrigger}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`${label}: ${selected?.name ?? "not chosen"}`}
-        data-invalid={invalid || undefined}
-        data-empty={!selected || undefined}
-        onClick={() => (open ? setOpen(false) : openList())}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            openList();
-          }
-        }}
-      >
-        <span>{selected?.name ?? "Choose ingredient"}</span>
-        <ChevronDown size={16} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className={styles.pickerPopover}>
-          <div className={styles.pickerSearch}>
-            <Search size={15} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="text"
-              role="combobox"
-              aria-label={`Search ${label.toLowerCase()}`}
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-activedescendant={
-                matches[activeIndex]
-                  ? `${listId}-${matches[activeIndex].id}`
-                  : undefined
-              }
-              placeholder="Search ingredients"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActive(0);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  setActive((i) => Math.min(i + 1, matches.length - 1));
-                } else if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  setActive((i) => Math.max(i - 1, 0));
-                } else if (event.key === "Enter") {
-                  event.preventDefault();
-                  choose(matches[activeIndex]);
-                } else if (event.key === "Escape") {
-                  event.preventDefault();
-                  setOpen(false);
-                  buttonRef.current?.focus();
-                } else if (event.key === "Tab") {
-                  setOpen(false);
-                }
-              }}
-            />
-          </div>
-          <ul id={listId} role="listbox" aria-label={label}>
-            {matches.length === 0 ? (
-              <li className={styles.pickerEmpty} role="presentation">
-                No matching ingredients
-              </li>
-            ) : (
-              matches.map((option, index) => (
-                <li
-                  key={option.id}
-                  id={`${listId}-${option.id}`}
-                  role="option"
-                  aria-selected={option.id === value}
-                  data-active={index === activeIndex || undefined}
-                  onPointerEnter={() => setActive(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(option)}
-                >
-                  <span>{option.name}</span>
-                  <small>{formatUnitDisplay(option.unit)}</small>
-                  {option.id === value && (
-                    <Check size={15} aria-hidden="true" />
-                  )}
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      )}
-    </div>
   );
 }

@@ -470,6 +470,27 @@ test("menu pricing suggestion computes raw ingredient, prepared component, overh
   expect(
     evaluateMenuPrice(suggestion.recommendedPriceCents, suggestion).status,
   ).toBe("optimal");
+
+  const customPricing = calculateMenuPricing(
+    {
+      ...workspace,
+      company: {
+        ...workspace.company,
+        menu_overhead_percent: 30,
+        menu_profit_margin_percent: 50,
+      },
+    },
+    [
+      { ingredientId: "raw-chicken", quantity: 0.2 },
+      { ingredientId: "prep-rice", quantity: 1 },
+    ],
+    "Main Course",
+  );
+  expect(customPricing.kitchenOverheadCents).toBe(105);
+  expect(customPricing.breakEvenCents).toBe(535);
+  expect(customPricing.minimumProfitPriceCents).toBe(1070);
+  expect(evaluateMenuPrice(800, suggestion).status).toBe("profitable");
+  expect(evaluateMenuPrice(800, customPricing).status).toBe("below-minimum");
 });
 
 test("forgot password validates inputs, generates strong temporary passwords, and resets via email", async () => {

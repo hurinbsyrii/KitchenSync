@@ -126,7 +126,9 @@ for (const [role, width] of [
       return route.fulfill({ json: { ok: true } });
     });
     await page.goto(`${base}/codex-order-cancellation-test`);
-    await page.getByRole("button", { name: "Accept", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Start preparing", exact: true })
+      .click();
     const cancel = page.getByRole("button", {
       name: "Cancel order",
       exact: true,
@@ -155,10 +157,10 @@ for (const [role, width] of [
     ).toBeVisible();
     await page.goto(`${base}/codex-order-cancellation-test?stock=1`);
     const stockRow = page
-      .getByRole("table", { name: "Stock batches" })
-      .locator("tbody tr[data-status]");
+      .getByRole("table", { name: "Usable stock", exact: true })
+      .locator("tr.stock-expiry-summary");
     await expect(stockRow).toHaveCount(1);
-    await expect(stockRow.locator(".stock-expiry-quantity")).toHaveText(
+    await expect(stockRow.locator(".stock-expiry-quantity > div")).toHaveText(
       "10 kg",
     );
     await expect(stockRow).toContainText("10 Dec 2099");

@@ -228,6 +228,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   test("a delivery displays raw and converted stock in one row and converts its remainder", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1512, height: 854 });
     await page.clock.setFixedTime(now);
     let conversions = 0;
     await page.route("**/api/backend/preparation/split", async (route) => {
@@ -318,6 +319,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             },
             {
               ...raw,
+              id: "older-part-batch",
+              ingredient_id: "part",
+              preparation_id: "split-run",
+              quantity: 2,
+              expiry_date: "2026-12-08",
+            },
+            {
+              ...raw,
               id: "cooked-batch",
               ingredient_id: "cooked",
               expiry_date: null,
@@ -328,15 +337,45 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       }),
     );
     await page.goto(`${base}${fixturePath}?batch=part-batch`);
-    const table = page.getByRole("table", { name: "Stock batches" });
+    const table = page.getByRole("table", {
+      name: "Usable stock",
+      exact: true,
+    });
     const delivery = table.getByRole("row", { name: /Ayam.*5 kg raw/ });
     await expect(delivery).toBeFocused();
+    const actions = delivery.locator(".stock-expiry-action-buttons");
+    const actionGap = () =>
+      actions.evaluate((element) => {
+        const [split, waste] = Array.from(
+          element.querySelectorAll("button"),
+          (button) => button.getBoundingClientRect(),
+        );
+        return {
+          horizontal: waste.left - split.right,
+          vertical: waste.top - split.bottom,
+        };
+      });
+    await expect
+      .poll(async () => (await actionGap()).horizontal)
+      .toBeGreaterThanOrEqual(8);
+    await page.setViewportSize({ width: 1280, height: 854 });
+    await expect
+      .poll(async () => (await actionGap()).horizontal)
+      .toBeGreaterThanOrEqual(8);
+    await page.setViewportSize({ width: 390, height: 854 });
+    await expect
+      .poll(async () => (await actionGap()).vertical)
+      .toBeGreaterThanOrEqual(8);
+    await page.setViewportSize({ width: 1512, height: 854 });
     await expect(delivery).toContainText("8 pcs · drumstick");
     await expect(
       delivery.getByRole("link", { name: "Manage prepared stock" }),
     ).toHaveCount(0);
     await expect(delivery.locator("td time")).toHaveCount(1);
-    await expect(table.locator("tr[data-status]")).toHaveCount(2);
+    const ayam = table.getByRole("row", { name: /^Ayam 2 batches/ });
+    await expect(ayam).toContainText("5 kg");
+    await expect(ayam).toContainText("10 pcs");
+    await expect(table.locator("tr.stock-expiry-batch")).toHaveCount(2);
     await delivery.getByRole("button", { name: "Record waste" }).click();
     await delivery
       .getByRole("combobox", { name: "Stock to discard for Ayam" })
@@ -373,7 +412,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await dialog.getByLabel("Pieces produced").fill("8");
     await dialog.getByRole("button", { name: "Confirm conversion" }).click();
     await expect(
-      table.getByRole("row", { name: /Ayam.*20 pcs/ }),
+      table.getByRole("row", { name: /Ayam.*Batch.*20 pcs/ }),
     ).toBeVisible();
     await expect(
       table.getByRole("button", { name: "Split ingredient" }),
@@ -688,9 +727,61 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await trigger.click();
       await page.mouse.click(2, 2);
       await expect(reminder).not.toBeVisible();
-      const table = page.getByRole("table", { name: "Stock batches" });
-      const rows = table.locator("tbody tr[data-status]");
-      await expect(rows).toHaveCount(6);
+      const table = page.getByRole("table", {
+        name: "Usable stock",
+        exact: true,
+      });
+      const expiredTable = page.getByRole("table", {
+        name: "Expired stock",
+        exact: true,
+      });
+      const usableHeading = page
+        .getByRole("region", { name: "Usable stock", exact: true })
+        .locator(".stock-expiry-section-heading");
+      const expiredHeading = page
+        .getByRole("region", { name: "Expired stock", exact: true })
+        .locator(".stock-expiry-section-heading");
+      const summaries = table.locator(".stock-expiry-summary");
+      await expect(
+        table.getByRole("columnheader", { name: "Actions", exact: true }),
+      ).toBeAttached();
+      await expect(
+        expiredTable.getByRole("columnheader", {
+          name: "Actions",
+          exact: true,
+        }),
+      ).toBeAttached();
+      await expect(summaries).toHaveCount(2);
+      const flour = summaries.filter({ hasText: "Flour" });
+      const flourGroup = table.locator("tbody").filter({
+        has: page.getByRole("button", { name: /^Flour/ }),
+      });
+      const flourToggle = flour.getByRole("button", { name: /^Flour/ });
+      const flourBatches = flourGroup.locator("tr.stock-expiry-batch");
+      const expiredFlour = expiredTable.locator(".stock-expiry-summary");
+      const expiredToggle = expiredFlour.getByRole("button", {
+        name: /^Flour/,
+      });
+      await expect(flourToggle).toHaveAttribute("aria-expanded", "false");
+      await expect(flour).toContainText("4 batches");
+      await expect(flour).toContainText("20 kg");
+      await expect(flour).not.toContainText("expired");
+      await expect(usableHeading).toContainText("1 available");
+      await expect(usableHeading).toContainText("3 use soon");
+      await expect(usableHeading).toContainText("1 no expiry date");
+      await expect(
+        table.getByRole("columnheader", { name: "Status", exact: true }),
+      ).toHaveCount(0);
+      await expect(flour.locator(".stock-expiry-deadline > *")).toHaveText([
+        "Expires today",
+        "1 Dec 2026",
+      ]);
+      await expect(expiredHeading).toContainText("1 expired");
+      await expect(
+        expiredTable.getByRole("columnheader", { name: "Status", exact: true }),
+      ).toHaveCount(0);
+      await expect(expiredFlour).toContainText("5 kg");
+      await expect(table.locator("tr.stock-expiry-batch")).toHaveCount(0);
       await expect
         .poll(async () =>
           page
@@ -698,12 +789,40 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             .evaluate((element) => element.clientWidth),
         )
         .toBeGreaterThan(width > 640 ? 900 : 300);
-      await expect(rows.nth(0)).toContainText("Batch raw-far");
-      await expect(rows.nth(1)).toContainText("Cooked rice");
-      await expect(rows.nth(1)).toContainText("Expiring soon");
-      await expect(rows.nth(2)).toContainText("Batch aw-today");
-      await expect(rows.nth(4)).toContainText("No expiry recorded");
-      await expect(rows.nth(5)).toContainText("Batch -expired");
+      await flourToggle.press("Enter");
+      await expect(flourToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(flourBatches).toHaveCount(4);
+      await expect(flourBatches.nth(0)).toContainText("Batch aw-today");
+      await expect(flourBatches.nth(2)).toContainText("Batch raw-far");
+      await expect(flourBatches.nth(3)).toContainText("No expiry recorded");
+      await expect(expiredToggle).toHaveAttribute("aria-expanded", "false");
+      await expiredToggle.press("Enter");
+      await expect(expiredTable.locator("tr.stock-expiry-batch")).toHaveCount(
+        1,
+      );
+      await expect(expiredTable.locator("tr.stock-expiry-batch")).toContainText(
+        "Batch -expired",
+      );
+      const filters = page.getByRole("button", {
+        name: "Filters",
+        exact: true,
+      });
+      await filters.click();
+      const statusOptions = page.getByRole("group", { name: "Show batches" });
+      await statusOptions.getByRole("button", { name: /^Expired/ }).click();
+      await expect(table).toHaveCount(0);
+      await expect(expiredFlour).toContainText("1 matching batch");
+      await expect(
+        expiredTable.locator("tr.stock-expiry-batch"),
+      ).toHaveAttribute("data-status", "Expired");
+      await statusOptions.getByRole("button", { name: /^All batches/ }).click();
+      await filters.press("Escape");
+      await table.getByRole("button", { name: /^Cooked rice/ }).click();
+      await expect(
+        table
+          .locator(".stock-expiry-batch time")
+          .filter({ hasText: /Use by.*MYT/ }),
+      ).toHaveCount(1);
       await expect(
         page.getByText("Opening balance", { exact: true }),
       ).toHaveCount(0);
@@ -728,7 +847,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await expect(
         page.getByRole("link", { name: "Manage prepared stock" }),
       ).toHaveAttribute("href", "/preparation");
-      const expiredRow = table.locator('tr[data-status="Expired"]');
+      const expiredRow = expiredTable.locator('tr[data-status="Expired"]');
       await expiredRow
         .getByRole("button", { name: "Record waste", exact: true })
         .click();
@@ -945,8 +1064,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await page.reload();
     await expect(
       page
-        .getByRole("table", { name: "Stock batches" })
-        .locator("tbody tr[data-status]"),
+        .getByRole("table", { name: "Usable stock", exact: true })
+        .locator("tr.stock-expiry-summary"),
     ).toHaveCount(2);
     await expect(reminder).not.toBeVisible();
     await expect(trigger).toHaveAccessibleName("Open notifications");
@@ -996,11 +1115,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       }),
     );
     await page.goto(`${base}${fixturePath}`);
+    const table = page.getByRole("table", {
+      name: "Usable stock",
+      exact: true,
+    });
+    await expect(table.locator("tr.stock-expiry-summary")).toHaveCount(1);
+    await expect(table.getByRole("button", { name: /^Flour/ })).toContainText(
+      "2 batches",
+    );
     await expect(
       page
-        .getByRole("table", { name: "Stock batches" })
-        .locator("tbody tr[data-status]"),
-    ).toHaveCount(3);
+        .getByRole("table", { name: "Expired stock", exact: true })
+        .getByRole("button", { name: /^Flour/ }),
+    ).toContainText("1 batch");
     await expect(
       page.getByRole("dialog", { name: "Notifications", exact: true }),
     ).not.toBeVisible();

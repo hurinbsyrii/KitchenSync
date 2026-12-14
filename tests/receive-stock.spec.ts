@@ -305,16 +305,20 @@ for (const width of [1280, 390]) {
     await expect(history).toBeVisible();
     await expect(addDelivery).toBeVisible();
     await page.goto(`${base}/codex-receive-stock-test?view=stock`);
-    const stockRows = page
-      .getByRole("table", { name: "Stock batches" })
-      .locator("tbody tr[data-status]");
+    const stock = page.getByRole("table", {
+      name: "Usable stock",
+      exact: true,
+    });
+    await expect(stock.locator(".stock-expiry-summary")).toHaveCount(1);
+    const flour = stock.getByRole("button", { name: /^Flour/ });
+    await expect(flour).toContainText("2 batches");
+    await flour.click();
+    const stockRows = stock.locator("tr.stock-expiry-batch");
     await expect(stockRows).toHaveCount(2);
-    await expect(stockRows.nth(0)).toContainText("10 Dec 2026");
-    await expect(stockRows.nth(0)).toContainText("Available");
-    await expect(stockRows.nth(1)).toContainText("3 Dec 2026");
-    await expect(stockRows.nth(1)).toContainText("Expiring soon");
-    await expect(stockRows.nth(1)).toContainText("4 kg raw");
-    await expect(stockRows.nth(1)).toContainText("4 pcs");
+    await expect(stockRows.nth(0)).toContainText("3 Dec 2026");
+    await expect(stockRows.nth(0)).toContainText("4 kg raw");
+    await expect(stockRows.nth(0)).toContainText("4 pcs");
+    await expect(stockRows.nth(1)).toContainText("10 Dec 2026");
     expect(errors).toEqual([]);
   });
 }

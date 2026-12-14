@@ -15,7 +15,15 @@ const malaysiaDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kuala_Lumpur",
 });
 
-export function stockExpiry(batch: Batch, now: number) {
+export function stockExpiry(
+  batch: Batch,
+  now: number,
+): {
+  status: "Available" | "Expiring soon" | "Date unknown" | "Expired";
+  deadline: number;
+  value: string | null;
+  timed: boolean;
+} {
   // Raw stock is usable through the whole expiry date in Malaysia.
   const dateEnd = batch.expiry_date
     ? Date.parse(`${batch.expiry_date}T00:00:00+08:00`) + dayMs
@@ -23,7 +31,7 @@ export function stockExpiry(batch: Batch, now: number) {
   const useBy = batch.use_by ? Date.parse(batch.use_by) : Infinity;
   const deadline = Math.min(dateEnd, useBy);
   const timed = useBy <= dateEnd;
-  const value = timed ? batch.use_by : batch.expiry_date;
+  const value = (timed ? batch.use_by : batch.expiry_date) ?? null;
   if (!Number.isFinite(deadline))
     return {
       status: "Date unknown",

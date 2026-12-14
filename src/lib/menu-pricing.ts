@@ -34,8 +34,9 @@ export type MenuPriceEvaluation = {
   marginPercent: number;
 };
 
-const MINIMUM_PROFIT_MARGIN = 0.25;
-const RECOMMENDED_PROFIT_MARGIN = 0.4;
+export const DEFAULT_MENU_OVERHEAD_PERCENT = 15;
+export const DEFAULT_MENU_PROFIT_MARGIN_PERCENT = 25;
+const RECOMMENDED_PROFIT_MARGIN_PERCENT = 40;
 
 function roundUpToTenCents(cents: number): number {
   if (cents <= 0) return 0;
@@ -202,6 +203,7 @@ export function resolvePreparedComponentPortionCost(
 function categoryOverheadAndPackaging(
   category: SavedMenu["category"],
   ingredientCostCents: number,
+  overheadPercent: number,
 ): { kitchenOverheadCents: number; packagingCostCents: number } {
   if (ingredientCostCents <= 0) {
     return { kitchenOverheadCents: 0, packagingCostCents: 0 };
@@ -212,10 +214,13 @@ function categoryOverheadAndPackaging(
       : category === "Snacks" || category === "Dessert"
         ? 50
         : 40;
-  const kitchenOverheadCents = Math.max(
-    minOverhead,
-    Math.round(ingredientCostCents * 0.15),
-  );
+  const kitchenOverheadCents =
+    overheadPercent === 0
+      ? 0
+      : Math.max(
+          minOverhead,
+          Math.round((ingredientCostCents * overheadPercent) / 100),
+        );
   const packagingCostCents =
     category === "Main Course"
       ? 80
@@ -275,18 +280,33 @@ export function calculateMenuPricing(
     (sum, line) => sum + line.lineCostCents,
     0,
   );
+  const overheadPercent =
+    workspace.company?.menu_overhead_percent ?? DEFAULT_MENU_OVERHEAD_PERCENT;
+  const minimumMarginPercent =
+    workspace.company?.menu_profit_margin_percent ??
+    DEFAULT_MENU_PROFIT_MARGIN_PERCENT;
+  const recommendedMarginPercent = Math.max(
+    RECOMMENDED_PROFIT_MARGIN_PERCENT,
+    minimumMarginPercent,
+  );
   const { kitchenOverheadCents, packagingCostCents } =
-    categoryOverheadAndPackaging(category, ingredientCostCents);
+    categoryOverheadAndPackaging(
+      category,
+      ingredientCostCents,
+      overheadPercent,
+    );
   const breakEvenCents =
     ingredientCostCents + kitchenOverheadCents + packagingCostCents;
 
+  const priceAtMargin = (percent: number) =>
+    (breakEvenCents * 10000) / (10000 - Math.round(percent * 100));
   const minimumProfitPriceCents = roundUpToTenCents(
-    Math.ceil(breakEvenCents / (1 - MINIMUM_PROFIT_MARGIN)),
+    priceAtMargin(minimumMarginPercent),
   );
   const recommendedPriceCents = roundUpToTenCents(
     Math.max(
       minimumProfitPriceCents + 50,
-      Math.ceil(breakEvenCents / (1 - RECOMMENDED_PROFIT_MARGIN)),
+      priceAtMargin(recommendedMarginPercent),
     ),
   );
 
@@ -299,8 +319,8 @@ export function calculateMenuPricing(
     breakEvenCents,
     minimumProfitPriceCents,
     recommendedPriceCents,
-    minimumMarginPercent: Math.round(MINIMUM_PROFIT_MARGIN * 100),
-    recommendedMarginPercent: Math.round(RECOMMENDED_PROFIT_MARGIN * 100),
+    minimumMarginPercent,
+    recommendedMarginPercent,
     hasEstimatedCosts: lines.some((line) => line.source === "estimated"),
   };
 }

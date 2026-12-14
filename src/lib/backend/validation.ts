@@ -107,6 +107,10 @@ export const companySchema = z.object({
   published: z.boolean(),
 });
 export const kitchenStatusSchema = z.object({ open: z.boolean() });
+export const menuPricingSettingsSchema = z.strictObject({
+  overheadPercent: z.number().min(0).max(100).multipleOf(0.01),
+  profitMarginPercent: z.number().min(0).max(99.99).multipleOf(0.01),
+});
 export const traceOrderActionSchema = z.discriminatedUnion("action", [
   z.strictObject({
     requestId: id,
