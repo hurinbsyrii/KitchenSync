@@ -1209,6 +1209,41 @@ test(
           rpc("ks_submit_review", [id, tableGuest, menu, 1, "Changed my mind"]),
           /already reviewed/,
         );
+        const orderReview = await rpc("ks_submit_review", [
+          id,
+          tableGuest,
+          null,
+          4,
+          "  Great meal overall  ",
+        ]);
+        assert.equal(orderReview.rating, 4);
+        assert.equal(orderReview.comment, "Great meal overall");
+        assert.equal(
+          (await rpc("ks_customer_orders", [tableGuest]))[0].review.id,
+          orderReview.id,
+        );
+        const restaurantAfterOrderReview = (await rpc("ks_catalog")).find(
+          (entry) => entry.id === companyA,
+        );
+        assert.equal(restaurantAfterOrderReview.rating, 4.5);
+        assert.equal(restaurantAfterOrderReview.reviews, 2);
+        assert.equal(
+          restaurantAfterOrderReview.reviewEntries[0].comment,
+          "Great meal overall",
+        );
+        assert.equal(
+          restaurantAfterOrderReview.reviewEntries[0].itemName,
+          null,
+        );
+        assert.equal(
+          restaurantAfterOrderReview.menu.find((item) => item.id === menu)
+            .reviews,
+          1,
+        );
+        await assert.rejects(
+          rpc("ks_submit_review", [id, tableGuest, null, 3, "Duplicate order"]),
+          /already reviewed this order/,
+        );
         await assert.rejects(
           db.query("select * from public.order_reviews"),
           /permission denied/,

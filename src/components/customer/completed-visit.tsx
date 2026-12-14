@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, CircleCheck, Star, Wallet } from "lucide-react";
+import { Check, CircleCheck, Star, Wallet } from "lucide-react";
 import { InvoiceDownload } from "@/components/invoice-download";
 import { tableLabel } from "@/lib/group-orders-by-table";
 import type {
@@ -27,7 +27,6 @@ export function CompletedVisit() {
   const [method, setMethod] = useState<CheckoutPaymentMethod>("counter");
   const [startedBill, setStartedBill] = useState<DiningBill | null>(null);
   const [bankSelected, setBankSelected] = useState(false);
-  const [openReviewKey, setOpenReviewKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -124,7 +123,7 @@ export function CompletedVisit() {
           <p id="ks-completed-visit-description" aria-live="polite">
             {awaitingPayment
               ? `${unpaidCount} served ${unpaidCount === 1 ? "order" : "orders"} · ${table ? tableLabel(table.label) : "Dine-in"}`
-              : "Payment confirmed. View e-Invoices or rate your dishes before finishing."}
+              : "Payment confirmed. View e-Invoices or leave a review before finishing."}
           </p>
         </div>
       </header>
@@ -167,14 +166,15 @@ export function CompletedVisit() {
             const paidOrders = completedVisitOrders.filter(
               (order) => order.paymentStatus !== "UNPAID",
             );
-            const reviewItems = paidOrders
-              .filter((order) => order.reviewable !== false)
-              .flatMap((order) =>
-                order.lines.map((line) => ({ orderId: order.id, line })),
-              );
-            const reviewedCount = reviewItems.filter((item) =>
-              Boolean(item.line.review),
-            ).length;
+            const reviewableOrders = paidOrders.filter(
+              (order) => order.reviewable !== false,
+            );
+            const existingReview =
+              reviewableOrders.find((order) => Boolean(order.review))?.review ??
+              reviewableOrders
+                .flatMap((order) => order.lines)
+                .find((line) => Boolean(line.review))?.review;
+            const reviewTargetOrder = reviewableOrders[0];
             return (
               <>
                 {paidOrders.map((order) => (
@@ -190,43 +190,11 @@ export function CompletedVisit() {
                     <InvoiceDownload orderId={order.id} />
                   </section>
                 ))}
-                {reviewItems.length > 0 && (
-                  <details className="ks-completed-reviews">
-                    <summary className="ks-completed-reviews-toggle">
-                      <span className="ks-completed-reviews-title">
-                        <Star size={15} aria-hidden="true" />
-                        <span>Review your food</span>
-                      </span>
-                      <span className="ks-completed-reviews-end">
-                        <span className="ks-completed-reviews-count">
-                          {reviewedCount}/{reviewItems.length}
-                        </span>
-                        <ChevronDown
-                          size={15}
-                          className="ks-completed-reviews-chevron"
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </summary>
-                    <div className="ks-completed-review-list">
-                      {reviewItems.map(({ orderId, line }) => {
-                        const itemKey = `${orderId}:${line.itemId}`;
-                        return (
-                          <VisitItemReview
-                            key={itemKey}
-                            orderId={orderId}
-                            line={line}
-                            expanded={openReviewKey === itemKey}
-                            onToggle={() =>
-                              setOpenReviewKey((current) =>
-                                current === itemKey ? null : itemKey,
-                              )
-                            }
-                          />
-                        );
-                      })}
-                    </div>
-                  </details>
+                {reviewTargetOrder && (
+                  <VisitReview
+                    orderId={reviewTargetOrder.id}
+                    review={existingReview}
+                  />
                 )}
               </>
             );
@@ -289,18 +257,15 @@ export function CompletedVisit() {
   );
 }
 
-function VisitItemReview({
+function VisitReview({
   orderId,
-  line,
-  expanded,
-  onToggle,
+  review,
 }: {
   orderId: string;
-  line: OrderLine;
-  expanded: boolean;
-  onToggle: () => void;
+  review: OrderLine["review"];
 }) {
   const { submitReview } = useCustomer();
+  const [expanded, setExpanded] = useState(false);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -312,9 +277,10 @@ function VisitItemReview({
     setSubmitting(true);
     setError("");
     try {
-      await submitReview(orderId, line.itemId, rating, comment);
+      await submitReview(orderId, null, rating, comment);
       setRating(0);
       setComment("");
+      setExpanded(false);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not post your review.",
@@ -324,106 +290,192 @@ function VisitItemReview({
     }
   }
 
-  return (
-    <article
-      className="ks-completed-review-card"
-      data-open={expanded ? "true" : "false"}
-    >
-      <button
-        type="button"
-        className="ks-completed-review-top"
-        aria-expanded={expanded}
-        onClick={onToggle}
+  if (!expanded) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          padding: "4px 2px 0",
+        }}
       >
-        <span className="ks-completed-review-name">
-          <strong>{line.name}</strong>
-          <span className="ks-completed-review-qty">× {line.quantity}</span>
-        </span>
-        <span className="ks-completed-review-status">
-          {line.review ? (
-            <span className="ks-completed-review-badge">
-              <Check size={12} strokeWidth={2.6} aria-hidden="true" />
-              Reviewed
+        {review ? (
+          <>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                color: "#216132",
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              <Star
+                size={14}
+                color="#d9911b"
+                fill="#d9911b"
+                aria-hidden="true"
+              />
+              <span>Thanks for your {review.rating}-star review</span>
             </span>
-          ) : (
-            <span className="ks-completed-review-hint">Rate</span>
-          )}
-          <ChevronDown
-            size={14}
-            className="ks-completed-review-chevron"
-            aria-hidden="true"
-          />
-        </span>
-      </button>
-      {expanded &&
-        (line.review ? (
-          <div className="ks-completed-review-done">
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              style={{
+                border: 0,
+                padding: 0,
+                background: "transparent",
+                color: "#426b47",
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: "underline",
+                textUnderlineOffset: 3,
+              }}
+            >
+              View
+            </button>
+          </>
+        ) : (
+          <>
+            <span style={{ color: "#626b66", fontSize: 13 }}>
+              How was your meal?
+            </span>
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                border: 0,
+                padding: 0,
+                background: "transparent",
+                color: "#3a6841",
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              <Star size={14} color="#d9911b" aria-hidden="true" />
+              <span>Write a review</span>
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      className="ks-completed-reviews"
+      aria-label={review ? "Your review" : "Write a review"}
+    >
+      {review ? (
+        <div className="ks-completed-review-done" style={{ paddingTop: 11 }}>
+          <div className="ks-completed-review-done-row">
             <div
               className="ks-completed-review-stars"
-              aria-label={`${line.review.rating} out of 5 stars`}
+              aria-label={`${review.rating} out of 5 stars`}
             >
               {[1, 2, 3, 4, 5].map((star) => (
                 <Star
                   key={star}
-                  size={15}
-                  fill={star <= line.review!.rating ? "currentColor" : "none"}
+                  size={16}
+                  fill={star <= review.rating ? "currentColor" : "none"}
                 />
               ))}
             </div>
-            <p>{line.review.comment}</p>
-          </div>
-        ) : (
-          <form
-            className="ks-completed-review-form"
-            onSubmit={postReview}
-            aria-label={`Review ${line.name}`}
-          >
             <div
-              className="ks-completed-star-picker"
-              role="group"
-              aria-label={`Rate ${line.name}`}
+              style={{ display: "inline-flex", alignItems: "center", gap: 10 }}
             >
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
-                  aria-pressed={rating === star}
-                  onClick={() => setRating(star)}
-                >
-                  <Star
-                    size={21}
-                    fill={star <= rating ? "currentColor" : "none"}
-                  />
-                </button>
-              ))}
-            </div>
-            <textarea
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-              maxLength={1000}
-              rows={2}
-              placeholder={`How was ${line.name}?`}
-              aria-label={`Your comment for ${line.name}`}
-              required
-            />
-            <div className="ks-completed-review-actions">
-              <small>{comment.length}/1000</small>
+              <span className="ks-completed-review-badge">
+                <Check size={12} strokeWidth={2.6} aria-hidden="true" />
+                Reviewed
+              </span>
               <button
-                type="submit"
-                className="ks-customer-button ks-button-primary"
-                disabled={!rating || !comment.trim() || submitting}
+                type="button"
+                onClick={() => setExpanded(false)}
+                style={{
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
+                  color: "#626b66",
+                  fontSize: 12,
+                }}
               >
-                {submitting ? "Posting…" : "Post review"}
+                Hide
               </button>
             </div>
-            {error && (
-              <p className="ks-completed-review-error" role="alert">
-                {error}
-              </p>
-            )}
-          </form>
-        ))}
-    </article>
+          </div>
+          <p>{review.comment}</p>
+        </div>
+      ) : (
+        <form
+          className="ks-completed-review-form"
+          style={{ paddingTop: 11 }}
+          onSubmit={postReview}
+          aria-label="Write a review"
+        >
+          <div
+            className="ks-completed-star-picker"
+            role="group"
+            aria-label="Rate your experience"
+          >
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
+                aria-pressed={rating === star}
+                onClick={() => setRating(star)}
+              >
+                <Star
+                  size={21}
+                  fill={star <= rating ? "currentColor" : "none"}
+                />
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            maxLength={1000}
+            rows={2}
+            placeholder="Write a review..."
+            aria-label="Write a review"
+            required
+          />
+          <div className="ks-completed-review-actions">
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              style={{
+                border: 0,
+                padding: 0,
+                background: "transparent",
+                color: "#626b66",
+                fontSize: 12.5,
+              }}
+            >
+              Close
+            </button>
+            <button
+              type="submit"
+              className="ks-customer-button ks-button-primary"
+              disabled={!rating || !comment.trim() || submitting}
+            >
+              {submitting ? "Posting…" : "Post review"}
+            </button>
+          </div>
+          {error && (
+            <p className="ks-completed-review-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </section>
   );
 }

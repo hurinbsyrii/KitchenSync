@@ -885,7 +885,7 @@ async function handle(request: NextRequest, context: Context) {
       const { orderId, itemId, rating, comment } = z
         .object({
           orderId: z.uuid(),
-          itemId: z.uuid(),
+          itemId: z.uuid().nullish(),
           rating: z.number().int().min(1).max(5),
           comment: z.string().trim().min(1).max(1000),
         })
@@ -893,7 +893,7 @@ async function handle(request: NextRequest, context: Context) {
       result = await customerRpc(request, "ks_submit_review", {
         p_order_id: orderId,
         p_guest_key: await guestKey(request),
-        p_menu_item_id: itemId,
+        p_menu_item_id: itemId ?? null,
         p_rating: rating,
         p_comment: comment,
       });

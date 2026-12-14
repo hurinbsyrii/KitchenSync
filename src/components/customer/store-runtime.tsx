@@ -79,7 +79,7 @@ type Store = {
   ) => Promise<DiningBill>;
   submitReview: (
     orderId: string,
-    itemId: string,
+    itemId: string | null,
     rating: number,
     comment: string,
   ) => Promise<void>;
@@ -600,7 +600,7 @@ function CustomerSession({
   }
   async function submitReview(
     orderId: string,
-    itemId: string,
+    itemId: string | null,
     rating: number,
     comment: string,
   ) {
@@ -618,20 +618,20 @@ function CustomerSession({
       undefined,
       { [customerVisitHeader]: current.token },
     );
-    const restaurantId = orders.find(
-      (order) => order.id === orderId,
-    )?.restaurantId;
+    const restaurantId =
+      orders.find((order) => order.id === orderId)?.restaurantId ??
+      completedVisitOrders.find((order) => order.id === orderId)?.restaurantId;
     const applyReview = (list: CustomerOrder[]) =>
-      list.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              lines: order.lines.map((line) =>
-                line.itemId === itemId ? { ...line, review } : line,
-              ),
-            }
-          : order,
-      );
+      list.map((order) => {
+        if (order.id !== orderId) return order;
+        if (!itemId) return { ...order, review };
+        return {
+          ...order,
+          lines: order.lines.map((line) =>
+            line.itemId === itemId ? { ...line, review } : line,
+          ),
+        };
+      });
     setOrders(applyReview);
     setCompletedVisitOrders(applyReview);
     if (restaurantId) {
@@ -652,7 +652,7 @@ function CustomerSession({
               10,
             ),
             menu: restaurant.menu.map((item) => {
-              if (item.id !== itemId) return item;
+              if (!itemId || item.id !== itemId) return item;
               const itemCount = (item.reviews ?? 0) + 1;
               return {
                 ...item,
