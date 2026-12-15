@@ -197,14 +197,6 @@ export default function WorkspaceOrders({
     window.history.replaceState(null, "", url);
     onViewChange("kitchen");
   }
-  function backToActiveOrders() {
-    clearFocusedOrder();
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", "orders");
-    url.searchParams.delete("view");
-    window.history.replaceState(null, "", url);
-    onViewChange("active");
-  }
   const byStatus: Record<OrderGroup, Order[]> = {
     pending: [],
     active: [],
@@ -277,38 +269,19 @@ export default function WorkspaceOrders({
           </h2>
         )}
         {view === "kitchen" ? (
-          <TraceOrdersPage
-            embedded
-            focusedOrderId={focusedOrderId}
-            onBackToOrders={backToActiveOrders}
-          />
+          <TraceOrdersPage embedded focusedOrderId={focusedOrderId} />
         ) : showEmpty ? (
-          <>
-            {view === "active" && (
-              <div className={styles.boardActions}>
-                <button
-                  type="button"
-                  className={styles.traceAllButton}
-                  onClick={() => openTraceOrders()}
-                >
-                  Trace orders <ArrowUpRight size={15} aria-hidden="true" />
-                </button>
-              </div>
+          <div className={styles.empty} role="status">
+            <Receipt size={24} aria-hidden="true" />
+            <h3>{orders.length === 0 ? "No orders yet" : "No past orders"}</h3>
+            {orders.length === 0 && (
+              <p>
+                {published
+                  ? "New customer orders will appear here."
+                  : "Publish your restaurant and menu to start receiving orders."}
+              </p>
             )}
-            <div className={styles.empty} role="status">
-              <Receipt size={24} aria-hidden="true" />
-              <h3>
-                {orders.length === 0 ? "No orders yet" : "No past orders"}
-              </h3>
-              {orders.length === 0 && (
-                <p>
-                  {published
-                    ? "New customer orders will appear here."
-                    : "Publish your restaurant and menu to start receiving orders."}
-                </p>
-              )}
-            </div>
-          </>
+          </div>
         ) : view === "active" ? (
           <ActiveOrders
             orders={grouped.active}
@@ -368,8 +341,8 @@ function ActiveOrders({
 
   return (
     <>
-      <div className={styles.boardActions}>
-        {(labels.size > 0 || orders.length > 0) && (
+      {(labels.size > 0 || orders.length > 0) && (
+        <div className={styles.boardActions}>
           <SearchFilterBar
             label="Find order"
             placeholder="Find order · Order code or staff name"
@@ -405,15 +378,8 @@ function ActiveOrders({
               </label>
             )}
           </SearchFilterBar>
-        )}
-        <button
-          type="button"
-          className={styles.traceAllButton}
-          onClick={() => onTraceOrder()}
-        >
-          Trace orders <ArrowUpRight size={15} aria-hidden="true" />
-        </button>
-      </div>
+        </div>
+      )}
       <div id="active-order-board" className={styles.boardContent}>
         <p className={styles.visuallyHidden} role="status">
           {search.matches.length}{" "}

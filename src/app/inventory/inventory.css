@@ -1439,6 +1439,26 @@
 .inventory-workspace .inventory-main .inventory-history-link:hover {
   background: #eaf3e8;
 }
+.inventory-workspace .inventory-main .inventory-receive-stock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ks-dark-green, #243b27);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.inventory-workspace .inventory-main .inventory-receive-stock:hover {
+  background: var(--ks-hunter, #426b47);
+}
 .inventory-workspace .inventory-main .inventory-history-toolbar {
   display: flex;
   flex-wrap: wrap;

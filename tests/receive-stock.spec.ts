@@ -153,12 +153,12 @@ for (const width of [1280, 390]) {
       )
       .toBeGreaterThan(width > 640 ? 900 : 300);
     const history = page.getByRole("region", { name: "Recent deliveries" });
-    const addDelivery = history.getByRole("button", { name: "Add delivery" });
+    const receiveStock = history.getByRole("button", { name: "Receive stock" });
     await expect(history).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Scan a receipt" }),
     ).toBeHidden();
-    await addDelivery.click();
+    await receiveStock.click();
     const deliveryMethod = page.getByRole("dialog", { name: "Add delivery" });
     await expect(deliveryMethod).toBeVisible();
     const [scanOption, manualOption] = await deliveryMethod
@@ -174,8 +174,8 @@ for (const width of [1280, 390]) {
     expect(scanOption.right).toBeLessThan(manualOption.left);
     await page.keyboard.press("Escape");
     await expect(deliveryMethod).toBeHidden();
-    await expect(addDelivery).toBeFocused();
-    await addDelivery.click();
+    await expect(receiveStock).toBeFocused();
+    await receiveStock.click();
     await deliveryMethod
       .getByRole("button", { name: "Scan a receipt" })
       .click();
@@ -188,7 +188,7 @@ for (const width of [1280, 390]) {
       name: "Back to recent deliveries",
     });
     await backToHistory.click();
-    await addDelivery.click();
+    await receiveStock.click();
     await deliveryMethod
       .getByRole("button", { name: "Enter delivery manually" })
       .click();
@@ -303,7 +303,7 @@ for (const width of [1280, 390]) {
     ]);
     await backToHistory.click();
     await expect(history).toBeVisible();
-    await expect(addDelivery).toBeVisible();
+    await expect(receiveStock).toBeVisible();
     await page.goto(`${base}/codex-receive-stock-test?view=stock`);
     const stock = page.getByRole("table", {
       name: "Usable stock",

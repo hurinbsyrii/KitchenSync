@@ -22,6 +22,7 @@ import {
   Leaf,
   LoaderCircle,
   PackageCheck,
+  PackagePlus,
   Plus,
   ReceiptText,
   RotateCcw,
@@ -1804,15 +1805,15 @@ export default function InventoryPage() {
               <button
                 id="add-delivery"
                 type="button"
-                className="inventory-button inventory-button-primary"
+                className="inventory-receive-stock"
                 aria-haspopup={hasDraft ? undefined : "dialog"}
                 aria-controls={hasDraft ? undefined : "delivery-method"}
                 onClick={() => {
                   setDeliveryView(hasDraft ? "editor" : "choose");
                 }}
               >
-                <Plus size={15} aria-hidden="true" />
-                {hasDraft ? "Resume delivery" : "Add delivery"}
+                <PackagePlus size={16} aria-hidden="true" />
+                {hasDraft ? "Resume delivery" : "Receive stock"}
               </button>
             </div>
             <div className="inventory-history-content">

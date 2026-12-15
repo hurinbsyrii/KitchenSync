@@ -152,11 +152,9 @@ const timeFormat = new Intl.DateTimeFormat("en-MY", {
 export default function TraceOrdersPage({
   embedded = false,
   focusedOrderId,
-  onBackToOrders,
 }: {
   embedded?: boolean;
   focusedOrderId?: string;
-  onBackToOrders?: () => void;
 }) {
   const [orders, setOrders] = useState<TraceOrder[] | null>(null);
   const [filter, setFilter] = useState<Filter>("progress");
@@ -545,20 +543,7 @@ export default function TraceOrdersPage({
                 );
               })}
             </div>
-            {onBackToOrders ? (
-              <button
-                type="button"
-                className="trace-back-button"
-                onClick={onBackToOrders}
-              >
-                <ArrowLeft
-                  size={14}
-                  className="trace-back-arrow"
-                  aria-hidden="true"
-                />
-                <span>Back to Active orders</span>
-              </button>
-            ) : (
+            {!embedded && (
               <Link
                 className="trace-back-button"
                 href="/dashboard?tab=orders&view=active"

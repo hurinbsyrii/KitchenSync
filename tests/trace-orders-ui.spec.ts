@@ -1250,6 +1250,19 @@ test("Orders shows active orders on a status board and past orders in an expanda
   });
   const historyFilter = filters.getByRole("button", { name: /^Order history/ });
   await expect(filters.getByRole("button")).toHaveCount(3);
+  await expect(
+    ongoing.getByRole("button", { name: "Trace orders", exact: true }),
+  ).toHaveCount(0);
+  const kitchenView = filters.getByRole("button", {
+    name: "Kitchen",
+    exact: true,
+  });
+  await kitchenView.click();
+  await expect(kitchenView).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "Back to Active orders", exact: true }),
+  ).toHaveCount(0);
+  await activeFilter.click();
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(
     ongoing.locator("#active-order-board").getByRole("heading", { level: 3 }),
