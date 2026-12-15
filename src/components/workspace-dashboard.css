@@ -427,6 +427,12 @@
   border: 1px solid #e5e9e6;
   border-radius: 8px;
 }
+.restaurant-settings-page button.workspace-pill[type="submit"] {
+  justify-self: start;
+}
+.restaurant-settings-page .backend-actions > button.workspace-pill {
+  align-self: center;
+}
 @media (min-width: 720px) {
   .restaurant-settings-page .restaurant-profile-settings {
     display: grid;

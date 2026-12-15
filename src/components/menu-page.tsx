@@ -554,7 +554,8 @@ function MenuEditor({
           {data.role === "owner" && (
             <button
               type="button"
-              className={styles.primary}
+              className="workspace-pill"
+              data-tone="filled"
               onClick={() => show("new")}
             >
               <Plus size={16} aria-hidden="true" /> New dish

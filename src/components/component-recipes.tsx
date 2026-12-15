@@ -121,7 +121,8 @@ export default function ComponentRecipes({
 
   const newButton = (
     <button
-      className={menuStyles.primary}
+      className="workspace-pill"
+      data-tone="filled"
       type="button"
       onClick={(event) => openRecipe(event.currentTarget, "new")}
     >

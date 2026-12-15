@@ -133,6 +133,8 @@ export function RestaurantPaymentSettings() {
               />
               <button
                 type="button"
+                className="workspace-pill"
+                data-tone="outlined"
                 onClick={() => {
                   setSettings({ ...settings, qrImage: "" });
                   setMessage("");
@@ -142,7 +144,7 @@ export function RestaurantPaymentSettings() {
               </button>
             </div>
           )}
-          <button type="submit">
+          <button type="submit" className="workspace-pill" data-tone="filled">
             {busy ? "Please wait…" : "Save payment settings"}
           </button>
         </fieldset>

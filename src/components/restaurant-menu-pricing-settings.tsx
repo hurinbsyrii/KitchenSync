@@ -98,7 +98,7 @@ export function RestaurantMenuPricingSettings({
           </span>
         </p>
         <div className="backend-actions">
-          <button type="submit">
+          <button type="submit" className="workspace-pill" data-tone="filled">
             {busy ? "Saving…" : "Save menu pricing"}
           </button>
         </div>

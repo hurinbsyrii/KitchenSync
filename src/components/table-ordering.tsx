@@ -202,7 +202,12 @@ export function TableOrdering({ published }: { published: boolean }) {
           />
         </label>
         <SeatingCapacityField />
-        <button type="submit" disabled={busy || !tables || !label.trim()}>
+        <button
+          type="submit"
+          className="workspace-pill"
+          data-tone="filled"
+          disabled={busy || !tables || !label.trim()}
+        >
           {busy ? "Loading…" : "Add table"}
         </button>
       </form>
@@ -259,7 +264,8 @@ export function TableOrdering({ published }: { published: boolean }) {
                     <div className="table-ordering-actions">
                       <button
                         type="button"
-                        className="table-ordering-download"
+                        className="workspace-pill"
+                        data-tone="outlined"
                         aria-label={`View QR code for table ${table.label}`}
                         aria-haspopup="dialog"
                         onClick={() => {
@@ -283,6 +289,8 @@ export function TableOrdering({ published }: { published: boolean }) {
                     <div className="table-ordering-actions table-ordering-row-actions">
                       <button
                         type="button"
+                        className="workspace-pill"
+                        data-tone="outlined"
                         disabled={busy}
                         aria-label={`Edit details for table ${table.label}`}
                         aria-haspopup="dialog"
@@ -295,6 +303,8 @@ export function TableOrdering({ published }: { published: boolean }) {
                       </button>
                       <button
                         type="button"
+                        className="workspace-pill"
+                        data-tone="outlined"
                         disabled={busy}
                         onClick={() =>
                           void update("tables/status", {

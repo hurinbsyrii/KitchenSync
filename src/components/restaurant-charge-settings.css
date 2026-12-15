@@ -149,28 +149,6 @@
   color: #69756c;
   font-size: 10px;
 }
-.backend-main .ks-charge-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 7px 12px;
-  border: 1px solid #dce4df;
-  border-radius: 9px;
-  background: #fff;
-  color: #303a33;
-  font-size: 12px;
-  font-weight: 600;
-  transition:
-    background 140ms ease,
-    border-color 140ms ease;
-}
-.backend-main .ks-charge-add:hover:not(:disabled) {
-  border-color: #cbd8cd;
-  background: #f5f8f5;
-}
-
 .ks-charge-empty {
   display: flex;
   align-items: center;
@@ -343,20 +321,6 @@
   color: #356d47;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
-}
-.backend-main .ks-charge-settings button[type="submit"] {
-  min-height: 42px;
-  padding: 9px 16px;
-  border: 1px solid #426b47;
-  border-radius: 9px;
-  background: #426b47;
-  box-shadow: none;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-}
-.backend-main .ks-charge-settings button[type="submit"]:hover:not(:disabled) {
-  background: #365d3b;
 }
 .ks-charge-feedback {
   display: flex;

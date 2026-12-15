@@ -1084,8 +1084,8 @@ function PreparedStock({
         <span className="prep-tile-label">Quick actions</span>
         <div className="prep-tile-cta-actions">
           <button
-            className="prep-button"
-            data-variant="primary"
+            className="workspace-pill"
+            data-tone="filled"
             type="button"
             aria-haspopup="dialog"
             disabled={!canPrepare}
@@ -1189,7 +1189,8 @@ function PreparedStock({
               <p>Nothing prepared yet.</p>
               <button
                 type="button"
-                className="prep-button"
+                className="workspace-pill"
+                data-tone="outlined"
                 aria-haspopup="dialog"
                 onClick={() => onPrepare()}
               >

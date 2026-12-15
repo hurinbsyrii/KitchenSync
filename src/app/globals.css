@@ -1032,6 +1032,53 @@ input[type="checkbox"]:focus-visible {
   }
 }
 
+/* Filled and outlined workspace actions */
+.backend-main button.workspace-pill[data-tone] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--ks-platinum);
+  border-radius: 999px;
+  background: #fff;
+  color: #315839;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.backend-main button.workspace-pill[data-tone]:hover:not(:disabled) {
+  border-color: var(--ks-platinum);
+  background: #eaf3e8;
+}
+
+.backend-main button.workspace-pill[data-tone="filled"] {
+  border-color: var(--ks-dark-green);
+  background: var(--ks-dark-green);
+  color: #fff;
+}
+
+.backend-main button.workspace-pill[data-tone="filled"]:hover:not(:disabled) {
+  border-color: var(--ks-hunter);
+  background: var(--ks-hunter);
+}
+
+.backend-main button.workspace-pill[data-tone]:focus-visible {
+  outline: 2px solid var(--ks-hunter);
+  outline-offset: 2px;
+}
+
+.backend-main button.workspace-pill[data-tone]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Restaurant table controls */
 .backend-main .table-ordering-scroll {
   overflow-x: auto;

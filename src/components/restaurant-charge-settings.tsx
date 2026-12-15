@@ -213,7 +213,12 @@ export function RestaurantChargeSettingsCard() {
                 Additional charges <span>{extras.length}</span>
               </h3>
             </div>
-            <button type="button" className="ks-charge-add" onClick={addExtra}>
+            <button
+              type="button"
+              className="workspace-pill"
+              data-tone="outlined"
+              onClick={addExtra}
+            >
               <Plus size={15} aria-hidden="true" />
               Add a charge
             </button>
@@ -328,7 +333,7 @@ export function RestaurantChargeSettingsCard() {
             </div>
           </div>
 
-          <button type="submit">
+          <button type="submit" className="workspace-pill" data-tone="filled">
             {busy ? "Please wait…" : "Save charge settings"}
           </button>
         </fieldset>

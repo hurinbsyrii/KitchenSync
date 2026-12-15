@@ -632,7 +632,12 @@ function CompanySettings({
         <input name="published" type="checkbox" defaultChecked={c.published} />
         Publish restaurant in the customer catalog
       </label>
-      <button type="submit" disabled={busy}>
+      <button
+        type="submit"
+        className="workspace-pill"
+        data-tone="filled"
+        disabled={busy}
+      >
         {busy ? "Loading…" : "Save settings"}
       </button>
       <p role="status">{message}</p>

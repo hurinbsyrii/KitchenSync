@@ -153,15 +153,6 @@
   padding-block: 0 20px;
 }
 
-/* Toolbar primary buttons (New dish, New production recipe) match the search field */
-.main .toolbar button.primary[type] {
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: var(--toolbar-radius);
-  font-size: 13px;
-}
-
 .main .search {
   position: relative;
   flex: 0 1 300px;
