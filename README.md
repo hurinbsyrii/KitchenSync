@@ -99,13 +99,11 @@ These are KitchenSync PDF invoices; there is no LHDN MyInvois submission.
 Run `npm.cmd run test:invoices` for PDF totals, text, pagination, and rendered
 previews; `npm.cmd run test:database` covers invoice ownership and snapshots.
 
-## Local receipt scanning
+## Receipt scanning
 
-The scanner uses Tesseract.js and PDF.js on the device, with no cloud OCR key or per-scan charge. Images/PDFs stay in the browser. After review, confirmation sends the entered receipt fields to the database and creates stock batches.
+Set the server-only `GEMINI_API_KEY` to enable Gemini receipt extraction. The default model is `gemini-3.5-flash-lite` and can be changed with `GEMINI_RECEIPT_MODEL`. Signed-in workspace staff can send a JPG, PNG, or PDF of up to 4 MB to Gemini for extraction. Staff review and edit the resulting draft before confirmation creates stock batches.
 
-Supported: JPG/JPEG, PNG, and PDF up to 8 MB, with PDFs limited to five pages. Review all OCR suggestions, units, prices, dates, suppliers, and expiry dates. Handwriting, skew, and unusual layouts can require manual correction. Missing values are not invented.
-
-Install/dev/build scripts prepare the locked OCR/PDF assets in ignored `public/receipt-ocr/`. The old cloud scan endpoint returns HTTP 410. Gemini variables are unused.
+Without a key, when Gemini is unavailable, or for files over 4 MB, the browser uses Tesseract.js and PDF.js. On-device scanning supports files up to 8 MB and PDFs of up to five pages. Install, dev, and build scripts prepare the fallback assets in `public/receipt-ocr/`.
 
 ## Checks
 

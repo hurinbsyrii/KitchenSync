@@ -372,6 +372,12 @@
   line-height: 1.5;
   color: #667080;
 }
+.inventory-receipt-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
 .inventory-button {
   display: inline-flex;
   align-items: center;

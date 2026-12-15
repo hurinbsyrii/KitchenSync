@@ -24,7 +24,6 @@ import {
 import { createWorker, PSM } from "tesseract.js";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { POST } from "../src/app/api/receipts/scan/route";
 
 // Synthetic fixtures are used only by tests. Recognition runs locally, without APIs.
 const png = Buffer.from(
@@ -115,12 +114,6 @@ test("validates actual file format, extension, size, and empty uploads", () => {
   expect(matchesReceiptSignature(Buffer.from("fake PNG"), "image/png")).toBe(
     false,
   );
-});
-
-test("the former cloud endpoint is retired and cannot incur API charges", async () => {
-  const response = POST();
-  expect(response.status).toBe(410);
-  expect((await response.json()).error).toContain("free in your browser");
 });
 
 test("parses receipt table rows, explicit metadata and separate repeated ingredients", () => {

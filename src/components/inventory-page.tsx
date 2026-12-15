@@ -7,10 +7,17 @@ import {
 import "@/components/workspace-modern.css";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -296,6 +303,7 @@ export default function InventoryPage() {
   const [aliases, setAliases] = useState<ReceiptAlias[] | null>(null);
   const [catalogError, setCatalogError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLFieldSetElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const scanController = useRef<AbortController | null>(null);
@@ -319,6 +327,8 @@ export default function InventoryPage() {
   const showDeliveryDetails =
     deliveryMethod === "manual" ||
     items.length > 0 ||
+    stage === "extracted" ||
+    stage === "reviewing" ||
     stage === "confirmed" ||
     stage === "error" ||
     Boolean(recognizedText || scanWarnings.length);
@@ -451,8 +461,8 @@ export default function InventoryPage() {
   const stageLabels: Record<Stage, string> = {
     empty: "Waiting for a receipt",
     selected: "Receipt ready to scan",
-    preparing: "Preparing the local scanner…",
-    analyzing: "Reading receipt on this device…",
+    preparing: "Preparing receipt…",
+    analyzing: "Reading receipt…",
     extracted: "Extraction complete · check every item",
     error: "Scan needs attention",
     reviewing: "Reviewing ingredients",
@@ -561,6 +571,12 @@ export default function InventoryPage() {
     );
   }
 
+  function changeReceiptFile(event: ChangeEvent<HTMLInputElement>) {
+    const { files } = event.currentTarget;
+    void selectReceipt(files?.[0]);
+    event.currentTarget.value = "";
+  }
+
   async function selectReceipt(file: File | undefined) {
     if (!file || scanLock.current) return;
     const version = ++selectionVersion.current;
@@ -613,14 +629,14 @@ export default function InventoryPage() {
     setMessage("");
     setUploadError("");
     setErrors({});
-    setScanProgress({ label: "Preparing receipt on this device…", percent: 0 });
+    setScanProgress({ label: "Preparing receipt…", percent: 0 });
     const timeout = window.setTimeout(
       () => controller.abort("timeout"),
       180_000,
     );
     try {
-      const { scanReceiptLocally } = await import("@/lib/receipt-ocr");
-      const result = await scanReceiptLocally(
+      const { scanReceipt } = await import("@/lib/receipt-scan");
+      const result = await scanReceipt(
         selected.file,
         (progress) => {
           setScanProgress(progress);
@@ -638,14 +654,14 @@ export default function InventoryPage() {
       setMessage(
         draft.items.length
           ? "Receipt scanned. Review the details and add expiry dates before confirming."
-          : "Receipt text is ready. No ingredient rows were identified; use the recognized text to add ingredients manually.",
+          : "No ingredient rows were identified. Add the items manually before confirming.",
       );
     } catch (error) {
       setStage("error");
       setMessage(
         controller.signal.aborted
           ? controller.signal.reason === "timeout"
-            ? "The local scan took too long. Try a smaller image, a shorter PDF, or enter items manually."
+            ? "The scan took too long. Try a smaller image, a shorter PDF, or enter items manually."
             : "Scan cancelled. You can retry or choose another receipt."
           : error instanceof Error
             ? error.message
@@ -904,10 +920,17 @@ export default function InventoryPage() {
                   aria-label="Upload purchase receipt"
                   accept={RECEIPT_ACCEPT}
                   disabled={busy}
-                  onChange={(event) => {
-                    void selectReceipt(event.target.files?.[0]);
-                    event.target.value = "";
-                  }}
+                  onChange={changeReceiptFile}
+                />
+                <input
+                  ref={cameraInput}
+                  className="inventory-sr-only"
+                  type="file"
+                  aria-label="Capture receipt photo"
+                  accept="image/jpeg,image/png"
+                  capture="environment"
+                  disabled={busy}
+                  onChange={changeReceiptFile}
                 />
                 {!selected ? (
                   <div
@@ -922,19 +945,27 @@ export default function InventoryPage() {
                       }
                     }}
                   >
-                    <button
-                      type="button"
-                      className="inventory-button inventory-button-light"
-                      disabled={busy}
-                      onClick={() => fileInput.current?.click()}
-                    >
-                      <Upload size={15} aria-hidden="true" />
-                      Choose receipt
-                    </button>
-                    <small>
-                      Or drop a JPG, PNG or PDF here. Up to 8 MB and 5 PDF
-                      pages.
-                    </small>
+                    <div className="inventory-receipt-source-actions">
+                      <button
+                        type="button"
+                        className="inventory-button inventory-button-light"
+                        disabled={busy}
+                        onClick={() => cameraInput.current?.click()}
+                      >
+                        <Camera size={16} aria-hidden="true" />
+                        Take photo
+                      </button>
+                      <button
+                        type="button"
+                        className="inventory-button inventory-button-light"
+                        disabled={busy}
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        <Upload size={15} aria-hidden="true" />
+                        Choose receipt
+                      </button>
+                    </div>
+                    <small>Or drop a JPG, PNG or PDF here. Up to 8 MB.</small>
                   </div>
                 ) : (
                   <>
@@ -961,6 +992,16 @@ export default function InventoryPage() {
                       >
                         <ExternalLink size={16} aria-hidden="true" />
                       </a>
+                      <button
+                        type="button"
+                        className="inventory-icon-button"
+                        aria-label="Take photo"
+                        title="Take photo"
+                        disabled={busy}
+                        onClick={() => cameraInput.current?.click()}
+                      >
+                        <Camera size={16} aria-hidden="true" />
+                      </button>
                       <button
                         type="button"
                         className="inventory-icon-button"
@@ -1004,7 +1045,7 @@ export default function InventoryPage() {
                     ? validating
                       ? "Checking receipt…"
                       : stage === "preparing"
-                        ? "Preparing local scanner…"
+                        ? "Preparing scanner…"
                         : "Reading receipt…"
                     : stage === "error"
                       ? "Retry scan"
@@ -1019,12 +1060,18 @@ export default function InventoryPage() {
                     />
                   )}
                 </button>
+                {selected && stage !== "confirmed" && (
+                  <p className="inventory-help">
+                    Eligible receipts are sent to Google Gemini for extraction.
+                    Larger files use on-device scanning.
+                  </p>
+                )}
                 {busy && !validating && scanProgress && (
                   <div className="inventory-ocr-progress">
                     <progress
                       value={scanProgress.percent}
                       max={100}
-                      aria-label="Local receipt scan progress"
+                      aria-label="Receipt scan progress"
                     />
                     <div>
                       <span>{scanProgress.label}</span>

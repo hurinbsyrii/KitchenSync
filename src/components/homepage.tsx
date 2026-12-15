@@ -75,7 +75,7 @@ const faqs = [
   {
     question: "How does receipt scanning update my stock?",
     answer:
-      "Receipt scanning extracts purchase details on your device. A staff member reviews and corrects the results before confirming the receipt and adding stock.",
+      "Receipt scanning uses Google Gemini to extract purchase details, with on-device scanning available as a fallback. A staff member reviews and corrects the results before confirming the receipt and adding stock.",
   },
   {
     question: "Does KitchenSync make purchasing decisions for me?",

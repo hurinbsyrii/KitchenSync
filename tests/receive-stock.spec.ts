@@ -39,6 +39,122 @@ test.afterAll(async () => {
   await rmdir(fixtureDir);
 });
 
+for (const mode of ["Gemini", "on-device fallback"] as const) {
+  test(`receipt scanning opens an editable draft using ${mode}`, async ({
+    page,
+  }) => {
+    const fromCamera = mode === "Gemini";
+    const filename = fromCamera ? "receipt.png" : "receipt.pdf";
+    if (fromCamera) await page.setViewportSize({ width: 390, height: 900 });
+    const workspace = {
+      role: "owner",
+      company: { id: "receipt-scan", name: "Test Kitchen" },
+      ingredients: [],
+      suppliers: [],
+      receipts: [],
+      batches: [],
+      orders: [],
+      menu: [],
+      employees: [],
+    };
+    await page.route("**/api/backend/**", (route) => {
+      const endpoint = new URL(route.request().url()).pathname
+        .split("/")
+        .at(-1);
+      return route.fulfill({ json: endpoint === "workspace" ? workspace : [] });
+    });
+    let scanned = false;
+    await page.route("**/api/receipts/scan", async (route) => {
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().headers()["content-type"]).toContain(
+        "multipart/form-data",
+      );
+      expect(
+        route
+          .request()
+          .postDataBuffer()
+          ?.includes(Buffer.from(`filename="${filename}"`)),
+      ).toBe(true);
+      scanned = true;
+      if (mode === "on-device fallback") {
+        return route.fulfill({
+          status: 503,
+          json: { error: "Gemini scanning is unavailable." },
+        });
+      }
+      return route.fulfill({
+        json: {
+          receipt: {
+            receipt_number: "GEMINI-001",
+            supplier: "Gemini Test Supplier",
+            purchase_date: "2026-10-12",
+            currency: "MYR",
+            total_amount: 6,
+            items: [
+              {
+                ingredient_name: "Gemini Flour",
+                quantity: 2,
+                unit: "kg",
+                unit_price: 3,
+                total_price: 6,
+              },
+            ],
+          },
+        },
+      });
+    });
+    await page.goto(`${base}/codex-receive-stock-test`);
+    await page
+      .getByRole("button", { name: "Receive stock", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Scan a receipt", exact: true })
+      .click();
+    const photoInput = page.getByLabel("Capture receipt photo");
+    const fileInput = page.getByLabel("Upload purchase receipt");
+    await expect(photoInput).toHaveAttribute("capture", "environment");
+    await expect(fileInput).not.toHaveAttribute("capture");
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page
+        .getByRole("button", {
+          name: fromCamera ? "Take photo" : "Choose receipt",
+          exact: true,
+        })
+        .click(),
+    ]);
+    expect(await chooser.element().getAttribute("aria-label")).toBe(
+      fromCamera ? "Capture receipt photo" : "Upload purchase receipt",
+    );
+    await chooser.setFiles(path.join("tests", "fixtures", filename));
+    await page
+      .getByRole("button", { name: "Scan receipt", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: /Delivery details/ }),
+    ).toBeVisible();
+    expect(scanned).toBe(true);
+    if (mode === "Gemini") {
+      const receiptNumber = page.getByLabel("Receipt number (optional)");
+      await expect(receiptNumber).toHaveValue("GEMINI-001");
+      await expect(
+        page.getByLabel("Ingredient name *", { exact: true }),
+      ).toHaveValue("Gemini Flour");
+      await receiptNumber.fill("REVIEWED-001");
+      await expect(receiptNumber).toHaveValue("REVIEWED-001");
+    } else {
+      await expect(
+        page.getByText(
+          "Gemini was unavailable, so the receipt was scanned on this device.",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByLabel("Ingredient name *", { exact: true }).first(),
+      ).toHaveValue("Flour");
+    }
+  });
+}
+
 for (const width of [1280, 390]) {
   test(`supplier delivery dates reach Stock & expiry as separate batches at ${width}px`, async ({
     page,

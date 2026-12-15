@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
+// Leave room for multipart headers under Vercel's request body limit.
+export const MAX_CLOUD_RECEIPT_BYTES = 4 * 1024 * 1024;
 export const MAX_RECEIPT_ITEMS = 150;
 export const RECEIPT_ACCEPT =
   ".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf";
@@ -9,7 +11,7 @@ export const RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"];
 const text = z.string().max(300).nullable();
 const amount = z.number().nonnegative().max(1_000_000_000).nullable();
 
-// Shared contract for local receipt extraction and inventory drafts.
+// Shared contract for receipt extraction and inventory drafts.
 export const receiptSchema = z.object({
   receipt_number: text,
   supplier: text,
