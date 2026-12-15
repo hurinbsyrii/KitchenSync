@@ -1,6 +1,11 @@
 "use client";
 
+import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { defaultMenuImage } from "@/lib/menu-image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -36,6 +41,7 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
     "Menu",
   );
   const [category, setCategory] = useState<"All" | MenuCategory>("All");
+  const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [likedItems, setLikedItems] = useState<string[]>([]);
 
@@ -58,7 +64,9 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
     );
 
   const menu = restaurant.menu.filter(
-    (item) => category === "All" || item.category === category,
+    (item) =>
+      (category === "All" || item.category === category) &&
+      item.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const restaurantCart = cart.filter(
     (line) => line.restaurantId === restaurant.id,
@@ -204,25 +212,36 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
 
           {activeTab === "Menu" && (
             <section id="menu-items" aria-label="Menu items">
-              <div
-                className="ks-pills ks-menu-categories"
-                role="group"
-                aria-label="Filter menu items"
+              <SearchFilterBar
+                className="ks-menu-search"
+                label="Find a dish"
+                placeholder="Search the menu…"
+                historyKey={`ks-customer-menu-searches:${restaurant.id}`}
+                value={search}
+                onChange={setSearch}
+                suggestions={menu.map((item) => ({
+                  key: item.id,
+                  name: item.name,
+                  category: item.category,
+                  image: item.image || defaultMenuImage,
+                }))}
+                matchLabel="Matching dishes"
+                emptyLabel="No matching dishes"
+                activeFilterCount={Number(category !== "All")}
+                onClearFilters={() => setCategory("All")}
               >
-                {menuCategories.map((item) => (
-                  <button
-                    type="button"
-                    key={item}
-                    className={
-                      category === item ? "ks-pill ks-pill-active" : "ks-pill"
-                    }
-                    aria-pressed={category === item}
-                    onClick={() => setCategory(item)}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
+                <SearchFilterChoice
+                  floating
+                  label="Category"
+                  value={category}
+                  defaultValue="All"
+                  onChange={setCategory}
+                  options={menuCategories.map((name) => [
+                    name,
+                    name === "All" ? "All categories" : name,
+                  ])}
+                />
+              </SearchFilterBar>
               {menu.length ? (
                 <div className="ks-menu-list">
                   {menu.map((item) => (
@@ -325,12 +344,14 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                   <PackageOpen size={26} />
                   <h3>
                     {restaurant.menu.length
-                      ? "Nothing in this category yet"
+                      ? search.trim()
+                        ? "No matching dishes"
+                        : "Nothing in this category yet"
                       : "No menu items available yet"}
                   </h3>
                   <p>
                     {restaurant.menu.length
-                      ? "Try another menu category."
+                      ? "Try another dish name or menu category."
                       : "Please check with the restaurant for its menu."}
                   </p>
                 </div>

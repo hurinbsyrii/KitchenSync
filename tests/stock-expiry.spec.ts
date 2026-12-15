@@ -389,8 +389,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       .getByRole("button", { name: "Cancel recording waste for Ayam" })
       .click();
 
-    const search = page.getByRole("searchbox", { name: "Search batches" });
+    const search = page.getByRole("combobox", { name: "Search batches" });
     await search.fill("drumstick");
+    await search.press("Escape");
     await expect(delivery).toBeVisible();
     await expect(table.getByRole("row", { name: /Cooked rice/ })).toHaveCount(
       0,
@@ -804,18 +805,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         "Batch -expired",
       );
       const filters = page.getByRole("button", {
+        name: /^Filters/,
+      });
+      await filters.click();
+      const filterPanel = page.getByRole("group", {
         name: "Filters",
         exact: true,
       });
-      await filters.click();
-      const statusOptions = page.getByRole("group", { name: "Show batches" });
-      await statusOptions.getByRole("button", { name: /^Expired/ }).click();
+      for (const label of ["Batch status", "Received or expiry date"]) {
+        const fieldLabel = filterPanel.getByText(label, { exact: true });
+        await expect(fieldLabel).toHaveCSS("margin-top", "0px");
+        await expect(fieldLabel).toHaveCSS("margin-bottom", "0px");
+      }
+      const status = page.getByRole("combobox", { name: "Batch status" });
+      const statusOptions = page.getByRole("listbox", { name: "Batch status" });
+      await status.click();
+      await statusOptions.getByRole("option", { name: /^Expired/ }).click();
       await expect(table).toHaveCount(0);
       await expect(expiredFlour).toContainText("1 matching batch");
       await expect(
         expiredTable.locator("tr.stock-expiry-batch"),
       ).toHaveAttribute("data-status", "Expired");
-      await statusOptions.getByRole("button", { name: /^All batches/ }).click();
+      await status.click();
+      await statusOptions.getByRole("option", { name: /^All batches/ }).click();
       await filters.press("Escape");
       await table.getByRole("button", { name: /^Cooked rice/ }).click();
       await expect(

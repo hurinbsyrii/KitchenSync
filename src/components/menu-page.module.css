@@ -189,173 +189,30 @@
   color: var(--menu-ink);
 }
 
-.main .menuToolbar {
-  justify-content: space-between;
-  gap: 14px 12px;
-}
-
-.main .menuToolbar .search {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 380px;
-}
-
-.main .menuToolbar .search input:focus-visible {
-  outline: 2px solid var(--menu-green);
-  outline-offset: 2px;
-}
-
-.toolbarFilters {
-  display: grid;
-  flex-basis: 100%;
-  grid-template-columns: repeat(2, minmax(0, 148px)) minmax(0, 174px) minmax(
-      0,
-      1fr
-    );
-  align-items: end;
-  gap: 8px;
-}
-
-.filterField {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.main .filterField > label {
-  margin: 0;
-  color: var(--menu-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.filterControl {
-  position: relative;
-}
-
-.main button.filterTrigger[type] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--toolbar-line);
-  border-radius: var(--toolbar-radius);
-  background: #fff;
-  color: var(--menu-ink);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-
-.main button.filterTrigger[type]:hover,
-.main button.filterTrigger[type][aria-expanded="true"],
-.main button.filterTrigger[type][data-active] {
-  border-color: #81a398;
-}
-
-.main button.filterTrigger[type][data-active] {
-  background: var(--menu-wash);
-  color: var(--menu-green);
-}
-
-.main button.filterTrigger[type]:focus-visible,
-.main button.filterReset[type]:focus-visible {
-  outline: 2px solid var(--menu-green);
-  outline-offset: 2px;
-}
-
-.filterTrigger svg {
-  flex: none;
-  color: var(--toolbar-icon);
-}
-
-.filterTrigger[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
-.main .filterOptions {
-  position: absolute;
-  inset: calc(100% + 5px) 0 auto;
-  z-index: 20;
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 4px;
-  border: 1px solid var(--toolbar-line);
-  border-radius: var(--toolbar-radius);
-  background: #fff;
-  box-shadow: 0 8px 20px #24433824;
-  list-style: none;
-}
-
-.main .filterOptions li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 15px;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  margin: 0;
-  padding: 6px;
-  border-radius: 4px;
-  color: var(--menu-ink);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.main .filterOptions li[data-highlighted] {
-  background: var(--menu-wash);
-}
-
-.main .filterOptions li[aria-selected="true"] {
-  color: var(--menu-green);
-  font-weight: 700;
+.menuToolbar {
+  align-content: center;
+  flex-wrap: nowrap;
+  min-height: 68px;
 }
 
 .filterSummary {
-  grid-column: -2 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  min-height: 44px;
+  margin-inline-start: auto;
   color: var(--menu-muted);
   font-size: 13px;
+  white-space: nowrap;
 }
 
-.main button.filterReset[type] {
-  min-height: 36px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: var(--toolbar-radius);
-  background: transparent;
-  color: var(--menu-green);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.main button.filterReset[type]:hover {
-  background: var(--menu-wash);
-}
-
-@container menu-page (width < 620px) {
-  .toolbarFilters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr);
+@container menu-page (width < 520px) {
+  .menuToolbar {
+    flex-wrap: wrap;
   }
 
-  .filterField:first-child,
-  .filterSummary {
-    grid-column: 1 / -1;
+  .toolbarSearch {
+    flex-basis: 100%;
   }
 
   .filterSummary {
-    min-height: 24px;
-    justify-content: space-between;
+    margin-inline: 0 auto;
   }
 }
 
@@ -1167,10 +1024,6 @@
 }
 
 @container menu-page (width < 320px) {
-  .toolbarFilters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .main .search {
     width: 100%;
   }

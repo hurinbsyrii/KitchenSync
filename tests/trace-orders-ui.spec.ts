@@ -1095,7 +1095,7 @@ test("every Trace Orders filter uses the corresponding Orders status and preserv
   await expect(awaitingReadyFrame).toHaveCount(0);
 });
 
-test("Complete served sorts tables numerically and keeps newest orders first within each table", async ({
+test("Completed orders filter by table and keep newest orders first", async ({
   page,
 }) => {
   await mockBackend(page, [
@@ -1131,52 +1131,51 @@ test("Complete served sorts tables numerically and keeps newest orders first wit
     ),
   ]);
   await page.goto(`${base}/codex-trace-orders-test`);
+  const controls = page.getByRole("group", { name: "Filter kitchen orders" });
+  const completed = controls.getByRole("button", { name: /^Completed/ });
+  await completed.click();
   const served = page.getByRole("region", {
-    name: "Complete served",
+    name: "Kitchen orders",
     exact: true,
   });
-  const tableFive = served.getByRole("region", {
-    name: "Table 5 orders",
-    exact: true,
-  });
-  const tableSix = served.getByRole("region", {
-    name: "Table 6 orders",
-    exact: true,
-  });
-  for (const filter of ["All 7", "Completed 7"]) {
-    await page.getByRole("button", { name: filter, exact: true }).click();
-    await expect(served.getByRole("article").first()).toHaveAttribute(
-      "aria-label",
-      "Order #served-table-1",
-    );
-    await expect(
-      served.locator(".trace-table-groups > section > header h3"),
-    ).toHaveText(["Table 1", "Table 2", "Table 5", "Table 6", "Table 10"]);
-    await expect(tableFive.getByRole("article").first()).toHaveAttribute(
+  const search = page.getByRole("combobox", { name: "Find order" });
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  const table = page.getByRole("combobox", { name: "Filter by table" });
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await filters.click();
+    await expect(table.getByRole("option")).toHaveText([
+      "All orders",
+      "Table 1",
+      "Table 2",
+      "Table 5",
+      "Table 6",
+      "Table 10",
+    ]);
+    await table.selectOption("5");
+    const cards = served.getByRole("article");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveAttribute(
       "aria-label",
       "Order #new-table-five",
     );
-    await expect(tableFive.getByRole("article").last()).toHaveAttribute(
+    await expect(cards.last()).toHaveAttribute(
       "aria-label",
       "Order #old-table-five",
     );
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 1000 });
-      expect((await tableFive.boundingBox())!.y).toBeLessThan(
-        (await tableSix.boundingBox())!.y,
-      );
-    }
+
+    await search.fill("old-table");
+    await expect(page.getByRole("option", { name: /#old-tabl/ })).toBeVisible();
+    await expect(cards).toHaveCount(1);
+    await filters.click();
+    await expect(table).toHaveValue("5");
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect(search).toHaveValue("old-table");
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await search.press("Escape");
+    await expect(cards).toHaveCount(6);
   }
-  await page.reload();
-  await page.getByRole("button", { name: "Completed 7", exact: true }).click();
-  await expect(served.getByRole("article").first()).toHaveAttribute(
-    "aria-label",
-    "Order #served-table-1",
-  );
-  await expect(tableFive.getByRole("article").first()).toHaveAttribute(
-    "aria-label",
-    "Order #new-table-five",
-  );
 });
 
 test("Orders shows active orders on a status board and past orders in an expandable table", async ({
@@ -1250,7 +1249,7 @@ test("Orders shows active orders on a status board and past orders in an expanda
     name: "Active orders 22",
   });
   const historyFilter = filters.getByRole("button", { name: /^Order history/ });
-  await expect(filters.getByRole("button")).toHaveCount(2);
+  await expect(filters.getByRole("button")).toHaveCount(3);
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(
     ongoing.locator("#active-order-board").getByRole("heading", { level: 3 }),
@@ -1262,6 +1261,8 @@ test("Orders shows active orders on a status board and past orders in an expanda
   await expect(ready.getByRole("article")).toHaveCount(1);
   await expect(payment.getByRole("article")).toHaveCount(0);
   await expect(past).toHaveCount(0);
+  const orderFilters = ongoing.getByRole("button", { name: /^Filters/ });
+  await orderFilters.click();
   const tableFilter = ongoing.getByRole("combobox", {
     name: "Filter by table",
   });
@@ -1279,10 +1280,11 @@ test("Orders shows active orders on a status board and past orders in an expanda
     ongoing.getByRole("heading", { name: "No open orders for Table 10" }),
   ).toBeVisible();
   await tableFilter.selectOption("");
+  await orderFilters.press("Escape");
   await expect(ongoing.getByRole("article")).toHaveCount(22);
   // The board shows every active order; only history pages.
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
-  const ongoingFinder = ongoing.getByRole("searchbox", {
+  const ongoingFinder = ongoing.getByRole("combobox", {
     name: "Find order",
     exact: true,
   });
@@ -1305,14 +1307,18 @@ test("Orders shows active orders on a status board and past orders in an expanda
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(ready.getByRole("article")).toHaveCount(0);
   await expect(payment.getByRole("article")).toHaveCount(1);
+  await orderFilters.click();
   await tableFilter.selectOption("5");
+  await orderFilters.press("Escape");
   const paymentButton = payment.getByRole("button", { name: "Mark paid" });
   page.once("dialog", (dialog) => dialog.accept());
   await paymentButton.click();
   await expect(payment.getByRole("article")).toHaveCount(0);
+  await orderFilters.click();
   await expect(tableFilter).toHaveValue("5");
   await expect(ongoing.getByRole("article")).toHaveCount(20);
   await tableFilter.selectOption("");
+  await orderFilters.press("Escape");
   await expect(ongoing.getByRole("article")).toHaveCount(21);
   await expect(past).toHaveCount(0);
   await historyFilter.click();
@@ -1357,7 +1363,9 @@ test("Orders shows active orders on a status board and past orders in an expanda
     ),
   );
   await page.reload();
+  await orderFilters.click();
   await expect(tableFilter).toBeVisible();
+  await orderFilters.press("Escape");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -1372,7 +1380,7 @@ test("Orders shows active orders on a status board and past orders in an expanda
     "#newfive1",
   ]);
   await expect(
-    page.getByRole("searchbox", { name: "Find order", exact: true }),
+    page.getByRole("combobox", { name: "Find order", exact: true }),
   ).toHaveCount(1);
   await ongoingFinder.fill(" #NEWFIVE1 ");
   await expect(ready.getByRole("heading", { level: 4 })).toHaveText([
@@ -1411,7 +1419,7 @@ test("Orders shows active orders on a status board and past orders in an expanda
   await expect(
     past.getByText("Chicken Chop", { exact: true }).locator("visible=true"),
   ).toHaveCount(0);
-  const finder = past.getByRole("searchbox", {
+  const finder = past.getByRole("combobox", {
     name: "Find order",
     exact: true,
   });
@@ -1442,7 +1450,7 @@ test("Orders shows active orders on a status board and past orders in an expanda
   await page.reload();
   await historyFilter.click();
   // 28 past orders: the 25 added last sort after the first page.
-  await expect(pastOrders).toHaveCount(20);
+  await expect(pastOrders).toHaveCount(10);
   await expect(past.getByRole("rowheader", { name: /#00000025/ })).toHaveCount(
     0,
   );
@@ -1459,8 +1467,9 @@ test("Orders shows active orders on a status board and past orders in an expanda
     const clearBounds = (await past
       .getByRole("button", { name: "Clear search" })
       .boundingBox())!;
-    expect(clearBounds.y + clearBounds.height).toBeLessThanOrEqual(
-      searchBounds.y + searchBounds.height,
+    expect(clearBounds.y + clearBounds.height / 2).toBeCloseTo(
+      searchBounds.y + searchBounds.height / 2,
+      0,
     );
     expect(
       await page.evaluate(
@@ -1681,13 +1690,16 @@ test("Active orders shows the table floor and lets staff settle and clear a visi
     exact: true,
   });
   await expect(
-    active.getByRole("combobox", { name: "Filter by table" }),
-  ).toHaveValue("5");
-  await expect(active.getByRole("article")).toHaveCount(1);
-  await expect(active.getByRole("article")).toContainText("Table 5");
-  await expect(
     active.getByRole("heading", { name: "Order board" }),
   ).toBeFocused();
+  const tableFilters = active.getByRole("button", { name: /^Filters/ });
+  await tableFilters.click();
+  await expect(
+    active.getByRole("combobox", { name: "Filter by table" }),
+  ).toHaveValue("5");
+  await tableFilters.press("Escape");
+  await expect(active.getByRole("article")).toHaveCount(1);
+  await expect(active.getByRole("article")).toContainText("Table 5");
   await expect(
     floor.getByRole("heading", { name: "Dining tables" }),
   ).toBeVisible();

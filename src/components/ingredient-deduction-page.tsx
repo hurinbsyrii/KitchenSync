@@ -1,8 +1,12 @@
 "use client";
 
+import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
+
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 
 type RecipeIngredient = {
@@ -290,30 +294,7 @@ export default function IngredientDeductionPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string>("ORD-1042");
   const [filter, setFilter] = useState<OrderFilter>("all");
   const [orderSearch, setOrderSearch] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterWrapRef = useRef<HTMLDivElement>(null);
-  const filterTriggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!filterOpen) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!filterWrapRef.current?.contains(event.target as Node)) {
-        setFilterOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setFilterOpen(false);
-        filterTriggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [filterOpen]);
   const [simDish, setSimDish] = useState<string>("chicken-chop");
   const [simServings, setSimServings] = useState<number>(2);
   const [banner, setBanner] = useState<{
@@ -700,91 +681,34 @@ export default function IngredientDeductionPage() {
 
               <div className="deduction-card-content">
                 <div className="deduction-order-toolbar">
-                  <div
-                    className="deduction-filter-dropdown"
-                    ref={filterWrapRef}
+                  <SearchFilterBar
+                    label="Search confirmed orders"
+                    placeholder="Search order ID, table, or dish…"
+                    value={orderSearch}
+                    onChange={setOrderSearch}
+                    historyKey={"ks-deduction-order-searches"}
+                    suggestions={filteredOrders.map((order) => ({
+                      key: order.id,
+                      name: order.id,
+                      category: order.customer,
+                    }))}
+                    matchLabel="Matching orders"
+                    activeFilterCount={activeFilterCount}
+                    onClearFilters={() => setFilter("all")}
                   >
-                    <button
-                      ref={filterTriggerRef}
-                      type="button"
-                      className="deduction-filter-trigger"
-                      aria-expanded={filterOpen}
-                      aria-controls="deduction-filter-stack"
-                      aria-label={
-                        activeFilterCount > 0
-                          ? `Filters (${activeFilterCount} active)`
-                          : "Filters"
-                      }
-                      data-active={activeFilterCount > 0 || undefined}
-                      onClick={() => setFilterOpen((open) => !open)}
-                    >
-                      <SlidersHorizontal size={14} aria-hidden="true" />
-                      <span>Filters</span>
-                      {activeFilterCount > 0 && (
-                        <span className="deduction-filter-active-badge">
-                          {activeFilterCount}
-                        </span>
-                      )}
-                      <ChevronDown
-                        size={14}
-                        className="deduction-filter-chevron"
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {filterOpen && (
-                      <div
-                        id="deduction-filter-stack"
-                        className="deduction-filter-stack"
-                        role="region"
-                        aria-label="Filter confirmed orders"
-                      >
-                        <div className="deduction-filter-card">
-                          <p className="deduction-filter-card-title">Status</p>
-                          <div className="deduction-filter-bar" role="tablist">
-                            {(["all", "pending", "deducted"] as const).map(
-                              (tab) => (
-                                <button
-                                  key={tab}
-                                  type="button"
-                                  className={`deduction-filter-chip ${filter === tab ? "active" : ""}`}
-                                  onClick={() => setFilter(tab)}
-                                >
-                                  {tab === "all"
-                                    ? "All"
-                                    : tab === "pending"
-                                      ? "Pending"
-                                      : "Deducted"}
-                                </button>
-                              ),
-                            )}
-                          </div>
-                        </div>
-
-                        {activeFilterCount > 0 && (
-                          <div className="deduction-filter-card deduction-filter-card-footer">
-                            <span>1 filter active</span>
-                            <button
-                              type="button"
-                              className="deduction-filter-reset"
-                              onClick={() => setFilter("all")}
-                            >
-                              Reset
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <label className="deduction-order-search">
-                    <Search size={14} aria-hidden="true" />
-                    <input
-                      type="search"
-                      aria-label="Search confirmed orders"
-                      placeholder="Search order ID, table, or dish…"
-                      value={orderSearch}
-                      onChange={(event) => setOrderSearch(event.target.value)}
+                    <SearchFilterChoice
+                      floating
+                      label="Status"
+                      value={filter}
+                      defaultValue="all"
+                      onChange={setFilter}
+                      options={[
+                        ["all", "All"],
+                        ["pending", "Pending"],
+                        ["deducted", "Deducted"],
+                      ]}
                     />
-                  </label>
+                  </SearchFilterBar>
                 </div>
 
                 <div className="deduction-order-list">

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -10,7 +14,6 @@ import {
   Search,
   ShoppingBag,
   Star,
-  X,
 } from "lucide-react";
 import { useState } from "react";
 import { formatMoney, type Cuisine, type Restaurant } from "./catalog";
@@ -139,15 +142,15 @@ export function Discover({ listing = false }: { listing?: boolean }) {
           : 0,
     );
   const shown = listing ? filtered : filtered.slice(0, 6);
-  const hasFilters =
-    Boolean(query.trim()) ||
-    cuisine !== "All" ||
-    savedOnly ||
-    openOnly ||
-    sortOrder !== "recommended";
+  const activeFilterCount = [
+    cuisine !== "All",
+    savedOnly,
+    openOnly,
+    sortOrder !== "recommended",
+  ].filter(Boolean).length;
+  const hasFilters = Boolean(query.trim()) || activeFilterCount > 0;
 
   function resetFilters() {
-    setQuery("");
     setCuisine("All");
     setSavedOnly(false);
     setOpenOnly(false);
@@ -188,31 +191,61 @@ export function Discover({ listing = false }: { listing?: boolean }) {
         className="ks-market-search-section"
         aria-label="Search restaurants and dishes"
       >
-        <div className="ks-market-search">
-          <Search size={22} aria-hidden="true" />
-          <label htmlFor="ks-restaurant-search" className="ks-sr-only">
-            Search restaurants, cuisines or dishes
-          </label>
-          <input
-            id="ks-restaurant-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") showResults();
-            }}
-            placeholder="Search restaurants, cuisines or dishes"
+        <SearchFilterBar
+          className="ks-market-search-bar"
+          label="Search restaurants, cuisines or dishes"
+          placeholder="Search restaurants, cuisines or dishes"
+          historyKey="ks-restaurant-searches"
+          value={query}
+          onChange={setQuery}
+          onSubmit={showResults}
+          suggestions={filtered.map((restaurant) => ({
+            key: restaurant.id,
+            name: restaurant.name,
+            category: restaurant.cuisineLabel,
+            image: restaurant.cardImage ?? restaurant.image,
+          }))}
+          matchLabel="Matching restaurants"
+          activeFilterCount={activeFilterCount}
+          onClearFilters={resetFilters}
+        >
+          <SearchFilterChoice
+            floating
+            label="Cuisine"
+            value={cuisine}
+            defaultValue="All"
+            onChange={setCuisine}
+            options={cuisineOptions.map(({ name, label }) => [name, label])}
           />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setQuery("")}
-            >
-              <X size={18} />
-            </button>
-          )}
-        </div>
+          <SearchFilterChoice
+            floating
+            label="Sort restaurants"
+            value={sortOrder}
+            defaultValue="recommended"
+            onChange={setSortOrder}
+            options={[
+              ["recommended", "Recommended"],
+              ["rating", "Top rated"],
+              ["fastest", "Fastest"],
+            ]}
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={openOnly}
+              onChange={(event) => setOpenOnly(event.target.checked)}
+            />{" "}
+            Open now
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={savedOnly}
+              onChange={(event) => setSavedOnly(event.target.checked)}
+            />{" "}
+            Saved
+          </label>
+        </SearchFilterBar>
         <span className="ks-market-search-hint">
           Find your next favourite in a few taps.
         </span>
@@ -305,38 +338,6 @@ export function Discover({ listing = false }: { listing?: boolean }) {
             {filtered.length}{" "}
             {filtered.length === 1 ? "restaurant" : "restaurants"} found
           </span>
-          <div className="ks-market-filters">
-            <button
-              type="button"
-              className={openOnly ? "ks-market-filter-active" : ""}
-              aria-pressed={openOnly}
-              onClick={() => setOpenOnly((value) => !value)}
-            >
-              Open now
-            </button>
-            <button
-              type="button"
-              className={savedOnly ? "ks-market-filter-active" : ""}
-              aria-pressed={savedOnly}
-              onClick={() => setSavedOnly((value) => !value)}
-            >
-              <Heart size={15} fill={savedOnly ? "currentColor" : "none"} />{" "}
-              Saved
-            </button>
-            <label className="ks-market-sort">
-              <span className="ks-sr-only">Sort restaurants</span>
-              <select
-                value={sortOrder}
-                onChange={(event) =>
-                  setSortOrder(event.target.value as SortOrder)
-                }
-              >
-                <option value="recommended">Recommended</option>
-                <option value="rating">Top rated</option>
-                <option value="fastest">Fastest</option>
-              </select>
-            </label>
-          </div>
         </div>
         {shown.length ? (
           <div className="ks-restaurant-grid">
@@ -361,7 +362,10 @@ export function Discover({ listing = false }: { listing?: boolean }) {
               <button
                 type="button"
                 className="ks-customer-button ks-button-outline"
-                onClick={resetFilters}
+                onClick={() => {
+                  setQuery("");
+                  resetFilters();
+                }}
               >
                 Clear filters
               </button>

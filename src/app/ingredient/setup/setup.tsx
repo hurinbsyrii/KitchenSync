@@ -1,9 +1,13 @@
 "use client";
 
 import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
+
+import {
   Boxes,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Coffee,
@@ -13,8 +17,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  Search,
-  SlidersHorizontal,
   Trash2,
   Truck,
   Utensils,
@@ -161,57 +163,11 @@ export default function IngredientSetup({
   const [role, setRole] = useState<Workspace["role"] | null>(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
-  const [stockFilterOpen, setStockFilterOpen] = useState(false);
-  const stockFilterWrapRef = useRef<HTMLDivElement>(null);
-  const stockFilterTriggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!stockFilterOpen) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!stockFilterWrapRef.current?.contains(event.target as Node)) {
-        setStockFilterOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setStockFilterOpen(false);
-        stockFilterTriggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [stockFilterOpen]);
   const [supplierFilter, setSupplierFilter] = useState<
     "all" | "used" | "unused"
   >("all");
-  const [supplierFilterOpen, setSupplierFilterOpen] = useState(false);
-  const supplierFilterWrapRef = useRef<HTMLDivElement>(null);
-  const supplierFilterTriggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!supplierFilterOpen) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!supplierFilterWrapRef.current?.contains(event.target as Node)) {
-        setSupplierFilterOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setSupplierFilterOpen(false);
-        supplierFilterTriggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [supplierFilterOpen]);
   const [page, setPage] = useState<number | null>(null);
   const [modal, setModal] = useState<Modal | null>(null);
   const [ingredientValues, setIngredientValues] = useState(emptyIngredient);
@@ -846,114 +802,47 @@ export default function IngredientSetup({
                   <h2 className="inventory-list-title">
                     Ingredient Management
                   </h2>
-                  <div
-                    className="inventory-filter-dropdown"
-                    ref={stockFilterWrapRef}
+                  <SearchFilterBar
+                    label="Search ingredients"
+                    placeholder="Search ingredients or suppliers…"
+                    value={search}
+                    onChange={(value) => {
+                      setSearch(value);
+                      setPage(1);
+                    }}
+                    historyKey={"ks-ingredients-searches"}
+                    suggestions={filteredIngredients.map((item) => ({
+                      key: item.id,
+                      name: item.name,
+                      category: supplierNames.get(item.supplierId),
+                    }))}
+                    matchLabel="Matching ingredients"
+                    activeFilterCount={Number(stockFilter !== "all")}
+                    onClearFilters={() => {
+                      setStockFilter("all");
+                      setPage(1);
+                    }}
                   >
-                    <button
-                      ref={stockFilterTriggerRef}
-                      type="button"
-                      className="inventory-filter-trigger"
-                      aria-expanded={stockFilterOpen}
-                      aria-controls="ingredient-stock-filter-stack"
-                      aria-label={
-                        stockFilter !== "all" ? "Filters (1 active)" : "Filters"
-                      }
-                      data-active={stockFilter !== "all" || undefined}
-                      onClick={() => setStockFilterOpen((open) => !open)}
-                    >
-                      <SlidersHorizontal size={15} aria-hidden="true" />
-                      <span>
-                        {stockFilter === "low"
-                          ? "Low stock"
-                          : stockFilter === "in"
-                            ? "In stock"
-                            : "Filters"}
-                      </span>
-                      {stockFilter !== "all" && (
-                        <span className="inventory-filter-active-badge">1</span>
-                      )}
-                      <ChevronDown
-                        size={15}
-                        className="inventory-filter-chevron"
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {stockFilterOpen && (
-                      <div
-                        id="ingredient-stock-filter-stack"
-                        className="inventory-filter-stack"
-                        role="region"
-                        aria-label="Filter ingredients by stock status"
-                      >
-                        <div className="inventory-filter-card">
-                          <p className="inventory-filter-card-title">
-                            Stock status
-                          </p>
-                          <div
-                            className="inventory-chips"
-                            role="group"
-                            aria-label="Stock status"
-                          >
-                            {(
-                              [
-                                ["all", "All", ingredients.length],
-                                ["low", "Low stock", lowStockCount],
-                                [
-                                  "in",
-                                  "In stock",
-                                  ingredients.length - lowStockCount,
-                                ],
-                              ] as const
-                            ).map(([value, label, total]) => (
-                              <button
-                                key={value}
-                                type="button"
-                                className="inventory-chip"
-                                data-tone={value}
-                                data-empty={total === 0 || undefined}
-                                aria-pressed={stockFilter === value}
-                                onClick={() => {
-                                  if (value === stockFilter) return;
-                                  setStockFilter(value);
-                                  setPage(1);
-                                }}
-                              >
-                                {label} <strong>{total}</strong>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {stockFilter !== "all" && (
-                          <div className="inventory-filter-card inventory-filter-card-footer">
-                            <span>1 filter active</span>
-                            <button
-                              type="button"
-                              className="inventory-filter-reset"
-                              onClick={() => {
-                                setStockFilter("all");
-                                setPage(1);
-                              }}
-                            >
-                              Reset
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="inventory-search">
-                    <Search size={16} />
-                    <input
-                      aria-label="Search ingredients"
-                      placeholder="Search ingredients or suppliers..."
-                      value={search}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
+                    <SearchFilterChoice
+                      floating
+                      label="Stock status"
+                      value={stockFilter}
+                      defaultValue="all"
+                      onChange={(value) => {
+                        if (value === stockFilter) return;
+                        setStockFilter(value);
                         setPage(1);
                       }}
+                      options={[
+                        ["all", `All (${ingredients.length})`],
+                        ["low", `Low stock (${lowStockCount})`],
+                        [
+                          "in",
+                          `In stock (${ingredients.length - lowStockCount})`,
+                        ],
+                      ]}
                     />
-                  </div>
+                  </SearchFilterBar>
                 </div>
                 <div className="inventory-table-scroll">
                   <table className="inventory-list">
@@ -1385,116 +1274,47 @@ export default function IngredientSetup({
               <div className="inventory-table-card">
                 <div className="inventory-tools">
                   <h2 className="inventory-list-title">Supplier Management</h2>
-                  <div
-                    className="inventory-filter-dropdown"
-                    ref={supplierFilterWrapRef}
+                  <SearchFilterBar
+                    label="Search suppliers"
+                    placeholder="Search suppliers or contacts…"
+                    value={search}
+                    onChange={(value) => {
+                      setSearch(value);
+                      setPage(1);
+                    }}
+                    historyKey={"ks-suppliers-searches"}
+                    suggestions={filteredSuppliers.map((item) => ({
+                      key: item.id,
+                      name: item.name,
+                      category: item.contactPerson,
+                    }))}
+                    matchLabel="Matching suppliers"
+                    activeFilterCount={Number(supplierFilter !== "all")}
+                    onClearFilters={() => {
+                      setSupplierFilter("all");
+                      setPage(1);
+                    }}
                   >
-                    <button
-                      ref={supplierFilterTriggerRef}
-                      type="button"
-                      className="inventory-filter-trigger"
-                      aria-expanded={supplierFilterOpen}
-                      aria-controls="supplier-usage-filter-stack"
-                      aria-label={
-                        supplierFilter !== "all"
-                          ? "Filters (1 active)"
-                          : "Filters"
-                      }
-                      data-active={supplierFilter !== "all" || undefined}
-                      onClick={() => setSupplierFilterOpen((open) => !open)}
-                    >
-                      <SlidersHorizontal size={15} aria-hidden="true" />
-                      <span>
-                        {supplierFilter === "used"
-                          ? "In use"
-                          : supplierFilter === "unused"
-                            ? "Unused"
-                            : "Filters"}
-                      </span>
-                      {supplierFilter !== "all" && (
-                        <span className="inventory-filter-active-badge">1</span>
-                      )}
-                      <ChevronDown
-                        size={15}
-                        className="inventory-filter-chevron"
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {supplierFilterOpen && (
-                      <div
-                        id="supplier-usage-filter-stack"
-                        className="inventory-filter-stack"
-                        role="region"
-                        aria-label="Filter suppliers by usage"
-                      >
-                        <div className="inventory-filter-card">
-                          <p className="inventory-filter-card-title">
-                            Supplier usage
-                          </p>
-                          <div
-                            className="inventory-chips"
-                            role="group"
-                            aria-label="Supplier usage"
-                          >
-                            {(
-                              [
-                                ["all", "All", suppliers.length],
-                                ["used", "In use", usedSuppliers],
-                                [
-                                  "unused",
-                                  "Unused",
-                                  suppliers.length - usedSuppliers,
-                                ],
-                              ] as const
-                            ).map(([value, label, total]) => (
-                              <button
-                                key={value}
-                                type="button"
-                                className="inventory-chip"
-                                data-tone={value}
-                                data-empty={total === 0 || undefined}
-                                aria-pressed={supplierFilter === value}
-                                onClick={() => {
-                                  if (value === supplierFilter) return;
-                                  setSupplierFilter(value);
-                                  setPage(1);
-                                }}
-                              >
-                                {label} <strong>{total}</strong>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {supplierFilter !== "all" && (
-                          <div className="inventory-filter-card inventory-filter-card-footer">
-                            <span>1 filter active</span>
-                            <button
-                              type="button"
-                              className="inventory-filter-reset"
-                              onClick={() => {
-                                setSupplierFilter("all");
-                                setPage(1);
-                              }}
-                            >
-                              Reset
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="inventory-search">
-                    <Search size={16} />
-                    <input
-                      aria-label="Search suppliers"
-                      placeholder="Search suppliers or contacts..."
-                      value={search}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
+                    <SearchFilterChoice
+                      floating
+                      label="Supplier usage"
+                      value={supplierFilter}
+                      defaultValue="all"
+                      onChange={(value) => {
+                        if (value === supplierFilter) return;
+                        setSupplierFilter(value);
                         setPage(1);
                       }}
+                      options={[
+                        ["all", `All (${suppliers.length})`],
+                        ["used", `In use (${usedSuppliers})`],
+                        [
+                          "unused",
+                          `Unused (${suppliers.length - usedSuppliers})`,
+                        ],
+                      ]}
                     />
-                  </div>
+                  </SearchFilterBar>
                 </div>
                 <div className="inventory-table-scroll">
                   <table className="inventory-list inventory-supplier-list">

@@ -1,19 +1,17 @@
 "use client";
 
+import { SearchFilterBar } from "./search-filter-bar";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCheck,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
-  Search,
-  SlidersHorizontal,
   User,
   Utensils,
-  X,
 } from "lucide-react";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { LoadingIndicator } from "@/components/loading-indicator";
@@ -579,65 +577,54 @@ export default function TraceOrdersPage({
           </p>
           {showListControls && (orders ?? []).length > 0 && (
             <div className="trace-list-controls">
-              <div className="trace-finder">
-                <Search size={16} aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="Find order"
-                  placeholder="Find order · Order code or staff name"
-                  value={searchQuery}
-                  onChange={(event) => {
-                    setSearchQuery(event.target.value);
-                    setCompletedPage(0);
-                  }}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    className="trace-clear-search"
-                    aria-label="Clear search"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setCompletedPage(0);
-                    }}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
+              <SearchFilterBar
+                label="Find order"
+                placeholder="Find order · Order code or staff name"
+                historyKey="ks-traced-order-searches"
+                value={searchQuery}
+                onChange={(value) => {
+                  setSearchQuery(value);
+                  setCompletedPage(0);
+                }}
+                matchLabel="Matching orders"
+                suggestions={visible.map((order) => ({
+                  key: order.id,
+                  name: `#${order.id.slice(0, 8)}`,
+                  value: order.id,
+                  category: order.tableNumber
+                    ? tableLabel(order.tableNumber)
+                    : undefined,
+                }))}
+                activeFilterCount={Number(activeTableKey !== "")}
+                onClearFilters={() => {
+                  setSelectedTable("");
+                  setCompletedPage(0);
+                }}
+              >
+                {tableOptions.size > 0 && (
+                  <label>
+                    Filter by table
+                    <select
+                      value={activeTableKey}
+                      onChange={(event) => {
+                        setSelectedTable(event.target.value);
+                        setCompletedPage(0);
+                      }}
+                    >
+                      <option value="">All orders</option>
+                      {[...tableOptions]
+                        .sort(([, a], [, b]) =>
+                          a.localeCompare(b, undefined, { numeric: true }),
+                        )
+                        .map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {tableLabel(label)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
                 )}
-              </div>
-              {tableOptions.size > 0 && (
-                <label className="trace-table-filter">
-                  <span className="trace-sr-only">Filter by table</span>
-                  <SlidersHorizontal
-                    size={15}
-                    className="trace-table-filter-icon"
-                    aria-hidden="true"
-                  />
-                  <select
-                    value={activeTableKey}
-                    onChange={(event) => {
-                      setSelectedTable(event.target.value);
-                      setCompletedPage(0);
-                    }}
-                  >
-                    <option value="">All orders</option>
-                    {[...tableOptions]
-                      .sort(([, a], [, b]) =>
-                        a.localeCompare(b, undefined, { numeric: true }),
-                      )
-                      .map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {tableLabel(label)}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    className="trace-table-filter-chevron"
-                    aria-hidden="true"
-                  />
-                </label>
-              )}
+              </SearchFilterBar>
             </div>
           )}
           <p className="trace-announcement" role="status" aria-live="polite">

@@ -653,9 +653,6 @@
   border-bottom-color: #426b47;
   color: #243b27;
 }
-.ks-customer .ks-menu-categories {
-  margin: 23px 0 17px;
-}
 .ks-customer .ks-menu-list {
   display: grid;
   overflow: hidden;
@@ -1277,208 +1274,6 @@
   align-items: center;
   gap: 10px 12px;
   margin-bottom: 16px;
-}
-.ks-customer .ks-orders-filters {
-  position: relative;
-  flex: none;
-}
-.ks-customer .ks-orders-search {
-  position: relative;
-  flex: 1 1 220px;
-  max-width: 300px;
-  min-width: 180px;
-}
-.ks-customer .ks-orders-search svg {
-  position: absolute;
-  top: 50%;
-  left: 11px;
-  transform: translateY(-50%);
-  color: #4f5460;
-  pointer-events: none;
-}
-.ks-customer .ks-orders-search input {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px 8px 34px;
-  border: 1px solid #bfcec6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #202329;
-  font-size: 13px;
-}
-.ks-customer .ks-orders-filter-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 156px;
-  min-height: 40px;
-  padding: 8px 13px;
-  border: 1px solid #bfcec6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #202329;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ks-customer .ks-orders-filter-trigger:hover,
-.ks-customer .ks-orders-filter-trigger[aria-expanded="true"] {
-  border-color: #426b47;
-  background: #f5f9f5;
-}
-.ks-customer .ks-orders-filter-trigger[data-active] > svg:first-child {
-  color: #426b47;
-}
-.ks-customer .ks-orders-filter-chevron {
-  margin-left: auto;
-  color: #4f5460;
-  transition: transform 160ms ease;
-}
-.ks-customer
-  .ks-orders-filter-trigger[aria-expanded="true"]
-  .ks-orders-filter-chevron {
-  transform: rotate(180deg);
-}
-.ks-customer .ks-orders-filter-active-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #426b47;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-}
-.ks-customer .ks-orders-filter-stack {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(340px, calc(100vw - 32px));
-}
-.ks-customer .ks-orders-filter-card {
-  position: relative;
-  padding: 12px 14px;
-  border: 1px solid #d5dbd7;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow:
-    0 10px 24px #25293818,
-    0 2px 6px #2529380d;
-  transform-origin: top center;
-}
-.ks-customer .ks-orders-filter-card:nth-child(1) {
-  z-index: 2;
-}
-.ks-customer .ks-orders-filter-card:nth-child(2) {
-  z-index: 1;
-}
-.ks-customer .ks-orders-filter-card-title {
-  margin: 0 0 8px;
-  color: #5f6571;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.ks-customer .ks-orders-filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.ks-customer .ks-orders-filter-pills > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 5px 11px;
-  border: 1px solid #bfcec6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #4f5460;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ks-customer .ks-orders-filter-pills > button:hover {
-  border-color: #426b47;
-  color: #202329;
-}
-.ks-customer .ks-orders-filter-pills > button[aria-pressed="true"] {
-  border-color: #426b47;
-  background: #426b47;
-  color: #ffffff;
-}
-.ks-customer .ks-orders-filter-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: #0000000f;
-  color: #202329;
-  font-size: 11px;
-  font-weight: 700;
-}
-.ks-customer
-  .ks-orders-filter-pills
-  > button[aria-pressed="true"]
-  .ks-orders-filter-count {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-}
-.ks-customer .ks-orders-filter-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 14px;
-}
-.ks-customer .ks-orders-filter-footer span {
-  color: #5f6571;
-  font-size: 12px;
-  font-weight: 600;
-}
-.ks-customer .ks-orders-filter-reset {
-  min-height: 28px;
-  padding: 4px 10px;
-  border: 1px solid #d5dbd7;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #426b47;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ks-customer .ks-orders-filter-reset:hover {
-  background: #f5f9f5;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ks-customer .ks-orders-filter-card {
-    animation: ksOrdersStackIn 140ms ease-out both;
-  }
-  .ks-customer .ks-orders-filter-card:nth-child(2) {
-    animation-delay: 20ms;
-  }
-}
-@keyframes ksOrdersStackIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 .ks-customer .ks-orders-list {
   display: grid;
@@ -2244,45 +2039,8 @@
 .ks-customer .ks-market-search-section {
   margin-bottom: 22px;
 }
-.ks-customer .ks-market-search {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 64px;
-  padding: 0 20px;
-  border: 1px solid #e9eaf0;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #426b47;
-  box-shadow: 0 9px 26px #25293814;
-}
-.ks-customer .ks-market-search:focus-within {
-  border-color: #426b47;
-  box-shadow:
-    0 0 0 3px #426b4730,
-    0 9px 26px #25293814;
-}
-.ks-customer .ks-market-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ks-ink);
-  font-size: 15px;
-}
-.ks-customer .ks-market-search input::placeholder {
-  color: #737780;
-}
-.ks-customer .ks-market-search button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  background: #f6f7fa;
-  color: #202329;
+.ks-customer .ks-market-search-bar {
+  width: 100%;
 }
 .ks-customer .ks-market-search-hint {
   display: block;
@@ -2465,39 +2223,6 @@
   color: #737780;
   font-size: 12px;
   white-space: nowrap;
-}
-.ks-customer .ks-market-filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 9px;
-}
-.ks-customer .ks-market-filters > button,
-.ks-customer .ks-market-sort select {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 37px;
-  padding: 8px 13px;
-  border: 1px solid #e9eaf0;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #202329;
-  font-size: 12px;
-  font-weight: 700;
-}
-.ks-customer .ks-market-filters > button:hover,
-.ks-customer .ks-market-sort select:hover {
-  border-color: #426b47;
-}
-.ks-customer .ks-market-filters > .ks-market-filter-active {
-  border-color: #426b47;
-  background: #426b47;
-  color: #ffffff;
-}
-.ks-customer .ks-market-sort select {
-  cursor: pointer;
 }
 .ks-customer .ks-discover .ks-restaurant-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2755,9 +2480,6 @@
     align-items: flex-start;
     flex-direction: column;
   }
-  .ks-customer .ks-market-filters {
-    justify-content: flex-start;
-  }
   .ks-customer .ks-discover .ks-restaurant-grid {
     grid-template-columns: 1fr;
   }
@@ -2783,18 +2505,10 @@
   .ks-customer .ks-market-intro h1 {
     font-size: 36px;
   }
-  .ks-customer .ks-market-search {
-    height: 57px;
-    padding-inline: 15px;
-  }
   .ks-customer .ks-market-section-heading {
     align-items: flex-start;
     flex-direction: column;
     gap: 6px;
-  }
-  .ks-customer .ks-market-filters > button,
-  .ks-customer .ks-market-sort select {
-    font-size: 11px;
   }
 }
 
@@ -2922,9 +2636,6 @@
 .ks-customer .ks-menu-page .ks-menu-tabs button {
   padding: 12px 20px;
 }
-.ks-customer .ks-menu-page .ks-menu-categories {
-  margin: 22px 0 20px;
-}
 .ks-customer .ks-menu-page .ks-menu-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2934,6 +2645,9 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+.ks-customer .ks-menu-page .ks-menu-search {
+  margin: 22px 0 20px;
 }
 .ks-customer .ks-menu-page .ks-menu-item {
   position: relative;
@@ -3277,14 +2991,6 @@
   }
   .ks-customer .ks-menu-page .ks-menu-list {
     grid-template-columns: 1fr;
-  }
-  .ks-customer .ks-menu-page .ks-menu-categories {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 7px;
-  }
-  .ks-customer .ks-menu-page .ks-menu-categories .ks-pill {
-    white-space: nowrap;
   }
   .ks-customer .ks-status-page .ks-progress {
     padding-inline: 8px;

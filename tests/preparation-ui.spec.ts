@@ -455,19 +455,25 @@ for (const width of [1280, 390]) {
     const sellingPrice = page.getByLabel("Selling price (MYR)");
     const availability = page.getByRole("region", { name: "Availability" });
     const newDish = page.getByRole("button", { name: "New dish" });
-    const search = page.getByRole("searchbox", { name: "Find a dish" });
+    const search = page.getByRole("combobox", { name: "Find a dish" });
     await expect(newDish).toBeVisible();
     const searchBounds = await search.boundingBox();
     const newDishBounds = await newDish.boundingBox();
     if (!searchBounds || !newDishBounds)
       throw new Error("Menu search and New dish must both be visible.");
-    expect(newDishBounds.x).toBeGreaterThan(
-      searchBounds.x + searchBounds.width,
-    );
-    expect(newDishBounds.y + newDishBounds.height / 2).toBeCloseTo(
-      searchBounds.y + searchBounds.height / 2,
-      0,
-    );
+    if (width > 520) {
+      expect(newDishBounds.x).toBeGreaterThan(
+        searchBounds.x + searchBounds.width,
+      );
+      expect(newDishBounds.y + newDishBounds.height / 2).toBeCloseTo(
+        searchBounds.y + searchBounds.height / 2,
+        0,
+      );
+    } else {
+      expect(newDishBounds.y).toBeGreaterThan(
+        searchBounds.y + searchBounds.height,
+      );
+    }
     await newDish.click();
     await expect(previous).toBeDisabled();
     await expect(sellingPrice).toBeHidden();
@@ -511,6 +517,7 @@ for (const width of [1280, 390]) {
     await expect(chickenGroup).toHaveAttribute("aria-expanded", "true");
     await wing.click();
     await expect(ingredientPicker).toHaveText("Chicken · part (kepak)");
+    await page.mouse.move(0, 0);
     await ingredientPicker.press("ArrowDown");
     await ingredientSearch.fill("Chicken");
     await ingredientSearch.press("Enter");

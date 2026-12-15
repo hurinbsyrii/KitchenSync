@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
+
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { InvoiceDownload } from "@/components/invoice-download";
 import Link from "next/link";
@@ -9,7 +14,6 @@ import {
   ArrowRight,
   Check,
   ChefHat,
-  ChevronDown,
   CircleCheck,
   ClipboardList,
   Clock3,
@@ -18,10 +22,8 @@ import {
   Info,
   PackageOpen,
   ReceiptText,
-  Search,
   Send,
   ShoppingCart,
-  SlidersHorizontal,
   Star,
   Truck,
   XCircle,
@@ -120,33 +122,9 @@ export function OrdersView() {
     "all" | "active" | "completed" | "closed"
   >("all");
   const [orderSearch, setOrderSearch] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterWrapRef = useRef<HTMLDivElement>(null);
-  const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const menuHref = table
     ? tableHref(`/customer/restaurants/${table.restaurantId}`, tableCode)
     : "/customer";
-
-  useEffect(() => {
-    if (!filterOpen) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!filterWrapRef.current?.contains(event.target as Node)) {
-        setFilterOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setFilterOpen(false);
-        filterTriggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [filterOpen]);
 
   if (!ready)
     return (
@@ -195,89 +173,36 @@ export function OrdersView() {
       </div>
       {orders.length > 0 && (
         <div className="ks-orders-toolbar">
-          <div className="ks-orders-filters" ref={filterWrapRef}>
-            <button
-              ref={filterTriggerRef}
-              type="button"
-              className="ks-orders-filter-trigger"
-              aria-expanded={filterOpen}
-              aria-controls="ks-orders-filter-stack"
-              aria-label={
-                statusFilter !== "all" ? "Filters (1 active)" : "Filters"
-              }
-              data-active={statusFilter !== "all" || undefined}
-              onClick={() => setFilterOpen((open) => !open)}
-            >
-              <SlidersHorizontal size={15} aria-hidden="true" />
-              <span>Filters</span>
-              {statusFilter !== "all" && (
-                <span className="ks-orders-filter-active-badge">1</span>
-              )}
-              <ChevronDown
-                size={15}
-                className="ks-orders-filter-chevron"
-                aria-hidden="true"
-              />
-            </button>
-            {filterOpen && (
-              <div
-                id="ks-orders-filter-stack"
-                className="ks-orders-filter-stack"
-                role="region"
-                aria-label="Filter orders by status"
-              >
-                <div className="ks-orders-filter-card">
-                  <p className="ks-orders-filter-card-title">Order status</p>
-                  <div
-                    className="ks-orders-filter-pills"
-                    role="group"
-                    aria-label="Order status options"
-                  >
-                    {(
-                      [
-                        ["all", "All", orders.length],
-                        ["active", "Active", activeCount],
-                        ["completed", "Completed", completedCount],
-                        ["closed", "Cancelled / Rejected", closedCount],
-                      ] as const
-                    ).map(([value, label, count]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={statusFilter === value}
-                        onClick={() => setStatusFilter(value)}
-                      >
-                        <span>{label}</span>
-                        <span className="ks-orders-filter-count">{count}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {statusFilter !== "all" && (
-                  <div className="ks-orders-filter-card ks-orders-filter-footer">
-                    <span>1 filter active</span>
-                    <button
-                      type="button"
-                      className="ks-orders-filter-reset"
-                      onClick={() => setStatusFilter("all")}
-                    >
-                      Reset
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          <label className="ks-orders-search">
-            <Search size={15} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search orders"
-              placeholder="Search order #, restaurant, or dish…"
-              value={orderSearch}
-              onChange={(event) => setOrderSearch(event.target.value)}
+          <SearchFilterBar
+            label="Search orders"
+            placeholder="Search order #, restaurant, or dish…"
+            value={orderSearch}
+            onChange={setOrderSearch}
+            historyKey={"ks-customer-order-searches"}
+            suggestions={filteredOrders.map((order) => ({
+              key: order.id,
+              name: `#${order.id}`,
+              value: order.id,
+              category: order.restaurantName,
+            }))}
+            matchLabel="Matching orders"
+            activeFilterCount={Number(statusFilter !== "all")}
+            onClearFilters={() => setStatusFilter("all")}
+          >
+            <SearchFilterChoice
+              floating
+              label="Order status"
+              value={statusFilter}
+              defaultValue="all"
+              onChange={setStatusFilter}
+              options={[
+                ["all", `All (${orders.length})`],
+                ["active", `Active (${activeCount})`],
+                ["completed", `Completed (${completedCount})`],
+                ["closed", `Cancelled / Rejected (${closedCount})`],
+              ]}
             />
-          </label>
+          </SearchFilterBar>
         </div>
       )}
       <div className="ks-orders-list">

@@ -1,6 +1,11 @@
 "use client";
 
 import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
+
+import {
   useCallback,
   useEffect,
   useRef,
@@ -9,7 +14,6 @@ import {
 } from "react";
 import Link from "next/link";
 import {
-  ChevronDown,
   ChevronRight,
   CircleAlert,
   CircleCheck,
@@ -19,9 +23,7 @@ import {
   PackageCheck,
   Pencil,
   Plus,
-  Search,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
@@ -396,30 +398,7 @@ type ActivityFilter = "all" | "prepared" | "adjustments";
 function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [historySearch, setHistorySearch] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterWrapRef = useRef<HTMLDivElement>(null);
-  const filterTriggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!filterOpen) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!filterWrapRef.current?.contains(event.target as Node)) {
-        setFilterOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setFilterOpen(false);
-        filterTriggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [filterOpen]);
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
   const runs = (data.preparations ?? []).filter(
     (run) => ingredients.get(run.component_id)?.kind !== "raw",
@@ -489,85 +468,40 @@ function PreparationHistory({ data, now }: { data: Workspace; now: number }) {
         </div>
       </header>
       <div className="prep-history-toolbar">
-        <div className="prep-filter-dropdown" ref={filterWrapRef}>
-          <button
-            ref={filterTriggerRef}
-            type="button"
-            className="prep-filter-trigger"
-            aria-expanded={filterOpen}
-            aria-controls="prep-history-filter-stack"
-            aria-label={filter !== "all" ? "Filters (1 active)" : "Filters"}
-            data-active={filter !== "all" || undefined}
-            onClick={() => setFilterOpen((open) => !open)}
-          >
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            <span>
-              {filter === "all"
-                ? "Filters"
-                : (filters.find(([value]) => value === filter)?.[1] ??
-                  "Filters")}
-            </span>
-            {filter !== "all" && (
-              <span className="prep-filter-active-badge">1</span>
-            )}
-            <ChevronDown
-              size={15}
-              className="prep-filter-chevron"
-              aria-hidden="true"
-            />
-          </button>
-          {filterOpen && (
-            <div
-              id="prep-history-filter-stack"
-              className="prep-filter-stack"
-              role="region"
-              aria-label="Filter preparation history"
-            >
-              <div className="prep-filter-card">
-                <p className="prep-filter-card-title">Activity</p>
-                <div
-                  className="prep-filters"
-                  role="group"
-                  aria-label="Filter history"
-                >
-                  {filters.map(([value, label, count]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={filter === value}
-                      onClick={() => setFilter(value)}
-                    >
-                      {label}
-                      <span className="prep-filter-count">{count}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {filter !== "all" && (
-                <div className="prep-filter-card prep-filter-card-footer">
-                  <span>1 filter active</span>
-                  <button
-                    type="button"
-                    className="prep-filter-reset"
-                    onClick={() => setFilter("all")}
-                  >
-                    Reset
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-        <label className="prep-history-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Search preparation history"
-            placeholder="Search prepared items or notes…"
-            value={historySearch}
-            onChange={(event) => setHistorySearch(event.target.value)}
+        <SearchFilterBar
+          label="Search preparation history"
+          placeholder="Search prepared items or notes…"
+          value={historySearch}
+          onChange={setHistorySearch}
+          historyKey={`ks-preparation-searches:${data.company.id}`}
+          suggestions={[
+            ...new Set(
+              entries.flatMap((entry) => {
+                const id =
+                  entry.kind === "run"
+                    ? entry.run.component_id
+                    : entry.movement.ingredient_id;
+                const name = ingredients.get(id)?.name;
+                return name ? [name] : [];
+              }),
+            ),
+          ].map((name) => ({ name }))}
+          matchLabel="Matching prepared items"
+          activeFilterCount={Number(filter !== "all")}
+          onClearFilters={() => setFilter("all")}
+        >
+          <SearchFilterChoice
+            floating
+            label="Activity"
+            value={filter}
+            defaultValue="all"
+            onChange={setFilter}
+            options={filters.map(([value, name, count]) => [
+              value,
+              `${name} (${count})`,
+            ])}
           />
-        </label>
+        </SearchFilterBar>
       </div>
       {groups.length === 0 ? (
         <p className="prep-card-empty">

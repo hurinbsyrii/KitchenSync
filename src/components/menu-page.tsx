@@ -4,7 +4,6 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -17,14 +16,11 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
-  ChevronDown,
   CircleCheck,
   CookingPot,
   ImagePlus,
   Pencil,
   Plus,
-  Search,
   ShieldCheck,
   Utensils,
   X,
@@ -54,6 +50,7 @@ import type { Workspace, SavedMenu } from "@/lib/backend/types";
 import { parseMeasurementUnit } from "@/lib/units";
 import { formatMoney } from "./customer/catalog";
 import ComponentRecipes from "./component-recipes";
+import { SearchFilterBar, SearchFilterChoice } from "./search-filter-bar";
 import WorkspaceSidebar from "./workspace-sidebar";
 import { WorkflowHint } from "./workspace-guide";
 import "@/app/employees/new/employee.css";
@@ -76,12 +73,12 @@ const menuViews = [
 
 const menuSteps = ["Dish details", "Recipe & pricing", "Availability"] as const;
 const lastMenuStep = menuSteps.length - 1;
+const menuSearchLimit = 6;
 type MenuField =
   | HTMLInputElement
   | HTMLSelectElement
   | HTMLTextAreaElement
   | HTMLButtonElement;
-
 function focusInvalidMenuField(field: MenuField | null) {
   if (field instanceof HTMLButtonElement) field.focus();
   else field?.reportValidity();
@@ -89,136 +86,6 @@ function focusInvalidMenuField(field: MenuField | null) {
 
 function categoryLabel(name: string) {
   return name === "All" ? "All categories" : name;
-}
-
-function MenuChoice<Value extends string>({
-  label,
-  value,
-  defaultValue,
-  onChange,
-  options,
-  hideLabel = false,
-  disabled = false,
-}: {
-  label: string;
-  value: Value;
-  defaultValue?: Value;
-  onChange: (value: Value) => void;
-  options: readonly (readonly [value: Value, label: string])[];
-  hideLabel?: boolean;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  const listId = `${id}-options`;
-  const root = useRef<HTMLDivElement>(null);
-  const [cursor, setActiveIndex] = useState<number | null>(null);
-  const activeIndex =
-    cursor === null ? null : Math.min(cursor, options.length - 1);
-  const open = activeIndex !== null && !disabled;
-  const selectedIndex = Math.max(
-    0,
-    options.findIndex(([key]) => key === value),
-  );
-
-  useEffect(() => {
-    if (!open) return;
-    function closeOutside(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setActiveIndex(null);
-    }
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [open]);
-
-  function choose(index: number) {
-    setActiveIndex(null);
-    onChange(options[index][0]);
-  }
-
-  return (
-    <div className={styles.filterField} ref={root}>
-      <label className={hideLabel ? "sr-only" : undefined} htmlFor={id}>
-        {label}
-      </label>
-      <div className={styles.filterControl}>
-        <button
-          id={id}
-          type="button"
-          role="combobox"
-          className={styles.filterTrigger}
-          aria-expanded={open}
-          aria-controls={open ? listId : undefined}
-          aria-activedescendant={open ? `${listId}-${activeIndex}` : undefined}
-          data-active={
-            (defaultValue !== undefined && value !== defaultValue) || undefined
-          }
-          disabled={disabled}
-          onBlur={() => setActiveIndex(null)}
-          onClick={() => setActiveIndex(open ? null : selectedIndex)}
-          onKeyDown={(event) => {
-            switch (event.key) {
-              case "ArrowDown":
-              case "ArrowUp": {
-                event.preventDefault();
-                const step = event.key === "ArrowDown" ? 1 : -1;
-                setActiveIndex(
-                  activeIndex === null
-                    ? selectedIndex
-                    : Math.max(
-                        0,
-                        Math.min(activeIndex + step, options.length - 1),
-                      ),
-                );
-                break;
-              }
-              case "Home":
-              case "End":
-                event.preventDefault();
-                setActiveIndex(event.key === "Home" ? 0 : options.length - 1);
-                break;
-              case "Enter":
-              case " ":
-                if (activeIndex === null) break;
-                event.preventDefault();
-                choose(activeIndex);
-                break;
-              case "Escape":
-                if (!open) break;
-                event.preventDefault();
-                setActiveIndex(null);
-                break;
-            }
-          }}
-        >
-          <span>{options[selectedIndex][1]}</span>
-          <ChevronDown size={15} aria-hidden="true" />
-        </button>
-        {open && (
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={label}
-            className={styles.filterOptions}
-          >
-            {options.map(([key, text], index) => (
-              <li
-                key={key}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={key === value}
-                data-highlighted={index === activeIndex || undefined}
-                onPointerMove={() => setActiveIndex(index)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                <span>{text}</span>
-                {key === value && <Check size={15} aria-hidden="true" />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
 }
 
 function profitPerServing(profitCents: number, estimated = false) {
@@ -558,16 +425,30 @@ function MenuEditor({
           sensitivity: "base",
         }) || a.id.localeCompare(b.id),
     );
-  const hasActiveFilter =
-    category !== "All" ||
-    availabilityFilter !== "all" ||
-    marginFilter !== "all";
-
+  const activeFilterCount = [
+    category !== "All",
+    availabilityFilter !== "all",
+    marginFilter !== "all",
+  ].filter(Boolean).length;
+  const suggestions = query
+    ? [...filtered]
+        .sort(
+          (a, b) =>
+            Number(b.name.toLowerCase().startsWith(query)) -
+            Number(a.name.toLowerCase().startsWith(query)),
+        )
+        .slice(0, menuSearchLimit)
+        .map((item) => ({
+          key: item.id,
+          name: item.name,
+          category: item.category,
+          image: item.image || defaultMenuImage,
+        }))
+    : [];
   function clearFilters() {
     setCategory("All");
     setAvailabilityFilter("all");
     setMarginFilter("all");
-    searchInput.current?.focus();
   }
 
   return (
@@ -613,33 +494,23 @@ function MenuEditor({
           </p>
         )}
         <div className={`${styles.toolbar} ${styles.menuToolbar}`}>
-          <label className={styles.search}>
-            <Search size={17} aria-hidden="true" />
-            <input
-              ref={searchInput}
-              aria-label="Find a dish"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search your menu…"
-              type="search"
-            />
-          </label>
-          {data.role === "owner" && (
-            <button
-              type="button"
-              className={styles.primary}
-              onClick={() => show("new")}
-            >
-              <Plus size={16} aria-hidden="true" /> New dish
-            </button>
-          )}
-          <div
-            className={styles.toolbarFilters}
-            role="group"
-            aria-label="Menu filters"
+          <SearchFilterBar
+            className={styles.toolbarSearch}
+            inputRef={searchInput}
+            label="Find a dish"
+            placeholder="Search your menu…"
+            matchLabel="Matching dishes"
+            emptyLabel="No matching dishes"
+            historyKey={`ks-menu-searches:${data.company.id}`}
+            value={search}
+            onChange={setSearch}
+            suggestions={suggestions}
+            activeFilterCount={activeFilterCount}
+            onClearFilters={clearFilters}
           >
-            <MenuChoice
+            <SearchFilterChoice
               label="Category"
+              floating
               value={category}
               defaultValue="All"
               onChange={setCategory}
@@ -650,8 +521,9 @@ function MenuEditor({
             />
             {data.menu.length > 0 && (
               <>
-                <MenuChoice
+                <SearchFilterChoice
                   label="Availability"
+                  floating
                   value={availabilityFilter}
                   defaultValue="all"
                   onChange={setAvailabilityFilter}
@@ -661,8 +533,9 @@ function MenuEditor({
                     ["sold-out", "Sold out"],
                   ]}
                 />
-                <MenuChoice
+                <SearchFilterChoice
                   label="Profit margin"
+                  floating
                   value={marginFilter}
                   defaultValue="all"
                   onChange={setMarginFilter}
@@ -674,21 +547,19 @@ function MenuEditor({
                 />
               </>
             )}
-            <div className={styles.filterSummary}>
-              <span role="status">
-                {filtered.length} {filtered.length === 1 ? "dish" : "dishes"}
-              </span>
-              {hasActiveFilter && (
-                <button
-                  type="button"
-                  className={styles.filterReset}
-                  onClick={clearFilters}
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-          </div>
+          </SearchFilterBar>
+          <span className={styles.filterSummary} role="status">
+            {filtered.length} {filtered.length === 1 ? "dish" : "dishes"}
+          </span>
+          {data.role === "owner" && (
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => show("new")}
+            >
+              <Plus size={16} aria-hidden="true" /> New dish
+            </button>
+          )}
         </div>
         <div className={styles.dishes}>
           {filtered.map((item) => {
@@ -1403,7 +1274,7 @@ function MenuForm({
                       )
                     }
                   />
-                  <MenuChoice
+                  <SearchFilterChoice
                     label={`Recipe unit ${index + 1}`}
                     hideLabel
                     disabled={!ing || unitOptions.length <= 1}

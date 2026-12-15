@@ -463,9 +463,6 @@ body :is(.employee-footer, .inventory-footer) {
     flex-wrap: wrap;
     padding: 14px;
   }
-  body .inventory-search {
-    width: 100%;
-  }
   body .inventory-stats {
     flex-wrap: wrap;
   }

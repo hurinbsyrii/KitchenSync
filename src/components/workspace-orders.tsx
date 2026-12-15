@@ -1,3 +1,4 @@
+import { SearchFilterBar } from "./search-filter-bar";
 import { InvoiceDownload } from "./invoice-download";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -6,9 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
-  Close,
   DeliveryTruck,
-  Filter,
   Receipt,
   Restaurant,
   Search,
@@ -361,42 +360,51 @@ function ActiveOrders({
     return key === selectedKey;
   });
   const selected = labels.get(selectedKey);
+  const tableOrders = selected ? selectedOrders : orders;
+  const search = useOrderSearch(
+    tableOrders,
+    selected ? undefined : focusedOrderId,
+  );
 
   return (
     <>
       <div className={styles.boardActions}>
-        {labels.size > 0 && (
-          <label className={styles.tableFilter}>
-            <span className={styles.visuallyHidden}>Filter by table</span>
-            <Filter
-              size={16}
-              className={styles.tableFilterIcon}
-              aria-hidden="true"
-            />
-            <select
-              value={selectedKey}
-              aria-controls="active-order-board"
-              onChange={(event) =>
-                onTableChange(labels.get(event.target.value))
-              }
-            >
-              <option value="">All orders</option>
-              {[...labels]
-                .sort(([, a], [, b]) =>
-                  a.localeCompare(b, undefined, { numeric: true }),
-                )
-                .map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {tableLabel(label)}
-                  </option>
-                ))}
-            </select>
-            <ChevronDown
-              size={14}
-              className={styles.tableFilterChevron}
-              aria-hidden="true"
-            />
-          </label>
+        {(labels.size > 0 || orders.length > 0) && (
+          <SearchFilterBar
+            label="Find order"
+            placeholder="Find order · Order code or staff name"
+            historyKey="ks-active-order-searches"
+            value={search.value}
+            onChange={search.setValue}
+            suggestions={orderSuggestions(search.matches)}
+            matchLabel="Matching orders"
+            activeFilterCount={Number(Boolean(selected))}
+            onClearFilters={() => onTableChange()}
+          >
+            {labels.size > 0 && (
+              <label>
+                Filter by table
+                <select
+                  value={selectedKey}
+                  aria-controls="active-order-board"
+                  onChange={(event) =>
+                    onTableChange(labels.get(event.target.value))
+                  }
+                >
+                  <option value="">All orders</option>
+                  {[...labels]
+                    .sort(([, a], [, b]) =>
+                      a.localeCompare(b, undefined, { numeric: true }),
+                    )
+                    .map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {tableLabel(label)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+          </SearchFilterBar>
         )}
         <button
           type="button"
@@ -407,6 +415,10 @@ function ActiveOrders({
         </button>
       </div>
       <div id="active-order-board" className={styles.boardContent}>
+        <p className={styles.visuallyHidden} role="status">
+          {search.matches.length}{" "}
+          {search.matches.length === 1 ? "order" : "orders"} found
+        </p>
         {selected && (
           <p className={styles.visuallyHidden} role="status">
             Showing orders for {tableLabel(selected)}
@@ -420,7 +432,8 @@ function ActiveOrders({
         ) : (
           <OrderBoard
             key={selectedKey}
-            orders={selected ? selectedOrders : orders}
+            orders={search.matches}
+            hasOrders={tableOrders.length > 0}
             focusedOrderId={selected ? undefined : focusedOrderId}
             tableBills={tableBills}
             onTraceOrder={onTraceOrder}
@@ -445,40 +458,13 @@ function useOrderSearch(orders: Order[], initialValue = "") {
   return { value, setValue, matches };
 }
 
-function OrderFinder({
-  value,
-  count,
-  onChange,
-}: {
-  value: string;
-  count: number;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className={styles.orderFinder}>
-      <Search size={16} aria-hidden="true" />
-      <input
-        type="search"
-        aria-label="Find order"
-        placeholder="Find order · Order code or staff name"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {value && (
-        <button
-          type="button"
-          className={styles.clearSearch}
-          aria-label="Clear search"
-          onClick={() => onChange("")}
-        >
-          <Close size={16} aria-hidden="true" />
-        </button>
-      )}
-      <span className={styles.visuallyHidden} role="status">
-        {count} {count === 1 ? "order" : "orders"} found
-      </span>
-    </div>
-  );
+function orderSuggestions(orders: Order[]) {
+  return orders.map((order) => ({
+    key: order.id,
+    name: `#${order.id.slice(0, 8)}`,
+    value: order.id,
+    category: order.tableNumber ? tableLabel(order.tableNumber) : undefined,
+  }));
 }
 
 function NoMatches() {
@@ -493,17 +479,18 @@ function NoMatches() {
 
 function OrderBoard({
   orders,
+  hasOrders,
   focusedOrderId,
   onTraceOrder,
   tableBills,
   ...actions
 }: {
   orders: Order[];
+  hasOrders: boolean;
   focusedOrderId?: string;
   onTraceOrder: (orderId?: string) => void;
   tableBills: ReadonlyMap<string, TableBillAction>;
 } & OrderActions) {
-  const search = useOrderSearch(orders, focusedOrderId);
   useEffect(() => {
     if (focusedOrderId)
       document.getElementById(`order-${focusedOrderId}`)?.focus();
@@ -515,7 +502,7 @@ function OrderBoard({
     payment: [],
   };
   // Oldest first, so the kitchen works through orders in the order they came.
-  const sorted = [...search.matches].sort(
+  const sorted = [...orders].sort(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
   for (const order of sorted) {
@@ -530,19 +517,12 @@ function OrderBoard({
 
   return (
     <>
-      {orders.length > 0 && (
-        <OrderFinder
-          value={search.value}
-          count={search.matches.length}
-          onChange={search.setValue}
-        />
-      )}
       {columns.review.length > 0 && (
         <p className={styles.reviewHint}>
           Accepting an order updates your stock.
         </p>
       )}
-      {orders.length > 0 && search.matches.length === 0 ? (
+      {hasOrders && orders.length === 0 ? (
         <NoMatches />
       ) : (
         <div className={styles.board}>
@@ -631,14 +611,22 @@ function OrderHistoryTable({ orders }: { orders: Order[] }) {
 
   return (
     <>
-      <OrderFinder
+      <SearchFilterBar
+        className={styles.historySearchBar}
+        label="Find order"
+        placeholder="Find order · Order code or staff name"
+        historyKey="ks-order-history-searches"
         value={search.value}
-        count={sorted.length}
+        suggestions={orderSuggestions(sorted)}
+        matchLabel="Matching orders"
         onChange={(value) => {
           search.setValue(value);
           setPage(0);
         }}
       />
+      <p className={styles.visuallyHidden} role="status">
+        {sorted.length} {sorted.length === 1 ? "order" : "orders"} found
+      </p>
       {sorted.length === 0 ? (
         <NoMatches />
       ) : (

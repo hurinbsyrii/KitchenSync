@@ -1,4 +1,9 @@
 "use client";
+
+import {
+  SearchFilterBar,
+  SearchFilterChoice,
+} from "@/components/search-filter-bar";
 import "@/components/workspace-modern.css";
 
 import Link from "next/link";
@@ -22,9 +27,7 @@ import {
   RotateCcw,
   ScanLine,
   Scissors,
-  Search,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
   Upload,
   X,
@@ -302,33 +305,10 @@ export default function InventoryPage() {
   const [requestId, setRequestId] = useState<string | null>(null);
   const [conversionLineId, setConversionLineId] = useState<string | null>(null);
   const [showAllHistory, setShowAllHistory] = useState(false);
-  const [historyFilterOpen, setHistoryFilterOpen] = useState(false);
-  const historyFilterRef = useRef<HTMLDivElement>(null);
-  const historyFilterTriggerRef = useRef<HTMLButtonElement>(null);
   const [historySearch, setHistorySearch] = useState("");
   const [historySupplier, setHistorySupplier] = useState("all");
   const [historyDate, setHistoryDate] = useState("");
 
-  useEffect(() => {
-    if (!historyFilterOpen) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!historyFilterRef.current?.contains(event.target as Node)) {
-        setHistoryFilterOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setHistoryFilterOpen(false);
-        historyFilterTriggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [historyFilterOpen]);
   const busy =
     saving || stage === "preparing" || stage === "analyzing" || validating;
   const locked = busy || stage === "confirmed";
@@ -375,7 +355,6 @@ export default function InventoryPage() {
   const historyQuery = historySearch.trim().toLowerCase();
   const historyActiveCount =
     (historySupplier !== "all" ? 1 : 0) + (historyDate !== "" ? 1 : 0);
-  const hasHistoryFilter = historyActiveCount > 0;
   const filteredTransactions = transactions.filter((transaction) => {
     const supplierLabel = transaction.receipt.supplier?.trim() || "";
     if (historySupplier !== "all" && supplierLabel !== historySupplier) {
@@ -835,7 +814,6 @@ export default function InventoryPage() {
     deliveryMethodDialog.current?.close();
     setDeliveryMethod(method);
     setDeliveryView("editor");
-    setHistoryFilterOpen(false);
     if (method === "manual") {
       edit();
       setItems([{ ...blankItem(), choice: "new" }]);
@@ -1830,7 +1808,6 @@ export default function InventoryPage() {
                 aria-haspopup={hasDraft ? undefined : "dialog"}
                 aria-controls={hasDraft ? undefined : "delivery-method"}
                 onClick={() => {
-                  setHistoryFilterOpen(false);
                   setDeliveryView(hasDraft ? "editor" : "choose");
                 }}
               >
@@ -1846,119 +1823,56 @@ export default function InventoryPage() {
               ) : (
                 <>
                   <div className="inventory-history-toolbar">
-                    <div
-                      className="inventory-history-filters"
-                      ref={historyFilterRef}
+                    <SearchFilterBar
+                      label="Search deliveries"
+                      placeholder="Search receipt, supplier, or ingredient…"
+                      value={historySearch}
+                      onChange={setHistorySearch}
+                      historyKey={`ks-delivery-searches:${workspace?.company.id ?? ""}`}
+                      suggestions={filteredTransactions.map((transaction) => ({
+                        key: transaction.id,
+                        name:
+                          transaction.receipt.receipt_number ||
+                          transaction.receipt.supplier ||
+                          "Manual entry",
+                        category: transaction.receipt.receipt_number
+                          ? transaction.receipt.supplier
+                          : null,
+                      }))}
+                      matchLabel="Matching deliveries"
+                      activeFilterCount={historyActiveCount}
+                      onClearFilters={() => {
+                        setHistorySupplier("all");
+                        setHistoryDate("");
+                      }}
                     >
-                      <button
-                        ref={historyFilterTriggerRef}
-                        type="button"
-                        className="inventory-history-trigger"
-                        aria-expanded={historyFilterOpen}
-                        aria-controls="inventory-history-filter-stack"
-                        aria-label={
-                          historyActiveCount > 0
-                            ? `Filters (${historyActiveCount} active)`
-                            : "Filters"
-                        }
-                        data-active={hasHistoryFilter || undefined}
-                        onClick={() => setHistoryFilterOpen((open) => !open)}
-                      >
-                        <SlidersHorizontal size={15} aria-hidden="true" />
-                        <span>Filters</span>
-                        {historyActiveCount > 0 && (
-                          <span className="inventory-history-active-badge">
-                            {historyActiveCount}
-                          </span>
-                        )}
-                        <ChevronDown
-                          size={15}
-                          className="inventory-history-trigger-chevron"
-                          aria-hidden="true"
+                      {historySuppliers.length > 0 && (
+                        <SearchFilterChoice
+                          floating
+                          label="Filter by supplier"
+                          value={historySupplier}
+                          defaultValue="all"
+                          onChange={setHistorySupplier}
+                          options={[
+                            ["all", "All suppliers"],
+                            ...historySuppliers.map(
+                              (name) => [name, name] as const,
+                            ),
+                          ]}
                         />
-                      </button>
-                      {historyFilterOpen && (
-                        <div
-                          id="inventory-history-filter-stack"
-                          className="inventory-history-stack"
-                          role="region"
-                          aria-label="Filter recent deliveries"
-                        >
-                          {historySuppliers.length > 0 && (
-                            <div className="inventory-history-card">
-                              <p className="inventory-history-card-title">
-                                Supplier
-                              </p>
-                              <select
-                                aria-label="Filter by supplier"
-                                className="inventory-history-select"
-                                value={historySupplier}
-                                onChange={(event) =>
-                                  setHistorySupplier(event.target.value)
-                                }
-                              >
-                                <option value="all">All suppliers</option>
-                                {historySuppliers.map((name) => (
-                                  <option key={name} value={name}>
-                                    {name}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )}
-
-                          <div className="inventory-history-card">
-                            <p className="inventory-history-card-title">
-                              Delivery date
-                            </p>
-                            <input
-                              type="date"
-                              aria-label="Filter by delivery date"
-                              className="inventory-history-date-input"
-                              value={historyDate}
-                              onChange={(event) =>
-                                setHistoryDate(event.target.value)
-                              }
-                            />
-                          </div>
-
-                          {hasHistoryFilter && (
-                            <div className="inventory-history-card inventory-history-card-footer">
-                              <span>
-                                {historyActiveCount}{" "}
-                                {historyActiveCount === 1
-                                  ? "filter"
-                                  : "filters"}{" "}
-                                active
-                              </span>
-                              <button
-                                type="button"
-                                className="inventory-history-clear"
-                                onClick={() => {
-                                  setHistorySupplier("all");
-                                  setHistoryDate("");
-                                }}
-                              >
-                                Reset
-                              </button>
-                            </div>
-                          )}
-                        </div>
                       )}
-                    </div>
-
-                    <label className="inventory-history-search">
-                      <Search size={15} aria-hidden="true" />
-                      <input
-                        type="search"
-                        aria-label="Search deliveries"
-                        placeholder="Search receipt, supplier, or ingredient…"
-                        value={historySearch}
-                        onChange={(event) =>
-                          setHistorySearch(event.target.value)
-                        }
-                      />
-                    </label>
+                      <label>
+                        Delivery date
+                        <input
+                          type="date"
+                          aria-label="Filter by delivery date"
+                          value={historyDate}
+                          onChange={(event) =>
+                            setHistoryDate(event.target.value)
+                          }
+                        />
+                      </label>
+                    </SearchFilterBar>
                   </div>
                   {!filteredTransactions.length ? (
                     <p className="inventory-help">
