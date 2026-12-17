@@ -7,13 +7,13 @@ export function WorkspaceGuide({ data }: { data: Workspace }) {
     {
       title: "Add suppliers",
       detail: "Save the businesses you buy ingredients from.",
-      href: "/ingredient/setup?tab=suppliers",
+      href: "/suppliers",
       done: data.suppliers.length > 0,
     },
     {
       title: "Add ingredients",
       detail: "Choose a supplier, measurement unit, and minimum stock.",
-      href: "/ingredient/setup",
+      href: "/inventory",
       done: data.ingredients.length > 0,
     },
     {
@@ -25,7 +25,7 @@ export function WorkspaceGuide({ data }: { data: Workspace }) {
     {
       title: "Receive stock",
       detail: "Review a receipt and confirm quantities and expiry dates.",
-      href: "/inventory",
+      href: "/inventory/receive",
       done: data.receipts.length > 0,
     },
     {

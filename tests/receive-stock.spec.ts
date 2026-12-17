@@ -22,9 +22,12 @@ test.beforeAll(async () => {
   await writeFile(
     path.join(fixtureDir, "page.tsx"),
     `import InventoryPage from "@/components/inventory-page";
-import Dashboard from "@/components/workspace-dashboard";
+import IngredientSetup from "@/app/ingredient/setup/setup";
+import "@/app/ingredient/setup/setup.css";
+import "@/app/employees/new/employee.css";
+import "@/components/workspace-dashboard.css";
 import "@/app/inventory/inventory.css";
-export default async function Page({searchParams}:{searchParams:Promise<{view?:string}>}){const {view}=await searchParams;return view === "stock" ? <Dashboard initialTab="expiry"/> : <InventoryPage/>;}`,
+export default async function Page({searchParams}:{searchParams:Promise<{view?:string}>}){const {view}=await searchParams;return view === "stock" ? <IngredientSetup/> : <InventoryPage/>;}`,
   );
   await expect
     .poll(
@@ -156,7 +159,7 @@ for (const mode of ["Gemini", "on-device fallback"] as const) {
 }
 
 for (const width of [1280, 390]) {
-  test(`supplier delivery dates reach Stock & expiry as separate batches at ${width}px`, async ({
+  test(`supplier delivery dates reach Inventory as separate batches at ${width}px`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -404,8 +407,8 @@ for (const width of [1280, 390]) {
       page.getByText("Delivery saved.", { exact: false }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "View Stock & expiry" }),
-    ).toHaveAttribute("href", "/dashboard?tab=expiry");
+      page.getByRole("link", { name: "View inventory" }),
+    ).toHaveAttribute("href", "/inventory");
     expect(receipts).toHaveLength(1);
     expect(receipts[0].receipt.supplier_id).toBe(supplierId);
     expect(receipts[0].items[0].conversion).toEqual({
@@ -422,7 +425,7 @@ for (const width of [1280, 390]) {
     await expect(receiveStock).toBeVisible();
     await page.goto(`${base}/codex-receive-stock-test?view=stock`);
     const stock = page.getByRole("table", {
-      name: "Usable stock",
+      name: "Available stock",
       exact: true,
     });
     await expect(stock.locator(".stock-expiry-summary")).toHaveCount(1);
@@ -432,8 +435,8 @@ for (const width of [1280, 390]) {
     const stockRows = stock.locator("tr.stock-expiry-batch");
     await expect(stockRows).toHaveCount(2);
     await expect(stockRows.nth(0)).toContainText("3 Dec 2026");
-    await expect(stockRows.nth(0)).toContainText("4 kg raw");
-    await expect(stockRows.nth(0)).toContainText("4 pcs");
+    await expect(stockRows.nth(0)).toContainText(/4 kg\s*Raw/);
+    await expect(stockRows.nth(0)).toContainText(/4 pcs\s*Converted/);
     await expect(stockRows.nth(1)).toContainText("10 Dec 2026");
     expect(errors).toEqual([]);
   });

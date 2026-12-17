@@ -202,15 +202,15 @@ test.describe("stock and expiry browser checks", () => {
     created = true;
     await writeFile(
       path.join(fixtureDir, "page.tsx"),
-      `import Dashboard from "@/components/workspace-dashboard";
-import IngredientSetup from "@/app/ingredient/setup/setup";
+      `import IngredientSetup from "@/app/ingredient/setup/setup";
 import PreparationPage from "@/components/preparation-page";
 import "@/app/ingredient/setup/setup.css";
+import "@/app/employees/new/employee.css";
+import "@/components/workspace-dashboard.css";
 export default async function Page({ searchParams }: { searchParams: Promise<{ destination?: string; ingredient?: string; batch?: string }> }) {
   const { destination, ingredient, batch } = await searchParams;
-  if (destination === "ingredients") return <IngredientSetup key={ingredient} focusedIngredientId={ingredient} />;
   if (destination === "preparation") return <PreparationPage key={ingredient} focusedIngredientId={ingredient} />;
-  return <Dashboard key={batch} initialTab="expiry" focusedBatchId={batch} />;
+  return <IngredientSetup key={JSON.stringify([ingredient, batch])} focusedIngredientId={ingredient} focusedBatchId={batch} />;
 }`,
     );
     await expect
@@ -338,10 +338,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     );
     await page.goto(`${base}${fixturePath}?batch=part-batch`);
     const table = page.getByRole("table", {
-      name: "Usable stock",
+      name: "Available stock",
       exact: true,
     });
-    const delivery = table.getByRole("row", { name: /Ayam.*5 kg raw/ });
+    const delivery = table.getByRole("row", { name: /Ayam Batch.*5 kg Raw/ });
     await expect(delivery).toBeFocused();
     const actions = delivery.locator(".stock-expiry-action-buttons");
     const actionGap = () =>
@@ -367,7 +367,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       .poll(async () => (await actionGap()).vertical)
       .toBeGreaterThanOrEqual(8);
     await page.setViewportSize({ width: 1512, height: 854 });
-    await expect(delivery).toContainText("8 pcs · drumstick");
+    await expect(delivery).toContainText(/8 pcs\s*Converted\s*drumstick/);
     await expect(
       delivery.getByRole("link", { name: "Manage prepared stock" }),
     ).toHaveCount(0);
@@ -389,7 +389,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       .getByRole("button", { name: "Cancel recording waste for Ayam" })
       .click();
 
-    const search = page.getByRole("combobox", { name: "Search batches" });
+    const search = page.getByRole("combobox", { name: "Search inventory" });
     await search.fill("drumstick");
     await search.press("Escape");
     await expect(delivery).toBeVisible();
@@ -404,8 +404,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await dialog.getByLabel("Pieces produced").fill("4");
     await dialog.getByRole("button", { name: "Confirm conversion" }).click();
     await expect(dialog).toHaveCount(0);
-    const remainder = table.getByRole("row", { name: /Ayam.*4 kg raw/ });
-    await expect(remainder).toContainText("12 pcs · drumstick");
+    const remainder = table.getByRole("row", { name: /Ayam Batch.*4 kg Raw/ });
+    await expect(remainder).toContainText(/12 pcs\s*Converted\s*drumstick/);
     await remainder.getByRole("button", { name: "Split ingredient" }).click();
     await expect(dialog).toContainText("4 kg available");
     await dialog.getByLabel("Quantity to convert").fill("4");
@@ -460,11 +460,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       }),
     );
     await page.route(
-      /\/(?:ingredient\/setup|preparation|dashboard)\?[^#]*(?:ingredient=|batch=)/,
+      /\/(?:inventory|preparation)\?[^#]*(?:ingredient=|batch=)/,
       (route) => {
         const target = new URL(route.request().url());
-        if (target.pathname === "/ingredient/setup")
-          target.searchParams.set("destination", "ingredients");
         if (target.pathname === "/preparation")
           target.searchParams.set("destination", "preparation");
         return route.fulfill({
@@ -483,12 +481,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await bell.click();
     await expect(stock).toHaveAccessibleDescription("2 unread");
     const flour = panel.getByRole("link", { name: /^Flour/ });
-    await expect(flour).toHaveAttribute(
-      "href",
-      "/ingredient/setup?ingredient=flour",
-    );
+    await expect(flour).toHaveAttribute("href", "/inventory?ingredient=flour");
     await flour.click();
-    await expect(page.getByRole("row", { name: /^Flour/ })).toBeFocused();
+    await expect(
+      page
+        .getByRole("table", { name: "Available stock" })
+        .locator(".stock-expiry-summary")
+        .filter({ hasText: "Flour" }),
+    ).toBeFocused();
     await expect(bell).toHaveAccessibleName("Open notifications (2 items)");
 
     await bell.click();
@@ -507,7 +507,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     const dueBatch = panel.getByRole("link", { name: /Batch ue-batch/ });
     await expect(dueBatch).toHaveAttribute(
       "href",
-      "/dashboard?tab=expiry&batch=due-batch",
+      "/inventory?batch=due-batch",
     );
     await dueBatch.click();
     await expect(
@@ -542,6 +542,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         { ...raw, id: "raw-far", expiry_date: "2026-12-05" },
         { ...raw, id: "raw-unknown", expiry_date: null },
         { ...raw, id: "raw-expired", expiry_date: "2026-11-30" },
+        { ...raw, id: "raw-expired-second", expiry_date: "2026-11-30" },
         { ...raw, id: "raw-near", expiry_date: "2026-12-04" },
         raw,
         {
@@ -551,12 +552,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           expiry_date: null,
           use_by: new Date(now + 90 * 60000).toISOString(),
         },
+        {
+          ...raw,
+          id: "prepared-expired",
+          ingredient_id: "cooked",
+          expiry_date: null,
+          use_by: new Date(now - 60_000).toISOString(),
+        },
         { ...raw, id: "empty-batch", quantity: 0 },
       ];
       let failRefresh = false;
       let failWaste = true;
-      const requests: { id: string; quantity: number; requestId: string }[] =
-        [];
+      let partialWaste = true;
+      const requests: { batchIds: string[]; requestId: string }[] = [];
       await page.route("**/api/backend/account", (route) =>
         route.fulfill({
           json: {
@@ -628,7 +636,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               },
         ),
       );
-      await page.route("**/api/backend/waste", async (route) => {
+      await page.route("**/api/backend/waste/expired", async (route) => {
         const body = route.request().postDataJSON();
         requests.push(body);
         if (failWaste)
@@ -636,10 +644,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             status: 500,
             json: { error: "Temporary save failure" },
           });
-        batches.find((batch) => batch.id === body.id)!.quantity -=
-          body.quantity;
-        failRefresh = true;
-        await route.fulfill({ json: { ok: true } });
+        const completedIds = partialWaste
+          ? ["raw-expired-second"]
+          : body.batchIds;
+        for (const batch of batches) {
+          if (completedIds.includes(batch.id)) batch.quantity = 0;
+        }
+        failRefresh = !partialWaste;
+        await route.fulfill({
+          json: { disposed: completedIds.length, failed: partialWaste ? 1 : 0 },
+        });
       });
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -656,7 +670,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await expect(reminder.getByRole("listitem")).toHaveCount(3);
       await expect(
         reminder.getByRole("link", { name: "View stock" }),
-      ).toHaveAttribute("href", "/dashboard?tab=expiry");
+      ).toHaveAttribute("href", "/inventory");
       expect(
         await reminder.evaluate((element) => element.matches(":modal")),
       ).toBe(true);
@@ -729,64 +743,76 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await page.mouse.click(2, 2);
       await expect(reminder).not.toBeVisible();
       const table = page.getByRole("table", {
-        name: "Usable stock",
+        name: "Available stock",
         exact: true,
       });
+      await expect(
+        page.getByRole("link", { name: /^View expired stock/ }),
+      ).toHaveCount(0);
       const expiredTable = page.getByRole("table", {
         name: "Expired stock",
         exact: true,
       });
-      const usableHeading = page
-        .getByRole("region", { name: "Usable stock", exact: true })
-        .locator(".stock-expiry-section-heading");
-      const expiredHeading = page
-        .getByRole("region", { name: "Expired stock", exact: true })
-        .locator(".stock-expiry-section-heading");
+      const expiredFlour = expiredTable
+        .locator(".stock-expiry-summary")
+        .filter({ hasText: "Flour" });
+      const expiredToggle = expiredFlour.getByRole("button", {
+        name: /^Flour/,
+      });
       const summaries = table.locator(".stock-expiry-summary");
+      const availableHeading = page.getByRole("region", {
+        name: "Available stock",
+        exact: true,
+      });
+      await expect(
+        availableHeading.getByText("5 available batches", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        availableHeading.getByText("3 expiring soon", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        availableHeading.getByText("1 no expiry date", { exact: true }),
+      ).toBeVisible();
       await expect(
         table.getByRole("columnheader", { name: "Actions", exact: true }),
       ).toBeAttached();
       await expect(
-        expiredTable.getByRole("columnheader", {
-          name: "Actions",
-          exact: true,
+        page.getByRole("heading", {
+          name: /^(Available stock|Out of stock|Expired stock)$/,
         }),
-      ).toBeAttached();
-      await expect(summaries).toHaveCount(2);
+      ).toHaveText(["Available stock", "Out of stock", "Expired stock"]);
+      await expect(summaries).toHaveCount(3);
+      const oil = page
+        .getByRole("table", { name: "Out of stock" })
+        .getByRole("row", { name: /^Cooking oil/ });
+      await expect(oil).toContainText("0 batches");
+      await expect(oil).toContainText("Out of stock");
+      await expect(oil.getByRole("cell", { name: "—" })).toBeVisible();
+      await expect(summaries.filter({ hasText: "Anchovy" })).toContainText(
+        "Expiry date not recorded",
+      );
       const flour = summaries.filter({ hasText: "Flour" });
       const flourGroup = table.locator("tbody").filter({
         has: page.getByRole("button", { name: /^Flour/ }),
       });
       const flourToggle = flour.getByRole("button", { name: /^Flour/ });
       const flourBatches = flourGroup.locator("tr.stock-expiry-batch");
-      const expiredFlour = expiredTable.locator(".stock-expiry-summary");
-      const expiredToggle = expiredFlour.getByRole("button", {
-        name: /^Flour/,
-      });
       await expect(flourToggle).toHaveAttribute("aria-expanded", "false");
       await expect(flour).toContainText("4 batches");
       await expect(flour).toContainText("20 kg");
-      await expect(flour).not.toContainText("expired");
-      await expect(usableHeading).toContainText("1 available");
-      await expect(usableHeading).toContainText("3 use soon");
-      await expect(usableHeading).toContainText("1 no expiry date");
-      await expect(
-        table.getByRole("columnheader", { name: "Status", exact: true }),
-      ).toHaveCount(0);
+      await expect(flour).toContainText("1 batch missing expiry date");
+      await expect(expiredFlour).toContainText("2 batches");
+      await expect(expiredFlour).toContainText("10 kg");
+      await expect(expiredToggle).toHaveAttribute("aria-expanded", "false");
       await expect(flour.locator(".stock-expiry-deadline > *")).toHaveText([
         "Expires today",
         "1 Dec 2026",
       ]);
-      await expect(expiredHeading).toContainText("1 expired");
-      await expect(
-        expiredTable.getByRole("columnheader", { name: "Status", exact: true }),
-      ).toHaveCount(0);
-      await expect(expiredFlour).toContainText("5 kg");
       await expect(table.locator("tr.stock-expiry-batch")).toHaveCount(0);
       await expect
         .poll(async () =>
           page
-            .locator(".employee-body")
+            .locator(".inventory-body")
             .evaluate((element) => element.clientWidth),
         )
         .toBeGreaterThan(width > 640 ? 900 : 300);
@@ -795,15 +821,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await expect(flourBatches).toHaveCount(4);
       await expect(flourBatches.nth(0)).toContainText("Batch aw-today");
       await expect(flourBatches.nth(2)).toContainText("Batch raw-far");
-      await expect(flourBatches.nth(3)).toContainText("No expiry recorded");
+      await expect(flourBatches.nth(3)).toContainText(
+        "Expiry date not recorded",
+      );
+      await expect(
+        flourBatches.nth(0).getByRole("button", { name: "Add expiry date" }),
+      ).toHaveCount(0);
+      await expect(
+        table.getByRole("button", { name: "Add expiry date" }),
+      ).toHaveCount(0);
+      await flour.getByRole("button", { name: "Edit Flour" }).click();
+      const editDialog = page.getByRole("dialog", { name: "Edit Ingredient" });
+      await expect(editDialog).not.toContainText("Batch expiry dates");
+      await expect(
+        editDialog.getByRole("link", { name: "Add expiry date" }),
+      ).toHaveCount(0);
+      await expect(
+        editDialog.getByRole("link", { name: "View stock batch" }),
+      ).toHaveCount(0);
+      await editDialog.getByRole("button", { name: "Close dialog" }).click();
       await expect(expiredToggle).toHaveAttribute("aria-expanded", "false");
       await expiredToggle.press("Enter");
-      await expect(expiredTable.locator("tr.stock-expiry-batch")).toHaveCount(
-        1,
-      );
-      await expect(expiredTable.locator("tr.stock-expiry-batch")).toContainText(
-        "Batch -expired",
-      );
+      const expiredBatches = expiredTable.locator("tr.stock-expiry-batch");
+      await expect(expiredBatches).toHaveCount(2);
+      await expect(
+        expiredBatches.filter({ hasText: "Batch -expired" }),
+      ).toHaveCount(1);
       const filters = page.getByRole("button", {
         name: /^Filters/,
       });
@@ -822,10 +865,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await status.click();
       await statusOptions.getByRole("option", { name: /^Expired/ }).click();
       await expect(table).toHaveCount(0);
-      await expect(expiredFlour).toContainText("1 matching batch");
-      await expect(
-        expiredTable.locator("tr.stock-expiry-batch"),
-      ).toHaveAttribute("data-status", "Expired");
+      await expect(expiredFlour).toContainText("2 matching batches");
+      await expect(expiredBatches).toHaveCount(2);
+      await expect(expiredBatches.nth(0)).toHaveAttribute(
+        "data-status",
+        "Expired",
+      );
+      await expect(expiredBatches.nth(1)).toHaveAttribute(
+        "data-status",
+        "Expired",
+      );
       await status.click();
       await statusOptions.getByRole("option", { name: /^All batches/ }).click();
       await filters.press("Escape");
@@ -843,9 +892,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).toBe(true);
+      await expect
+        .poll(async () =>
+          page
+            .locator(".inventory-body")
+            .evaluate((element) => element.clientWidth),
+        )
+        .toBeGreaterThan(width > 640 ? 900 : 300);
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({
         path: `test-results/stock-expiry-${width}.png`,
-        fullPage: true,
+        animations: "disabled",
       });
       await expect(
         page.getByRole("searchbox", { name: "Search stock" }),
@@ -859,53 +916,74 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       await expect(
         page.getByRole("link", { name: "Manage prepared stock" }),
       ).toHaveAttribute("href", "/preparation");
-      const expiredRow = expiredTable.locator('tr[data-status="Expired"]');
-      await expiredRow
-        .getByRole("button", { name: "Record waste", exact: true })
-        .click();
-      const input = page.getByRole("spinbutton", {
-        name: "Discard quantity for Flour, batch raw-expired",
+      await expect(
+        expiredTable.getByRole("button", { name: "Record waste" }),
+      ).toHaveCount(0);
+      const disposeAll = page.getByRole("button", {
+        name: "Dispose all expired stock for Flour",
         exact: true,
       });
-      await expect(input).toBeFocused();
-      const submit = expiredRow.getByRole("button", {
-        name: "Save waste",
-        exact: true,
+      await expect(disposeAll).toHaveCount(1);
+      const disposeRice = expiredTable.getByRole("button", {
+        name: "Dispose all expired stock for Cooked rice",
       });
-      await input.fill("6");
-      await submit.click();
-      expect(requests).toHaveLength(0);
-      await input.fill("1.25");
-      page.once("dialog", (dialog) => dialog.dismiss());
-      await submit.click();
+      await expect(disposeRice).toBeVisible();
+      const search = page.getByRole("combobox", { name: "Search inventory" });
+      await search.fill("Flour");
+      await search.press("Escape");
+      await expect(expiredTable.locator(".stock-expiry-summary")).toHaveCount(
+        1,
+      );
+
+      page.once("dialog", async (dialog) => {
+        expect(dialog.message()).toContain("all 2 expired batches of Flour");
+        await dialog.dismiss();
+      });
+      await disposeAll.click();
       expect(requests).toHaveLength(0);
       page.once("dialog", (dialog) => dialog.accept());
-      await submit.click();
+      await disposeAll.click();
       await expect(
         page.locator(".stock-expiry").getByRole("alert"),
       ).toContainText("Temporary save failure");
       failWaste = false;
       page.once("dialog", (dialog) => dialog.accept());
-      await submit.click();
+      await disposeAll.click();
       await expect(
         page.getByRole("status").filter({ hasText: "Recorded" }),
-      ).toContainText("1.25 kg of Flour");
+      ).toContainText("Recorded 1 expired batch of Flour as waste.");
+      await expect(
+        page.locator(".stock-expiry").getByRole("alert"),
+      ).toContainText("Could not dispose of 1 expired batch");
+      expect(requests[1]).toEqual(requests[0]);
+      expect(requests[1].batchIds.toSorted()).toEqual([
+        "raw-expired",
+        "raw-expired-second",
+      ]);
+
+      partialWaste = false;
+      page.once("dialog", (dialog) => dialog.accept());
+      await disposeAll.click();
       await expect(
         page.getByText(
           "Waste was saved, but balances could not be refreshed.",
           { exact: false },
         ),
       ).toBeVisible();
-      expect(requests).toHaveLength(2);
-      expect(requests[1]).toEqual(requests[0]);
-      await expect(submit).toBeDisabled();
-      await expect(input).toHaveValue("");
+      expect(requests[2].batchIds).toEqual(["raw-expired"]);
+      await expect(disposeAll).toBeDisabled();
       failRefresh = false;
       await page
         .getByRole("button", { name: "Refresh balances", exact: true })
         .click();
-      await expect(submit).toBeEnabled();
-      await expect(expiredRow).toContainText("3.75");
+      await expect(expiredTable).toHaveCount(0);
+      await search.fill("");
+      await search.press("Escape");
+      await expect(disposeRice).toBeVisible();
+      await expect(disposeAll).toHaveCount(0);
+      await expect(
+        table.locator(".stock-expiry-summary").filter({ hasText: "Flour" }),
+      ).toContainText("20 kg");
       expect(errors).toEqual([]);
       await expect(reminder).not.toBeVisible();
     });
@@ -1076,7 +1154,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     await page.reload();
     await expect(
       page
-        .getByRole("table", { name: "Usable stock", exact: true })
+        .getByRole("table", { name: "Available stock", exact: true })
         .locator("tr.stock-expiry-summary"),
     ).toHaveCount(2);
     await expect(reminder).not.toBeVisible();
@@ -1128,7 +1206,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     );
     await page.goto(`${base}${fixturePath}`);
     const table = page.getByRole("table", {
-      name: "Usable stock",
+      name: "Available stock",
       exact: true,
     });
     await expect(table.locator("tr.stock-expiry-summary")).toHaveCount(1);

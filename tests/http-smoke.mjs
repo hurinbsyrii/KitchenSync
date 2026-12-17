@@ -62,8 +62,8 @@ try {
     "/workspace",
     "/dashboard",
     "/inventory",
-    "/inventory/deduction",
-    "/ingredient/setup",
+    "/inventory/receive",
+    "/suppliers",
     "/employees/new",
     "/employees/invite",
   ]) {
@@ -78,6 +78,20 @@ try {
         /<meta id="__next-page-redirect" http-equiv="refresh" content="[01];url=\/login"\s*\/?>/,
         route,
       );
+    }
+  }
+  for (const [route, destination] of [
+    ["/ingredient/setup?ingredient=flour", "/inventory?ingredient=flour"],
+    ["/ingredient/setup?tab=suppliers", "/suppliers"],
+    ["/dashboard?tab=expiry&batch=raw", "/inventory?batch=raw"],
+    ["/inventory/deduction", "/inventory?view=usage#kitchen-usage"],
+  ]) {
+    const r = await fetch(base + route, { redirect: "manual" });
+    if (r.status === 307) {
+      assert.equal(r.headers.get("location"), destination, route);
+    } else {
+      assert.equal(r.status, 200, route);
+      assert.ok((await r.text()).includes(`url=${destination}"`), route);
     }
   }
   const account = await fetch(`${base}/api/backend/account`);

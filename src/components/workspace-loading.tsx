@@ -12,9 +12,10 @@ import "./workspace-modern.css";
 function areaFor(pathname: string): WorkspaceArea | null {
   const at = (path: string) =>
     pathname === path || pathname.startsWith(`${path}/`);
-  if (at("/inventory/deduction")) return "deduction";
+  if (at("/inventory/receive")) return "receive";
   if (at("/inventory")) return "inventory";
-  if (at("/ingredient")) return "ingredient";
+  if (at("/suppliers")) return "suppliers";
+  if (at("/ingredient")) return "inventory";
   if (at("/menu")) return "menu";
   if (at("/preparation")) return "preparation";
   if (at("/employees")) return "team";

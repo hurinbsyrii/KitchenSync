@@ -154,11 +154,7 @@ export default function StockReminderWidget({
         <header className="stock-reminder-heading">
           <h2 id="stock-reminder-title">Notifications</h2>
           <Link
-            href={
-              activeTab === "orders"
-                ? workspaceOrdersHref
-                : "/dashboard?tab=expiry"
-            }
+            href={activeTab === "orders" ? workspaceOrdersHref : "/inventory"}
             onClick={() => setOpen(false)}
           >
             {activeTab === "orders" ? "View orders" : "View stock"}
@@ -301,8 +297,8 @@ export default function StockReminderWidget({
                           className="stock-reminder-link"
                           href={
                             countedRaw
-                              ? "/dashboard?tab=expiry"
-                              : `${prepared ? "/preparation" : "/ingredient/setup"}?ingredient=${encodeURIComponent(ingredient.id)}`
+                              ? "/inventory"
+                              : `${prepared ? "/preparation" : "/inventory"}?ingredient=${encodeURIComponent(ingredient.id)}`
                           }
                           prefetch={false}
                           onClick={() => openItem(key)}
@@ -360,7 +356,7 @@ export default function StockReminderWidget({
                     >
                       <Link
                         className="stock-reminder-link"
-                        href={`/dashboard?tab=expiry&batch=${encodeURIComponent(batch.id)}`}
+                        href={`/inventory?batch=${encodeURIComponent(batch.id)}`}
                         prefetch={false}
                         onClick={() => openItem(key)}
                       >

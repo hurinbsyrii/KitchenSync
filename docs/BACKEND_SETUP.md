@@ -18,6 +18,8 @@ When deploying, replace `NEXT_PUBLIC_APP_URL` with the actual HTTPS origin and a
 
 For an existing KitchenSync database, apply any pending migrations in filename order in the SQL Editor. If table ordering is already installed, apply `supabase/migrations/202611090001_receipt_matching.sql` before running the updated Inventory page. Set `NEXT_PUBLIC_APP_URL` to the deployed HTTPS origin before downloading QR codes for customers' phones.
 
+Apply [`202612170001_batch_expiry_and_ingredient_supplier.sql`](../supabase/migrations/202612170001_batch_expiry_and_ingredient_supplier.sql) on existing databases to lock a saved ingredient's supplier. Enter expiry dates for new stock in **Receive stock**.
+
 ## First complete workflow
 
 ### Temporary menu sold out toggle
@@ -56,8 +58,8 @@ terminal, and run `npm.cmd run test:kitchen`. These browser checks use mocked
 API responses and do not change hosted data.
 
 1. Register an owner at `/register`, verify the email, and sign in. Workspace creation happens after verification. `/onboarding` retries setup if confirmation happened before the schema was installed.
-2. In `/ingredient/setup`, add a supplier and an ingredient. All quantities use the ingredient's selected unit. Changing an existing ingredient's measurement is blocked; create a new ingredient instead.
-3. At `/inventory`, scan a receipt locally or enter it manually. Check the supplier and choose an existing ingredient, create a new one, or skip each line. Fill in missing details such as expiry dates and confirm. The app adds stock to the chosen ingredients and remembers scanned names for that company's supplier. Receipt images and PDFs stay on the device.
+2. Add a supplier in `/suppliers` and an ingredient in `/inventory`. All quantities use the ingredient's selected unit. Changing an existing ingredient's measurement is blocked; create a new ingredient instead.
+3. At `/inventory/receive`, scan a receipt locally or enter it manually. Check the supplier and choose an existing ingredient, create a new one, or skip each line. Fill in missing details such as expiry dates and confirm. The app adds stock to the chosen ingredients and remembers scanned names for that company's supplier. Receipt images and PDFs stay on the device.
 4. In `/dashboard → Menu`, add a menu item, a price, and ingredient quantities per serving. Save it as available.
 5. In `/dashboard → Settings`, enter the restaurant details and publish it.
 6. In Dashboard > Tables, add a table and download its QR code. Scan it to open the restaurant menu with the table selected, then submit a dine-in order as a guest.

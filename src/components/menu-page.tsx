@@ -461,9 +461,7 @@ function MenuEditor({
         >
           <p>
             Recipes connect every dish to your stock.{" "}
-            <Link href="/ingredient/setup">
-              Set up suppliers and ingredients →
-            </Link>
+            <Link href="/inventory">Open Inventory →</Link>
           </p>
         </WorkflowHint>
       )}
@@ -1372,11 +1370,7 @@ function MenuForm({
           </button>
         </div>
         <p className={styles.recipeHelp}>
-          <Link
-            href="/ingredient/setup"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <Link href="/inventory" target="_blank" rel="noopener noreferrer">
             Add an ingredient to stock (opens in a new tab)
           </Link>
         </p>

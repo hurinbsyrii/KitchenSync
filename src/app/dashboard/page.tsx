@@ -17,6 +17,13 @@ export default async function DashboardPage({
   }>;
 }) {
   const { tab, table, view, order, batch } = await searchParams;
+  if (tab === "expiry") {
+    redirect(
+      typeof batch === "string" && batch.length <= 128
+        ? `/inventory?batch=${encodeURIComponent(batch)}`
+        : "/inventory",
+    );
+  }
   const { user } = await protectPage(tab === "team" || tab === "tables");
   if (tab === "menu") redirect("/menu");
   if (tab === "dining") redirect("/dashboard?tab=orders");
@@ -31,23 +38,12 @@ export default async function DashboardPage({
     order.length <= 128
       ? order
       : undefined;
-  const focusedBatchId =
-    tab === "expiry" && typeof batch === "string" && batch.length <= 128
-      ? batch
-      : undefined;
   return (
     <WorkspaceDashboard
-      key={JSON.stringify([
-        tab,
-        initialTable,
-        view,
-        initialOrderId,
-        focusedBatchId,
-      ])}
+      key={JSON.stringify([tab, initialTable, view, initialOrderId])}
       currentUserId={user.id}
       initialTable={initialTable}
       initialOrderId={initialOrderId}
-      focusedBatchId={focusedBatchId}
       initialOrderView={
         view === "kitchen"
           ? "kitchen"
@@ -58,7 +54,6 @@ export default async function DashboardPage({
       initialTab={
         tab === "settings" ||
         tab === "orders" ||
-        tab === "expiry" ||
         tab === "tables" ||
         tab === "team"
           ? tab

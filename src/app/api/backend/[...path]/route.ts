@@ -28,6 +28,7 @@ import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
 import { generateInvoicePdf } from "@/lib/backend/invoice-pdf";
 import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
 import { checkoutPaymentMethods } from "@/lib/restaurant-payment";
+import { stockExpiry } from "@/lib/stock-expiry";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
@@ -509,9 +510,13 @@ async function handle(request: NextRequest, context: Context) {
       if (key === "ingredients" && "currentStock" in data) {
         const ws = (await rpc("ks_workspace")) as Workspace;
         const existing = ws.ingredients.find((item) => item.id === data.id);
+        if (existing && existing.supplierId !== data.supplierId)
+          throw new ApiError(
+            "The supplier is fixed after the ingredient is created.",
+          );
         if (data.currentStock !== (existing?.currentStock ?? 0))
           throw new ApiError(
-            "Use Receive stock to add a delivery with received and expiry dates, or Stock & expiry to record waste. Reload if the stock balance has changed.",
+            "Use Receive stock to add a delivery with received and expiry dates, or Inventory to record waste. Reload if the stock balance has changed.",
           );
       }
       if ("recipes" in data && data.remainingQuantity !== null) {
@@ -971,6 +976,53 @@ async function handle(request: NextRequest, context: Context) {
         .parse(input);
       await rpc("ks_order_status", { p_id: data.id, p_status: data.status });
       result = { ok: true };
+    } else if (method === "POST" && path === "waste/expired") {
+      const { db } = await requireWorkspace();
+      const { batchIds, requestId } = z
+        .object({ batchIds: z.array(z.uuid()).nonempty(), requestId: z.uuid() })
+        .parse(input);
+      const snapshot = await db.rpc("ks_workspace");
+      if (snapshot.error) throw snapshot.error;
+      const workspace = snapshot.data as Workspace;
+      const confirmed = new Set(batchIds);
+      const prepared = new Set(
+        workspace.ingredients
+          .filter((ingredient) => ingredient.kind === "prepared")
+          .map((ingredient) => ingredient.id),
+      );
+      const now = Date.now();
+      let disposed = 0;
+      let failed = 0;
+      for (const batch of workspace.batches) {
+        if (
+          !confirmed.has(batch.id) ||
+          batch.quantity <= 0 ||
+          stockExpiry(batch, now).status !== "Expired"
+        )
+          continue;
+
+        const adjustment = prepared.has(batch.ingredient_id)
+          ? await db.rpc("ks_adjust_prepared_batch", {
+              p_id: deterministicUuid(requestId, batch.id),
+              p_data: {
+                batchId: batch.id,
+                quantity: 0,
+                reason: "waste",
+                note: "Expired stock",
+              },
+            })
+          : await db.rpc("ks_record_waste", {
+              p_id: batch.id,
+              p_quantity: batch.quantity,
+              p_request_id: deterministicUuid(
+                requestId,
+                `${batch.id}:${batch.quantity}`,
+              ),
+            });
+        if (adjustment.error) failed++;
+        else disposed++;
+      }
+      result = { disposed, failed };
     } else if (method === "POST" && path === "waste") {
       await requireWorkspace();
       const data = z

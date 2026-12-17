@@ -13,7 +13,6 @@ import {
   Coffee,
   Info,
   Mail,
-  PackagePlus,
   Pencil,
   Phone,
   Plus,
@@ -30,9 +29,12 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { LoadingIndicator } from "@/components/loading-indicator";
+import StockExpiryTable from "@/components/stock-expiry";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+import { useWorkspaceNotifications } from "@/components/workspace-notifications";
 import { api } from "@/lib/backend/client";
-import type { IngredientUnit, SavedMenu, Workspace } from "@/lib/backend/types";
+import type { Ingredient, Supplier, Workspace } from "@/lib/backend/types";
 import { defaultLowStockLimit, lowStockLimit } from "@/lib/stock-limits";
 import { isConvertedRawIngredient } from "@/lib/stock-expiry";
 import {
@@ -43,28 +45,8 @@ import {
 } from "@/lib/units";
 import "@/components/workspace-modern.css";
 
-type Supplier = {
-  id: string;
-  name: string;
-  contactPerson: string;
-  phone: string;
-  email: string;
-  address: string;
-};
-
-type Ingredient = {
-  id: string;
-  name: string;
-  unitAmount: number;
-  unit: IngredientUnit;
-  minimumStock: number;
-  currentStock: number;
-  supplierId: string;
-};
-
-type Tab = "ingredients" | "suppliers";
 type Modal =
-  | { kind: "ingredient"; item?: Ingredient }
+  | { kind: "ingredient"; item?: Ingredient; hasBatches?: boolean }
   | { kind: "supplier"; item?: Supplier }
   | { kind: "deleteIngredient"; item: Ingredient }
   | { kind: "deleteSupplier"; item: Supplier };
@@ -146,29 +128,39 @@ function renderStockBadge(current: number, minimum: number) {
 }
 
 export default function IngredientSetup({
-  initialTab = "ingredients",
+  view = "inventory",
   focusedIngredientId,
+  focusedBatchId,
+  showKitchenUsage,
 }: {
-  initialTab?: Tab;
+  view?: "inventory" | "suppliers";
   focusedIngredientId?: string;
+  focusedBatchId?: string;
+  showKitchenUsage?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [menu, setMenu] = useState<SavedMenu[]>([]);
+  const isInventory = view === "inventory";
+  const [data, setData] = useState<Workspace | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const ingredients = (data?.ingredients ?? []).filter(
+    (ingredient) =>
+      ingredient.kind !== "prepared" && !isConvertedRawIngredient(ingredient),
+  );
+  const suppliers = data?.suppliers ?? [];
+  const menu = (data?.menu ?? [])
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const role = data?.role;
   const [servingsByDish, setServingsByDish] = useState<Record<string, number>>(
     {},
   );
   const [deducting, setDeducting] = useState(false);
-  const [role, setRole] = useState<Workspace["role"] | null>(null);
   const [search, setSearch] = useState("");
-  const [stockFilter, setStockFilter] = useState("all");
 
   const [supplierFilter, setSupplierFilter] = useState<
     "all" | "used" | "unused"
   >("all");
 
-  const [page, setPage] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
   const [modal, setModal] = useState<Modal | null>(null);
   const [ingredientValues, setIngredientValues] = useState(emptyIngredient);
   const [supplierValues, setSupplierValues] = useState(emptySupplier);
@@ -184,10 +176,6 @@ export default function IngredientSetup({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submittingRef = useRef(false);
   const deductionRequestRef = useRef<string | null>(null);
-  const focusIngredient = useCallback((row: HTMLTableRowElement | null) => {
-    row?.focus();
-  }, []);
-
   function showNotification(message: string, isError = false) {
     setToastError(isError);
     setToast(message);
@@ -206,50 +194,36 @@ export default function IngredientSetup({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  function applyWorkspaceData(data: Workspace) {
-    setIngredients(
-      (data.ingredients ?? [])
-        .filter((i) => i.kind !== "prepared" && !isConvertedRawIngredient(i))
-        .map((ingredient) => ({
-          ...ingredient,
-          minimumStock: lowStockLimit(ingredient.unit, ingredient.minimumStock),
-        })),
-    );
-    setSuppliers(data.suppliers ?? []);
-    const nextMenu = (data.menu ?? [])
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name));
-    setMenu(nextMenu);
-    setRole(data.role);
-  }
+  const { refresh } = useWorkspaceNotifications();
+  const workspaceRequests = useRef({ latest: 0 });
+  const refreshRecords = useCallback(async () => {
+    const requests = workspaceRequests.current;
+    const request = ++requests.latest;
+    const next = await refresh();
+    if (request === requests.latest) {
+      setData(next);
+      setLoadError("");
+    }
+  }, [refresh]);
 
-  async function refreshRecords() {
-    const data = await api<Workspace>("workspace");
-    applyWorkspaceData(data);
-  }
   useEffect(() => {
+    const requests = workspaceRequests.current;
     let active = true;
-    void api<Workspace>("workspace")
-      .then((data) => {
-        if (active) {
-          applyWorkspaceData(data);
-        }
-      })
-      .catch((error) => {
-        if (active) showNotification(error.message, true);
-      });
+    void refreshRecords().catch((error: Error) => {
+      if (active) setLoadError(error.message);
+    });
+    function poll() {
+      void refreshRecords().catch(() => {});
+    }
+    const timer = isInventory ? window.setInterval(poll, 10000) : undefined;
+    if (isInventory) window.addEventListener("focus", poll);
     return () => {
       active = false;
+      requests.latest++;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", poll);
     };
-  }, []);
-
-  function switchTab(next: Tab) {
-    setTab(next);
-    setSearch("");
-    setStockFilter("all");
-    setSupplierFilter("all");
-    setPage(1);
-  }
+  }, [isInventory, refreshRecords]);
 
   function openModal(next: Modal) {
     if (role !== "owner") return;
@@ -267,7 +241,9 @@ export default function IngredientSetup({
               unitAmount: String(next.item.unitAmount),
               unit: parsedUnit.baseUnit,
               unitPart: parsedUnit.partName,
-              minimumStock: String(next.item.minimumStock),
+              minimumStock: String(
+                lowStockLimit(next.item.unit, next.item.minimumStock),
+              ),
               currentStock: String(next.item.currentStock),
               supplierId: next.item.supplierId,
             }
@@ -339,6 +315,7 @@ export default function IngredientSetup({
     )
       errors.currentStock = "Current stock cannot be negative.";
     if (
+      !modal.item &&
       !suppliers.some((supplier) => supplier.id === ingredientValues.supplierId)
     )
       errors.supplierId = "Select a supplier.";
@@ -458,28 +435,7 @@ export default function IngredientSetup({
   const supplierNames = new Map(
     suppliers.map((supplier) => [supplier.id, supplier.name]),
   );
-  const lowStockCount = ingredients.filter(
-    (ingredient) => ingredient.currentStock <= ingredient.minimumStock,
-  ).length;
   const query = search.trim().toLocaleLowerCase();
-  const filteredIngredients = ingredients
-    .filter((ingredient) => {
-      const low = ingredient.currentStock <= ingredient.minimumStock;
-      return (
-        (stockFilter === "all" || (stockFilter === "low" ? low : !low)) &&
-        (!query ||
-          `${ingredient.name} ${supplierNames.get(ingredient.supplierId) ?? ""}`
-            .toLocaleLowerCase()
-            .includes(query))
-      );
-    })
-    // Items that need restocking come first.
-    .sort(
-      (a, b) =>
-        Number(b.currentStock <= b.minimumStock) -
-          Number(a.currentStock <= a.minimumStock) ||
-        a.name.localeCompare(b.name),
-    );
   // How many ingredients each supplier provides.
   const suppliedCount = new Map<string, number>();
   for (const ingredient of ingredients)
@@ -500,19 +456,9 @@ export default function IngredientSetup({
           .includes(query),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-  const filteredCount =
-    tab === "ingredients"
-      ? filteredIngredients.length
-      : filteredSuppliers.length;
+  const filteredCount = filteredSuppliers.length;
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
-  const focusedIndex =
-    page === null && focusedIngredientId
-      ? filteredIngredients.findIndex((item) => item.id === focusedIngredientId)
-      : -1;
-  const currentPage =
-    page === null
-      ? Math.max(1, Math.floor(focusedIndex / pageSize) + 1)
-      : Math.min(page, pageCount);
+  const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
 
   const activeDishesCount = menu.filter(
@@ -547,7 +493,7 @@ export default function IngredientSetup({
         name: ing.name,
         unit: ing.unit,
         currentStock: ing.currentStock,
-        minimumStock: ing.minimumStock,
+        minimumStock: lowStockLimit(ing.unit, ing.minimumStock),
         supplierName: supplierNames.get(ing.supplierId) ?? "—",
         totalRequired: 0,
         formulas: [],
@@ -675,37 +621,52 @@ export default function IngredientSetup({
       <a href="#inventory-main" className="inventory-skip">
         Skip to main content
       </a>
-      <WorkspaceSidebar active="ingredient" />
+      <WorkspaceSidebar active={view} />
 
       <div className="inventory-body">
         <header className="inventory-topbar">
           <div className="workspace-topbar-heading">
             <h1 className="workspace-topbar-title">
-              Suppliers &amp; ingredients
+              {isInventory ? "Inventory" : "Suppliers"}
             </h1>
             <p className="workspace-topbar-subtitle">
-              Manage your kitchen ingredients and suppliers in one place.
+              {isInventory
+                ? "Manage ingredients, stock batches, and expiry dates."
+                : "Manage your supplier contacts."}
             </p>
           </div>
         </header>
         <main id="inventory-main" className="inventory-main">
-          <div className="inventory-intro">
-            <div />
-            <button
-              className="inventory-primary"
-              type="button"
-              disabled={role !== "owner"}
-              onClick={() =>
-                openModal({
-                  kind: tab === "ingredients" ? "ingredient" : "supplier",
-                })
-              }
-            >
-              <Plus size={17} />{" "}
-              {tab === "ingredients" ? "Add Ingredient" : "Add Supplier"}
-            </button>
-          </div>
-          {role === "owner" &&
+          {isInventory ? (
+            <div className="inventory-intro inventory-page-actions">
+              {role === "owner" && (
+                <button
+                  className="inventory-primary"
+                  type="button"
+                  onClick={() => openModal({ kind: "ingredient" })}
+                >
+                  Add ingredient
+                </button>
+              )}
+              <Link className="inventory-primary" href="/inventory/receive">
+                Receive stock
+              </Link>
+            </div>
+          ) : (
+            <div className="inventory-intro">
+              <div />
+              <button
+                className="inventory-primary"
+                type="button"
+                disabled={role !== "owner"}
+                onClick={() => openModal({ kind: "supplier" })}
+              >
+                <Plus size={17} /> Add Supplier
+              </button>
+            </div>
+          )}
+          {isInventory &&
+            role === "owner" &&
             (suppliers.length === 0 || ingredients.length === 0) && (
               <div className="inventory-progress" role="note">
                 <ol aria-label="Setup progress">
@@ -740,286 +701,57 @@ export default function IngredientSetup({
             <div className="inventory-storage-note">
               <Info size={17} />
               <span>
-                You can view and search ingredients and suppliers. Only the
-                company owner can add, edit, or delete them.
+                Only the company owner can add, edit, or delete{" "}
+                {view === "suppliers" ? "suppliers" : "ingredients"}.
               </span>
             </div>
           )}
 
-          <div
-            className="inventory-tabs"
-            role="tablist"
-            aria-label="Inventory setup sections"
-          >
-            <button
-              id="ingredients-tab"
-              type="button"
-              role="tab"
-              aria-selected={tab === "ingredients"}
-              aria-controls="ingredients-panel"
-              tabIndex={tab === "ingredients" ? 0 : -1}
-              className={tab === "ingredients" ? "inventory-tab-active" : ""}
-              onClick={() => switchTab("ingredients")}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                  switchTab("suppliers");
-                  document.getElementById("suppliers-tab")?.focus();
-                }
-              }}
-            >
-              Ingredients <strong>{ingredients.length}</strong>
-            </button>
-            <button
-              id="suppliers-tab"
-              type="button"
-              role="tab"
-              aria-selected={tab === "suppliers"}
-              aria-controls="suppliers-panel"
-              tabIndex={tab === "suppliers" ? 0 : -1}
-              className={tab === "suppliers" ? "inventory-tab-active" : ""}
-              onClick={() => switchTab("suppliers")}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                  switchTab("ingredients");
-                  document.getElementById("ingredients-tab")?.focus();
-                }
-              }}
-            >
-              Suppliers <strong>{suppliers.length}</strong>
-            </button>
-          </div>
-
-          {tab === "ingredients" ? (
-            <section
-              id="ingredients-panel"
-              data-enter="left"
-              role="tabpanel"
-              aria-labelledby="ingredients-tab"
-              className="inventory-panel"
-            >
-              <div className="inventory-table-card">
-                <div className="inventory-tools">
-                  <h2 className="inventory-list-title">
-                    Ingredient Management
-                  </h2>
-                  <SearchFilterBar
-                    label="Search ingredients"
-                    placeholder="Search ingredients or suppliers…"
-                    value={search}
-                    onChange={(value) => {
-                      setSearch(value);
-                      setPage(1);
-                    }}
-                    historyKey={"ks-ingredients-searches"}
-                    suggestions={filteredIngredients.map((item) => ({
-                      key: item.id,
-                      name: item.name,
-                      category: supplierNames.get(item.supplierId),
-                    }))}
-                    matchLabel="Matching ingredients"
-                    activeFilterCount={Number(stockFilter !== "all")}
-                    onClearFilters={() => {
-                      setStockFilter("all");
-                      setPage(1);
-                    }}
-                  >
-                    <SearchFilterChoice
-                      floating
-                      label="Stock status"
-                      value={stockFilter}
-                      defaultValue="all"
-                      onChange={(value) => {
-                        if (value === stockFilter) return;
-                        setStockFilter(value);
-                        setPage(1);
-                      }}
-                      options={[
-                        ["all", `All (${ingredients.length})`],
-                        ["low", `Low stock (${lowStockCount})`],
-                        [
-                          "in",
-                          `In stock (${ingredients.length - lowStockCount})`,
-                        ],
-                      ]}
-                    />
-                  </SearchFilterBar>
-                </div>
-                <div className="inventory-table-scroll">
-                  <table className="inventory-list">
-                    <thead>
-                      <tr>
-                        <th scope="col">Ingredient</th>
-                        <th scope="col">Stock</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">
-                          <span className="inventory-sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredIngredients
-                        .slice(start, start + pageSize)
-                        .map((ingredient) => {
-                          const unit = formatUnitDisplay(ingredient.unit);
-                          const level =
-                            ingredient.currentStock <= 0
-                              ? "out"
-                              : ingredient.currentStock <=
-                                  ingredient.minimumStock
-                                ? "low"
-                                : "in";
-                          // The bar is full at twice the minimum level.
-                          const fill = Math.min(
-                            1,
-                            ingredient.currentStock /
-                              Math.max(ingredient.minimumStock * 2, 1e-9),
-                          );
-                          return (
-                            <tr
-                              key={ingredient.id}
-                              style={{
-                                viewTransitionName: `ingredient-${ingredient.id.replace(/[^\w-]/g, "-")}`,
-                              }}
-                              data-level={level}
-                              ref={
-                                page === null &&
-                                ingredient.id === focusedIngredientId
-                                  ? focusIngredient
-                                  : undefined
-                              }
-                              tabIndex={
-                                ingredient.id === focusedIngredientId
-                                  ? -1
-                                  : undefined
-                              }
-                            >
-                              <td className="inventory-name-cell">
-                                <strong>{ingredient.name}</strong>
-                                <small>
-                                  {supplierNames.get(ingredient.supplierId) ??
-                                    "No supplier"}{" "}
-                                  · {ingredient.unitAmount} {unit} unit
-                                </small>
-                              </td>
-                              <td className="inventory-stock-cell">
-                                <span className="inventory-stock-figures">
-                                  <strong>
-                                    {ingredient.currentStock} {unit}
-                                  </strong>{" "}
-                                  <span>
-                                    of {ingredient.minimumStock} {unit} min
-                                  </span>
-                                </span>
-                                <span
-                                  className="inventory-stock-bar"
-                                  aria-hidden="true"
-                                >
-                                  <span style={{ width: `${fill * 100}%` }} />
-                                </span>
-                              </td>
-                              <td>
-                                {renderStockBadge(
-                                  ingredient.currentStock,
-                                  ingredient.minimumStock,
-                                )}
-                              </td>
-                              <td>
-                                <div className="inventory-actions">
-                                  <button
-                                    type="button"
-                                    disabled={role !== "owner"}
-                                    onClick={() =>
-                                      openModal({
-                                        kind: "ingredient",
-                                        item: ingredient,
-                                      })
-                                    }
-                                    aria-label={`Edit ${ingredient.name}`}
-                                    title="Edit"
-                                  >
-                                    <Pencil size={15} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="inventory-delete-action"
-                                    disabled={role !== "owner"}
-                                    onClick={() =>
-                                      openModal({
-                                        kind: "deleteIngredient",
-                                        item: ingredient,
-                                      })
-                                    }
-                                    aria-label={`Delete ${ingredient.name}`}
-                                    title="Delete"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
-                {filteredIngredients.length === 0 && (
-                  <div className="inventory-empty">
-                    <span>
-                      <PackagePlus size={27} strokeWidth={1.4} />
-                    </span>
-                    <h3>
-                      {ingredients.length
-                        ? "No ingredients match your search"
-                        : "Your ingredients start here"}
-                    </h3>
-                    <p>
-                      {ingredients.length
-                        ? "Try a different search or stock status."
-                        : "Add a supplier first, then add an ingredient to start tracking stock."}
-                    </p>
-                    {!ingredients.length && (
-                      <button
-                        type="button"
-                        onClick={() => switchTab("suppliers")}
-                      >
-                        Go to Suppliers <ChevronRight size={15} />
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div className="inventory-pagination">
-                  <span>
-                    Showing {filteredCount ? start + 1 : 0}–
-                    {Math.min(start + pageSize, filteredCount)} of{" "}
-                    {filteredCount} ingredients
-                  </span>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setPage(Math.max(1, currentPage - 1))}
-                      disabled={currentPage === 1}
-                      aria-label="Previous page"
-                    >
-                      <ChevronLeft size={16} />
-                    </button>
-                    <span>
-                      Page {currentPage} of {pageCount}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPage(Math.min(pageCount, currentPage + 1))
-                      }
-                      disabled={currentPage === pageCount}
-                      aria-label="Next page"
-                    >
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                </div>
+          {!data ? (
+            loadError ? (
+              <div className="inventory-storage-note" role="alert">
+                <span>{loadError}</span>
+                <button
+                  className="inventory-secondary"
+                  type="button"
+                  onClick={() =>
+                    void refreshRecords().catch((error: Error) =>
+                      setLoadError(error.message),
+                    )
+                  }
+                >
+                  Retry
+                </button>
               </div>
-
-              <details className="recipe-impact-card">
+            ) : (
+              <LoadingIndicator />
+            )
+          ) : isInventory ? (
+            <section aria-label="Inventory stock" className="inventory-panel">
+              <div className="inventory-stock-panel backend-main">
+                <StockExpiryTable
+                  data={data}
+                  reload={refreshRecords}
+                  focusedIngredientId={focusedIngredientId}
+                  focusedBatchId={focusedBatchId}
+                  onEditIngredient={
+                    role === "owner"
+                      ? (item, hasBatches) =>
+                          openModal({ kind: "ingredient", item, hasBatches })
+                      : undefined
+                  }
+                  onDeleteIngredient={
+                    role === "owner"
+                      ? (item) => openModal({ kind: "deleteIngredient", item })
+                      : undefined
+                  }
+                />
+              </div>
+              <details
+                className="recipe-impact-card"
+                id="kitchen-usage"
+                open={showKitchenUsage}
+              >
                 <summary className="recipe-impact-top">
                   <span className="recipe-impact-icon" aria-hidden="true">
                     <Utensils size={18} />
@@ -1265,10 +997,7 @@ export default function IngredientSetup({
             </section>
           ) : (
             <section
-              id="suppliers-panel"
-              data-enter="right"
-              role="tabpanel"
-              aria-labelledby="suppliers-tab"
+              aria-label="Supplier directory"
               className="inventory-panel"
             >
               <div className="inventory-table-card">
@@ -1434,7 +1163,7 @@ export default function IngredientSetup({
                           ? "Try a different name or contact."
                           : supplierFilter === "unused"
                             ? "Each supplier provides at least one ingredient."
-                            : "Link an ingredient to a supplier from the Ingredients tab."}
+                            : "Link an ingredient to a supplier from Inventory."}
                     </p>
                   </div>
                 )}
@@ -1662,45 +1391,48 @@ export default function IngredientSetup({
                       </p>
                     )}
                   </div>
-                  <div className="inventory-field inventory-supplier-select">
-                    <label htmlFor="inventory-supplierId">
-                      Supplier Name <span aria-hidden="true">*</span>
-                    </label>
-                    <select
-                      id="inventory-supplierId"
-                      name="supplierId"
-                      value={ingredientValues.supplierId}
-                      onChange={(event) =>
-                        updateIngredient("supplierId", event.target.value)
-                      }
-                      aria-invalid={!!ingredientErrors.supplierId}
-                      aria-describedby={
-                        ingredientErrors.supplierId
-                          ? "inventory-supplier-error"
-                          : undefined
-                      }
-                    >
-                      <option value="">Select supplier</option>
-                      {suppliers.map((supplier) => (
-                        <option key={supplier.id} value={supplier.id}>
-                          {supplier.name}
-                        </option>
-                      ))}
-                    </select>
-                    {ingredientErrors.supplierId && (
-                      <p
-                        id="inventory-supplier-error"
-                        className="inventory-field-error"
+                  {!modal.item && (
+                    <div className="inventory-field inventory-supplier-select">
+                      <label htmlFor="inventory-supplierId">
+                        Supplier Name <span aria-hidden="true">*</span>
+                      </label>
+                      <select
+                        id="inventory-supplierId"
+                        name="supplierId"
+                        value={ingredientValues.supplierId}
+                        onChange={(event) =>
+                          updateIngredient("supplierId", event.target.value)
+                        }
+                        aria-invalid={!!ingredientErrors.supplierId}
+                        aria-describedby={
+                          ingredientErrors.supplierId
+                            ? "inventory-supplier-error"
+                            : undefined
+                        }
                       >
-                        {ingredientErrors.supplierId}
-                      </p>
-                    )}
-                    {!suppliers.length && (
-                      <p className="inventory-field-help">
-                        Add a supplier in the Suppliers tab first.
-                      </p>
-                    )}
-                  </div>
+                        <option value="">Select supplier</option>
+                        {suppliers.map((supplier) => (
+                          <option key={supplier.id} value={supplier.id}>
+                            {supplier.name}
+                          </option>
+                        ))}
+                      </select>
+                      {ingredientErrors.supplierId && (
+                        <p
+                          id="inventory-supplier-error"
+                          className="inventory-field-error"
+                        >
+                          {ingredientErrors.supplierId}
+                        </p>
+                      )}
+                      {!suppliers.length && (
+                        <p className="inventory-field-help">
+                          Add a supplier on the{" "}
+                          <Link href="/suppliers">Suppliers</Link> page first.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div className="inventory-field-grid">
                     {field(
                       "minimumStock",
@@ -1748,11 +1480,21 @@ export default function IngredientSetup({
                       . You can set a higher minimum for this ingredient.
                     </p>
                   )}
-                  <p className="inventory-field-help">
-                    Stock is updated from deliveries and usage. To add stock,
-                    use <Link href="/inventory">Receive stock</Link> and enter
-                    the received date and expiry date for each delivery batch.
-                  </p>
+                  {modal.item && !modal.hasBatches && (
+                    <p className="inventory-field-help">
+                      There are no stock batches for this ingredient. Use{" "}
+                      <Link href="/inventory/receive">Receive stock</Link> to
+                      enter the expiry date for a new delivery.
+                    </p>
+                  )}
+                  {!modal.item && (
+                    <p className="inventory-field-help">
+                      Stock is updated from deliveries and usage. To add stock,
+                      use <Link href="/inventory/receive">Receive stock</Link>{" "}
+                      and enter the received date and expiry date for each
+                      delivery batch.
+                    </p>
+                  )}
                   {modalError && (
                     <p className="inventory-modal-error" role="alert">
                       {modalError}

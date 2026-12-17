@@ -1665,3 +1665,17 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
     transform: scale(0.98);
   }
 }
+
+.inventory-workspace .inventory-main .inventory-page-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inventory-page-actions .inventory-primary {
+  text-decoration: none;
+}
+
+.inventory-main .inventory-stock-panel {
+  padding: 0;
+}

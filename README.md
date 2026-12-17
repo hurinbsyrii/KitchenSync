@@ -17,20 +17,20 @@ Set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE
 
 ## Application
 
-| Route                           | Purpose                                                                                                                     |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `/`                             | Product homepage                                                                                                            |
-| `/register`, `/login`           | Company owner registration and account sign-in                                                                              |
-| `/auth/callback`, `/onboarding` | Email confirmation and workspace setup                                                                                      |
-| `/dashboard`                    | Stock summary, orders, menus/recipes, restaurant publishing, table QR codes, team access, expiry/waste, and demand baseline |
-| `/workspace`                    | Redirects signed-in staff to `/dashboard`                                                                                   |
-| `/employees/new`                | Owner creates employee accounts with temporary passwords                                                                    |
-| `/employees/invite`, `/invite`  | Employee invitations and acceptance                                                                                         |
-| `/ingredient/setup`             | Shared supplier and ingredient page; owner-managed                                                                          |
-| `/preparation`                  | Prepare rice, sauces, and soup in batches; track prepared portions, expiry, waste, and corrections                          |
-| `/inventory`                    | Receipt OCR, reviewed stock receipt confirmation, and saved history                                                         |
-| `/inventory/deduction`          | Original sample deduction simulation; live order processing is under `/dashboard`                                           |
-| `/customer`                     | Published restaurant menus, guest ordering, and order history                                                               |
+| Route                           | Purpose                                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `/`                             | Product homepage                                                                                   |
+| `/register`, `/login`           | Company owner registration and account sign-in                                                     |
+| `/auth/callback`, `/onboarding` | Email confirmation and workspace setup                                                             |
+| `/dashboard`                    | Stock summary, orders, restaurant publishing, table QR codes, team access, and demand baseline     |
+| `/workspace`                    | Redirects signed-in staff to `/dashboard`                                                          |
+| `/employees/new`                | Owner creates employee accounts with temporary passwords                                           |
+| `/employees/invite`, `/invite`  | Employee invitations and acceptance                                                                |
+| `/suppliers`                    | Supplier directory and contacts; owner-managed                                                     |
+| `/preparation`                  | Prepare rice, sauces, and soup in batches; track prepared portions, expiry, waste, and corrections |
+| `/inventory`                    | Ingredients, batch quantities and expiry, waste, and kitchen usage                                 |
+| `/inventory/receive`            | Receipt OCR, manual deliveries, confirmation, and delivery history                                 |
+| `/customer`                     | Published restaurant menus, guest ordering, and order history                                      |
 
 Database-backed business pages require a verified account and an active company membership. Owner-only writes are enforced by both the API and the database. Customers can order from any published restaurant. Owners can download one dine-in QR code per table from Dashboard > Tables.
 

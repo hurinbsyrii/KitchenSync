@@ -383,7 +383,7 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
         {/* Stock cover */}
         <article className="bento-tile bento-stock">
           <span className="bento-pill">stock</span>
-          <Corner href="/dashboard?tab=expiry" label="Open stock and expiry" />
+          <Corner href="/inventory" label="Open inventory" />
           <strong className="bento-big">{cover ? shortCount : "–"}</strong>
           <p className="bento-caption">
             ingredients run out
@@ -501,7 +501,7 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
         {/* Days of stock left */}
         <article className="bento-tile bento-cover">
           <span className="bento-pill">days of stock left</span>
-          <Corner href="/inventory" label="Receive stock" />
+          <Corner href="/inventory/receive" label="Receive stock" />
           {cover === null ? (
             <p className="bento-empty">Loading forecast…</p>
           ) : cover.length ? (

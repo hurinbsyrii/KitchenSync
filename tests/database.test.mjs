@@ -1653,5 +1653,86 @@ test(
         );
       },
     );
+    await t.test(
+      "suppliers stay fixed and missing expiry can be recorded for a delivery",
+      async () => {
+        await asUser(ownerA);
+        const alternateSupplier = await rpc("ks_save_supplier", [
+          { name: "Alternate supplier" },
+        ]);
+        const ingredientData = {
+          name: "Undated stock",
+          supplierId: supplier,
+          unit: "kg",
+          unitAmount: 1,
+          currentStock: 4,
+          minimumStock: 2,
+        };
+        const ingredientId = await rpc("ks_save_ingredient", [ingredientData]);
+        const batchId = await scalar(
+          "select id from public.ingredient_batches where ingredient_id=$1",
+          [ingredientId],
+        );
+        await assert.rejects(
+          rpc("ks_save_ingredient", [
+            {
+              ...ingredientData,
+              id: ingredientId,
+              supplierId: alternateSupplier,
+            },
+          ]),
+          /supplier is fixed/,
+        );
+        await rpc("ks_save_ingredient", [
+          { ...ingredientData, id: ingredientId, minimumStock: 3 },
+        ]);
+
+        const childId = randomUUID();
+        const alreadyDatedId = randomUUID();
+        await db.exec("reset role");
+        await db.query(
+          `insert into public.ingredient_batches(id, company_id, ingredient_id, source_batch_id, quantity, received_date, expiry_date)
+        values ($1,$2,$3,$4,2,$5,null), ($6,$2,$3,$4,3,$5,$7)`,
+          [
+            childId,
+            companyA,
+            ingredientId,
+            batchId,
+            date,
+            alreadyDatedId,
+            earlier,
+          ],
+        );
+
+        await asUser(ownerB);
+        await assert.rejects(
+          rpc("ks_record_batch_expiry", [batchId, future]),
+          /batch not found/,
+        );
+        await asUser(ownerA);
+        await assert.rejects(
+          rpc("ks_record_batch_expiry", [batchId, "2000-01-01"]),
+          /on or after receipt/,
+        );
+        await rpc("ks_record_batch_expiry", [childId, future]);
+        await rpc("ks_record_batch_expiry", [childId, future]);
+        await assert.rejects(
+          rpc("ks_record_batch_expiry", [batchId, earlier]),
+          /missing expiry date/,
+        );
+        const { rows } = await db.query(
+          "select id, expiry_date::text as expiry_date, quantity::int as quantity from public.ingredient_batches where ingredient_id=$1",
+          [ingredientId],
+        );
+        assert.deepEqual(
+          new Map(rows.map(({ id, ...balance }) => [id, balance])),
+          new Map([
+            [batchId, { expiry_date: future, quantity: 4 }],
+            [childId, { expiry_date: future, quantity: 2 }],
+            [alreadyDatedId, { expiry_date: earlier, quantity: 3 }],
+          ]),
+        );
+      },
+    );
   },
 );

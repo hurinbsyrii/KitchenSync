@@ -18,7 +18,7 @@ const workspacePaths = [
   "/dashboard",
   "/workspace",
   "/inventory",
-  "/ingredient",
+  "/suppliers",
   "/menu",
   "/preparation",
   "/trace-orders",
@@ -46,8 +46,11 @@ export default function WorkspaceNotifications({
   const enabled = workspacePaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
-  // The dashboard already refreshes the workspace while it is open.
-  const pollNotifications = enabled && !/^\/dashboard(?:\/|$)/.test(pathname);
+  // These pages already refresh the workspace while open.
+  const pollNotifications =
+    enabled &&
+    pathname !== "/inventory" &&
+    !/^\/dashboard(?:\/|$)/.test(pathname);
   const [wasEnabled, setWasEnabled] = useState(enabled);
   const [data, setData] = useState<Workspace | null>(null);
   const requestState = useRef({ latest: 0 });

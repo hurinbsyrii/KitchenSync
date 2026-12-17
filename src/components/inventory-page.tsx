@@ -779,7 +779,7 @@ export default function InventoryPage() {
       });
       setStage("confirmed");
       setMessage(
-        "Delivery saved. Stock and expiry dates are now updated in Stock & expiry.",
+        "Delivery saved. Stock and expiry dates are now updated in Inventory.",
       );
       await Promise.all([
         api<Workspace>("workspace")
@@ -842,7 +842,7 @@ export default function InventoryPage() {
       <a href="#inventory-main" className="inventory-skip">
         Skip to inventory
       </a>
-      <WorkspaceSidebar active="inventory" />
+      <WorkspaceSidebar active="receive" />
       <div className="inventory-body">
         <header className="inventory-topbar">
           <div className="workspace-topbar-heading">
@@ -889,11 +889,9 @@ export default function InventoryPage() {
           {editingDelivery && workspace && ingredients.length === 0 && (
             <p className="inventory-setup-strip" role="note">
               <Info size={15} aria-hidden="true" />
-              Add your suppliers and ingredients first, so deliveries have
+              Set up suppliers and ingredients first, so deliveries have
               something to match.{" "}
-              <Link href="/ingredient/setup">
-                Set up suppliers &amp; ingredients →
-              </Link>
+              <Link href="/inventory">Open Inventory →</Link>
             </p>
           )}
           <div className="inventory-modules" hidden={!editingDelivery}>
@@ -1603,9 +1601,9 @@ export default function InventoryPage() {
                                       Enter the expiry date on the packaging, or
                                       an estimated use-by date based on supplier
                                       guidance. Each delivery is saved as a
-                                      separate batch in Stock &amp; expiry. Use
-                                      separate lines for packs with different
-                                      expiry dates.
+                                      separate batch in Inventory. Use separate
+                                      lines for packs with different expiry
+                                      dates.
                                     </p>
                                   </div>
                                   <div className="inventory-line-conversion">
@@ -1792,10 +1790,10 @@ export default function InventoryPage() {
                     <div className="inventory-footer-actions">
                       {stage === "confirmed" && (
                         <Link
-                          href="/dashboard?tab=expiry"
+                          href="/inventory"
                           className="inventory-button inventory-button-light"
                         >
-                          View Stock &amp; expiry <ArrowRight size={15} />
+                          View inventory <ArrowRight size={15} />
                         </Link>
                       )}
                       {stage === "confirmed" ? (
@@ -1843,10 +1841,7 @@ export default function InventoryPage() {
             <div className="inventory-card-heading">
               <History size={20} aria-hidden="true" />
               <h2 id="history-heading">Recent deliveries</h2>
-              <Link
-                href="/dashboard?tab=expiry"
-                className="inventory-history-link"
-              >
+              <Link href="/inventory" className="inventory-history-link">
                 View stock levels <ArrowRight size={14} />
               </Link>
               <button

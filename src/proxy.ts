@@ -37,6 +37,7 @@ export const config = {
     "/trace-orders/:path*",
     "/menu/:path*",
     "/ingredient/:path*",
+    "/suppliers/:path*",
     "/employees/:path*",
     "/customer/:path*",
   ],

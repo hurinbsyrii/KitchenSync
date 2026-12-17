@@ -16,8 +16,8 @@ export type WorkspaceArea =
   | "dashboard"
   | "team"
   | "inventory"
-  | "ingredient"
-  | "deduction"
+  | "suppliers"
+  | "receive"
   | "menu"
   | "preparation";
 
@@ -80,22 +80,22 @@ export const workspaceNav: WorkspaceNavGroup[] = [
     label: "Stock",
     items: [
       {
-        href: "/dashboard?tab=expiry",
-        label: "Stock & expiry",
-        icon: EventSchedule,
-        isCurrent: dashboardTab("expiry"),
-      },
-      {
-        href: "/ingredient/setup",
-        label: "Suppliers & ingredients",
-        icon: DeliveryTruck,
-        isCurrent: (area) => area === "ingredient" || area === "deduction",
-      },
-      {
         href: "/inventory",
+        label: "Inventory",
+        icon: EventSchedule,
+        isCurrent: (area) => area === "inventory",
+      },
+      {
+        href: "/suppliers",
+        label: "Suppliers",
+        icon: DeliveryTruck,
+        isCurrent: (area) => area === "suppliers",
+      },
+      {
+        href: "/inventory/receive",
         label: "Receive stock",
         icon: DeliveryParcel,
-        isCurrent: (area) => area === "inventory",
+        isCurrent: (area) => area === "receive",
       },
     ],
   },

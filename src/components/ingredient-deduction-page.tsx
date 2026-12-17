@@ -584,7 +584,7 @@ export default function IngredientDeductionPage() {
 
   return (
     <div className="deduction-workspace">
-      <WorkspaceSidebar active="deduction" />
+      <WorkspaceSidebar active="inventory" />
 
       <div className="deduction-body">
         <header className="deduction-topbar">

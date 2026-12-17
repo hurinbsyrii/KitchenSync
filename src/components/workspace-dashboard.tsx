@@ -38,7 +38,6 @@ import { TableOrdering } from "./table-ordering";
 import { api } from "@/lib/backend/client";
 import { useOrderSound } from "@/lib/use-order-sound";
 import { pendingOrderStatus, type Workspace } from "@/lib/backend/types";
-import StockExpiryTable from "./stock-expiry";
 import WorkspaceOrders, { type OrderView } from "./workspace-orders";
 import { useWorkspaceNotifications } from "./workspace-notifications";
 import { workspaceOrdersHref } from "./workspace-nav";
@@ -46,11 +45,10 @@ import "@/app/employees/new/employee.css";
 import "./workspace-dashboard.css";
 import "@/components/workspace-modern.css";
 
-type Tab = "overview" | "orders" | "tables" | "settings" | "team" | "expiry";
+type Tab = "overview" | "orders" | "tables" | "settings" | "team";
 const sections = [
   { id: "overview", label: "Dashboard", icon: LayoutDashboard },
   { id: "orders", label: "Orders", icon: ClipboardList },
-  { id: "expiry", label: "Stock & expiry", icon: Boxes },
   { id: "tables", label: "Table QR codes", icon: QrCode, ownerOnly: true },
   {
     id: "settings",
@@ -77,14 +75,12 @@ export default function WorkspaceDashboard({
   initialTab = "overview",
   initialTable,
   initialOrderId,
-  focusedBatchId,
   initialOrderView = "active",
   currentUserId,
 }: {
   initialTab?: Tab;
   initialTable?: string;
   initialOrderId?: string;
-  focusedBatchId?: string;
   initialOrderView?: OrderView;
   currentUserId?: string;
 }) {
@@ -381,14 +377,6 @@ export default function WorkspaceDashboard({
                       amountCents,
                     })
                   }
-                />
-              )}
-              {tab === "expiry" && (
-                <StockExpiryTable
-                  data={data}
-                  busy={busy}
-                  reload={reload}
-                  focusedBatchId={focusedBatchId}
                 />
               )}
               {tab === "tables" && data.role === "owner" && (

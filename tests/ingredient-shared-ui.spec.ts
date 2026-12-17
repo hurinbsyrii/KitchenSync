@@ -25,7 +25,10 @@ test.beforeAll(async () => {
     `import IngredientSetup from "@/app/ingredient/setup/setup";
 import "@/app/employees/new/employee.css";
 import "@/app/ingredient/setup/setup.css";
-export default function Page() { return <IngredientSetup />; }
+import "@/components/workspace-dashboard.css";
+export default async function Page({ searchParams }: { searchParams: Promise<{ suppliers?: string }> }) {
+  return <IngredientSetup view={(await searchParams).suppliers ? "suppliers" : "inventory"} />;
+}
 `,
   );
 });
@@ -37,9 +40,7 @@ test.afterAll(async () => {
 });
 
 for (const role of ["owner", "employee"] as const) {
-  test(`${role} sees the same ingredient and supplier page`, async ({
-    page,
-  }) => {
+  test(`${role} can view Inventory and Suppliers`, async ({ page }) => {
     const savedIngredients: { minimumStock: number; unit: string }[] = [];
     await page.route("**/api/backend/ingredients", (route) => {
       savedIngredients.push(route.request().postDataJSON());
@@ -58,6 +59,7 @@ for (const role of ["owner", "employee"] as const) {
       route.fulfill({
         json: {
           role,
+          batches: [],
           ingredients: [
             {
               id: "ingredient",
@@ -65,7 +67,7 @@ for (const role of ["owner", "employee"] as const) {
               unitAmount: 1,
               unit: "kg",
               minimumStock: 3,
-              currentStock: 5,
+              currentStock: 0,
               supplierId: "supplier",
             },
           ],
@@ -84,17 +86,45 @@ for (const role of ["owner", "employee"] as const) {
     );
     await page.goto(`${baseUrl}/codex-ingredient-ui-test`);
     await expect(
-      page.getByRole("heading", { name: "Ingredient Management" }),
+      page.getByRole("heading", { name: "Ingredients and batches" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("cell", { name: /^Flour\b/ }).first(),
+      page.getByRole("rowheader", { name: /^Flour\b/ }).first(),
     ).toBeVisible();
-    const addIngredient = page.getByRole("button", { name: "Add Ingredient" });
+    const flourRow = page
+      .getByRole("table", { name: "Out of stock" })
+      .getByRole("row", { name: /^Flour/ });
+    await expect(flourRow).toContainText("0 batches");
+    await expect(flourRow).toContainText("Out of stock");
+    await expect(flourRow).toContainText("Min. 3 kg");
+    const addIngredient = page.getByRole("button", {
+      name: /^Add ingredient$/i,
+    });
     const editIngredient = page.getByRole("button", { name: "Edit Flour" });
     if (role === "owner") {
       await expect(addIngredient).toBeEnabled();
       await expect(editIngredient).toBeEnabled();
       await editIngredient.click();
+      const editDialog = page.getByRole("dialog", { name: "Edit Ingredient" });
+      const desktopViewport = page.viewportSize()!;
+      for (const viewport of [desktopViewport, { width: 390, height: 700 }]) {
+        await page.setViewportSize(viewport);
+        await expect(editDialog).toBeVisible();
+        const bounds = (await editDialog.boundingBox())!;
+        expect(
+          Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2),
+        ).toBeLessThan(1);
+        expect(
+          Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2),
+        ).toBeLessThan(1);
+      }
+      await page.setViewportSize(desktopViewport);
+      await expect(
+        page.getByRole("dialog").getByLabel("Supplier Name"),
+      ).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toContainText(
+        "There are no stock batches for this ingredient.",
+      );
       await expect(page.getByLabel("Minimum Stock Level")).toHaveValue("3");
       await expect(page.getByLabel("Current Stock Level")).toHaveAttribute(
         "readonly",
@@ -102,7 +132,7 @@ for (const role of ["owner", "employee"] as const) {
       );
       await expect(
         page.getByRole("dialog").getByRole("link", { name: "Receive stock" }),
-      ).toHaveAttribute("href", "/inventory");
+      ).toHaveAttribute("href", "/inventory/receive");
       await page.getByRole("button", { name: "Close dialog" }).click();
       await addIngredient.click();
       const dialog = page.getByRole("dialog");
@@ -127,13 +157,13 @@ for (const role of ["owner", "employee"] as const) {
       await dialog.getByLabel("Supplier Name").selectOption("supplier");
       await minimum.fill("1");
       await dialog
-        .getByRole("button", { name: "Add Ingredient", exact: true })
+        .getByRole("button", { name: /^Add ingredient$/i, exact: true })
         .click();
       await expect(minimum).toHaveAttribute("aria-invalid", "true");
       expect(savedIngredients).toHaveLength(0);
       await minimum.fill("3");
       await dialog
-        .getByRole("button", { name: "Add Ingredient", exact: true })
+        .getByRole("button", { name: /^Add ingredient$/i, exact: true })
         .click();
       await expect(dialog).not.toBeVisible();
       expect(savedIngredients).toMatchObject([{ unit: "kg", minimumStock: 3 }]);
@@ -141,19 +171,30 @@ for (const role of ["owner", "employee"] as const) {
         page.getByRole("link", { name: "Team", exact: true }),
       ).toBeVisible();
     } else {
-      await expect(addIngredient).toBeDisabled();
-      await expect(editIngredient).toBeDisabled();
+      await expect(addIngredient).toHaveCount(0);
+      await expect(editIngredient).toHaveCount(0);
       await expect(
         page.getByRole("link", { name: "Team", exact: true }),
       ).toHaveCount(0);
       await expect(
         page.getByText(
-          "Only the company owner can add, edit, or delete them.",
+          "Only the company owner can add, edit, or delete ingredients.",
           { exact: false },
         ),
       ).toBeVisible();
     }
-    await page.getByRole("tab", { name: "Suppliers" }).click();
+    const suppliers = page.getByRole("link", {
+      name: "Suppliers",
+      exact: true,
+    });
+    await expect(suppliers).toHaveAttribute("href", "/suppliers");
+    await page.goto(`${baseUrl}/codex-ingredient-ui-test?suppliers=1`);
+    await expect(
+      page.getByRole("heading", { name: "Suppliers", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Ingredients and batches" }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Supplier Management" }),
     ).toBeVisible();
