@@ -1,0 +1,33 @@
+.inventory-section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid #e0e9e3;
+}
+
+.inventory-section-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 10px 6px;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #566761;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.inventory-section-tabs a:hover {
+  border-bottom-color: #bfcec6;
+  color: #203833;
+}
+
+.inventory-section-tabs a[aria-current="page"] {
+  border-bottom-color: #245a50;
+  color: #245a50;
+  font-weight: 700;
+}

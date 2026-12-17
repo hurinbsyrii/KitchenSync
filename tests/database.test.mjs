@@ -1734,5 +1734,106 @@ test(
         );
       },
     );
+    await t.test(
+      "expired disposals keep tenant-scoped waste history and retry once",
+      async () => {
+        const expiredBatch = randomUUID();
+        const freshBatch = randomUUID();
+        const expiredPreparedBatch = randomUUID();
+        const requestId = randomUUID();
+        await asUser(ownerA);
+        const component = await rpc("ks_save_component", [
+          {
+            name: "Waste history test prep",
+            recipes: [{ ingredientId: ingredient, quantity: 1 }],
+          },
+        ]);
+        await db.exec("reset role");
+        await db.query(
+          `insert into public.ingredient_batches(id, company_id, ingredient_id, quantity, received_date, expiry_date, use_by)
+        values ($1,$2,$3,5,$4::date-3,$4::date-1,null),
+               ($5,$2,$3,7,$4::date,$4::date+3,null),
+               ($6,$2,$7,3,$4::date,null,now()-interval '1 minute')`,
+          [
+            expiredBatch,
+            companyA,
+            ingredient,
+            date,
+            freshBatch,
+            expiredPreparedBatch,
+            component,
+          ],
+        );
+
+        const dispose = (id, request = randomUUID()) =>
+          rpc("ks_dispose_expired_batch", [id, request]);
+        await asUser(ownerB);
+        assert.equal(await dispose(expiredBatch), false);
+        await asUser(ownerA);
+        assert.equal(await dispose(freshBatch), false);
+        assert.equal(await dispose(expiredBatch, requestId), true);
+        assert.equal(await dispose(expiredBatch, requestId), true);
+        assert.equal(await dispose(expiredPreparedBatch), true);
+        assert.equal(await dispose(expiredBatch), false);
+
+        const history = await db.query(
+          "select * from public.ks_waste_history(1)",
+        );
+        const disposals = history.rows.filter((record) =>
+          [expiredBatch, expiredPreparedBatch].includes(record.batch_id),
+        );
+        assert.equal(disposals.length, 2);
+        for (const record of disposals) {
+          assert.equal(record.reason, "Expired");
+          assert.equal(record.recorded_by, "Owner A");
+          assert.equal(
+            Number(record.quantity),
+            record.batch_id === expiredBatch ? 5 : 3,
+          );
+        }
+        assert.equal(
+          await scalar(
+            "select quantity::int from public.ingredient_batches where id=$1",
+            [freshBatch],
+          ),
+          7,
+        );
+        await db.exec("reset role");
+        await db.query(
+          `update public.stock_movements
+           set created_at = ($3::date::timestamp at time zone 'Asia/Kuala_Lumpur')
+             - case when batch_id = $2 then interval '1 minute' else interval '0' end
+           where batch_id in ($1,$2)`,
+          [expiredBatch, expiredPreparedBatch, date],
+        );
+        await asUser(ownerA);
+        const searchWaste = (name, reason, from, to) => db.query(
+          "select batch_id from public.ks_search_waste_history(1,$1,$2,$3,$4)",
+          [name, reason, from, to],
+        );
+        assert.deepEqual((await searchWaste("hIsToRy TeSt", "EXPIRED", null, null)).rows, [
+          { batch_id: expiredPreparedBatch },
+        ]);
+        assert.deepEqual((await searchWaste("history test", "not recorded", null, null)).rows, []);
+        assert.deepEqual((await searchWaste("history test", "Expired", date, date)).rows, []);
+        assert.ok((await searchWaste(null, "Expired", date, date)).rows.some(
+          (record) => record.batch_id === expiredBatch,
+        ));
+        await asUser(ownerB);
+        assert.equal(
+          await scalar(
+            "select count(*)::int from public.ks_waste_history(1) where batch_id=$1",
+            [expiredBatch],
+          ),
+          0,
+        );
+        assert.deepEqual((await searchWaste("history test", "Expired", null, null)).rows, []);
+        await asUser();
+        await assert.rejects(
+          db.query("select * from public.ks_waste_history(1)"),
+          /permission denied/,
+        );
+      },
+    );
   },
 );

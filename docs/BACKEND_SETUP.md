@@ -20,6 +20,9 @@ For an existing KitchenSync database, apply any pending migrations in filename o
 
 Apply [`202612170001_batch_expiry_and_ingredient_supplier.sql`](../supabase/migrations/202612170001_batch_expiry_and_ingredient_supplier.sql) on existing databases to lock a saved ingredient's supplier. Enter expiry dates for new stock in **Receive stock**.
 
+Apply [the Waste History migration](../supabase/migrations/202612170002_waste_history.sql) on existing databases before using the **Waste History** tab or recording expired stock through **Dispose all**. The migration records the reason as **Expired** for new disposals. Earlier waste entries without a saved reason appear as **Not recorded**.
+Apply [the Waste History filters migration](../supabase/migrations/202612170003_waste_history_filters.sql) to enable ingredient, reason, and date filters across all pages of waste records. Date filters use Malaysia time.
+
 ## First complete workflow
 
 ### Temporary menu sold out toggle

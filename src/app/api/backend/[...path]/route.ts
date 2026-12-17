@@ -28,7 +28,6 @@ import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
 import { generateInvoicePdf } from "@/lib/backend/invoice-pdf";
 import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
 import { checkoutPaymentMethods } from "@/lib/restaurant-payment";
-import { stockExpiry } from "@/lib/stock-expiry";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
@@ -981,46 +980,20 @@ async function handle(request: NextRequest, context: Context) {
       const { batchIds, requestId } = z
         .object({ batchIds: z.array(z.uuid()).nonempty(), requestId: z.uuid() })
         .parse(input);
-      const snapshot = await db.rpc("ks_workspace");
-      if (snapshot.error) throw snapshot.error;
-      const workspace = snapshot.data as Workspace;
-      const confirmed = new Set(batchIds);
-      const prepared = new Set(
-        workspace.ingredients
-          .filter((ingredient) => ingredient.kind === "prepared")
-          .map((ingredient) => ingredient.id),
-      );
-      const now = Date.now();
       let disposed = 0;
       let failed = 0;
-      for (const batch of workspace.batches) {
-        if (
-          !confirmed.has(batch.id) ||
-          batch.quantity <= 0 ||
-          stockExpiry(batch, now).status !== "Expired"
-        )
-          continue;
-
-        const adjustment = prepared.has(batch.ingredient_id)
-          ? await db.rpc("ks_adjust_prepared_batch", {
-              p_id: deterministicUuid(requestId, batch.id),
-              p_data: {
-                batchId: batch.id,
-                quantity: 0,
-                reason: "waste",
-                note: "Expired stock",
-              },
-            })
-          : await db.rpc("ks_record_waste", {
-              p_id: batch.id,
-              p_quantity: batch.quantity,
-              p_request_id: deterministicUuid(
-                requestId,
-                `${batch.id}:${batch.quantity}`,
-              ),
-            });
+      for (const batchId of new Set(batchIds)) {
+        const adjustment = await db.rpc("ks_dispose_expired_batch", {
+          p_batch_id: batchId,
+          p_request_id: deterministicUuid(requestId, batchId),
+        });
+        if (adjustment.error?.code === "PGRST202")
+          throw new ApiError(
+            "Apply the Waste History database migration to record expired stock.",
+            503,
+          );
         if (adjustment.error) failed++;
-        else disposed++;
+        else if (adjustment.data === true) disposed++;
       }
       result = { disposed, failed };
     } else if (method === "POST" && path === "waste") {

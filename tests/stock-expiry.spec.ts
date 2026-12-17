@@ -935,26 +935,45 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         1,
       );
 
-      page.once("dialog", async (dialog) => {
-        expect(dialog.message()).toContain("all 2 expired batches of Flour");
-        await dialog.dismiss();
+      const confirmation = page.getByRole("dialog", {
+        name: "Dispose of expired stock?",
+      });
+      const confirmDisposal = confirmation.getByRole("button", {
+        name: "Dispose all",
+        exact: true,
       });
       await disposeAll.click();
-      expect(requests).toHaveLength(0);
-      page.once("dialog", (dialog) => dialog.accept());
+      await expect(confirmation).toContainText("Flour");
+      await expect(confirmation).toContainText("2 expired batches");
+      await expect(
+        confirmation.getByRole("button", { name: "Cancel" }),
+      ).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(confirmation).toHaveCount(0);
+      await expect(disposeAll).toBeFocused();
       await disposeAll.click();
+      await confirmation.getByRole("button", { name: "Cancel" }).click();
+      expect(requests).toHaveLength(0);
+      await disposeAll.click();
+      await confirmDisposal.click();
       await expect(
         page.locator(".stock-expiry").getByRole("alert"),
       ).toContainText("Temporary save failure");
       failWaste = false;
-      page.once("dialog", (dialog) => dialog.accept());
       await disposeAll.click();
+      await confirmDisposal.click();
       await expect(
         page.getByRole("status").filter({ hasText: "Recorded" }),
       ).toContainText("Recorded 1 expired batch of Flour as waste.");
       await expect(
         page.locator(".stock-expiry").getByRole("alert"),
       ).toContainText("Could not dispose of 1 expired batch");
+      await expect(
+        page
+          .getByRole("status")
+          .getByRole("link", { name: "View waste history" }),
+      ).toHaveAttribute("href", "/inventory/waste-history");
+      await expect(page).toHaveURL(`${base}${fixturePath}`);
       expect(requests[1]).toEqual(requests[0]);
       expect(requests[1].batchIds.toSorted()).toEqual([
         "raw-expired",
@@ -962,8 +981,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       ]);
 
       partialWaste = false;
-      page.once("dialog", (dialog) => dialog.accept());
       await disposeAll.click();
+      await confirmDisposal.click();
       await expect(
         page.getByText(
           "Waste was saved, but balances could not be refreshed.",

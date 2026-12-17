@@ -29,6 +29,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import InventoryTabs from "@/components/inventory-tabs";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import StockExpiryTable from "@/components/stock-expiry";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
@@ -637,6 +638,7 @@ export default function IngredientSetup({
           </div>
         </header>
         <main id="inventory-main" className="inventory-main">
+          {isInventory && <InventoryTabs active="stock" />}
           {isInventory ? (
             <div className="inventory-intro inventory-page-actions">
               {role === "owner" && (

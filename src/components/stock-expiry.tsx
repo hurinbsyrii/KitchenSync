@@ -50,6 +50,11 @@ const hourMs = 3_600_000;
 
 type Expiry = ReturnType<typeof stockExpiry>;
 type StockOperation = "Waste" | "Conversion";
+type ExpiredDisposal = {
+  ingredientId: string;
+  name: string;
+  batchIds: string[];
+};
 type Filter =
   "all" | "Expired" | "Expiring soon" | "Available" | "Date unknown";
 type ConvertedStock = { id: string; name: string; quantity: number };
@@ -105,8 +110,15 @@ export default function StockExpiryTable({
   const [now, setNow] = useState(() => Date.now());
   const [saving, setSaving] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState<StockOperation | null>(null);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{
+    text: string;
+    wasteHistory?: boolean;
+  } | null>(null);
   const [error, setError] = useState("");
+  const [expiredDisposal, setExpiredDisposal] =
+    useState<ExpiredDisposal | null>(null);
+  const expiredDialog = useRef<HTMLDialogElement>(null);
+  const cancelExpiredDisposal = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [batchSearch, setBatchSearch] = useState("");
   const [batchDate, setBatchDate] = useState("");
@@ -127,6 +139,16 @@ export default function StockExpiryTable({
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    const dialog = expiredDialog.current;
+    if (!dialog) return;
+    if (expiredDisposal && !dialog.open) {
+      dialog.showModal();
+      cancelExpiredDisposal.current?.focus();
+    } else if (!expiredDisposal && dialog.open) {
+      dialog.close();
+    }
+  }, [expiredDisposal]);
 
   function changeFilter(next: Filter) {
     if (next === filter) return;
@@ -306,7 +328,7 @@ export default function StockExpiryTable({
         message,
       )
     ) {
-      setMessage(message);
+      setMessage({ text: message });
       setConversionBatchId(null);
     }
   }
@@ -334,12 +356,12 @@ export default function StockExpiryTable({
     lock.current = true;
     setSaving(true);
     setError("");
-    setMessage("");
+    setMessage(null);
     try {
       await api("waste", { id: batch.id, quantity, requestId });
-      setMessage(
-        `Recorded ${quantityFormat.format(quantity)} ${formatUnitDisplay(ingredients.get(batch.ingredient_id)?.unit)} of ${ingredients.get(batch.ingredient_id)?.name ?? "stock"} as waste.`,
-      );
+      setMessage({
+        text: `Recorded ${quantityFormat.format(quantity)} ${formatUnitDisplay(ingredients.get(batch.ingredient_id)?.unit)} of ${ingredients.get(batch.ingredient_id)?.name ?? "stock"} as waste.`,
+      });
       // Once saved, a failed reload must not be reported as a failed discard.
       await refresh("Waste");
       return true;
@@ -356,7 +378,7 @@ export default function StockExpiryTable({
     }
   }
 
-  async function disposeExpiredStock(ingredientId: string, name: string) {
+  function confirmExpiredStock(ingredientId: string, name: string) {
     if (lock.current || disabled) return;
     const confirmedAt = Date.now();
     const batchIds = [
@@ -371,18 +393,21 @@ export default function StockExpiryTable({
           .map((batch) => batch.id),
       ),
     ];
-    if (!batchIds.length) return;
-    if (
-      !window.confirm(
-        `Record all ${batchIds.length} expired ${batchIds.length === 1 ? "batch" : "batches"} of ${name} as waste? This includes any expired batches for this ingredient hidden by filters.`,
-      )
-    )
-      return;
+    if (batchIds.length) setExpiredDisposal({ ingredientId, name, batchIds });
+  }
+
+  async function disposeExpiredStock({
+    ingredientId,
+    name,
+    batchIds,
+  }: ExpiredDisposal) {
+    if (lock.current || disabled) return;
+    setExpiredDisposal(null);
 
     lock.current = true;
     setSaving(true);
     setError("");
-    setMessage("");
+    setMessage(null);
     const requests = expiredWasteRequests.current;
     const requestId = requests.get(ingredientId) ?? crypto.randomUUID();
     requests.set(ingredientId, requestId);
@@ -393,11 +418,12 @@ export default function StockExpiryTable({
       }>("waste/expired", { batchIds, requestId });
       requests.delete(ingredientId);
       if (disposed > 0) {
-        setMessage(
-          `Recorded ${disposed} expired ${disposed === 1 ? "batch" : "batches"} of ${name} as waste.`,
-        );
+        setMessage({
+          text: `Recorded ${disposed} expired ${disposed === 1 ? "batch" : "batches"} of ${name} as waste.`,
+          wasteHistory: true,
+        });
       } else if (!failed) {
-        setMessage(`No expired stock remains for ${name}.`);
+        setMessage({ text: `No expired stock remains for ${name}.` });
       }
       await refresh("Waste");
       if (failed) {
@@ -627,7 +653,10 @@ export default function StockExpiryTable({
 
       {message && (
         <p className="stock-expiry-feedback" role="status">
-          {message}
+          {message.text}
+          {message.wasteHistory && (
+            <Link href="/inventory/waste-history">View waste history</Link>
+          )}
         </p>
       )}
       {error && (
@@ -902,10 +931,7 @@ export default function StockExpiryTable({
                                     aria-label={`Dispose all expired stock for ${name}`}
                                     disabled={disabled}
                                     onClick={() =>
-                                      void disposeExpiredStock(
-                                        ingredientId,
-                                        name,
-                                      )
+                                      confirmExpiredStock(ingredientId, name)
                                     }
                                   >
                                     Dispose all
@@ -1024,6 +1050,59 @@ export default function StockExpiryTable({
           );
         })
       )}
+      <dialog
+        ref={expiredDialog}
+        className="inventory-dialog stock-expiry-confirmation"
+        aria-labelledby="expired-disposal-title"
+        aria-describedby="expired-disposal-summary expired-disposal-note"
+        onCancel={() => setExpiredDisposal(null)}
+      >
+        {expiredDisposal && (
+          <>
+            <header className="inventory-dialog-heading">
+              <span className="inventory-dialog-icon" aria-hidden="true">
+                <Trash2 size={20} />
+              </span>
+              <h2 id="expired-disposal-title">Dispose of expired stock?</h2>
+            </header>
+            <div className="inventory-dialog-content">
+              <div
+                id="expired-disposal-summary"
+                className="stock-expiry-confirmation-summary"
+              >
+                <strong>{expiredDisposal.name}</strong>
+                <span>
+                  {expiredDisposal.batchIds.length} expired{" "}
+                  {expiredDisposal.batchIds.length === 1 ? "batch" : "batches"}
+                </span>
+              </div>
+              <p id="expired-disposal-note">
+                All expired batches for this ingredient, including any hidden by
+                filters, will be recorded in Waste History with the reason{" "}
+                <strong>Expired</strong>.
+              </p>
+            </div>
+            <footer className="inventory-dialog-footer">
+              <button
+                ref={cancelExpiredDisposal}
+                type="button"
+                className="inventory-secondary"
+                onClick={() => setExpiredDisposal(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="inventory-danger"
+                disabled={disabled}
+                onClick={() => void disposeExpiredStock(expiredDisposal)}
+              >
+                Dispose all
+              </button>
+            </footer>
+          </>
+        )}
+      </dialog>
       {selectedBatch && selectedIngredient && selectedExpiry && (
         <StockConversionDialog
           key={selectedBatch.id}
