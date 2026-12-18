@@ -39,20 +39,31 @@ const quantity = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 4 });
 export default async function WasteHistory({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; ingredient?: string; reason?: string; from?: string; to?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    ingredient?: string;
+    reason?: string;
+    from?: string;
+    to?: string;
+  }>;
 }) {
   await protectPage();
   const params = await searchParams;
   const { page } = params;
-  const ingredient = typeof params.ingredient === "string" ? params.ingredient.trim().slice(0, 120) : "";
-  const reason = typeof params.reason === "string" ? params.reason.trim().slice(0, 500) : "";
+  const ingredient =
+    typeof params.ingredient === "string"
+      ? params.ingredient.trim().slice(0, 120)
+      : "";
+  const reason =
+    typeof params.reason === "string" ? params.reason.trim().slice(0, 500) : "";
   const from = filterDate.safeParse(params.from).data ?? "";
   const to = filterDate.safeParse(params.to).data ?? "";
-  const dateError = (params.from && !from) || (params.to && !to)
-    ? "Enter a valid date."
-    : from && to && from > to
-      ? "The end date must be on or after the start date."
-      : "";
+  const dateError =
+    (params.from && !from) || (params.to && !to)
+      ? "Enter a valid date."
+      : from && to && from > to
+        ? "The end date must be on or after the start date."
+        : "";
   const hasFilters = Boolean(ingredient || reason || from || to);
   const requestedPage =
     typeof page === "string" && /^\d+$/.test(page) ? Number(page) : 1;
@@ -73,7 +84,12 @@ export default async function WasteHistory({
   const records = (data ?? []) as WasteRecord[];
   function pageHref(page: number) {
     const query = new URLSearchParams({ page: String(page) });
-    for (const [name, value] of Object.entries({ ingredient, reason, from, to })) {
+    for (const [name, value] of Object.entries({
+      ingredient,
+      reason,
+      from,
+      to,
+    })) {
       if (value) query.set(name, value);
     }
     return `${historyPath}?${query}`;
@@ -96,24 +112,51 @@ export default async function WasteHistory({
         </header>
         <main id="inventory-main" className="inventory-main">
           <InventoryTabs active="waste" />
-          <form action={historyPath} className="waste-history-filters" role="search" aria-label="Filter waste history" key={JSON.stringify([ingredient, reason, from, to])}>
+          <form
+            action={historyPath}
+            className="waste-history-filters"
+            role="search"
+            aria-label="Filter waste history"
+            key={JSON.stringify([ingredient, reason, from, to])}
+          >
             <label>
               Ingredient
-              <input type="search" name="ingredient" maxLength={120} placeholder="Search ingredients" defaultValue={ingredient} />
+              <input
+                type="search"
+                name="ingredient"
+                maxLength={120}
+                placeholder="Search ingredients"
+                defaultValue={ingredient}
+              />
             </label>
             <label>
               Reason
-              <input type="search" name="reason" maxLength={500} list="waste-history-reasons" placeholder="Any reason" defaultValue={reason} />
+              <input
+                type="search"
+                name="reason"
+                maxLength={500}
+                list="waste-history-reasons"
+                placeholder="Any reason"
+                defaultValue={reason}
+              />
               <datalist id="waste-history-reasons">
                 <option value="Expired" />
                 <option value="Not recorded" />
               </datalist>
             </label>
-            <label>From (MYT)<input type="date" name="from" defaultValue={from} /></label>
-            <label>To (MYT)<input type="date" name="to" defaultValue={to} /></label>
+            <label>
+              From (MYT)
+              <input type="date" name="from" defaultValue={from} />
+            </label>
+            <label>
+              To (MYT)
+              <input type="date" name="to" defaultValue={to} />
+            </label>
             <div className="waste-history-filter-actions">
               <button type="submit">Apply filters</button>
-              {(hasFilters || dateError) && <Link href={historyPath}>Clear</Link>}
+              {(hasFilters || dateError) && (
+                <Link href={historyPath}>Clear</Link>
+              )}
             </div>
           </form>
           <section className="waste-history-card" aria-label="Waste history">
@@ -197,24 +240,26 @@ export default async function WasteHistory({
                 {hasFilters
                   ? "No waste records match these filters."
                   : currentPage === 1
-                  ? "No waste has been recorded yet."
-                  : "No waste records on this page."}
+                    ? "No waste has been recorded yet."
+                    : "No waste records on this page."}
               </p>
             )}
-            {!dateError && !error && (currentPage > 1 || records.length > pageSize) && (
-              <nav
-                className="waste-history-pages"
-                aria-label="Waste history pages"
-              >
-                {currentPage > 1 && (
-                  <Link href={pageHref(currentPage - 1)}>Newer</Link>
-                )}
-                <span>Page {currentPage}</span>
-                {records.length > pageSize && (
-                  <Link href={pageHref(currentPage + 1)}>Older</Link>
-                )}
-              </nav>
-            )}
+            {!dateError &&
+              !error &&
+              (currentPage > 1 || records.length > pageSize) && (
+                <nav
+                  className="waste-history-pages"
+                  aria-label="Waste history pages"
+                >
+                  {currentPage > 1 && (
+                    <Link href={pageHref(currentPage - 1)}>Newer</Link>
+                  )}
+                  <span>Page {currentPage}</span>
+                  {records.length > pageSize && (
+                    <Link href={pageHref(currentPage + 1)}>Older</Link>
+                  )}
+                </nav>
+              )}
           </section>
         </main>
       </div>

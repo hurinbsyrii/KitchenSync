@@ -1807,18 +1807,28 @@ test(
           [expiredBatch, expiredPreparedBatch, date],
         );
         await asUser(ownerA);
-        const searchWaste = (name, reason, from, to) => db.query(
-          "select batch_id from public.ks_search_waste_history(1,$1,$2,$3,$4)",
-          [name, reason, from, to],
+        const searchWaste = (name, reason, from, to) =>
+          db.query(
+            "select batch_id from public.ks_search_waste_history(1,$1,$2,$3,$4)",
+            [name, reason, from, to],
+          );
+        assert.deepEqual(
+          (await searchWaste("hIsToRy TeSt", "EXPIRED", null, null)).rows,
+          [{ batch_id: expiredPreparedBatch }],
         );
-        assert.deepEqual((await searchWaste("hIsToRy TeSt", "EXPIRED", null, null)).rows, [
-          { batch_id: expiredPreparedBatch },
-        ]);
-        assert.deepEqual((await searchWaste("history test", "not recorded", null, null)).rows, []);
-        assert.deepEqual((await searchWaste("history test", "Expired", date, date)).rows, []);
-        assert.ok((await searchWaste(null, "Expired", date, date)).rows.some(
-          (record) => record.batch_id === expiredBatch,
-        ));
+        assert.deepEqual(
+          (await searchWaste("history test", "not recorded", null, null)).rows,
+          [],
+        );
+        assert.deepEqual(
+          (await searchWaste("history test", "Expired", date, date)).rows,
+          [],
+        );
+        assert.ok(
+          (await searchWaste(null, "Expired", date, date)).rows.some(
+            (record) => record.batch_id === expiredBatch,
+          ),
+        );
         await asUser(ownerB);
         assert.equal(
           await scalar(
@@ -1827,7 +1837,10 @@ test(
           ),
           0,
         );
-        assert.deepEqual((await searchWaste("history test", "Expired", null, null)).rows, []);
+        assert.deepEqual(
+          (await searchWaste("history test", "Expired", null, null)).rows,
+          [],
+        );
         await asUser();
         await assert.rejects(
           db.query("select * from public.ks_waste_history(1)"),
