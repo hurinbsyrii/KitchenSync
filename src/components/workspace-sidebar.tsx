@@ -320,6 +320,7 @@ export default function WorkspaceSidebar({
       className={
         collapsed ? "workspace-sidebar is-collapsed" : "workspace-sidebar"
       }
+      data-lenis-prevent
       aria-label="Workspace navigation"
     >
       <div className="workspace-sidebar-head">
