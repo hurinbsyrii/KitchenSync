@@ -23,6 +23,43 @@ Apply [`202612170001_batch_expiry_and_ingredient_supplier.sql`](../supabase/migr
 Apply [the Waste History migration](../supabase/migrations/202612170002_waste_history.sql) on existing databases before using the **Waste History** tab or recording expired stock through **Dispose all**. The migration records the reason as **Expired** for new disposals. Earlier waste entries without a saved reason appear as **Not recorded**.
 Apply [the Waste History filters migration](../supabase/migrations/202612170003_waste_history_filters.sql) to enable ingredient, reason, and date filters across all pages of waste records. Date filters use Malaysia time.
 
+## Forgot password with Gmail SMTP
+
+Password recovery uses Supabase Auth. The same flow works on localhost and on
+Vercel without a custom website domain. Gmail sends the reset email; the user
+opens a one-time link and chooses a new password in KitchenSync. No Resend or
+Supabase service-role key is required for this flow.
+
+1. Enable Google 2-Step Verification for the Gmail sending account and create
+   an [App Password](https://myaccount.google.com/apppasswords) for KitchenSync.
+2. In Supabase **Authentication → Email → SMTP Settings**, enable custom SMTP.
+   Use the Gmail address as the sender email and SMTP username, `KitchenSync`
+   as the sender name, `smtp.gmail.com` as the host, port `465`, and the Google
+   App Password as the SMTP password.
+3. In **Authentication → URL Configuration**, set the Site URL to
+   `https://kitchensync-k21.vercel.app` for the production project. Add
+   `https://kitchensync-k21.vercel.app/reset-password` and
+   `http://localhost:3000/reset-password` to the existing redirect URLs.
+4. In **Authentication → Email → Templates → Reset password**, use this body so
+   recovery works even when users open their email on a different device:
+
+   ```html
+   <h2>Reset your KitchenSync password</h2>
+   <p>Choose a new password using the link below.</p>
+   <p>
+     <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}">Reset password</a>
+   </p>
+   <p>If you did not request a password reset, ignore this email.</p>
+   ```
+
+5. In Vercel, set `NEXT_PUBLIC_APP_URL=https://kitchensync-k21.vercel.app`
+   in the Production environment and redeploy the updated app. Keep
+   `NEXT_PUBLIC_APP_URL=http://localhost:3000` in local development.
+
+Gmail and Supabase impose sending limits. Keep the App Password inside the
+Supabase SMTP configuration. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp)
+for details.
+
 ## First complete workflow
 
 ### Temporary menu sold out toggle

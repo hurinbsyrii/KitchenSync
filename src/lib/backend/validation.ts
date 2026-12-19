@@ -43,6 +43,12 @@ export const forgotPasswordSchema = z.object({ email });
 export const changePasswordSchema = z.object({
   newPassword: password,
 });
+export const resetPasswordSchema = changePasswordSchema.extend({
+  credential: z.union([
+    z.strictObject({ tokenHash: z.string().min(1).max(512) }),
+    z.strictObject({ code: z.string().min(1).max(512) }),
+  ]),
+});
 export const employeeSchema = z.object({
   fullName: name,
   email,

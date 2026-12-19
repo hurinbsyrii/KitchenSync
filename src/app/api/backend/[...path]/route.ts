@@ -2,14 +2,12 @@ import { randomBytes, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { Resend } from "resend";
 import { createClient as createStandaloneClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createEmployee } from "@/lib/backend/create-employee";
 import {
-  ForgotPasswordError,
-  buildTemporaryPasswordEmail,
-  resetPasswordWithTemporaryEmail,
+  requestPasswordReset,
+  verifyPasswordRecovery,
 } from "@/lib/backend/forgot-password";
 import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
 import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
@@ -34,7 +32,7 @@ type Context = { params: Promise<{ path: string[] }> };
 const LEGACY_PART_SUFFIX = /^(.*?)\s+\[(part(?:\s*\([^()]+\))?)\]$/i;
 const snapshotTag = /^W\/"ks-([a-f0-9]{64})"$/;
 let retrySnapshotRpcAt = 0;
-const forgotPasswordCooldowns = new Map<string, number>();
+const passwordRecoveryCookie = "ks_password_recovery";
 
 async function snapshotResponse<T>(
   request: Request,
@@ -232,53 +230,78 @@ async function handle(request: NextRequest, context: Context) {
       const cid = await rpc("ks_bootstrap");
       result = { redirect: cid ? "/dashboard" : "/customer" };
     } else if (method === "POST" && path === "auth/forgot-password") {
-      const data = v.forgotPasswordSchema.parse(input);
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      const resendApiKey = process.env.RESEND_API_KEY;
-      const fromEmail =
-        process.env.RESEND_FROM_EMAIL?.trim() ||
-        "KitchenSync <onboarding@resend.dev>";
-      if (!url || !serviceRoleKey || !resendApiKey) {
+      const { email } = v.forgotPasswordSchema.parse(input);
+      const db = await createClient();
+      try {
+        result = await requestPasswordReset(
+          db,
+          email,
+          `${appOrigin(request)}/reset-password`,
+        );
+      } catch (error) {
+        const status =
+          typeof error === "object" && error && "status" in error
+            ? error.status
+            : undefined;
         throw new ApiError(
-          "Password reset email service is not configured. Set SUPABASE_SERVICE_ROLE_KEY and RESEND_API_KEY in .env.local.",
-          503,
+          status === 429
+            ? "Please wait before requesting another password reset email."
+            : "Could not send the reset email. Please try again later.",
+          status === 429 ? 429 : 502,
         );
       }
-      const admin = createStandaloneClient(url, serviceRoleKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-          detectSessionInUrl: false,
-        },
+    } else if (method === "POST" && path === "auth/reset-password") {
+      const { credential, newPassword } = v.resetPasswordSchema.parse(input);
+      const db = await createClient();
+      const jar = await cookies();
+      const proof = createHash("sha256")
+        .update(JSON.stringify(credential))
+        .digest("hex");
+      const recovery = jar.get(passwordRecoveryCookie)?.value;
+      let userId: string | undefined;
+      if (recovery?.endsWith(`:${proof}`)) {
+        const {
+          data: { user },
+        } = await db.auth.getUser();
+        if (user && recovery === `${user.id}:${proof}`) userId = user.id;
+      }
+      if (!userId) {
+        try {
+          const user = await verifyPasswordRecovery(db, credential);
+          userId = user.id;
+        } catch {
+          throw new ApiError(
+            "This reset link is invalid or expired. Request a new one from the sign-in page.",
+            400,
+          );
+        }
+      }
+      // Keep the verified recovery session for a retry if the new password is rejected.
+      jar.set(passwordRecoveryCookie, `${userId}:${proof}`, {
+        httpOnly: true,
+        secure: new URL(appOrigin(request)).protocol === "https:",
+        sameSite: "lax",
+        maxAge: 15 * 60,
+        path: "/api/backend/auth/reset-password",
       });
-      const resend = new Resend(resendApiKey);
-      const loginUrl = `${appOrigin(request)}/login`;
-      result = await resetPasswordWithTemporaryEmail({
-        admin,
-        email: data.email,
-        cooldowns: forgotPasswordCooldowns,
-        sendEmail: async ({ to, temporaryPassword }) => {
-          const emailPayload = buildTemporaryPasswordEmail({
-            temporaryPassword,
-            loginUrl,
-          });
-          const { error: emailError } = await resend.emails.send({
-            from: fromEmail,
-            to,
-            subject: emailPayload.subject,
-            text: emailPayload.text,
-            html: emailPayload.html,
-          });
-          if (emailError) {
-            throw new ApiError(
-              emailError.message ||
-                "Could not send the temporary password email right now. Please try again.",
-              502,
-            );
-          }
-        },
+      const { error } = await db.auth.updateUser({
+        password: newPassword,
+        data: { must_change_password: false },
       });
+      if (error) throw new ApiError(error.message, 400);
+      jar.set(passwordRecoveryCookie, "", {
+        httpOnly: true,
+        secure: new URL(appOrigin(request)).protocol === "https:",
+        sameSite: "lax",
+        maxAge: 0,
+        path: "/api/backend/auth/reset-password",
+      });
+      await db.auth.signOut({ scope: "local" });
+      result = {
+        ok: true,
+        message:
+          "Your password has been updated. Sign in with your new password.",
+      };
     } else if (method === "POST" && path === "auth/change-password") {
       const { db, user } = await account();
       if (!user) throw new ApiError("Please sign in first.", 401);
@@ -1100,7 +1123,7 @@ async function handle(request: NextRequest, context: Context) {
         : "";
     let message = "The request could not be completed. Please try again.";
     let status = 400;
-    if (error instanceof ApiError || error instanceof ForgotPasswordError) {
+    if (error instanceof ApiError) {
       message = error.message;
       status = error.status;
     } else if (error instanceof z.ZodError)

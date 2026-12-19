@@ -29,7 +29,7 @@ export function SignInContent({
       <div className={styles.content}>
         <header className={styles.intro}>
           <Heading id={headingId}>Reset your password</Heading>
-          <p>Enter your account email to receive a temporary password.</p>
+          <p>Enter your account email to receive a password reset link.</p>
         </header>
         <form
           className={styles.form}
@@ -93,7 +93,7 @@ export function SignInContent({
               Back to sign in
             </button>
             <button type="submit" className={styles.submit} disabled={busy}>
-              {busy ? "Sending…" : "Send temporary password"}
+              {busy ? "Sending…" : "Send reset link"}
               <span className={styles.submitIcon}>
                 <ArrowRight size={17} aria-hidden="true" />
               </span>

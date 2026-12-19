@@ -6,6 +6,7 @@ import {
   registerSchema,
   forgotPasswordSchema,
   changePasswordSchema,
+  resetPasswordSchema,
   splitPreparationSchema,
   employeeCreationSchema,
   kitchenStatusSchema,
@@ -13,10 +14,8 @@ import {
 } from "../src/lib/backend/validation";
 import { createEmployee } from "../src/lib/backend/create-employee";
 import {
-  ForgotPasswordError,
-  buildTemporaryPasswordEmail,
-  generateTemporaryPassword,
-  resetPasswordWithTemporaryEmail,
+  requestPasswordReset,
+  verifyPasswordRecovery,
 } from "../src/lib/backend/forgot-password";
 import { buildSplitPartDrafts } from "../src/lib/preparation-split";
 import {
@@ -493,7 +492,7 @@ test("menu pricing suggestion computes raw ingredient, prepared component, overh
   expect(evaluateMenuPrice(800, customPricing).status).toBe("below-minimum");
 });
 
-test("forgot password validates inputs, generates strong temporary passwords, and resets via email", async () => {
+test("forgot password requests a Supabase recovery link and verifies the recovery credential", async () => {
   expect(
     forgotPasswordSchema.safeParse({ email: "owner@example.com" }).success,
   ).toBe(true);
@@ -503,145 +502,79 @@ test("forgot password validates inputs, generates strong temporary passwords, an
   expect(changePasswordSchema.safeParse({ newPassword: "short" }).success).toBe(
     false,
   );
+  const newPassword = "NewSecurePassword1!";
   expect(
-    changePasswordSchema.safeParse({ newPassword: "NewSecurePassword1!" })
+    resetPasswordSchema.safeParse({
+      newPassword,
+      credential: { tokenHash: "token" },
+    }).success,
+  ).toBe(true);
+  expect(
+    resetPasswordSchema.safeParse({ newPassword, credential: { code: "code" } })
       .success,
   ).toBe(true);
+  expect(
+    resetPasswordSchema.safeParse({ newPassword, credential: {} }).success,
+  ).toBe(false);
+  expect(
+    resetPasswordSchema.safeParse({
+      newPassword,
+      credential: { tokenHash: "token", code: "code" },
+    }).success,
+  ).toBe(false);
 
-  const generated = new Set<string>();
-  for (let i = 0; i < 10; i += 1) {
-    const temp = generateTemporaryPassword();
-    expect(temp.length).toBeGreaterThanOrEqual(12);
-    expect(/[A-Z]/.test(temp)).toBe(true);
-    expect(/[a-z]/.test(temp)).toBe(true);
-    expect(/[0-9]/.test(temp)).toBe(true);
-    expect(/[^A-Za-z0-9]/.test(temp)).toBe(true);
-    generated.add(temp);
-  }
-  expect(generated.size).toBe(10);
-
-  const emailContent = buildTemporaryPasswordEmail({
-    temporaryPassword: "TempPass99!abc",
-    loginUrl: "http://localhost:3000/login",
-  });
-  expect(emailContent.text).toContain("TempPass99!abc");
-  expect(emailContent.html).toContain("TempPass99!abc");
-  expect(emailContent.html).toContain("http://localhost:3000/login");
-
-  const calls: string[] = [];
-  let sentPassword = "";
-  let updatedPassword = "";
-  let updatedMetadata: Record<string, unknown> | undefined;
-  const cooldowns = new Map<string, number>();
-
-  const mockAdmin = {
+  const calls: unknown[] = [];
+  const user = { id: "user-123" };
+  const db = {
     auth: {
-      admin: {
-        listUsers: async () => ({
-          data: {
-            users: [
-              {
-                id: "user-123",
-                email: "chef@example.com",
-                email_confirmed_at: "2026-11-01T00:00:00Z",
-                user_metadata: { full_name: "Chef" },
-              },
-              {
-                id: "user-unconfirmed",
-                email: "pending@example.com",
-                email_confirmed_at: null,
-                confirmed_at: null,
-              },
-            ],
-            nextPage: null,
-          },
-          error: null,
-        }),
-        updateUserById: async (
-          uid: string,
-          attrs: { password: string; user_metadata?: Record<string, unknown> },
-        ) => {
-          calls.push(`update:${uid}`);
-          updatedPassword = attrs.password;
-          updatedMetadata = attrs.user_metadata;
-          return { data: { user: { id: uid } }, error: null };
-        },
+      resetPasswordForEmail: async (
+        email: string,
+        options: { redirectTo: string },
+      ) => {
+        calls.push({ email, options });
+        return { error: null };
+      },
+      verifyOtp: async (options: unknown) => {
+        calls.push(options);
+        return { data: { user, session: {} }, error: null };
+      },
+      exchangeCodeForSession: async (code: string) => {
+        calls.push(code);
+        return { data: { user, session: {} }, error: null };
       },
     },
   } as unknown as SupabaseClient;
+  const redirectTo = "https://kitchensync-k21.vercel.app/reset-password";
+  const result = await requestPasswordReset(
+    db,
+    "  Chef@Example.com  ",
+    redirectTo,
+  );
+  expect(result.ok).toBe(true);
+  expect(result.message).toContain("link to reset your password");
+  expect(calls).toEqual([
+    { email: "chef@example.com", options: { redirectTo } },
+  ]);
+  expect(await verifyPasswordRecovery(db, { tokenHash: "token" })).toEqual(
+    user,
+  );
+  expect(calls[1]).toEqual({ token_hash: "token", type: "recovery" });
+  expect(await verifyPasswordRecovery(db, { code: "code" })).toEqual(user);
+  expect(calls[2]).toBe("code");
 
-  // Resets confirmed user, sends email before updating password, sets must_change_password
-  const okResult = await resetPasswordWithTemporaryEmail({
-    admin: mockAdmin,
-    email: "  Chef@Example.com  ",
-    cooldowns,
-    now: () => 1_000,
-    sendEmail: async ({ to, temporaryPassword }) => {
-      calls.push(`email:${to}`);
-      sentPassword = temporaryPassword;
+  const rejected = new Error("Recovery token expired");
+  const failed = {
+    auth: {
+      resetPasswordForEmail: async () => ({ error: rejected }),
+      verifyOtp: async () => ({ error: rejected }),
     },
-  });
-  expect(okResult.ok).toBe(true);
-  expect(calls).toEqual(["email:chef@example.com", "update:user-123"]);
-  expect(sentPassword).toBe(updatedPassword);
-  expect(sentPassword.length).toBeGreaterThanOrEqual(12);
-  expect(updatedMetadata).toMatchObject({
-    full_name: "Chef",
-    must_change_password: true,
-  });
-
-  // Cooldown blocks rapid repeat requests for the same email
+  } as unknown as SupabaseClient;
   await expect(
-    resetPasswordWithTemporaryEmail({
-      admin: mockAdmin,
-      email: "chef@example.com",
-      cooldowns,
-      now: () => 30_000,
-      sendEmail: async () => {
-        throw new Error("Should not send during cooldown");
-      },
-    }),
-  ).rejects.toBeInstanceOf(ForgotPasswordError);
-
-  // Unknown or unconfirmed emails still return the generic message without sending
-  calls.length = 0;
-  const unknownResult = await resetPasswordWithTemporaryEmail({
-    admin: mockAdmin,
-    email: "missing@example.com",
-    cooldowns,
-    now: () => 1_000,
-    sendEmail: async () => {
-      calls.push("unexpected-email");
-    },
-  });
-  expect(unknownResult.ok).toBe(true);
-  expect(calls).toEqual([]);
-
-  const unconfirmedResult = await resetPasswordWithTemporaryEmail({
-    admin: mockAdmin,
-    email: "pending@example.com",
-    cooldowns,
-    now: () => 1_000,
-    sendEmail: async () => {
-      calls.push("unexpected-email");
-    },
-  });
-  expect(unconfirmedResult.ok).toBe(true);
-  expect(calls).toEqual([]);
-
-  // Email delivery failure prevents password overwrite
+    requestPasswordReset(failed, "chef@example.com", redirectTo),
+  ).rejects.toThrow(rejected);
   await expect(
-    resetPasswordWithTemporaryEmail({
-      admin: mockAdmin,
-      email: "chef@example.com",
-      cooldowns,
-      now: () => 100_000,
-      sendEmail: async () => {
-        throw new Error("SMTP error");
-      },
-    }),
-  ).rejects.toThrow("SMTP error");
-  expect(calls).toEqual([]);
+    verifyPasswordRecovery(failed, { tokenHash: "expired" }),
+  ).rejects.toThrow(rejected);
 });
 
 test("split preparation validates cut parts, allocates equal cost from kg receipts, and feeds menu pricing", () => {
