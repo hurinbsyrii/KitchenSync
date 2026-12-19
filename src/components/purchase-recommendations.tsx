@@ -217,8 +217,10 @@ export default function PurchaseRecommendations({
         <span>{demandBasis}</span>
         {forecast !== null && forecast.length > 0 && (
           <small>
-            {forecast.length} ingredient{forecast.length === 1 ? "" : "s"} with
-            usage history
+            <strong>{forecast.length}</strong>
+            <span>
+              ingredient{forecast.length === 1 ? "" : "s"} with usage history
+            </span>
           </small>
         )}
       </div>
@@ -227,80 +229,79 @@ export default function PurchaseRecommendations({
           Add a raw ingredient to see its purchase recommendation.
         </p>
       ) : (
-        <div className="purchase-recommendations-scroll" tabIndex={0}>
-          <table className="purchase-recommendations-table">
-            <caption className="inventory-sr-only">
-              Purchase recommendations for the selected planning period
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Ingredient</th>
-                <th scope="col">Current available</th>
-                <th scope="col">Daily usage</th>
-                <th scope="col">Stock duration</th>
-                <th scope="col">Planning period</th>
-                <th scope="col">Required stock</th>
-                <th scope="col">Safety stock</th>
-                <th scope="col">Recommended purchase</th>
-                <th scope="col">Estimated cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recommendations.map((recommendation) => (
-                <tr key={recommendation.ingredientId}>
-                  <th scope="row" className="purchase-recommendation-name">
-                    <strong>{recommendation.ingredientName}</strong>
-                    <span>
-                      {demandSourceLabel(recommendation.demandSource)}
-                    </span>
-                  </th>
-                  <td>
+        <div className="purchase-recommendation-list">
+          {recommendations.map((recommendation) => (
+            <article
+              className="purchase-recommendation-card"
+              key={recommendation.ingredientId}
+            >
+              <div className="purchase-recommendation-card-heading">
+                <div className="purchase-recommendation-name">
+                  <strong>{recommendation.ingredientName}</strong>
+                  <span>{demandSourceLabel(recommendation.demandSource)}</span>
+                </div>
+                <div
+                  className="purchase-recommendation-buybox"
+                  data-zero={recommendation.recommendedPurchase === 0}
+                >
+                  <span>Recommended purchase</span>
+                  <strong>
+                    <PackagePlus size={16} aria-hidden="true" />
+                    {quantity(
+                      recommendation.recommendedPurchase,
+                      recommendation.unit,
+                    )}
+                  </strong>
+                  <small>
+                    {recommendation.estimatedPurchaseCost === null
+                      ? "Price unavailable"
+                      : `Est. ${money(recommendation.estimatedPurchaseCost, currency)}`}
+                  </small>
+                </div>
+              </div>
+              <dl className="purchase-recommendation-metrics">
+                <div>
+                  <dt>Available now</dt>
+                  <dd>
                     {quantity(recommendation.currentStock, recommendation.unit)}
-                  </td>
-                  <td>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Daily usage</dt>
+                  <dd>
                     {quantity(
                       recommendation.estimatedDailyUsage,
                       recommendation.unit,
                     )}
-                  </td>
-                  <td>{duration(recommendation.estimatedStockDuration)}</td>
-                  <td>{recommendation.planningDays} days</td>
-                  <td>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Stock duration</dt>
+                  <dd>{duration(recommendation.estimatedStockDuration)}</dd>
+                </div>
+                <div>
+                  <dt>Required stock</dt>
+                  <dd>
                     {quantity(
                       recommendation.requiredStock,
                       recommendation.unit,
                     )}
-                  </td>
-                  <td>
-                    <span className="purchase-recommendation-safety">
-                      {quantity(
-                        recommendation.safetyStock,
-                        recommendation.unit,
-                      )}
-                      <small>{recommendation.safetyDays.toFixed(1)} days</small>
-                    </span>
-                  </td>
-                  <td>
-                    <strong
-                      className="purchase-recommendation-buy"
-                      data-zero={recommendation.recommendedPurchase === 0}
-                    >
-                      <PackagePlus size={15} aria-hidden="true" />
-                      {quantity(
-                        recommendation.recommendedPurchase,
-                        recommendation.unit,
-                      )}
-                    </strong>
-                  </td>
-                  <td>
-                    {recommendation.estimatedPurchaseCost === null
-                      ? "Price unavailable"
-                      : money(recommendation.estimatedPurchaseCost, currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Safety stock</dt>
+                  <dd>
+                    {quantity(recommendation.safetyStock, recommendation.unit)}
+                    <small>{recommendation.safetyDays.toFixed(1)} days</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Planning period</dt>
+                  <dd>{recommendation.planningDays} days</dd>
+                </div>
+              </dl>
+            </article>
+          ))}
         </div>
       )}
       <footer className="purchase-recommendations-footer">
