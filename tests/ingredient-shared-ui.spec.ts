@@ -89,6 +89,18 @@ for (const role of ["owner", "employee"] as const) {
       page.getByRole("heading", { name: "Ingredients and batches" }),
     ).toBeVisible();
     await expect(
+      page.getByRole("heading", {
+        name: "AI recommended purchase quantities",
+      }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Planning period")).toHaveValue("7");
+    await page.getByLabel("Planning period").selectOption("14");
+    await expect(
+      page.getByRole("cell", { name: "14 days", exact: true }),
+    ).toHaveCount(1);
+    await page.getByLabel("Safety stock method").selectOption("percentage");
+    await expect(page.getByLabel("Safety percentage")).toBeVisible();
+    await expect(
       page.getByRole("rowheader", { name: /^Flour\b/ }).first(),
     ).toBeVisible();
     const flourRow = page
