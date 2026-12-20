@@ -2483,12 +2483,20 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   background: #f6f7f6;
 }
 @keyframes purchase-ai-progress {
-  0% { transform: translateX(-105%); }
-  55% { transform: translateX(165%); }
-  100% { transform: translateX(280%); }
+  0% {
+    transform: translateX(-105%);
+  }
+  55% {
+    transform: translateX(165%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .purchase-ai-progress-track span { animation-duration: 4s; }
+  .purchase-ai-progress-track span {
+    animation-duration: 4s;
+  }
 }
 .purchase-ai-status {
   margin: 0 20px 14px;
