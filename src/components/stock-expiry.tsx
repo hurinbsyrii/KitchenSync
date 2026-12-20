@@ -28,6 +28,7 @@ import type {
 import { isConvertedRawIngredient, stockExpiry } from "@/lib/stock-expiry";
 import { lowStockLimit } from "@/lib/stock-limits";
 import { formatUnitDisplay, parseMeasurementUnit } from "@/lib/units";
+import WasteReductionRecommendations from "@/components/waste-reduction-recommendations";
 
 const stockDate = new Intl.DateTimeFormat("en-MY", {
   timeZone: "Asia/Kuala_Lumpur",
@@ -596,6 +597,7 @@ export default function StockExpiryTable({
           time (MYT).
         </p>
       </div>
+      {data.role === "owner" && <WasteReductionRecommendations data={data} />}
 
       <div className="stock-expiry-toolbar">
         <SearchFilterBar
