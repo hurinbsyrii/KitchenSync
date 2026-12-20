@@ -10,7 +10,13 @@ import {
   verifyPasswordRecovery,
 } from "@/lib/backend/forgot-password";
 import { createCustomerVisitClient } from "@/lib/backend/customer-visit";
-import { account, ApiError, requireWorkspace, rpc } from "@/lib/backend/server";
+import {
+  account,
+  ApiError,
+  isSystemAdmin,
+  requireWorkspace,
+  rpc,
+} from "@/lib/backend/server";
 import type {
   CustomerTable,
   RestaurantTable,
@@ -225,10 +231,14 @@ async function handle(request: NextRequest, context: Context) {
     } else if (method === "POST" && path === "auth/login") {
       const data = v.loginSchema.parse(input);
       const db = await createClient();
-      const { error } = await db.auth.signInWithPassword(data);
+      const { data: auth, error } = await db.auth.signInWithPassword(data);
       if (error) throw error;
-      const cid = await rpc("ks_bootstrap");
-      result = { redirect: cid ? "/dashboard" : "/customer" };
+      if (auth.user && isSystemAdmin(auth.user)) {
+        result = { redirect: "/admin" };
+      } else {
+        const cid = await rpc("ks_bootstrap");
+        result = { redirect: cid ? "/dashboard" : "/customer" };
+      }
     } else if (method === "POST" && path === "auth/forgot-password") {
       const { email } = v.forgotPasswordSchema.parse(input);
       const db = await createClient();
@@ -319,8 +329,16 @@ async function handle(request: NextRequest, context: Context) {
       (await cookies()).delete("ks_guest");
       result = { ok: true };
     } else if (method === "POST" && path === "auth/onboard") {
-      const cid = await rpc("ks_bootstrap");
-      result = { redirect: cid ? "/dashboard" : "/customer" };
+      const db = await createClient();
+      const {
+        data: { user },
+      } = await db.auth.getUser();
+      if (user && isSystemAdmin(user)) {
+        result = { redirect: "/admin" };
+      } else {
+        const cid = await rpc("ks_bootstrap");
+        result = { redirect: cid ? "/dashboard" : "/customer" };
+      }
     } else if (method === "POST" && path === "auth/email") {
       const { email } = z.object({ email: z.email().max(254) }).parse(input);
       const db = await createClient();
