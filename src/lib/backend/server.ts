@@ -1,4 +1,5 @@
 import "server-only";
+import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
@@ -37,6 +38,9 @@ export async function account() {
     profile: profile.data,
   };
 }
+export function isSystemAdmin(user: User) {
+  return user.app_metadata.system_admin === true;
+}
 export async function requireWorkspace(ownerOnly = false) {
   const result = await account();
   if (!result.user)
@@ -51,6 +55,7 @@ export async function requireWorkspace(ownerOnly = false) {
 export async function protectPage(ownerOnly = false) {
   const { user, membership } = await account();
   if (!user) redirect("/login");
+  if (isSystemAdmin(user)) redirect("/admin");
   if (!membership) redirect("/onboarding");
   if (ownerOnly && membership.role !== "owner") redirect("/dashboard");
   return { user, membership };
@@ -63,6 +68,7 @@ export async function redirectSignedIn() {
     return;
   const { user, membership } = await account();
   if (!user) return;
+  if (isSystemAdmin(user)) redirect("/admin");
   if (membership) redirect("/dashboard");
   const kind = user.user_metadata.signup_kind;
   redirect(
