@@ -69,7 +69,8 @@ function roundQuantity(value: number, unit: string, roundUp = false) {
 
 export function formatQuantity(value: number) {
   return value.toLocaleString(undefined, {
-    maximumFractionDigits: 4,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   });
 }
 
@@ -134,6 +135,7 @@ export function calculatePurchaseRecommendation({
   demandExplanation = "",
   settings,
   unitPrice = null,
+  safetyStockOverride,
 }: {
   ingredient: Ingredient;
   dailyUsage: number;
@@ -141,6 +143,7 @@ export function calculatePurchaseRecommendation({
   demandExplanation?: string;
   settings: PurchaseRecommendationSettings;
   unitPrice?: number | null;
+  safetyStockOverride?: number;
 }): PurchaseRecommendation {
   const unit = formatUnitDisplay(ingredient.unit);
   const currentStock = roundQuantity(
@@ -151,7 +154,10 @@ export function calculatePurchaseRecommendation({
   const planningDays = Math.max(1, nonNegative(settings.planningDays));
   const safetyDays = safetyDaysForSettings({ ...settings, planningDays });
   const requiredStock = roundQuantity(estimatedDailyUsage * planningDays, unit);
-  const safetyStock = roundQuantity(estimatedDailyUsage * safetyDays, unit);
+  const safetyStock = roundQuantity(
+    safetyStockOverride ?? estimatedDailyUsage * safetyDays,
+    unit,
+  );
   const recommendedPurchase = roundQuantity(
     Math.max(0, requiredStock + safetyStock - currentStock),
     unit,
