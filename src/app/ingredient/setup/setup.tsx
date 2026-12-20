@@ -31,7 +31,6 @@ import {
 } from "react";
 import InventoryTabs from "@/components/inventory-tabs";
 import { LoadingIndicator } from "@/components/loading-indicator";
-import PurchaseRecommendations from "@/components/purchase-recommendations";
 import StockExpiryTable from "@/components/stock-expiry";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
 import { useWorkspaceNotifications } from "@/components/workspace-notifications";
@@ -731,9 +730,6 @@ export default function IngredientSetup({
             )
           ) : isInventory ? (
             <section aria-label="Inventory stock" className="inventory-panel">
-              {/* Purchase planning extends the existing inventory view without
-                  changing stock batch operations or the database schema. */}
-              <PurchaseRecommendations data={data} ingredients={ingredients} />
               <div className="inventory-stock-panel backend-main">
                 <StockExpiryTable
                   data={data}
