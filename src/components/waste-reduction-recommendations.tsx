@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Sparkles } from "lucide-react";
+import { api } from "@/lib/backend/client";
 import type { Workspace } from "@/lib/backend/types";
 import { stockExpiry } from "@/lib/stock-expiry";
 import "./waste-reduction-recommendations.css";
@@ -81,11 +82,47 @@ function getExpiringBatches(data: Workspace): BatchInput[] {
     .slice(0, 30);
 }
 
-export default function WasteReductionRecommendations({
-  data,
-}: {
-  data: Workspace;
-}) {
+export default function WasteReductionRecommendations() {
+  const [data, setData] = useState<Workspace | null>(null);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void api<Workspace>("workspace").then(
+      (workspace) => {
+        if (active) setData(workspace);
+      },
+      () => {
+        if (active) setLoadError("Could not load stock for AI suggestions.");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!data)
+    return (
+      <section
+        className="waste-recommendations"
+        aria-label="AI waste reduction"
+      >
+        {loadError ? (
+          <p className="waste-recommendations-error" role="alert">
+            {loadError}
+          </p>
+        ) : (
+          <p className="waste-recommendations-note" role="status">
+            Loading stock for AI suggestions…
+          </p>
+        )}
+      </section>
+    );
+
+  return <WasteReductionPanel data={data} />;
+}
+
+function WasteReductionPanel({ data }: { data: Workspace }) {
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [stockSnapshot, setStockSnapshot] = useState<BatchInput[]>([]);
   const [approved, setApproved] = useState<Record<string, boolean>>({});
@@ -174,7 +211,7 @@ export default function WasteReductionRecommendations({
   return (
     <section className="waste-recommendations" aria-label="AI waste reduction">
       <div className="waste-recommendations-action">
-        <span>Waste reduction</span>
+        <span>AI suggestions for expiring stock</span>
         <button
           className="waste-recommendations-generate"
           type="button"
@@ -237,7 +274,7 @@ export default function WasteReductionRecommendations({
                   disabled={Boolean(approved[key])}
                   onClick={() => approveRecommendation(recommendation)}
                 >
-                  <BadgeCheck size={15} aria-hidden="true" />
+                  <BadgeCheck size={13} aria-hidden="true" />
                   {approved[key] ? "Approved" : "Approve"}
                 </button>
               </article>

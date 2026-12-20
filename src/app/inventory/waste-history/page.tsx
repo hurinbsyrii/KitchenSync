@@ -3,6 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 import InventoryTabs from "@/components/inventory-tabs";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
+import WasteReductionRecommendations from "@/components/waste-reduction-recommendations";
 import { protectPage } from "@/lib/backend/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatUnitDisplay } from "@/lib/units";
@@ -47,7 +48,7 @@ export default async function WasteHistory({
     to?: string;
   }>;
 }) {
-  await protectPage();
+  const { membership } = await protectPage();
   const params = await searchParams;
   const { page } = params;
   const ingredient =
@@ -159,6 +160,7 @@ export default async function WasteHistory({
               )}
             </div>
           </form>
+          {membership.role === "owner" && <WasteReductionRecommendations />}
           <section className="waste-history-card" aria-label="Waste history">
             {dateError ? (
               <p role="alert">{dateError}</p>

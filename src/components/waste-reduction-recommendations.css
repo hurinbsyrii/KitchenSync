@@ -17,8 +17,8 @@
   font-weight: 700;
 }
 
-.stock-expiry .waste-recommendations-generate,
-.stock-expiry .waste-recommendation-approve {
+.waste-recommendations-generate,
+.waste-recommendation-approve {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -38,14 +38,14 @@
     color 120ms ease;
 }
 
-.stock-expiry .waste-recommendations-generate:hover:enabled,
-.stock-expiry .waste-recommendation-approve:hover {
+.waste-recommendations-generate:hover:enabled,
+.waste-recommendation-approve:hover {
   border-color: #4a8052;
   background: #4a8052;
   color: #fff;
 }
 
-.stock-expiry .waste-recommendations-generate:disabled {
+.waste-recommendations-generate:disabled {
   cursor: wait;
   opacity: 0.7;
 }
@@ -109,37 +109,38 @@
   color: #a33127;
 }
 
-.stock-expiry .waste-recommendation p {
+.waste-recommendation p {
   margin: 5px 0;
   color: #626b63;
   font-size: 11px;
   line-height: 1.45;
 }
 
-.stock-expiry .waste-recommendation .waste-recommendation-copy {
+.waste-recommendation .waste-recommendation-copy {
   color: #38533c;
   font-style: italic;
 }
 
-.stock-expiry .waste-recommendation-approve {
+.waste-recommendations .waste-recommendation-approve {
   min-height: 30px;
   margin-top: 3px;
   padding: 5px 8px;
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 600;
 }
 
-.stock-expiry .waste-recommendation-approve[aria-pressed="true"] {
+.waste-recommendation-approve[aria-pressed="true"] {
   border-color: #d6e4d4;
   background: #f0f6ee;
   color: #48694b;
 }
 
-.stock-expiry .waste-recommendation-approve[aria-pressed="true"]:disabled {
+.waste-recommendation-approve[aria-pressed="true"]:disabled {
   cursor: default;
   opacity: 1;
 }
 
-.stock-expiry .waste-recommendation-approve[aria-pressed="true"]:hover {
+.waste-recommendation-approve[aria-pressed="true"]:hover {
   border-color: #4a8052;
   background: #4a8052;
   color: #fff;
@@ -176,7 +177,7 @@
     flex-direction: column;
   }
 
-  .stock-expiry .waste-recommendations-generate {
+  .waste-recommendations-generate {
     width: 100%;
   }
 }
