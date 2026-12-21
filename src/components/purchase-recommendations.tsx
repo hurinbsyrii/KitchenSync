@@ -15,6 +15,7 @@ import {
   type PurchaseRecommendationSettings,
 } from "@/lib/purchase-recommendations";
 import { formatUnitDisplay } from "@/lib/units";
+import { stockExpiry } from "@/lib/stock-expiry";
 import {
   calculatePurchaseRecommendation,
   estimateDailyUsage,
@@ -149,6 +150,24 @@ export default function PurchaseRecommendations({
     safetyValue: DEFAULT_SAFETY_DAYS,
   });
 
+  // Batch stock is the live inventory balance. Older ingredient records can
+  // have a stale currentStock value, so use usable batch quantities whenever
+  // batches are present in the workspace response.
+  const usableStock = new Map<string, number>();
+  for (const batch of data.batches ?? []) {
+    if (batch.source_batch_id || batch.quantity <= 0) continue;
+    if (stockExpiry(batch, Date.now()).status === "Expired") continue;
+    usableStock.set(
+      batch.ingredient_id,
+      (usableStock.get(batch.ingredient_id) ?? 0) + batch.quantity,
+    );
+  }
+  function stockFor(ingredient: Ingredient) {
+    return usableStock.has(ingredient.id)
+      ? usableStock.get(ingredient.id)!
+      : (ingredient.availableStock ?? ingredient.currentStock);
+  }
+
   useEffect(() => {
     let active = true;
     void api<ForecastResponse>("forecast").then(
@@ -180,7 +199,10 @@ export default function PurchaseRecommendations({
     unitPrices.set(ingredient.id, latestReceiptUnitPrice(data, ingredient));
   }
   const baselineRecommendations = buildPurchaseRecommendations({
-    ingredients,
+    ingredients: ingredients.map((ingredient) => ({
+      ...ingredient,
+      availableStock: stockFor(ingredient),
+    })),
     forecast: forecast ?? [],
     settings,
     unitPrices,
@@ -193,7 +215,7 @@ export default function PurchaseRecommendations({
         )!;
         return estimate
           ? calculatePurchaseRecommendation({
-              ingredient,
+              ingredient: { ...ingredient, availableStock: stockFor(ingredient) },
               dailyUsage: estimate.predictedDemand / settings.planningDays,
               demandSource:
                 baseline.demandSource === "historical-orders"
@@ -240,7 +262,7 @@ export default function PurchaseRecommendations({
               unit: formatUnitDisplay(ingredient.unit),
               dailyUsage: usage.dailyUsage,
               safetyStock,
-              usableStock: ingredient.availableStock ?? ingredient.currentStock,
+              usableStock: stockFor(ingredient),
               unitPrice: unitPrices.get(ingredient.id) ?? null,
               recentDailyUsage:
                 usage.source === "historical-orders" ? recentDailyUsage : [],

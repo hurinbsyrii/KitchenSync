@@ -7,6 +7,7 @@ import {
 
 import {
   Boxes,
+  BrainCircuit,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -30,6 +31,7 @@ import {
   type FormEvent,
 } from "react";
 import InventoryTabs from "@/components/inventory-tabs";
+import PurchaseRecommendations from "@/components/purchase-recommendations";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import StockExpiryTable from "@/components/stock-expiry";
 import WorkspaceSidebar from "@/components/workspace-sidebar";
@@ -175,6 +177,7 @@ export default function IngredientSetup({
   const [toast, setToast] = useState("");
   const [toastError, setToastError] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const purchaseDialogRef = useRef<HTMLDialogElement>(null);
   const submittingRef = useRef(false);
   const deductionRequestRef = useRef<string | null>(null);
   function showNotification(message: string, isError = false) {
@@ -639,6 +642,27 @@ export default function IngredientSetup({
         </header>
         <main id="inventory-main" className="inventory-main">
           {isInventory && <InventoryTabs active="stock" />}
+          {isInventory && data && (
+            <dialog
+              ref={purchaseDialogRef}
+              className="inventory-purchase-dialog"
+              aria-label="AI purchase recommendations"
+              onClick={(event) => {
+                if (event.target === purchaseDialogRef.current)
+                  purchaseDialogRef.current?.close();
+              }}
+            >
+              <button
+                type="button"
+                className="inventory-purchase-dialog-close"
+                aria-label="Close recommendations"
+                onClick={() => purchaseDialogRef.current?.close()}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+              <PurchaseRecommendations data={data} ingredients={ingredients} />
+            </dialog>
+          )}
           {isInventory ? (
             <div className="inventory-intro inventory-page-actions">
               {role === "owner" && (
@@ -650,6 +674,15 @@ export default function IngredientSetup({
                   Add ingredient
                 </button>
               )}
+              <button
+                className="inventory-primary"
+                type="button"
+                disabled={!data}
+                onClick={() => purchaseDialogRef.current?.showModal()}
+              >
+                <BrainCircuit size={17} aria-hidden="true" />
+                AI Purchase Recommendation
+              </button>
               <Link className="inventory-primary" href="/inventory/receive">
                 Receive stock
               </Link>
