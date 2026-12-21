@@ -2578,3 +2578,48 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   cursor: pointer;
 }
 
+.inventory-workspace
+  .inventory-main
+  .stock-expiry-toolbar
+  .stock-ai-recommendation-button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ks-dark-green, #243b27);
+  color: #fff;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  box-shadow: 0 3px 6px rgb(36 59 39 / 16%);
+}
+
+.inventory-workspace
+  .inventory-main
+  .stock-expiry-toolbar
+  .stock-ai-recommendation-button:hover {
+  background: var(--ks-hunter, #426b47);
+}
+
+.stock-ai-recommendation-compact-label {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .inventory-workspace
+    .inventory-main
+    .stock-expiry-toolbar
+    .stock-ai-recommendation-button {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+
+  .stock-ai-recommendation-label {
+    display: none;
+  }
+
+  .stock-ai-recommendation-compact-label {
+    display: inline;
+  }
+}

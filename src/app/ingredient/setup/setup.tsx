@@ -7,7 +7,6 @@ import {
 
 import {
   Boxes,
-  BrainCircuit,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -674,15 +673,6 @@ export default function IngredientSetup({
                   Add ingredient
                 </button>
               )}
-              <button
-                className="inventory-primary"
-                type="button"
-                disabled={!data}
-                onClick={() => purchaseDialogRef.current?.showModal()}
-              >
-                <BrainCircuit size={17} aria-hidden="true" />
-                AI Purchase Recommendation
-              </button>
               <Link className="inventory-primary" href="/inventory/receive">
                 Receive stock
               </Link>
@@ -769,6 +759,23 @@ export default function IngredientSetup({
                   reload={refreshRecords}
                   focusedIngredientId={focusedIngredientId}
                   focusedBatchId={focusedBatchId}
+                  toolbarAction={
+                    <button
+                      className="inventory-primary stock-ai-recommendation-button"
+                      type="button"
+                      onClick={() => purchaseDialogRef.current?.showModal()}
+                    >
+                      <span className="stock-ai-recommendation-label">
+                        AI Purchase Recommendation
+                      </span>
+                      <span
+                        className="stock-ai-recommendation-compact-label"
+                        aria-hidden="true"
+                      >
+                        AI
+                      </span>
+                    </button>
+                  }
                   onEditIngredient={
                     role === "owner"
                       ? (item, hasBatches) =>

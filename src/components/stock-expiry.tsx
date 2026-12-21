@@ -6,7 +6,13 @@ import {
 } from "@/components/search-filter-bar";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -99,6 +105,7 @@ export default function StockExpiryTable({
   focusedIngredientId,
   onEditIngredient,
   onDeleteIngredient,
+  toolbarAction,
 }: {
   data: Workspace;
   reload: () => Promise<void>;
@@ -106,6 +113,7 @@ export default function StockExpiryTable({
   focusedIngredientId?: string;
   onEditIngredient?: (ingredient: Ingredient, hasBatches: boolean) => void;
   onDeleteIngredient?: (ingredient: Ingredient) => void;
+  toolbarAction?: ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [saving, setSaving] = useState(false);
@@ -648,6 +656,7 @@ export default function StockExpiryTable({
             />
           </label>
         </SearchFilterBar>
+        {toolbarAction}
       </div>
 
       {message && (
