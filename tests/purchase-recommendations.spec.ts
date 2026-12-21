@@ -4,6 +4,7 @@ import {
   buildPurchaseRecommendations,
   calculatePurchaseRecommendation,
   estimateDailyUsage,
+  resolveAiPurchaseDemand,
 } from "../src/lib/purchase-recommendations";
 
 function ingredient(overrides: Partial<Ingredient> = {}): Ingredient {
@@ -103,6 +104,31 @@ test("uses matching order history and labels the stock-only fallback", () => {
     dailyUsage: 0,
     source: "unavailable",
   });
+});
+
+test("falls back to supplied average demand when Gemini returns zero", () => {
+  expect(resolveAiPurchaseDemand(0, 1.5, 7)).toBe(10.5);
+  expect(resolveAiPurchaseDemand(-1, 1.5, 7)).toBe(10.5);
+  expect(resolveAiPurchaseDemand(4, 1.5, 7)).toBe(4);
+  expect(resolveAiPurchaseDemand(0, 0, 7)).toBe(0);
+});
+
+test("replenishes to configured minimum stock when stock is below it", () => {
+  const result = calculatePurchaseRecommendation({
+    ingredient: ingredient({
+      name: "anchovy",
+      unit: "kg",
+      minimumStock: 10,
+      currentStock: 1,
+      availableStock: 0,
+    }),
+    dailyUsage: 0,
+    settings: { planningDays: 7, safetyMode: "days", safetyValue: 2 },
+  });
+  expect(result.minimumStock).toBe(10);
+  expect(result.targetStock).toBe(10);
+  expect(result.recommendedPurchase).toBe(10);
+  expect(result.demandExplanation).toContain("minimum stock");
 });
 
 test("builds one recommendation per ingredient without inventing a price", () => {

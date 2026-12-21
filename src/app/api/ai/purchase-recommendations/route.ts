@@ -1,4 +1,5 @@
 import { ApiError, requireWorkspace } from "@/lib/backend/server";
+import { resolveAiPurchaseDemand } from "@/lib/purchase-recommendations";
 import { ApiError as GeminiApiError, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
@@ -34,17 +35,69 @@ const requestSchema = z
   .strict();
 const responseSchema = z
   .object({
-    items: z.array(
-      z
-        .object({
-          ingredientId: z.string(),
-          predictedDemand: z.number().finite().min(0),
-          explanation: z.string().min(1).max(500),
-        })
-        .strict(),
-    ),
+    items: z
+      .array(
+        z
+          .object({
+            ingredientId: z.string(),
+            predictedDemand: z.number().finite().min(0),
+            explanation: z.string().min(1).max(500),
+          })
+          .strict(),
+      )
+      .min(1),
   })
   .strict();
+// Gemini occasionally wraps JSON in a code fence or adds whitespace. Parse
+// tolerantly while still requiring every ingredient to have a valid forecast.
+const parsedResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      ingredientId: z.string(),
+      predictedDemand: z.union([
+        z.number(),
+        z
+          .string()
+          .trim()
+          .transform((value) => Number(value)),
+      ]),
+      explanation: z.string().optional().default(""),
+    }),
+  ),
+});
+
+const MAX_ROUNDS = 2;
+const ATTEMPT_TIMEOUT_MS = 8_000;
+const TOTAL_BUDGET_MS = 24_000;
+
+function parseResponseText(text: string) {
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  return parsedResponseSchema.parse(JSON.parse(cleaned));
+}
+
+function modelCandidates() {
+  const configured = process.env.GEMINI_PURCHASE_MODEL?.trim();
+  // Prefer the known-working model first so a bad override cannot block
+  // recommendations; keep the override as a fallback.
+  return Array.from(
+    new Set(["gemini-3.5-flash-lite", configured].filter(Boolean)),
+  ) as string[];
+}
+
+function failureReason(error: unknown) {
+  if (error instanceof GeminiApiError)
+    return `gemini:${error.status ?? "error"}`;
+  if (error instanceof z.ZodError)
+    return `schema:${error.issues
+      .slice(0, 3)
+      .map((issue) => issue.path.join(".") || issue.message)
+      .join(",")}`;
+  if (error instanceof Error) return `${error.name}:${error.message}`;
+  return "Unknown";
+}
 
 export async function POST(request: Request) {
   try {
@@ -64,38 +117,92 @@ export async function POST(request: Request) {
         "AI recommendations are unavailable. Showing average-based estimates.",
         503,
       );
-    const ai = new GoogleGenAI({ apiKey });
-    const result = await ai.models.generateContent({
-      model:
-        process.env.GEMINI_PURCHASE_MODEL?.trim() || "gemini-3.5-flash-lite",
-      contents: JSON.stringify({
-        planningDays: parsed.data.days,
-        ingredients: parsed.data.ingredients,
-      }),
-      config: {
-        abortSignal: AbortSignal.any([
-          request.signal,
-          AbortSignal.timeout(25_000),
-        ]),
-        responseMimeType: "application/json",
-        responseJsonSchema: z.toJSONSchema(responseSchema),
-        systemInstruction:
-          "Forecast total ingredient demand for the selected planning period. Use only supplied accepted-order daily ingredient usage. Review recent daily usage and weekday patterns when supplied history supports that. If history is insufficient, explicitly say so and use the supplied dailyUsage multiplied by planningDays. Never invent demand, dates, IDs, prices, or stock. Return one item per ingredient, preserve IDs, and express predictedDemand in the ingredient unit for the full period. The supplied automatic safetyStock, usableStock, and unitPrice are context. KitchenSync calculates recommended purchase as max(0, predictedDemand + safetyStock - usableStock), then estimates cost using unitPrice. Return valid JSON.",
-      },
+    const contents = JSON.stringify({
+      planningDays: parsed.data.days,
+      ingredients: parsed.data.ingredients,
     });
-    if (!result.text) throw new Error("Missing forecast");
-    const validated = responseSchema.parse(JSON.parse(result.text));
     const ids = new Set(parsed.data.ingredients.map((item) => item.id));
-    if (
-      validated.items.length !== ids.size ||
-      validated.items.some((item) => !ids.has(item.ingredientId)) ||
-      new Set(validated.items.map((item) => item.ingredientId)).size !==
-        ids.size
-    )
-      throw new Error("Unexpected ingredient forecasts");
+    const usageById = new Map(
+      parsed.data.ingredients.map((item) => [item.id, item.dailyUsage]),
+    );
+    const deadline = Date.now() + TOTAL_BUDGET_MS;
+    const failures: string[] = [];
+    let validated: z.infer<typeof parsedResponseSchema> | null = null;
+    let usedModel = "";
+
+    const candidates = modelCandidates();
+    for (let round = 1; round <= MAX_ROUNDS && !validated; round += 1) {
+      for (const model of candidates) {
+        const remaining = deadline - Date.now();
+        if (remaining < 1_000) break;
+        try {
+          const ai = new GoogleGenAI({ apiKey });
+          const result = await ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              abortSignal: AbortSignal.any([
+                request.signal,
+                AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remaining)),
+              ]),
+              responseMimeType: "application/json",
+              responseJsonSchema: z.toJSONSchema(responseSchema),
+              systemInstruction:
+                "Forecast total ingredient demand for the selected planning period. Use only supplied accepted-order daily ingredient usage. Review recent daily usage and weekday patterns when supplied history supports that. If history is insufficient, explicitly say so and use the supplied dailyUsage multiplied by planningDays. Never invent demand, dates, IDs, prices, or stock. Return one item per ingredient, preserve IDs, and express predictedDemand in the ingredient unit for the full period. The supplied automatic safetyStock, usableStock, and unitPrice are context. KitchenSync calculates recommended purchase as max(0, predictedDemand + safetyStock - usableStock), then estimates cost using unitPrice. Return valid JSON.",
+            },
+          });
+          if (!result.text) throw new Error("Missing forecast");
+          const candidate = parseResponseText(result.text);
+          if (
+            candidate.items.length !== ids.size ||
+            candidate.items.some((item) => !ids.has(item.ingredientId)) ||
+            new Set(candidate.items.map((item) => item.ingredientId)).size !==
+              ids.size
+          )
+            throw new Error("Unexpected ingredient forecasts");
+          validated = candidate;
+          usedModel = model;
+          break;
+        } catch (error) {
+          failures.push(`${model}#${round}:${failureReason(error)}`);
+          console.warn("Purchase forecast attempt failed", {
+            model,
+            attempt: round,
+            reason: failureReason(error),
+          });
+        }
+      }
+      if (!validated && deadline - Date.now() > 1_500)
+        await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+
+    if (!validated) {
+      console.warn("Purchase forecast failed", {
+        attempts: failures.length,
+        failures,
+      });
+      return Response.json(
+        {
+          error: "Gemini could not produce a validated forecast.",
+        },
+        { status: 502, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const items = validated.items.map((item) => ({
+      ...item,
+      explanation:
+        item.explanation.trim() || "Gemini forecast from supplied usage data.",
+      predictedDemand: resolveAiPurchaseDemand(
+        item.predictedDemand,
+        usageById.get(item.ingredientId) ?? 0,
+        parsed.data.days,
+      ),
+    }));
     return Response.json(
       {
-        items: validated.items,
+        items,
+        model: usedModel,
         generatedAt: new Date().toISOString(),
         source: "gemini",
       },
@@ -111,10 +218,9 @@ export async function POST(request: Request) {
     });
     return Response.json(
       {
-        error:
-          "Gemini could not produce a validated forecast. Average-based estimates are shown.",
+        error: "Gemini could not produce a validated forecast.",
       },
-      { status: 502 },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
 }

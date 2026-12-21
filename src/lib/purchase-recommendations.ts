@@ -38,12 +38,14 @@ export type PurchaseRecommendation = {
   ingredientName: string;
   unit: string;
   currentStock: number;
+  minimumStock: number;
   estimatedDailyUsage: number;
   estimatedStockDuration: number | null;
   planningDays: number;
   requiredStock: number;
   safetyDays: number;
   safetyStock: number;
+  targetStock: number;
   recommendedPurchase: number;
   unitPrice: number | null;
   estimatedPurchaseCost: number | null;
@@ -128,6 +130,20 @@ export function estimateDailyUsage({
   };
 }
 
+// Gemini can return zero demand when order history is missing or too sparse
+// even though a usable baseline exists. In that case keep the baseline plan.
+export function resolveAiPurchaseDemand(
+  predictedDemand: number,
+  dailyUsage: number,
+  planningDays: number,
+) {
+  if (Number.isFinite(predictedDemand) && predictedDemand > 0)
+    return predictedDemand;
+  const baseline =
+    nonNegative(dailyUsage) * Math.max(1, nonNegative(planningDays));
+  return baseline > 0 ? baseline : 0;
+}
+
 export function calculatePurchaseRecommendation({
   ingredient,
   dailyUsage,
@@ -150,6 +166,10 @@ export function calculatePurchaseRecommendation({
     nonNegative(ingredient.availableStock ?? ingredient.currentStock),
     unit,
   );
+  const minimumStock = roundQuantity(
+    nonNegative(ingredient.minimumStock),
+    unit,
+  );
   const estimatedDailyUsage = nonNegative(dailyUsage);
   const planningDays = Math.max(1, nonNegative(settings.planningDays));
   const safetyDays = safetyDaysForSettings({ ...settings, planningDays });
@@ -158,8 +178,11 @@ export function calculatePurchaseRecommendation({
     safetyStockOverride ?? estimatedDailyUsage * safetyDays,
     unit,
   );
+  const demandTarget = requiredStock + safetyStock;
+  const targetStock = Math.max(demandTarget, minimumStock);
+  const minimumStockDriven = minimumStock > demandTarget;
   const recommendedPurchase = roundQuantity(
-    Math.max(0, requiredStock + safetyStock - currentStock),
+    Math.max(0, targetStock - currentStock),
     unit,
     true,
   );
@@ -173,6 +196,7 @@ export function calculatePurchaseRecommendation({
     ingredientName: ingredient.name,
     unit,
     currentStock,
+    minimumStock,
     estimatedDailyUsage,
     estimatedStockDuration:
       estimatedDailyUsage > 0 ? currentStock / estimatedDailyUsage : null,
@@ -180,6 +204,7 @@ export function calculatePurchaseRecommendation({
     requiredStock,
     safetyDays,
     safetyStock,
+    targetStock,
     recommendedPurchase,
     unitPrice: cleanUnitPrice,
     estimatedPurchaseCost:
@@ -187,7 +212,9 @@ export function calculatePurchaseRecommendation({
         ? null
         : Number((recommendedPurchase * cleanUnitPrice).toFixed(2)),
     demandSource,
-    demandExplanation,
+    demandExplanation: minimumStockDriven
+      ? `Replenishing to the configured minimum stock of ${formatQuantity(minimumStock)} ${unit}.`
+      : demandExplanation,
   };
 }
 

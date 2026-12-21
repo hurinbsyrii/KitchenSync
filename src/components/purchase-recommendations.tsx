@@ -17,6 +17,7 @@ import {
 import { formatUnitDisplay } from "@/lib/units";
 import { stockExpiry } from "@/lib/stock-expiry";
 import {
+  resolveAiPurchaseDemand,
   calculatePurchaseRecommendation,
   estimateDailyUsage,
 } from "@/lib/purchase-recommendations";
@@ -40,7 +41,11 @@ function quantity(value: number, unit: string) {
   return `${formatQuantity(value)} ${formatUnitDisplay(unit)}`.trim();
 }
 
-function demandSourceLabel(source: DemandSource | string) {
+function demandSourceLabel(
+  source: DemandSource | string,
+  minimumStockDriven = false,
+) {
+  if (minimumStockDriven) return "Minimum stock target";
   switch (source) {
     case "historical-orders":
       return "Gemini forecast from accepted orders";
@@ -144,6 +149,7 @@ export default function PurchaseRecommendations({
   const [aiError, setAiError] = useState("");
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [now] = useState(() => Date.now());
   const [settings, setSettings] = useState<PurchaseRecommendationSettings>({
     planningDays: DEFAULT_PLANNING_DAYS,
     safetyMode: "days",
@@ -156,7 +162,7 @@ export default function PurchaseRecommendations({
   const usableStock = new Map<string, number>();
   for (const batch of data.batches ?? []) {
     if (batch.source_batch_id || batch.quantity <= 0) continue;
-    if (stockExpiry(batch, Date.now()).status === "Expired") continue;
+    if (stockExpiry(batch, now).status === "Expired") continue;
     usableStock.set(
       batch.ingredient_id,
       (usableStock.get(batch.ingredient_id) ?? 0) + batch.quantity,
@@ -213,10 +219,18 @@ export default function PurchaseRecommendations({
         const baseline = baselineRecommendations.find(
           (item) => item.ingredientId === ingredient.id,
         )!;
+        const predictedDemand = resolveAiPurchaseDemand(
+          estimate.predictedDemand,
+          baseline.estimatedDailyUsage,
+          settings.planningDays,
+        );
         return estimate
           ? calculatePurchaseRecommendation({
-              ingredient: { ...ingredient, availableStock: stockFor(ingredient) },
-              dailyUsage: estimate.predictedDemand / settings.planningDays,
+              ingredient: {
+                ...ingredient,
+                availableStock: stockFor(ingredient),
+              },
+              dailyUsage: predictedDemand / settings.planningDays,
               demandSource:
                 baseline.demandSource === "historical-orders"
                   ? "historical-orders"
@@ -427,7 +441,12 @@ export default function PurchaseRecommendations({
                   <strong>{recommendation.ingredientName}</strong>
                   <span>
                     {recommendation.planningDays}-day plan ·{" "}
-                    {demandSourceLabel(recommendation.demandSource)}
+                    {demandSourceLabel(
+                      recommendation.demandSource,
+                      recommendation.minimumStock >
+                        recommendation.requiredStock +
+                          recommendation.safetyStock,
+                    )}
                   </span>
                 </div>
               </div>
