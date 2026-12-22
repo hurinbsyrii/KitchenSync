@@ -7,6 +7,7 @@ import WasteReductionRecommendations from "@/components/waste-reduction-recommen
 import { protectPage } from "@/lib/backend/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatUnitDisplay } from "@/lib/units";
+import { localDate } from "@/lib/inventory";
 import "../../employees/new/employee.css";
 import "../../ingredient/setup/setup.css";
 import "./waste-history.css";
@@ -83,6 +84,26 @@ export default async function WasteHistory({
         })
       : await db.rpc("ks_waste_history", { p_page: currentPage });
   const records = (data ?? []) as WasteRecord[];
+  const analysisRecords: WasteRecord[] = [];
+  if (membership.role === "owner") {
+    const today = localDate();
+    const start = new Date(`${today}T12:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - 29);
+    const from30Days = start.toISOString().slice(0, 10);
+    for (let historyPage = 1; historyPage <= 8; historyPage++) {
+      const result = await db.rpc("ks_search_waste_history", {
+        p_page: historyPage,
+        p_ingredient: null,
+        p_reason: null,
+        p_from: from30Days,
+        p_to: today,
+      });
+      if (result.error) break;
+      const pageRecords = (result.data ?? []) as WasteRecord[];
+      analysisRecords.push(...pageRecords.slice(0, pageSize));
+      if (pageRecords.length <= pageSize) break;
+    }
+  }
   function pageHref(page: number) {
     const query = new URLSearchParams({ page: String(page) });
     for (const [name, value] of Object.entries({
@@ -160,7 +181,9 @@ export default async function WasteHistory({
               )}
             </div>
           </form>
-          {membership.role === "owner" && <WasteReductionRecommendations />}
+          {membership.role === "owner" && (
+            <WasteReductionRecommendations wasteRecords={analysisRecords} />
+          )}
           <section className="waste-history-card" aria-label="Waste history">
             {dateError ? (
               <p role="alert">{dateError}</p>
