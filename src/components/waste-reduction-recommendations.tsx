@@ -33,6 +33,8 @@ type HistoryRecommendation = {
   } | null;
 };
 type WasteHistorySummary = {
+  windowDays: AnalysisPeriod;
+  loadedWasteRecords: number;
   wasteEvents: number;
   purchasedIngredients: number;
   demandedDishes: number;
@@ -62,6 +64,10 @@ type BatchInput = {
 };
 
 const dayMs = 86_400_000;
+const ANALYSIS_PERIODS = [7, 14, 30, 90] as const;
+type AnalysisPeriod = (typeof ANALYSIS_PERIODS)[number];
+const DEFAULT_ANALYSIS_DAYS: AnalysisPeriod = 7;
+const HISTORY_DAYS: AnalysisPeriod = 30;
 
 function normalized(value: string) {
   return value.trim().toLocaleLowerCase();
@@ -70,8 +76,10 @@ function normalized(value: string) {
 function buildWasteAnalysisInput(
   data: Workspace,
   wasteRecords: WasteRecordForAnalysis[],
+  windowDays: AnalysisPeriod,
 ) {
   const now = Date.now();
+  const windowMs = windowDays * dayMs;
   const waste = new Map<
     string,
     { quantity: number; events: number; expiredEvents: number }
@@ -80,7 +88,7 @@ function buildWasteAnalysisInput(
     data.ingredients.map((item) => [normalized(item.name), item]),
   );
   for (const record of wasteRecords) {
-    if (now - new Date(record.recorded_at).getTime() > 30 * dayMs) continue;
+    if (now - new Date(record.recorded_at).getTime() > windowMs) continue;
     const ingredient = ingredientByName.get(normalized(record.ingredient_name));
     if (
       !ingredient ||
@@ -115,7 +123,7 @@ function buildWasteAnalysisInput(
       if (
         !ingredient ||
         !Number.isFinite(receivedTime) ||
-        now - receivedTime > 90 * dayMs ||
+        now - receivedTime > windowMs ||
         now < receivedTime ||
         !Number.isFinite(amount) ||
         amount <= 0 ||
@@ -140,7 +148,7 @@ function buildWasteAnalysisInput(
     if (
       !accepted.has(order.status) ||
       !Number.isFinite(orderTime) ||
-      now - orderTime > 30 * dayMs ||
+      now - orderTime > windowMs ||
       orderTime > now
     )
       continue;
@@ -159,8 +167,8 @@ function buildWasteAnalysisInput(
   }
 
   return {
-    wasteWindowDays: 30,
-    purchaseWindowDays: 90,
+    wasteWindowDays: windowDays,
+    purchaseWindowDays: windowDays,
     ingredients: data.ingredients.map((item) => ({
       id: item.id,
       name: item.name,
@@ -189,10 +197,14 @@ function buildWasteAnalysisInput(
   };
 }
 
-function getExpiringBatches(data: Workspace): BatchInput[] {
+function getExpiringBatches(
+  data: Workspace,
+  windowDays: AnalysisPeriod,
+): BatchInput[] {
   const now = Date.now();
   const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
   const accepted = new Set(["CONFIRMED", "PREPARING", "READY", "COMPLETED"]);
+  const orderWindowMs = windowDays * dayMs;
 
   return data.batches
     .flatMap((batch) => {
@@ -201,7 +213,7 @@ function getExpiringBatches(data: Workspace): BatchInput[] {
       const expiry = stockExpiry(batch, now);
       if (!expiry.value || expiry.deadline <= now) return [];
       const daysLeft = Math.ceil((expiry.deadline - now) / dayMs);
-      if (daysLeft > 7) return [];
+      if (daysLeft > windowDays) return [];
 
       const dishes = data.menu
         .filter(
@@ -218,11 +230,15 @@ function getExpiringBatches(data: Workspace): BatchInput[] {
           id: menu.id,
           name: menu.name,
           recentOrders: data.orders
-            .filter(
-              (order) =>
-                accepted.has(order.status) &&
-                now - new Date(order.createdAt).getTime() <= 14 * dayMs,
-            )
+            .filter((order) => {
+              if (!accepted.has(order.status)) return false;
+              const orderTime = new Date(order.createdAt).getTime();
+              return (
+                Number.isFinite(orderTime) &&
+                now - orderTime >= 0 &&
+                now - orderTime <= orderWindowMs
+              );
+            })
             .flatMap((order) => order.lines)
             .filter((line) => line.itemId === menu.id)
             .reduce((total, line) => total + line.quantity, 0),
@@ -248,8 +264,10 @@ function getExpiringBatches(data: Workspace): BatchInput[] {
 
 export default function WasteReductionRecommendations({
   wasteRecords,
+  analysisError,
 }: {
   wasteRecords: WasteRecordForAnalysis[];
+  analysisError?: string | null;
 }) {
   const [data, setData] = useState<Workspace | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -287,15 +305,23 @@ export default function WasteReductionRecommendations({
       </section>
     );
 
-  return <WasteReductionPanel data={data} wasteRecords={wasteRecords} />;
+  return (
+    <WasteReductionPanel
+      data={data}
+      wasteRecords={wasteRecords}
+      analysisError={analysisError}
+    />
+  );
 }
 
 function WasteReductionPanel({
   data,
   wasteRecords,
+  analysisError,
 }: {
   data: Workspace;
   wasteRecords: WasteRecordForAnalysis[];
+  analysisError?: string | null;
 }) {
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [stockSnapshot, setStockSnapshot] = useState<BatchInput[]>([]);
@@ -311,6 +337,9 @@ function WasteReductionPanel({
   const [historyGenerated, setHistoryGenerated] = useState(false);
   const [historySummary, setHistorySummary] =
     useState<WasteHistorySummary | null>(null);
+  const [analysisDays, setAnalysisDays] = useState<AnalysisPeriod>(
+    DEFAULT_ANALYSIS_DAYS,
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const modalRef = useRef<HTMLDialogElement>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -345,56 +374,71 @@ function WasteReductionPanel({
     if (!modalOpen && modal.open) modal.close();
   }, [modalOpen]);
 
-  async function generate() {
+  async function generate(
+    days: AnalysisPeriod = analysisDays,
+    refreshHistory = true,
+  ) {
     if (busy) return;
-    const batches = getExpiringBatches(data);
+    const batches = getExpiringBatches(data, days);
     setBusy(true);
     setError("");
-    setHistoryError("");
     setHasGenerated(false);
-    setHistoryGenerated(false);
     setStockSnapshot(batches);
     setRecommendations([]);
-    setHistoryRecommendations([]);
-    const historyInput = buildWasteAnalysisInput(data, wasteRecords);
-    setHistorySummary({
-      wasteEvents: historyInput.ingredients.reduce(
-        (total, item) => total + item.wasteEvents,
-        0,
-      ),
-      purchasedIngredients: historyInput.ingredients.filter(
-        (item) => item.purchasedQuantity > 0,
-      ).length,
-      demandedDishes: historyInput.popularMenuItems.length,
-      wasteItems: historyInput.ingredients
-        .filter((item) => item.wasteEvents > 0)
-        .map((item) => ({
-          name: item.name,
-          quantity: item.wasteQuantity,
-          unit: item.unit,
-          events: item.wasteEvents,
-        }))
-        .sort((a, b) => b.events - a.events),
-      purchases: historyInput.ingredients
-        .filter((item) => item.purchasedQuantity > 0)
-        .map((item) => ({
-          name: item.name,
-          quantity: item.purchasedQuantity,
-          unit: item.unit,
-          deliveries: item.purchaseDeliveries,
-          estimatedUsage: item.estimatedMenuUsage,
-        }))
-        .sort((a, b) => b.quantity - a.quantity),
-      dishes: historyInput.popularMenuItems.map((item) => ({
-        name: item.name,
-        orders: item.orders,
-      })),
-    });
+    let historyInput: ReturnType<typeof buildWasteAnalysisInput> | null = null;
+    if (refreshHistory) {
+      setHistoryError(analysisError ?? "");
+      setHistoryGenerated(false);
+      setHistoryRecommendations([]);
+      setHistorySummary(null);
+      if (!analysisError) {
+        historyInput = buildWasteAnalysisInput(
+          data,
+          wasteRecords,
+          HISTORY_DAYS,
+        );
+        setHistorySummary({
+          windowDays: HISTORY_DAYS,
+          loadedWasteRecords: wasteRecords.length,
+          wasteEvents: historyInput.ingredients.reduce(
+            (total, item) => total + item.wasteEvents,
+            0,
+          ),
+          purchasedIngredients: historyInput.ingredients.filter(
+            (item) => item.purchasedQuantity > 0,
+          ).length,
+          demandedDishes: historyInput.popularMenuItems.length,
+          wasteItems: historyInput.ingredients
+            .filter((item) => item.wasteEvents > 0)
+            .map((item) => ({
+              name: item.name,
+              quantity: item.wasteQuantity,
+              unit: item.unit,
+              events: item.wasteEvents,
+            }))
+            .sort((a, b) => b.events - a.events),
+          purchases: historyInput.ingredients
+            .filter((item) => item.purchasedQuantity > 0)
+            .map((item) => ({
+              name: item.name,
+              quantity: item.purchasedQuantity,
+              unit: item.unit,
+              deliveries: item.purchaseDeliveries,
+              estimatedUsage: item.estimatedMenuUsage,
+            }))
+            .sort((a, b) => b.quantity - a.quantity),
+          dishes: historyInput.popularMenuItems.map((item) => ({
+            name: item.name,
+            orders: item.orders,
+          })),
+        });
+      }
+    }
     const expiringRequest = batches.length
       ? fetch("/api/ai/waste-recommendations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ batches }),
+          body: JSON.stringify({ batches, windowDays: days }),
         }).then(async (response) => {
           const payload = await response.json();
           if (!response.ok)
@@ -404,16 +448,20 @@ function WasteReductionPanel({
           return payload;
         })
       : Promise.resolve({ recommendations: [] });
-    const historyRequest = fetch("/api/ai/waste-history-analysis", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(historyInput),
-    }).then(async (response) => {
-      const payload = await response.json();
-      if (!response.ok)
-        throw new Error(payload.error || "Could not analyze waste history.");
-      return payload;
-    });
+    const historyRequest = historyInput
+      ? fetch("/api/ai/waste-history-analysis", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(historyInput),
+        }).then(async (response) => {
+          const payload = await response.json();
+          if (!response.ok)
+            throw new Error(
+              payload.error || "Could not analyze waste history.",
+            );
+          return payload;
+        })
+      : Promise.resolve(null);
 
     const [expiringResult, historyResult] = await Promise.allSettled([
       expiringRequest,
@@ -428,15 +476,17 @@ function WasteReductionPanel({
           : "Could not generate expiring-stock suggestions.",
       );
     }
-    if (historyResult.status === "fulfilled") {
-      setHistoryRecommendations(historyResult.value.recommendations ?? []);
-      setHistoryGenerated(true);
-    } else {
-      setHistoryError(
-        historyResult.reason instanceof Error
-          ? historyResult.reason.message
-          : "Could not analyze waste history.",
-      );
+    if (historyInput) {
+      if (historyResult.status === "fulfilled") {
+        setHistoryRecommendations(historyResult.value?.recommendations ?? []);
+        setHistoryGenerated(true);
+      } else {
+        setHistoryError(
+          historyResult.reason instanceof Error
+            ? historyResult.reason.message
+            : "Could not analyze waste history.",
+        );
+      }
     }
     setHasGenerated(true);
     setBusy(false);
@@ -465,7 +515,7 @@ function WasteReductionPanel({
     <section className="waste-recommendations" aria-label="AI waste reduction">
       <div className="waste-recommendations-action">
         <button
-          className="waste-recommendations-generate"
+          className="waste-history-filter-button"
           type="button"
           disabled={busy}
           onClick={() => {
@@ -474,7 +524,7 @@ function WasteReductionPanel({
           }}
         >
           <Sparkles size={15} aria-hidden="true" />
-          {busy ? "Generating…" : "AI stock recommendation"}
+          {busy ? "Generating…" : "AI waste recommendation"}
         </button>
       </div>
       <dialog
@@ -489,7 +539,7 @@ function WasteReductionPanel({
         <div className="waste-analysis-modal-header">
           <div>
             <h2 id="waste-analysis-modal-title">AI waste recommendations</h2>
-            <p>Near-expiry stock and waste history</p>
+            <p>Expiring stock and waste history</p>
           </div>
           <button
             className="waste-analysis-modal-close"
@@ -502,31 +552,53 @@ function WasteReductionPanel({
         </div>
         <div className="waste-analysis-modal-content" aria-busy={busy}>
           <div className="waste-analysis-modal-toolbar">
-            <span>{busy ? "Analysing stock and waste…" : "AI analysis"}</span>
-            <button
-              className="waste-analysis-refresh"
-              type="button"
-              disabled={busy}
-              onClick={() => void generate()}
-            >
-              <Sparkles size={14} aria-hidden="true" />
-              {hasGenerated ? "Refresh" : "Generate"}
-            </button>
+            <span className="waste-analysis-status" role="status">
+              {busy ? "Analysing…" : "AI analysis"}
+            </span>
+            <div className="waste-analysis-toolbar-controls">
+              <label className="waste-analysis-period">
+                <span>Expiry period</span>
+                <select
+                  aria-label="Expiry period"
+                  value={analysisDays}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const next = Number(event.target.value) as AnalysisPeriod;
+                    setAnalysisDays(next);
+                    if (hasGenerated) void generate(next, false);
+                  }}
+                >
+                  {ANALYSIS_PERIODS.map((days) => (
+                    <option key={days} value={days}>
+                      {days} days
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="waste-analysis-refresh"
+                type="button"
+                disabled={busy}
+                onClick={() => void generate()}
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                {hasGenerated ? "Refresh" : "Generate"}
+              </button>
+            </div>
           </div>
           <section
             className="waste-expiring-analysis"
-            aria-label="AI near-expiry stock analysis"
+            aria-label="AI expiring stock analysis"
           >
-            <h3>Near-expiry stock</h3>
+            <h3>Expiring stock (next {analysisDays} days)</h3>
             {busy && (
               <p className="waste-recommendations-note" role="status">
-                Checking expiry dates and matching dishes…
+                Checking stock…
               </p>
             )}
             {hasGenerated && stockSnapshot.length === 0 && (
               <p className="waste-recommendations-note" role="status">
-                No near-expiry stock matched an available dish. Check batch
-                expiry dates and dish ingredients.
+                No expiring stock matches an available dish.
               </p>
             )}
             {hasGenerated &&
@@ -534,7 +606,7 @@ function WasteReductionPanel({
               recommendations.length === 0 &&
               !error && (
                 <p className="waste-recommendations-note" role="status">
-                  No dish or promotion suggestions for the expiring stock.
+                  No suggestions for this stock.
                 </p>
               )}
             {error && (
@@ -554,16 +626,19 @@ function WasteReductionPanel({
                       data-risk={recommendation.risk}
                       key={key}
                     >
-                      <div>
-                        <strong>
-                          {batch && dish
-                            ? `${batch.ingredientName} with ${dish.name}`
-                            : "Waste reduction suggestion"}
-                        </strong>
+                      <div className="waste-recommendation-head">
+                        <span className="waste-recommendation-kicker">
+                          Recommendation
+                        </span>
                         <span className="waste-recommendation-risk">
                           {recommendation.risk} risk
                         </span>
                       </div>
+                      <strong className="waste-recommendation-title">
+                        {batch && dish
+                          ? `${batch.ingredientName} with ${dish.name}`
+                          : "Waste reduction suggestion"}
+                      </strong>
                       <p className="waste-recommendation-meta">
                         {batch
                           ? `${batch.quantity} ${batch.unit}`
@@ -572,19 +647,21 @@ function WasteReductionPanel({
                           ? ` · ${batch.daysLeft === 0 ? "expires today" : `${batch.daysLeft}d left`}`
                           : ""}
                       </p>
-                      <p className="waste-recommendation-copy">
-                        <span>Promo:</span> {recommendation.promotionCopy}
-                      </p>
-                      <button
-                        className="waste-recommendation-approve"
-                        type="button"
-                        aria-pressed={Boolean(approved[key])}
-                        disabled={Boolean(approved[key])}
-                        onClick={() => approveRecommendation(recommendation)}
-                      >
-                        <BadgeCheck size={13} aria-hidden="true" />
-                        {approved[key] ? "Approved" : "Approve"}
-                      </button>
+                      <div className="waste-recommendation-footer">
+                        <p className="waste-recommendation-copy">
+                          <span>Promo:</span> {recommendation.promotionCopy}
+                        </p>
+                        <button
+                          className="waste-recommendation-approve"
+                          type="button"
+                          aria-pressed={Boolean(approved[key])}
+                          disabled={Boolean(approved[key])}
+                          onClick={() => approveRecommendation(recommendation)}
+                        >
+                          <BadgeCheck size={13} aria-hidden="true" />
+                          {approved[key] ? "Approved" : "Approve"}
+                        </button>
+                      </div>
                     </article>
                   );
                 })}
@@ -595,75 +672,71 @@ function WasteReductionPanel({
             className="waste-history-analysis"
             aria-label="AI waste history analysis"
           >
-            <h3>Waste history</h3>
-            <p className="waste-history-analysis-note">
-              Checks recent waste, purchases and dish demand.
-            </p>
+            <h3>Waste history ({HISTORY_DAYS} days)</h3>
+            {historySummary && !busy && (
+              <p className="waste-history-loaded-note" role="status">
+                {historySummary.loadedWasteRecords} records ·{" "}
+                {historySummary.wasteEvents} matched
+              </p>
+            )}
             {busy && (
               <p className="waste-recommendations-note" role="status">
-                Reviewing waste, purchases and dish demand…
+                Reviewing waste…
               </p>
             )}
             {historyGenerated && historySummary && (
-              <>
-                <p className="waste-history-summary" role="status">
-                  Checked {historySummary.wasteEvents} waste records, purchases
-                  for {historySummary.purchasedIngredients} ingredients and
-                  demand for {historySummary.demandedDishes} dishes.
-                </p>
-                <details className="waste-history-details">
-                  <summary>View checked data</summary>
-                  <div className="waste-history-detail-grid">
-                    <div>
-                      <h4>Purchases (90 days)</h4>
-                      {historySummary.purchases.length ? (
-                        <ul>
-                          {historySummary.purchases.map((item) => (
-                            <li key={item.name}>
-                              <strong>{item.name}</strong>: {item.quantity}{" "}
-                              {item.unit}
-                              {` in ${item.deliveries} ${item.deliveries === 1 ? "delivery" : "deliveries"}`}
-                              {`; estimated menu use ${item.estimatedUsage} ${item.unit}`}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p>No purchases found.</p>
-                      )}
-                    </div>
-                    <div>
-                      <h4>Dish demand (30 days)</h4>
-                      {historySummary.dishes.length ? (
-                        <ul>
-                          {historySummary.dishes.map((item) => (
-                            <li key={item.name}>
-                              <strong>{item.name}</strong>: {item.orders} orders
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p>No completed or active orders found.</p>
-                      )}
-                    </div>
-                    <div>
-                      <h4>Recorded waste (30 days)</h4>
-                      {historySummary.wasteItems.length ? (
-                        <ul>
-                          {historySummary.wasteItems.map((item) => (
-                            <li key={item.name}>
-                              <strong>{item.name}</strong>: {item.quantity}{" "}
-                              {item.unit}
-                              {` across ${item.events} ${item.events === 1 ? "record" : "records"}`}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p>No waste was recorded.</p>
-                      )}
-                    </div>
+              <details className="waste-history-details">
+                <summary>Checked data</summary>
+                <div className="waste-history-detail-grid">
+                  <div className="waste-detail-panel waste-detail-purchases">
+                    <h4>Purchases</h4>
+                    {historySummary.purchases.length ? (
+                      <ul>
+                        {historySummary.purchases.map((item) => (
+                          <li key={item.name}>
+                            <strong>{item.name}</strong>: {item.quantity}{" "}
+                            {item.unit}
+                            {` in ${item.deliveries} ${item.deliveries === 1 ? "delivery" : "deliveries"}`}
+                            {`; estimated menu use ${item.estimatedUsage} ${item.unit}`}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>No purchases found.</p>
+                    )}
                   </div>
-                </details>
-              </>
+                  <div className="waste-detail-panel waste-detail-demand">
+                    <h4>Dish demand</h4>
+                    {historySummary.dishes.length ? (
+                      <ul>
+                        {historySummary.dishes.map((item) => (
+                          <li key={item.name}>
+                            <strong>{item.name}</strong>: {item.orders} orders
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>No completed or active orders found.</p>
+                    )}
+                  </div>
+                  <div className="waste-detail-panel waste-detail-waste">
+                    <h4>Recorded waste</h4>
+                    {historySummary.wasteItems.length ? (
+                      <ul>
+                        {historySummary.wasteItems.map((item) => (
+                          <li key={item.name}>
+                            <strong>{item.name}</strong>: {item.quantity}{" "}
+                            {item.unit}
+                            {` across ${item.events} ${item.events === 1 ? "record" : "records"}`}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>No waste was recorded.</p>
+                    )}
+                  </div>
+                </div>
+              </details>
             )}
             {historyError && (
               <p className="waste-recommendations-error" role="alert">
@@ -675,15 +748,9 @@ function WasteReductionPanel({
                 <strong>No recommendation yet</strong>
                 <p>
                   {historySummary?.wasteEvents === 0
-                    ? "No waste was recorded in the last 30 days, so the AI cannot confirm a repeated waste pattern or link purchases to waste."
-                    : "The history did not show a repeated waste or excess-purchase pattern strong enough to recommend an action."}
+                    ? "No waste recorded in the last 30 days."
+                    : "No strong pattern in the last 30 days."}
                 </p>
-                {historySummary?.wasteEvents === 0 && (
-                  <p>
-                    Record discarded or expired ingredients in Waste History,
-                    then generate the analysis again.
-                  </p>
-                )}
               </div>
             )}
             {historyRecommendations.length > 0 && (
@@ -705,11 +772,18 @@ function WasteReductionPanel({
                       key={item.ingredientId}
                     >
                       <div className="waste-history-analysis-heading">
-                        <strong>{ingredient?.name ?? "Ingredient"}</strong>
+                        <span className="waste-recommendation-kicker">
+                          Recommendation
+                        </span>
                         <span>{item.actionType.replace("_", " ")}</span>
                       </div>
-                      <p>{item.finding}</p>
-                      <p>{item.recommendation}</p>
+                      <strong className="waste-history-analysis-title">
+                        {ingredient?.name ?? "Ingredient"}
+                      </strong>
+                      <p className="waste-history-finding">{item.finding}</p>
+                      <p className="waste-history-recommendation-copy">
+                        {item.recommendation}
+                      </p>
                       {item.menuIdea && (
                         <p className="waste-history-menu-idea">
                           <strong>Menu idea:</strong>{" "}

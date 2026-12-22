@@ -128,7 +128,7 @@
   background: #f7faf7;
 }
 
-.waste-history-filters label {
+.waste-history-filters > label {
   display: grid;
   flex: 1 1 126px;
   min-width: 0;
@@ -138,7 +138,7 @@
   font-weight: 600;
 }
 
-.waste-history-filters label:first-child {
+.waste-history-filters > label:first-child {
   flex-basis: 170px;
 }
 
@@ -162,23 +162,51 @@
   gap: 10px;
 }
 
-.inventory-workspace .waste-history-filter-actions button {
+.waste-history-filter-actions .waste-recommendations {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+body
+  .inventory-workspace
+  .waste-history-filters
+  button.waste-history-filter-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
   min-height: 38px;
-  padding: 6px 14px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: #245a50;
   color: #fff;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
-.inventory-workspace .waste-history-filter-actions button:hover {
+body
+  .inventory-workspace
+  .waste-history-filters
+  button.waste-history-filter-button:hover:enabled {
   background: #1b463e;
+  color: #fff;
 }
 
-.waste-history-filter-actions a {
-  color: #245a50;
-  font-size: 13px;
-  text-decoration: underline;
+body
+  .inventory-workspace
+  .waste-history-filters
+  button.waste-history-filter-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }

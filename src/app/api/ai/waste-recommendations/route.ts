@@ -4,6 +4,12 @@ import { z } from "zod";
 
 const requestSchema = z
   .object({
+    windowDays: z.union([
+      z.literal(7),
+      z.literal(14),
+      z.literal(30),
+      z.literal(90),
+    ]),
     batches: z
       .array(
         z
@@ -13,7 +19,7 @@ const requestSchema = z
             ingredientName: z.string().min(1).max(120),
             quantity: z.number().finite().positive(),
             unit: z.string().min(1).max(32),
-            daysLeft: z.number().int().min(0).max(7),
+            daysLeft: z.number().int().min(0).max(90),
             dishes: z
               .array(
                 z
@@ -55,7 +61,7 @@ export async function POST(request: Request) {
       .origin;
     if (request.headers.get("origin") !== origin)
       throw new ApiError("Request origin is not allowed.", 403);
-    await requireWorkspace(true);
+    await requireWorkspace();
     const parsed = requestSchema.safeParse(
       await request.json().catch(() => null),
     );
@@ -66,7 +72,10 @@ export async function POST(request: Request) {
     const ai = new GoogleGenAI({ apiKey });
     const result = await ai.models.generateContent({
       model: process.env.GEMINI_WASTE_MODEL?.trim() || "gemini-3.5-flash-lite",
-      contents: JSON.stringify({ batches: parsed.data.batches }),
+      contents: JSON.stringify({
+        windowDays: parsed.data.windowDays,
+        batches: parsed.data.batches,
+      }),
       config: {
         abortSignal: AbortSignal.any([
           request.signal,
@@ -74,8 +83,7 @@ export async function POST(request: Request) {
         ]),
         responseMimeType: "application/json",
         responseJsonSchema: z.toJSONSchema(responseSchema),
-        systemInstruction:
-          "Suggest practical ways to use unexpired restaurant stock that will expire within seven days. Only recommend supplied menu dishes linked to each ingredient. Return at most one suggestion per batch. Preserve supplied batchId and menuItemId exactly. Assess risk from remaining quantity, days to expiry, and recent orders for candidate dishes. Write one short promotional sentence in plain, everyday language. Avoid flowery adjectives, slogans, and hype. Never invent prices, discounts, dates, IDs, stock, or dishes, and never recommend using expired stock. Return valid JSON.",
+        systemInstruction: `Suggest practical ways to use unexpired restaurant stock that will expire within ${parsed.data.windowDays} days. Only recommend supplied menu dishes linked to each ingredient. Return at most one suggestion per batch. Preserve supplied batchId and menuItemId exactly. Assess risk from remaining quantity, days to expiry, and recent orders for candidate dishes. Write promotionCopy as one short, simple sentence (about 5-10 words) in everyday English. Use plain words like "try", "today", "fresh", "hot", and "add". Avoid fancy or formal words such as "elevate", "delight", "savor", "perfectly", and "burst", and avoid slogans or hype. Example: "Try the chicken burger today." Never invent prices, discounts, dates, IDs, stock, or dishes, and never recommend using expired stock. Return valid JSON.`,
       },
     });
     if (!result.text) throw new Error("Missing waste suggestions");

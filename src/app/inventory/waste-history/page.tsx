@@ -49,7 +49,7 @@ export default async function WasteHistory({
     to?: string;
   }>;
 }) {
-  const { membership } = await protectPage();
+  await protectPage();
   const params = await searchParams;
   const { page } = params;
   const ingredient =
@@ -85,24 +85,29 @@ export default async function WasteHistory({
       : await db.rpc("ks_waste_history", { p_page: currentPage });
   const records = (data ?? []) as WasteRecord[];
   const analysisRecords: WasteRecord[] = [];
-  if (membership.role === "owner") {
-    const today = localDate();
-    const start = new Date(`${today}T12:00:00Z`);
-    start.setUTCDate(start.getUTCDate() - 29);
-    const from30Days = start.toISOString().slice(0, 10);
-    for (let historyPage = 1; historyPage <= 8; historyPage++) {
-      const result = await db.rpc("ks_search_waste_history", {
-        p_page: historyPage,
-        p_ingredient: null,
-        p_reason: null,
-        p_from: from30Days,
-        p_to: today,
-      });
-      if (result.error) break;
-      const pageRecords = (result.data ?? []) as WasteRecord[];
-      analysisRecords.push(...pageRecords.slice(0, pageSize));
-      if (pageRecords.length <= pageSize) break;
+  let analysisError: string | null = null;
+  const today = localDate();
+  const start = new Date(`${today}T12:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - 29);
+  const from30Days = start.toISOString().slice(0, 10);
+  for (let historyPage = 1; historyPage <= 8; historyPage++) {
+    const result = await db.rpc("ks_search_waste_history", {
+      p_page: historyPage,
+      p_ingredient: null,
+      p_reason: null,
+      p_from: from30Days,
+      p_to: today,
+    });
+    if (result.error) {
+      analysisError =
+        result.error.code === "PGRST202"
+          ? "AI waste history analysis needs the latest database migration."
+          : "Could not load waste history for AI analysis.";
+      break;
     }
+    const pageRecords = (result.data ?? []) as WasteRecord[];
+    analysisRecords.push(...pageRecords.slice(0, pageSize));
+    if (pageRecords.length <= pageSize) break;
   }
   function pageHref(page: number) {
     const query = new URLSearchParams({ page: String(page) });
@@ -175,15 +180,15 @@ export default async function WasteHistory({
               <input type="date" name="to" defaultValue={to} />
             </label>
             <div className="waste-history-filter-actions">
-              <button type="submit">Apply filters</button>
-              {(hasFilters || dateError) && (
-                <Link href={historyPath}>Clear</Link>
-              )}
+              <button type="submit" className="waste-history-filter-button">
+                Apply filters
+              </button>
+              <WasteReductionRecommendations
+                wasteRecords={analysisRecords}
+                analysisError={analysisError}
+              />
             </div>
           </form>
-          {membership.role === "owner" && (
-            <WasteReductionRecommendations wasteRecords={analysisRecords} />
-          )}
           <section className="waste-history-card" aria-label="Waste history">
             {dateError ? (
               <p role="alert">{dateError}</p>

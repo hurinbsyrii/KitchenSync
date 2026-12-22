@@ -2,10 +2,17 @@ import { ApiError, requireWorkspace } from "@/lib/backend/server";
 import { ApiError as GeminiApiError, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
+const windowDaysSchema = z.union([
+  z.literal(7),
+  z.literal(14),
+  z.literal(30),
+  z.literal(90),
+]);
+
 const requestSchema = z
   .object({
-    wasteWindowDays: z.literal(30),
-    purchaseWindowDays: z.literal(90),
+    wasteWindowDays: windowDaysSchema,
+    purchaseWindowDays: windowDaysSchema,
     ingredients: z
       .array(
         z
@@ -78,7 +85,7 @@ export async function POST(request: Request) {
       .origin;
     if (request.headers.get("origin") !== origin)
       throw new ApiError("Request origin is not allowed.", 403);
-    await requireWorkspace(true);
+    await requireWorkspace();
     const parsed = requestSchema.safeParse(
       await request.json().catch(() => null),
     );
@@ -100,8 +107,7 @@ export async function POST(request: Request) {
         ]),
         responseMimeType: "application/json",
         responseJsonSchema: z.toJSONSchema(responseSchema),
-        systemInstruction:
-          "Analyze the supplied restaurant data. Waste quantity, waste event counts, and expired waste event counts cover the last 30 days; purchases cover 90 days; estimated menu usage and popular dish orders cover 30 days. Recommend actions only when supported by these inputs: reduce purchases when buying exceeds estimated use and waste is recurring; order smaller amounts more often when waste is recurring and purchases arrive in larger or infrequent deliveries; review storage when expired waste is recurring without a stronger purchase or usage explanation; improve usage when stock is repeatedly wasted or unused. State findings using only supplied quantities and counts; never invent metrics, prices, dates, causes, or supplier facts. You may propose a new menu concept only when there is recurring waste or excess stock for its main ingredient and at least one supplied popular dish gives a real customer-demand signal. Use only supplied ingredient IDs for menu ingredients and only supplied popular menu IDs for demand evidence. Do not claim the proposed concept is validated or already sells. Return concise, practical recommendations and valid JSON.",
+        systemInstruction: `Analyze the supplied restaurant data. Waste quantity, waste event counts, expired waste event counts, estimated menu usage, and popular dish orders cover the last ${parsed.data.wasteWindowDays} days; purchases cover the last ${parsed.data.purchaseWindowDays} days. Recommend actions only when supported by these inputs: reduce purchases when buying exceeds estimated use and waste is recurring; order smaller amounts more often when waste is recurring and purchases arrive in larger or infrequent deliveries; review storage when expired waste is recurring without a stronger purchase or usage explanation; improve usage when stock is repeatedly wasted or unused. State findings using only supplied quantities and counts; never invent metrics, prices, dates, causes, or supplier facts. You may propose a new menu concept only when there is recurring waste or excess stock for its main ingredient and at least one supplied popular dish gives a real customer-demand signal. Use only supplied ingredient IDs for menu ingredients and only supplied popular menu IDs for demand evidence. Do not claim the proposed concept is validated or already sells. Write finding, recommendation, menuIdea name, and menuIdea demandReason in very simple everyday English that a busy restaurant owner understands at a glance. Use short, direct sentences (about 8-14 words) and words like "buy", "use", "store", "waste", "less", and "more often". Do not use formal or corporate words such as "align", "optimize", "implement", "leverage", "mitigate", "ensure", "excess inventory", "estimated menu usage", or "recurring". For finding, state one simple fact with the ingredient name and real supplied numbers. For recommendation, give one simple action starting with a verb. For example (replace with real supplied data): finding "You bought 12 kg Chicken but only used 5 kg in 30 days." and recommendation "Buy less Chicken next time. Try about 5 kg." Keep menuIdea name and demandReason simple too. Return concise, practical recommendations and valid JSON.`,
       },
     });
     if (!result.text) throw new Error("Missing waste analysis");
