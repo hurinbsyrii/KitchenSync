@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight } from "@carbon/icons-react";
 import {
@@ -9,9 +9,11 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
+  ChevronsUpDown,
   Clock,
   Download,
   FileText,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Menu,
@@ -153,6 +155,69 @@ export default function AdminDashboard({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordStatus, setPasswordStatus] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const accountWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (
+        accountWrapRef.current &&
+        !accountWrapRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  async function handleChangePassword(event: React.FormEvent) {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setPasswordStatus("Password must be at least 8 characters.");
+      setPasswordError(true);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordStatus("Passwords do not match.");
+      setPasswordError(true);
+      return;
+    }
+    setPasswordBusy(true);
+    setPasswordStatus("");
+    setPasswordError(false);
+    try {
+      const res = await api<{ ok: boolean; message: string }>(
+        "auth/change-password",
+        { newPassword },
+      );
+      setPasswordStatus(res.message || "Password updated.");
+      setPasswordError(false);
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      setPasswordStatus(
+        error instanceof Error ? error.message : "Could not update password.",
+      );
+      setPasswordError(true);
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -791,30 +856,60 @@ export default function AdminDashboard({
           </div>
         </nav>
 
-        <div className="ks-admin-note">
-          <div className="ks-admin-note-pill">
-            <span className="ks-admin-pulse" /> All Tenants
-          </div>
+        <div className="ks-admin-account-wrap" ref={accountWrapRef}>
+          {accountMenuOpen && (
+            <div className="ks-admin-account-menu" role="menu">
+              <p>System Admin</p>
+              <button
+                type="button"
+                role="menuitem"
+                className="ks-admin-menu-item"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setPasswordStatus("");
+                  setPasswordError(false);
+                  setNewPassword("");
+                  setConfirmPassword("");
+                  setPasswordModalOpen(true);
+                }}
+              >
+                <KeyRound size={16} aria-hidden="true" />
+                Change password
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={signingOut}
+                className="ks-admin-menu-item"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  void handleSignOut();
+                }}
+              >
+                <LogOut size={16} aria-hidden="true" />
+                {signingOut ? "Logging out…" : "Log out"}
+              </button>
+            </div>
+          )}
           <button
             type="button"
-            className="ks-admin-note-btn"
-            onClick={exportCompaniesCsv}
+            className="ks-admin-account"
+            aria-expanded={accountMenuOpen}
+            aria-haspopup="menu"
+            onClick={() => setAccountMenuOpen((open) => !open)}
           >
-            Export CSV →
+            <span className="ks-admin-avatar">KS</span>
+            <span className="ks-admin-account-text">
+              <strong>System Admin</strong>
+              <small>{adminEmail}</small>
+            </span>
+            <ChevronsUpDown
+              size={15}
+              className="ks-admin-account-chevron"
+              aria-hidden="true"
+            />
           </button>
         </div>
-
-        <button
-          type="button"
-          className="ks-admin-account"
-          onClick={() => setDrawer({ kind: "account" })}
-        >
-          <span className="ks-admin-avatar">KS</span>
-          <span className="ks-admin-account-text">
-            <strong>System Admin</strong>
-            <small>{adminEmail}</small>
-          </span>
-        </button>
       </aside>
 
       {/* Main Panel */}
@@ -855,15 +950,6 @@ export default function AdminDashboard({
                 <option value="7d">Last 7d</option>
               </select>
             </label>
-            <button
-              type="button"
-              className="ks-admin-btn"
-              disabled={signingOut}
-              onClick={handleSignOut}
-            >
-              <LogOut size={14} />
-              Sign out
-            </button>
           </div>
         </header>
 
@@ -1735,6 +1821,88 @@ export default function AdminDashboard({
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {passwordModalOpen && (
+        <div
+          className="ks-admin-backdrop"
+          onClick={() => setPasswordModalOpen(false)}
+        >
+          <div
+            className="ks-admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Change password"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ks-admin-modal-head">
+              <div>
+                <h3>Change password</h3>
+                <span>{adminEmail}</span>
+              </div>
+              <button
+                type="button"
+                className="ks-admin-modal-close"
+                aria-label="Close"
+                onClick={() => setPasswordModalOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleChangePassword}>
+              <div className="ks-admin-modal-body">
+                <div className="ks-admin-pw-form">
+                  <label className="ks-admin-pw-field">
+                    New password
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                    />
+                  </label>
+                  <label className="ks-admin-pw-field">
+                    Confirm password
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                    />
+                  </label>
+                  {passwordStatus && (
+                    <p
+                      role={passwordError ? "alert" : "status"}
+                      className={`ks-admin-pw-status${passwordError ? " is-error" : ""}`}
+                    >
+                      {passwordStatus}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="ks-admin-modal-foot">
+                <button
+                  type="button"
+                  className="ks-admin-btn"
+                  onClick={() => setPasswordModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={passwordBusy}
+                  className="ks-admin-btn ks-admin-btn-primary"
+                >
+                  {passwordBusy ? "Saving…" : "Save password"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
