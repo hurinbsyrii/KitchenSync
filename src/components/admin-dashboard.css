@@ -488,19 +488,22 @@
   background: var(--ad-orange-soft);
   color: #b8662c;
 }
-.ks-admin-expand {
+.ks-admin-corner {
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
+  border: 0;
   border-radius: 50%;
-  background: #f1f4f0;
-  color: var(--ad-hunter);
-  font-size: 13px;
+  background: #f3f4f2;
+  color: var(--ks-jet, #2a2a2a);
+  transition:
+    transform 0.2s ease,
+    background 0.15s ease;
 }
-.ks-admin-kpi.is-hero .ks-admin-expand {
-  background: #ffffff1f;
-  color: var(--ad-sage);
+.ks-admin-corner:hover {
+  transform: rotate(45deg);
+  background: var(--ad-sage-soft);
 }
 .ks-admin-kpi-label {
   font-size: 12px;
@@ -890,59 +893,86 @@
   border-color: #c7d2c4;
 }
 
-/* Drawer */
+/* Centered Popup Modal (matches owner dashboard Edit employee modal) */
+@keyframes ksAdminPopUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .ks-admin-backdrop {
   position: fixed;
   inset: 0;
   background: #14201955;
   backdrop-filter: blur(2px);
   z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
 }
-.ks-admin-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(430px, 100vw);
+.ks-admin-modal {
+  width: min(490px, 100%);
+  max-height: calc(100svh - 40px);
   background: #fff;
-  border-left: 1px solid var(--ad-line);
-  box-shadow: -12px 0 40px #1420191f;
-  z-index: 70;
+  border: 1px solid #e7eaf0;
+  border-radius: 20px;
+  box-shadow: 0 24px 64px #1420192b;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  animation: ksAdminPopUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.ks-admin-drawer-head {
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--ad-line-soft);
+.ks-admin-modal-head {
+  padding: 24px 26px 14px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  background: #f9faf8;
+  gap: 14px;
 }
-.ks-admin-drawer-head h3 {
+.ks-admin-modal-head h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ad-ink);
 }
-.ks-admin-drawer-head span {
-  font-size: 12px;
+.ks-admin-modal-head span {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
   color: var(--ad-muted);
 }
-.ks-admin-drawer-body {
-  padding: 20px;
+.ks-admin-modal-close {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: #f2f4f1;
+  color: #3a443b;
+  flex: none;
+  transition: background 0.14s;
+}
+.ks-admin-modal-close:hover {
+  background: #e5eae3;
+}
+.ks-admin-modal-body {
+  padding: 6px 26px 18px;
   overflow-y: auto;
-  flex: 1;
   display: grid;
   gap: 16px;
   align-content: start;
 }
-.ks-admin-drawer-foot {
-  padding: 14px 20px;
-  border-top: 1px solid var(--ad-line-soft);
+.ks-admin-modal-foot {
+  padding: 12px 26px 22px;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  background: #f9faf8;
+  gap: 10px;
 }
 .ks-admin-detail-grid {
   display: grid;

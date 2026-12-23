@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowUpRight } from "@carbon/icons-react";
 import {
   Activity,
   BarChart3,
@@ -899,7 +900,6 @@ export default function AdminDashboard({
                     <span className="ks-admin-kpi-icon">
                       <Wallet size={16} />
                     </span>
-                    <span className="ks-admin-expand">↗</span>
                   </div>
                   <div>
                     <div className="ks-admin-kpi-label">GMV</div>
@@ -919,7 +919,6 @@ export default function AdminDashboard({
                     <span className="ks-admin-kpi-icon">
                       <ShoppingCart size={16} />
                     </span>
-                    <span className="ks-admin-expand">↗</span>
                   </div>
                   <div>
                     <div className="ks-admin-kpi-label">Orders</div>
@@ -932,16 +931,33 @@ export default function AdminDashboard({
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  className="ks-admin-kpi"
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="ks-admin-kpi is-clickable"
                   onClick={() => setDrawer({ kind: "kpi", key: "companies" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDrawer({ kind: "kpi", key: "companies" });
+                    }
+                  }}
                 >
                   <div className="ks-admin-kpi-top">
                     <span className="ks-admin-kpi-icon">
                       <Building2 size={16} />
                     </span>
-                    <span className="ks-admin-expand">↗</span>
+                    <button
+                      type="button"
+                      className="ks-admin-corner"
+                      aria-label="Open Companies page"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setView("companies");
+                      }}
+                    >
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </button>
                   </div>
                   <div>
                     <div className="ks-admin-kpi-label">Companies</div>
@@ -952,18 +968,35 @@ export default function AdminDashboard({
                       {data.totals.publishedCompanies} live
                     </span>
                   </div>
-                </button>
+                </div>
 
-                <button
-                  type="button"
-                  className="ks-admin-kpi is-orange"
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="ks-admin-kpi is-orange is-clickable"
                   onClick={() => setDrawer({ kind: "kpi", key: "draft" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDrawer({ kind: "kpi", key: "draft" });
+                    }
+                  }}
                 >
                   <div className="ks-admin-kpi-top">
                     <span className="ks-admin-kpi-icon">
                       <Clock size={16} />
                     </span>
-                    <span className="ks-admin-expand">↗</span>
+                    <button
+                      type="button"
+                      className="ks-admin-corner"
+                      aria-label="Open Approvals page"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setView("approvals");
+                      }}
+                    >
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </button>
                   </div>
                   <div>
                     <div className="ks-admin-kpi-label">Drafts</div>
@@ -976,7 +1009,7 @@ export default function AdminDashboard({
                       {data.totals.draftCompanies > 0 ? "Review" : "Clear"}
                     </span>
                   </div>
-                </button>
+                </div>
               </div>
 
               <div className="ks-admin-mid">
@@ -1011,14 +1044,6 @@ export default function AdminDashboard({
                           Orders
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        className="ks-admin-expand"
-                        style={{ border: 0 }}
-                        onClick={() => setDrawer({ kind: "chart" })}
-                      >
-                        ↗
-                      </button>
                     </div>
                   </div>
                   <div className="ks-admin-chart-wrap">
@@ -1085,7 +1110,6 @@ export default function AdminDashboard({
                       </span>
                       <h2>Cuisine</h2>
                     </div>
-                    <span className="ks-admin-expand">↗</span>
                   </div>
                   <div className="ks-admin-donut-wrap">
                     <div className="ks-admin-donut-box">
@@ -1224,7 +1248,6 @@ export default function AdminDashboard({
                       </span>
                       <h2>Health</h2>
                     </div>
-                    <span className="ks-admin-expand">↗</span>
                   </div>
                   <div className="ks-admin-gauges">
                     <div className="ks-admin-gauge">
@@ -1673,30 +1696,35 @@ export default function AdminDashboard({
         </main>
       </div>
 
-      {/* Click-to-expand Slide-over Drawer */}
+      {/* Centered Popup Modal (pops up from middle-bottom, matches Edit employee modal) */}
       {drawerContent && (
-        <>
+        <div
+          className="ks-admin-backdrop"
+          onClick={() => setDrawer({ kind: "none" })}
+        >
           <div
-            className="ks-admin-backdrop"
-            onClick={() => setDrawer({ kind: "none" })}
-          />
-          <aside className="ks-admin-drawer" aria-label="Details">
-            <div className="ks-admin-drawer-head">
+            className="ks-admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={drawerContent.title}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ks-admin-modal-head">
               <div>
                 <h3>{drawerContent.title}</h3>
                 <span>{drawerContent.subtitle}</span>
               </div>
               <button
                 type="button"
-                className="ks-admin-icon-btn"
+                className="ks-admin-modal-close"
                 aria-label="Close details"
                 onClick={() => setDrawer({ kind: "none" })}
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="ks-admin-drawer-body">{drawerContent.body}</div>
-            <div className="ks-admin-drawer-foot">
+            <div className="ks-admin-modal-body">{drawerContent.body}</div>
+            <div className="ks-admin-modal-foot">
               {drawerContent.foot ?? (
                 <button
                   type="button"
@@ -1707,8 +1735,8 @@ export default function AdminDashboard({
                 </button>
               )}
             </div>
-          </aside>
-        </>
+          </div>
+        </div>
       )}
 
       {toast && (
