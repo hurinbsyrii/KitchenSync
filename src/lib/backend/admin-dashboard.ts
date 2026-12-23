@@ -104,7 +104,12 @@ function shortMonthLabel(ym: string) {
   return d.toLocaleDateString("en-MY", { month: "short" });
 }
 
-const revenueStatuses = new Set(["CONFIRMED", "PREPARING", "READY", "COMPLETED"]);
+const revenueStatuses = new Set([
+  "CONFIRMED",
+  "PREPARING",
+  "READY",
+  "COMPLETED",
+]);
 
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const admin = createAdminClient();
@@ -313,7 +318,9 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   for (const row of companyMap.values()) {
     row.wastePercent =
       row.stockInQty > 0
-        ? Number(Math.min(100, (row.wasteQty / row.stockInQty) * 100).toFixed(1))
+        ? Number(
+            Math.min(100, (row.wasteQty / row.stockInQty) * 100).toFixed(1),
+          )
         : 0;
   }
 
@@ -324,7 +331,11 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const publishedCompanies = companyRows.filter((c) => c.published).length;
   const openKitchens = companyRows.filter((c) => c.kitchenOpen).length;
   const activeOrdersDenominator =
-    completedOrders + confirmedOrders + pendingOrders + cancelledOrders + rejectedOrders;
+    completedOrders +
+    confirmedOrders +
+    pendingOrders +
+    cancelledOrders +
+    rejectedOrders;
   const validRevenueOrders = completedOrders + confirmedOrders;
 
   const cuisineShare = [...cuisineTotals.entries()]

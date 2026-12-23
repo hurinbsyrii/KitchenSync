@@ -45,12 +45,7 @@ import type {
 import "./admin-dashboard.css";
 
 type AdminView =
-  | "overview"
-  | "analytics"
-  | "companies"
-  | "approvals"
-  | "reports"
-  | "logs";
+  "overview" | "analytics" | "companies" | "approvals" | "reports" | "logs";
 type PeriodKey = "all" | "30d" | "7d";
 type DrawerState =
   | { kind: "none" }
@@ -373,7 +368,7 @@ export default function AdminDashboard({
         <span className="ks-admin-nav-text">{label}</span>
         {badge !== undefined && badge > 0 && (
           <span
-            className={`ks-admin-badge${badgeTone === "green" ? " green" : ""}`}
+            className={`ks-admin-badge${badgeTone === "green" ? "green" : ""}`}
           >
             {badge}
           </span>
@@ -814,7 +809,7 @@ export default function AdminDashboard({
     <div className="ks-admin-shell">
       {/* Sidebar */}
       <aside
-        className={`ks-admin-sidebar${collapsed ? " is-collapsed" : ""}${mobileOpen ? " is-mobile-open" : ""}`}
+        className={`ks-admin-sidebar${collapsed ? "is-collapsed" : ""}${mobileOpen ? "is-mobile-open" : ""}`}
         aria-label="System Admin Navigation"
       >
         <div className="ks-admin-side-head">
@@ -1090,7 +1085,7 @@ export default function AdminDashboard({
                       {data.totals.draftCompanies}
                     </div>
                     <span
-                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? " warn" : ""}`}
+                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? "warn" : ""}`}
                     >
                       {data.totals.draftCompanies > 0 ? "Review" : "Clear"}
                     </span>
@@ -1269,7 +1264,7 @@ export default function AdminDashboard({
                             <td>
                               <div className="ks-admin-co">
                                 <span
-                                  className={`ks-admin-mono${c.published ? " dark" : ""}`}
+                                  className={`ks-admin-mono${c.published ? "dark" : ""}`}
                                 >
                                   {c.initials}
                                 </span>
@@ -1337,7 +1332,10 @@ export default function AdminDashboard({
                   </div>
                   <div className="ks-admin-gauges">
                     <div className="ks-admin-gauge">
-                      <MiniRing pct={data.totals.publishedRate} color="#243b27" />
+                      <MiniRing
+                        pct={data.totals.publishedRate}
+                        color="#243b27"
+                      />
                       <strong>Live</strong>
                     </div>
                     <div className="ks-admin-gauge">
@@ -1421,7 +1419,7 @@ export default function AdminDashboard({
                           <td>
                             <div className="ks-admin-co">
                               <span
-                                className={`ks-admin-mono${c.published ? " dark" : ""}`}
+                                className={`ks-admin-mono${c.published ? "dark" : ""}`}
                               >
                                 {c.initials}
                               </span>
@@ -1761,7 +1759,9 @@ export default function AdminDashboard({
                     <tbody>
                       {data.activity.map((item) => (
                         <tr key={item.id}>
-                          <td style={{ color: "#6b7067", whiteSpace: "nowrap" }}>
+                          <td
+                            style={{ color: "#6b7067", whiteSpace: "nowrap" }}
+                          >
                             {formatShortTime(item.time)}
                           </td>
                           <td style={{ fontWeight: 600 }}>{item.actor}</td>
@@ -1879,7 +1879,7 @@ export default function AdminDashboard({
                   {passwordStatus && (
                     <p
                       role={passwordError ? "alert" : "status"}
-                      className={`ks-admin-pw-status${passwordError ? " is-error" : ""}`}
+                      className={`ks-admin-pw-status${passwordError ? "is-error" : ""}`}
                     >
                       {passwordStatus}
                     </p>
