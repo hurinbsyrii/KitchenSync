@@ -349,19 +349,32 @@ export default function AdminDashboard({
     if (drawer.kind === "kpi") {
       if (drawer.key === "gmv") {
         return {
-          title: "Platform GMV",
-          subtitle: "All registered companies",
+          title: "Platform GMV (Gross Merchandise Value)",
+          subtitle: "Total sales across all restaurants",
           body: (
             <>
+              <div className="ks-admin-explainer">
+                <strong>What is GMV?</strong>
+                Gross Merchandise Value is the total value of all customer food
+                orders placed across every registered restaurant on KitchenSync.
+                This counts Confirmed, Preparing, Ready, and Completed orders.
+                Note: GMV is the restaurants&apos; combined sales, not
+                KitchenSync&apos;s own profit or fees.
+              </div>
               <div className="ks-admin-detail-grid">
                 <div className="ks-admin-detail-stat">
                   <small>Total GMV</small>
                   <strong>{rm(data.totals.gmvCents)}</strong>
                 </div>
                 <div className="ks-admin-detail-stat">
-                  <small>Avg Order</small>
+                  <small>Avg Order Value (AOV)</small>
                   <strong>{rm(data.totals.avgOrderCents)}</strong>
                 </div>
+              </div>
+              <div className="ks-admin-term-item">
+                <strong>Average Order Value (AOV)</strong>
+                Total GMV divided by the number of valid revenue orders — shows
+                how much a customer spends per order on average.
               </div>
               <dl className="ks-admin-kv">
                 {data.companies.map((c) => (
@@ -396,9 +409,14 @@ export default function AdminDashboard({
       if (drawer.key === "orders") {
         return {
           title: "Orders Breakdown",
-          subtitle: `${fmt(data.totals.orders)} total`,
+          subtitle: `${fmt(data.totals.orders)} total orders`,
           body: (
             <>
+              <div className="ks-admin-explainer">
+                <strong>What does Orders mean?</strong>
+                Every customer order submitted across all restaurants on
+                KitchenSync, grouped by its current kitchen status.
+              </div>
               <div className="ks-admin-detail-grid">
                 <div className="ks-admin-detail-stat">
                   <small>Completed</small>
@@ -409,7 +427,7 @@ export default function AdminDashboard({
                   <strong>{data.totals.confirmedOrders}</strong>
                 </div>
                 <div className="ks-admin-detail-stat">
-                  <small>Pending</small>
+                  <small>Pending Confirmation</small>
                   <strong>{data.totals.pendingOrders}</strong>
                 </div>
                 <div className="ks-admin-detail-stat">
@@ -419,33 +437,73 @@ export default function AdminDashboard({
                   </strong>
                 </div>
               </div>
+              <div className="ks-admin-term-list">
+                <div className="ks-admin-term-item">
+                  <strong>Completed ({data.totals.completionRate}%)</strong>
+                  Orders finished and handed over to the customer.
+                </div>
+                <div className="ks-admin-term-item">
+                  <strong>Confirmed</strong>
+                  Accepted by the restaurant and currently in kitchen workflow.
+                </div>
+                <div className="ks-admin-term-item">
+                  <strong>Pending Confirmation</strong>
+                  Waiting for the restaurant staff to accept or reject.
+                </div>
+                <div className="ks-admin-term-item">
+                  <strong>Cancelled / Rejected</strong>
+                  Orders that did not proceed (excluded from GMV).
+                </div>
+              </div>
             </>
           ),
         };
       }
       if (drawer.key === "companies") {
         return {
-          title: "Companies Summary",
-          subtitle: "Multi-tenant scope",
+          title: "Registered Companies (Tenants)",
+          subtitle: "Multi-tenant platform directory",
           body: (
-            <div className="ks-admin-detail-grid">
-              <div className="ks-admin-detail-stat">
-                <small>Total</small>
-                <strong>{data.totals.companies}</strong>
+            <>
+              <div className="ks-admin-explainer">
+                <strong>What is a Company / Tenant?</strong>
+                Each restaurant business registered on KitchenSync is a separate
+                tenant. Owners can only see their own company data, while you as
+                System Admin can oversee all of them here.
               </div>
-              <div className="ks-admin-detail-stat">
-                <small>Published</small>
-                <strong>{data.totals.publishedCompanies}</strong>
+              <div className="ks-admin-detail-grid">
+                <div className="ks-admin-detail-stat">
+                  <small>Total Registered</small>
+                  <strong>{data.totals.companies}</strong>
+                </div>
+                <div className="ks-admin-detail-stat">
+                  <small>Published (Live)</small>
+                  <strong>{data.totals.publishedCompanies}</strong>
+                </div>
+                <div className="ks-admin-detail-stat">
+                  <small>Kitchen Open Now</small>
+                  <strong>{data.totals.openKitchens}</strong>
+                </div>
+                <div className="ks-admin-detail-stat">
+                  <small>Active Staff Users</small>
+                  <strong>{data.totals.staff}</strong>
+                </div>
               </div>
-              <div className="ks-admin-detail-stat">
-                <small>Kitchen Open</small>
-                <strong>{data.totals.openKitchens}</strong>
+              <div className="ks-admin-term-list">
+                <div className="ks-admin-term-item">
+                  <strong>Published (Live)</strong>
+                  Visible to customers and able to receive online orders.
+                </div>
+                <div className="ks-admin-term-item">
+                  <strong>Kitchen Open</strong>
+                  Restaurants currently switched open to accept new orders.
+                </div>
+                <div className="ks-admin-term-item">
+                  <strong>Active Staff</strong>
+                  Total active owner and employee accounts across all companies.
+                </div>
               </div>
-              <div className="ks-admin-detail-stat">
-                <small>Active Staff</small>
-                <strong>{data.totals.staff}</strong>
-              </div>
-            </div>
+            </>
           ),
           foot: (
             <>
@@ -471,27 +529,37 @@ export default function AdminDashboard({
         };
       }
       return {
-        title: "Unpublished Companies",
-        subtitle: `${draftCompanies.length} draft`,
-        body: draftCompanies.length ? (
-          <div className="ks-admin-feed">
-            {draftCompanies.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="ks-admin-feed-item"
-                onClick={() => setDrawer({ kind: "company", id: c.id })}
-              >
-                <span className="ks-admin-mono">{c.initials}</span>
-                <strong>{c.name}</strong>
-                <span className="ks-admin-status draft">Draft</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p style={{ margin: 0, color: "#6b7067", fontSize: 13 }}>
-            All companies are published.
-          </p>
+        title: "Draft (Unpublished) Companies",
+        subtitle: `${draftCompanies.length} not live yet`,
+        body: (
+          <>
+            <div className="ks-admin-explainer">
+              <strong>What does Draft mean?</strong>
+              A Draft company has registered on KitchenSync but is not yet
+              visible to customers. It stays hidden until its setup is ready and
+              an admin publishes it.
+            </div>
+            {draftCompanies.length ? (
+              <div className="ks-admin-feed">
+                {draftCompanies.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className="ks-admin-feed-item"
+                    onClick={() => setDrawer({ kind: "company", id: c.id })}
+                  >
+                    <span className="ks-admin-mono">{c.initials}</span>
+                    <strong>{c.name}</strong>
+                    <span className="ks-admin-status draft">Draft</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p style={{ margin: 0, color: "#6b7067", fontSize: 13 }}>
+                All registered companies are currently published and live.
+              </p>
+            )}
+          </>
         ),
       };
     }
@@ -502,6 +570,12 @@ export default function AdminDashboard({
         subtitle: `Reg ${selectedCompany.registrationNumber}`,
         body: (
           <>
+            <div className="ks-admin-explainer">
+              <strong>Company Status</strong>
+              {selectedCompany.published
+                ? "Published (Live): customers can browse this restaurant's menu and place orders."
+                : "Draft: hidden from customers until you click Publish below."}
+            </div>
             <div
               style={{
                 display: "flex",
@@ -518,21 +592,27 @@ export default function AdminDashboard({
             </div>
             <div className="ks-admin-detail-grid">
               <div className="ks-admin-detail-stat">
-                <small>Revenue</small>
+                <small>Company Revenue</small>
                 <strong>{rmShort(selectedCompany.revenueCents)}</strong>
               </div>
               <div className="ks-admin-detail-stat">
-                <small>Orders</small>
+                <small>Total Orders</small>
                 <strong>{selectedCompany.ordersCount}</strong>
               </div>
               <div className="ks-admin-detail-stat">
-                <small>Staff</small>
+                <small>Active Staff</small>
                 <strong>{selectedCompany.staffCount}</strong>
               </div>
               <div className="ks-admin-detail-stat">
-                <small>Waste</small>
+                <small>Waste Rate</small>
                 <strong>{selectedCompany.wastePercent}%</strong>
               </div>
+            </div>
+            <div className="ks-admin-term-item">
+              <strong>Waste Rate ({selectedCompany.wastePercent}%)</strong>
+              Share of received/opening stock recorded as wasted (
+              {selectedCompany.wasteQty} wasted out of{" "}
+              {selectedCompany.stockInQty} stocked in). Lower is better.
             </div>
             <dl className="ks-admin-kv">
               <div className="ks-admin-kv-row">
@@ -556,7 +636,7 @@ export default function AdminDashboard({
                 <strong>{selectedCompany.ingredientCount}</strong>
               </div>
               <div className="ks-admin-kv-row">
-                <span>Receipts</span>
+                <span>Receipts Scanned</span>
                 <strong>{selectedCompany.receiptCount}</strong>
               </div>
               <div className="ks-admin-kv-row">
@@ -600,51 +680,72 @@ export default function AdminDashboard({
 
     if (drawer.kind === "chart") {
       return {
-        title: metric === "revenue" ? "Revenue Trend" : "Orders Trend",
-        subtitle: `Period: ${period}`,
+        title:
+          metric === "revenue" ? "Daily Revenue Trend" : "Daily Orders Trend",
+        subtitle: `Filter: ${period === "all" ? "All Time" : period === "30d" ? "Last 30 Days" : "Last 7 Days"}`,
         body: (
-          <dl className="ks-admin-kv">
-            {seriesData.map((p) => (
-              <div className="ks-admin-kv-row" key={p.label}>
-                <span>{p.label}</span>
-                <strong>
-                  {metric === "revenue"
-                    ? `RM ${fmt(p.revenue)}`
-                    : `${fmt(p.orders)} orders`}
-                </strong>
-              </div>
-            ))}
-          </dl>
+          <>
+            <div className="ks-admin-explainer">
+              <strong>
+                What is {metric === "revenue" ? "Revenue" : "Orders"} Trend?
+              </strong>
+              {metric === "revenue"
+                ? "Shows combined daily sales (GMV) from all restaurants. Only Confirmed, Preparing, Ready, and Completed orders are included."
+                : "Shows total daily customer orders placed across all registered restaurants, including pending and cancelled orders."}
+            </div>
+            <dl className="ks-admin-kv">
+              {seriesData.map((p) => (
+                <div className="ks-admin-kv-row" key={p.label}>
+                  <span>{p.label}</span>
+                  <strong>
+                    {metric === "revenue"
+                      ? `RM ${fmt(p.revenue)}`
+                      : `${fmt(p.orders)} orders`}
+                  </strong>
+                </div>
+              ))}
+            </dl>
+          </>
         ),
       };
     }
 
     if (drawer.kind === "cuisine") {
       return {
-        title: "Cuisine Share",
-        subtitle: "Platform GMV",
+        title: "Cuisine GMV Share",
+        subtitle: "Sales split by restaurant category",
         body: (
-          <div className="ks-admin-bars">
-            {data.cuisineShare.map((c) => (
-              <div key={c.cuisine}>
-                <div className="ks-admin-bar-meta">
-                  <strong>{c.cuisine}</strong>
-                  <span>
-                    {rmShort(c.revenueCents)} ({c.percent}%)
-                  </span>
+          <>
+            <div className="ks-admin-explainer">
+              <strong>What does Cuisine Share show?</strong>
+              The percentage of total platform GMV generated by each restaurant
+              cuisine category (Local, Western, Asian, Drinks). Helps identify
+              which food categories drive the most demand.
+            </div>
+            <div className="ks-admin-bars">
+              {data.cuisineShare.map((c) => (
+                <div key={c.cuisine}>
+                  <div className="ks-admin-bar-meta">
+                    <strong>
+                      {c.cuisine} ({c.orders} orders)
+                    </strong>
+                    <span>
+                      {rmShort(c.revenueCents)} ({c.percent}%)
+                    </span>
+                  </div>
+                  <div className="ks-admin-bar-track">
+                    <div
+                      className="ks-admin-bar-fill"
+                      style={{
+                        width: `${c.percent}%`,
+                        background: CUISINE_COLORS[c.cuisine] ?? "#426b47",
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="ks-admin-bar-track">
-                  <div
-                    className="ks-admin-bar-fill"
-                    style={{
-                      width: `${c.percent}%`,
-                      background: CUISINE_COLORS[c.cuisine] ?? "#426b47",
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         ),
         foot: (
           <>
@@ -670,48 +771,89 @@ export default function AdminDashboard({
     if (drawer.kind === "health") {
       return {
         title: "Platform Health",
-        subtitle: "Live database metrics",
+        subtitle: "Overall operational check across all tenants",
         body: (
-          <div className="ks-admin-detail-grid">
-            <div className="ks-admin-detail-stat">
-              <small>Published</small>
-              <strong>{data.totals.publishedRate}%</strong>
+          <>
+            <div className="ks-admin-explainer">
+              <strong>What is Platform Health?</strong>
+              A quick &ldquo;is everything running smoothly?&rdquo; summary
+              calculated live from all companies, orders, and stock movement
+              records in your Supabase database.
             </div>
-            <div className="ks-admin-detail-stat">
-              <small>Kitchen Open</small>
-              <strong>{data.totals.openKitchenRate}%</strong>
+            <div className="ks-admin-detail-grid">
+              <div className="ks-admin-detail-stat">
+                <small>Published Rate</small>
+                <strong>{data.totals.publishedRate}%</strong>
+              </div>
+              <div className="ks-admin-detail-stat">
+                <small>Kitchen Open Rate</small>
+                <strong>{data.totals.openKitchenRate}%</strong>
+              </div>
+              <div className="ks-admin-detail-stat">
+                <small>Completion Rate</small>
+                <strong>{data.totals.completionRate}%</strong>
+              </div>
+              <div className="ks-admin-detail-stat">
+                <small>Waste Rate</small>
+                <strong>{data.totals.wastePercent}%</strong>
+              </div>
             </div>
-            <div className="ks-admin-detail-stat">
-              <small>Completed</small>
-              <strong>{data.totals.completionRate}%</strong>
+            <div className="ks-admin-term-list">
+              <div className="ks-admin-term-item">
+                <strong>Published Rate (Live)</strong>
+                Percentage of registered companies that are published and
+                visible to customers ({data.totals.publishedCompanies} of{" "}
+                {data.totals.companies}).
+              </div>
+              <div className="ks-admin-term-item">
+                <strong>Kitchen Open Rate</strong>
+                Percentage of restaurants currently switched open to accept
+                incoming orders ({data.totals.openKitchens} of{" "}
+                {data.totals.companies}).
+              </div>
+              <div className="ks-admin-term-item">
+                <strong>Completion Rate (Done)</strong>
+                Percentage of all placed orders that reached Completed status (
+                {data.totals.completedOrders} of {data.totals.orders}).
+              </div>
+              <div className="ks-admin-term-item">
+                <strong>Waste Rate</strong>
+                Percentage of stocked-in ingredients recorded as wasted across
+                all kitchens ({data.totals.totalWasteQty} wasted vs{" "}
+                {data.totals.totalStockInQty} stocked in). Lower is better.
+              </div>
             </div>
-            <div className="ks-admin-detail-stat">
-              <small>Waste Rate</small>
-              <strong>{data.totals.wastePercent}%</strong>
-            </div>
-          </div>
+          </>
         ),
       };
     }
 
     return {
-      title: "Admin Account",
-      subtitle: "System scope",
+      title: "System Admin Account",
+      subtitle: "Cross-tenant administrator access",
       body: (
-        <dl className="ks-admin-kv">
-          <div className="ks-admin-kv-row">
-            <span>Email</span>
-            <strong>{adminEmail}</strong>
+        <>
+          <div className="ks-admin-explainer">
+            <strong>What is System Admin scope?</strong>
+            Unlike restaurant owners (who can only manage their own company),
+            System Admin can view all registered companies, publish or unpublish
+            them, monitor platform health, and export combined reports.
           </div>
-          <div className="ks-admin-kv-row">
-            <span>Role</span>
-            <strong>System Admin</strong>
-          </div>
-          <div className="ks-admin-kv-row">
-            <span>Access</span>
-            <strong>All Tenants</strong>
-          </div>
-        </dl>
+          <dl className="ks-admin-kv">
+            <div className="ks-admin-kv-row">
+              <span>Email</span>
+              <strong>{adminEmail}</strong>
+            </div>
+            <div className="ks-admin-kv-row">
+              <span>Role</span>
+              <strong>System Admin</strong>
+            </div>
+            <div className="ks-admin-kv-row">
+              <span>Access Scope</span>
+              <strong>All Registered Companies</strong>
+            </div>
+          </dl>
+        </>
       ),
       foot: (
         <>
