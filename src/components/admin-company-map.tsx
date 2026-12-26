@@ -123,11 +123,18 @@ export default function AdminCompanyMap({
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GoogleMapsInstance | null>(null);
   const markersRef = useRef<GoogleMapsMarker[]>([]);
+  const onSelectPinRef = useRef(onSelectPin);
+  const lastFitKeyRef = useRef("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
 
+  useEffect(() => {
+    onSelectPinRef.current = onSelectPin;
+  }, [onSelectPin]);
+
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
   const selectedPin = companies.find((c) => c.id === selectedPinId) ?? null;
+  const companiesKey = companies.map((c) => `${c.id}:${c.published}`).join("|");
 
   useEffect(() => {
     if (!apiKey) return;
@@ -146,7 +153,6 @@ export default function AdminCompanyMap({
           });
         }
 
-        // Clear previous markers
         markersRef.current.forEach((m) => m.setMap(null));
         markersRef.current = [];
 
@@ -165,16 +171,19 @@ export default function AdminCompanyMap({
               ? `${c.address}, Malaysia`
               : `${c.state}, Malaysia`;
           return new Promise((resolve) => {
-            geocoder.geocode({ address: query, region: "my" }, (results, status) => {
-              if (status === "OK" && results?.[0]) {
-                const loc = results[0].geometry.location;
-                const pos = { lat: loc.lat(), lng: loc.lng() };
-                geocodeCache.set(c.id, pos);
-                resolve(pos);
-              } else {
-                resolve(fallbackCoords(c, idx));
-              }
-            });
+            geocoder.geocode(
+              { address: query, region: "my" },
+              (results, status) => {
+                if (status === "OK" && results?.[0]) {
+                  const loc = results[0].geometry.location;
+                  const pos = { lat: loc.lat(), lng: loc.lng() };
+                  geocodeCache.set(c.id, pos);
+                  resolve(pos);
+                } else {
+                  resolve(fallbackCoords(c, idx));
+                }
+              },
+            );
           });
         };
 
@@ -202,16 +211,22 @@ export default function AdminCompanyMap({
                   strokeWeight: 2,
                 },
               });
-              marker.addListener("click", () => onSelectPin(company.id));
+              marker.addListener("click", () =>
+                onSelectPinRef.current(company.id),
+              );
               markersRef.current.push(marker);
               bounds.extend(pos);
             });
 
-            if (positions.length === 1) {
-              map.setCenter(positions[0]);
-              map.setZoom(13);
-            } else if (positions.length > 1) {
-              map.fitBounds(bounds, 64);
+            const fitKey = companies.map((c) => c.id).join("|");
+            if (lastFitKeyRef.current !== fitKey) {
+              lastFitKeyRef.current = fitKey;
+              if (positions.length === 1) {
+                map.setCenter(positions[0]);
+                map.setZoom(13);
+              } else if (positions.length > 1) {
+                map.fitBounds(bounds, 64);
+              }
             }
             setReady(true);
             setError("");
@@ -229,7 +244,7 @@ export default function AdminCompanyMap({
     return () => {
       cancelled = true;
     };
-  }, [apiKey, companies, onSelectPin]);
+  }, [apiKey, companies, companiesKey]);
 
   const activeError = !apiKey
     ? "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is missing in .env.local."
