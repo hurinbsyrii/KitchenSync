@@ -117,11 +117,24 @@ function makeInitials(name: string) {
 
 function detectState(address: string): string {
   const lower = address.toLowerCase();
-  if (lower.includes("kuala lumpur") || lower.includes("bukit jalil") || lower.includes("kampung baru"))
+  if (
+    lower.includes("kuala lumpur") ||
+    lower.includes("bukit jalil") ||
+    lower.includes("kampung baru")
+  )
     return "Kuala Lumpur";
-  if (lower.includes("selangor") || lower.includes("petaling") || lower.includes("shah alam") || lower.includes("subang"))
+  if (
+    lower.includes("selangor") ||
+    lower.includes("petaling") ||
+    lower.includes("shah alam") ||
+    lower.includes("subang")
+  )
     return "Selangor";
-  if (lower.includes("pulau pinang") || lower.includes("penang") || lower.includes("george town"))
+  if (
+    lower.includes("pulau pinang") ||
+    lower.includes("penang") ||
+    lower.includes("george town")
+  )
     return "Penang";
   if (lower.includes("melaka") || lower.includes("malacca")) return "Melaka";
   if (lower.includes("johor")) return "Johor";

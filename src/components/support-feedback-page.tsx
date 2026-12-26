@@ -129,10 +129,7 @@ export default function SupportFeedbackPage() {
                     onChange={(e) =>
                       setCategory(
                         e.target.value as
-                          | "Support"
-                          | "Bug"
-                          | "Performance"
-                          | "Feature",
+                          "Support" | "Bug" | "Performance" | "Feature",
                       )
                     }
                   >
@@ -157,7 +154,7 @@ export default function SupportFeedbackPage() {
                 {notice && (
                   <p
                     role={isError ? "alert" : "status"}
-                    className={`support-notice${isError ? " is-error" : ""}`}
+                    className={`support-notice${isError ? "is-error" : ""}`}
                   >
                     {notice}
                   </p>

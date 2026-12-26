@@ -100,9 +100,7 @@ export async function POST(request: NextRequest) {
     ]);
 
     const senderName =
-      profileRes.data?.full_name?.trim() ||
-      user.email?.split("@")[0] ||
-      "User";
+      profileRes.data?.full_name?.trim() || user.email?.split("@")[0] || "User";
     const senderRole = membershipRes.data?.role || "customer";
     const companyId = membershipRes.data?.company_id ?? null;
 

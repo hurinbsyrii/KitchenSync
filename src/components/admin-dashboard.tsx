@@ -68,19 +68,13 @@ const VIEW_META: Record<AdminView, [string, string]> = {
     "Peak hours",
     "Live activity distribution across companies from database records.",
   ],
-  map: [
-    "Map view",
-    "Live company locations across Malaysia.",
-  ],
+  map: ["Map view", "Live company locations across Malaysia."],
   companies: [
     "Companies",
     "Manage registered companies and inspect active user counts.",
   ],
   owners: ["Owners & users", "Manage owner and staff system accounts."],
-  approvals: [
-    "Approvals",
-    "Review and publish draft company registrations.",
-  ],
+  approvals: ["Approvals", "Review and publish draft company registrations."],
   feedback: [
     "Feedback",
     "Customer support messages submitted by system users.",
@@ -364,7 +358,7 @@ export default function AdminDashboard({
         <span className="ks-admin-nav-icon">{icon}</span>
         <span className="ks-admin-nav-text">{label}</span>
         {badge !== undefined && badge > 0 && (
-          <span className={`ks-admin-badge${urgent ? " urgent" : ""}`}>
+          <span className={`ks-admin-badge${urgent ? "urgent" : ""}`}>
             {badge}
           </span>
         )}
@@ -416,7 +410,10 @@ export default function AdminDashboard({
 
     if (modal.kind === "password") {
       return (
-        <div className="ks-admin-backdrop" onClick={() => setModal({ kind: "none" })}>
+        <div
+          className="ks-admin-backdrop"
+          onClick={() => setModal({ kind: "none" })}
+        >
           <div
             className="ks-admin-modal"
             role="dialog"
@@ -460,7 +457,7 @@ export default function AdminDashboard({
                 </label>
                 {pwStatus && (
                   <p
-                    className={`ks-admin-pw-status${pwError ? " is-error" : ""}`}
+                    className={`ks-admin-pw-status${pwError ? "is-error" : ""}`}
                   >
                     {pwStatus}
                   </p>
@@ -681,7 +678,9 @@ export default function AdminDashboard({
             type="button"
             className="ks-admin-btn"
             disabled={busyKey === selectedFeedback.id}
-            onClick={() => updateFeedbackStatus(selectedFeedback.id, "progress")}
+            onClick={() =>
+              updateFeedbackStatus(selectedFeedback.id, "progress")
+            }
           >
             In Progress
           </button>
@@ -689,7 +688,9 @@ export default function AdminDashboard({
             type="button"
             className="ks-admin-btn ks-admin-btn-primary"
             disabled={busyKey === selectedFeedback.id}
-            onClick={() => updateFeedbackStatus(selectedFeedback.id, "resolved")}
+            onClick={() =>
+              updateFeedbackStatus(selectedFeedback.id, "resolved")
+            }
           >
             Resolve
           </button>
@@ -698,7 +699,10 @@ export default function AdminDashboard({
     }
 
     return (
-      <div className="ks-admin-backdrop" onClick={() => setModal({ kind: "none" })}>
+      <div
+        className="ks-admin-backdrop"
+        onClick={() => setModal({ kind: "none" })}
+      >
         <div
           className="ks-admin-modal"
           role="dialog"
@@ -729,7 +733,7 @@ export default function AdminDashboard({
     <div className="ks-admin-shell">
       {/* Sidebar */}
       <aside
-        className={`ks-admin-sidebar${collapsed ? " is-collapsed" : ""}`}
+        className={`ks-admin-sidebar${collapsed ? "is-collapsed" : ""}`}
         aria-label="System Admin Navigation"
       >
         <div className="ks-admin-side-head">
@@ -919,7 +923,8 @@ export default function AdminDashboard({
                   className="ks-admin-kpi"
                   onClick={() => setModal({ kind: "kpi", key: "companies" })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") setModal({ kind: "kpi", key: "companies" });
+                    if (e.key === "Enter")
+                      setModal({ kind: "kpi", key: "companies" });
                   }}
                 >
                   <div className="ks-admin-kpi-top">
@@ -955,7 +960,8 @@ export default function AdminDashboard({
                   className="ks-admin-kpi is-orange"
                   onClick={() => setModal({ kind: "kpi", key: "approvals" })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") setModal({ kind: "kpi", key: "approvals" });
+                    if (e.key === "Enter")
+                      setModal({ kind: "kpi", key: "approvals" });
                   }}
                 >
                   <div className="ks-admin-kpi-top">
@@ -980,7 +986,7 @@ export default function AdminDashboard({
                       {data.totals.draftCompanies}
                     </div>
                     <span
-                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? " warn" : ""}`}
+                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? "warn" : ""}`}
                     >
                       {data.totals.draftCompanies > 0 ? "Review" : "Clear"}
                     </span>
@@ -993,7 +999,8 @@ export default function AdminDashboard({
                   className="ks-admin-kpi"
                   onClick={() => setModal({ kind: "kpi", key: "feedback" })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") setModal({ kind: "kpi", key: "feedback" });
+                    if (e.key === "Enter")
+                      setModal({ kind: "kpi", key: "feedback" });
                   }}
                 >
                   <div className="ks-admin-kpi-top">
@@ -1126,8 +1133,7 @@ export default function AdminDashboard({
                             className="ks-admin-bar-fill"
                             style={{
                               width: `${(c.usersCount / maxCompanyUsers) * 100}%`,
-                              background:
-                                idx === 0 ? "#243b27" : "#426b47",
+                              background: idx === 0 ? "#243b27" : "#426b47",
                             }}
                           />
                         </div>
@@ -1354,7 +1360,9 @@ export default function AdminDashboard({
                   <option value="published">Published</option>
                   <option value="draft">Draft</option>
                 </select>
-                <span style={{ marginLeft: "auto", fontSize: 12, color: "#6b7067" }}>
+                <span
+                  style={{ marginLeft: "auto", fontSize: 12, color: "#6b7067" }}
+                >
                   {filteredCompanies.length} / {data.companies.length}
                 </span>
               </div>
@@ -1379,7 +1387,7 @@ export default function AdminDashboard({
                         <td>
                           <div className="ks-admin-co">
                             <span
-                              className={`ks-admin-mono${c.published ? " dark" : ""}`}
+                              className={`ks-admin-mono${c.published ? "dark" : ""}`}
                             >
                               {c.initials}
                             </span>
@@ -1665,9 +1673,7 @@ export default function AdminDashboard({
               <button
                 type="button"
                 className="ks-admin-link"
-                onClick={() =>
-                  setReadIds(data.notifications.map((n) => n.id))
-                }
+                onClick={() => setReadIds(data.notifications.map((n) => n.id))}
               >
                 Mark all read
               </button>
@@ -1687,7 +1693,7 @@ export default function AdminDashboard({
                   <button
                     key={n.id}
                     type="button"
-                    className={`ks-admin-notif-row${unread ? " unread" : ""}`}
+                    className={`ks-admin-notif-row${unread ? "unread" : ""}`}
                     onClick={() => {
                       setReadIds((prev) =>
                         prev.includes(n.id) ? prev : [...prev, n.id],

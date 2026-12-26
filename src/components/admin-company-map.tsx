@@ -28,7 +28,13 @@ type GoogleMapsNamespace = {
       geocode: (
         req: { address: string; region?: string },
         cb: (
-          results: { geometry: { location: { lat: () => number; lng: () => number } } }[] | null,
+          results:
+            | {
+                geometry: {
+                  location: { lat: () => number; lng: () => number };
+                };
+              }[]
+            | null,
           status: string,
         ) => void,
       ) => void;
@@ -102,7 +108,10 @@ function loadGoogleMaps(apiKey: string): Promise<GoogleMapsNamespace> {
   return loaderPromise;
 }
 
-function fallbackCoords(company: AdminCompanyRow, idx: number): GoogleMapsLatLng {
+function fallbackCoords(
+  company: AdminCompanyRow,
+  idx: number,
+): GoogleMapsLatLng {
   const base = STATE_CENTERS[company.state] ?? STATE_CENTERS.Other;
   const jitterLat = ((idx % 3) - 1) * 0.015;
   const jitterLng = (Math.floor(idx / 3) % 2) * 0.018 - 0.008;
