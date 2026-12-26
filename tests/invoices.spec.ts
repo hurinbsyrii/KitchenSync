@@ -64,7 +64,51 @@ test("invoice PDF preserves totals, customer and Malaysia dates", async ({}, tes
   ])
     expect(text).toContain(value);
   expect(text).not.toContain("Paid");
+  expect(text).not.toContain("Promo discount");
+  expect(text).not.toContain("Original RM");
   await render(page, testInfo.outputPath("invoice.png"));
+  await pdf.cleanup();
+});
+
+test("discounted invoice PDF shows original price, promo discount and savings", async ({}, testInfo) => {
+  const bytes = await generateInvoicePdf({
+    ...invoice,
+    lines: [
+      {
+        name: "Nasi Ayam",
+        quantity: 2,
+        priceCents: 800,
+        originalPriceCents: 1000,
+        discountPercent: 20,
+        discountCents: 400,
+      },
+    ],
+    subtotalCents: 1600,
+    serviceCents: 80,
+    totalCents: 1680,
+    discountCents: 400,
+  });
+  await writeFile(testInfo.outputPath("discounted-invoice.pdf"), bytes);
+  const pdf = await readPdf(bytes);
+  const page = await pdf.getPage(1);
+  const content = await page.getTextContent();
+  const text = content.items
+    .map((item) => ("str" in item ? item.str : ""))
+    .join(" ");
+  for (const value of [
+    "Nasi Ayam",
+    "Original RM10.00 each | 20% off | Save RM4.00",
+    "Subtotal before discount",
+    "20.00",
+    "Promo discount",
+    "-4.00",
+    "Subtotal after discount",
+    "16.00",
+    "0.80",
+    "16.80",
+  ])
+    expect(text).toContain(value);
+  await render(page, testInfo.outputPath("discounted-invoice.png"));
   await pdf.cleanup();
 });
 

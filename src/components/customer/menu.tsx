@@ -79,6 +79,14 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
     const item = restaurant.menu.find((entry) => entry.id === line.itemId);
     return sum + (item?.priceCents ?? 0) * line.quantity;
   }, 0);
+  const cartSavings = restaurantCart.reduce((sum, line) => {
+    const item = restaurant.menu.find((entry) => entry.id === line.itemId);
+    if (!item || (item.discountPercent ?? 0) <= 0) return sum;
+    const originalPriceCents = item.originalPriceCents ?? item.priceCents;
+    return (
+      sum + Math.max(originalPriceCents - item.priceCents, 0) * line.quantity
+    );
+  }, 0);
   const bagItems = restaurantCart.flatMap((line) => {
     const item = restaurant.menu.find((entry) => entry.id === line.itemId);
     return item ? [{ ...line, name: item.name }] : [];
@@ -306,7 +314,21 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
                           )}
                         </div>
                         <div className="ks-menu-item-bottom">
-                          <strong>{formatMoney(item.priceCents)}</strong>
+                          <span className="ks-promo-price">
+                            {(item.discountPercent ?? 0) > 0 && (
+                              <s>
+                                {formatMoney(
+                                  item.originalPriceCents ?? item.priceCents,
+                                )}
+                              </s>
+                            )}
+                            <strong>{formatMoney(item.priceCents)}</strong>
+                            {(item.discountPercent ?? 0) > 0 && (
+                              <span className="ks-promo-badge">
+                                {item.discountPercent}% off
+                              </span>
+                            )}
+                          </span>
                           <button
                             type="button"
                             className="ks-customer-button ks-button-primary ks-add-button"
@@ -423,6 +445,12 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
             <div className="ks-menu-bag-total">
               <span>Subtotal</span>
               <strong>{formatMoney(cartSubtotal)}</strong>
+            </div>
+          )}
+          {cartSavings > 0 && (
+            <div className="ks-menu-bag-savings">
+              <span>Promo</span>
+              <strong>Save {formatMoney(cartSavings)}</strong>
             </div>
           )}
           {cartCount > 0 || otherRestaurantCart ? (

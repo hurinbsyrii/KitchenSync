@@ -1292,6 +1292,25 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.ks-customer .ks-order-line-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ks-customer .ks-order-line-promo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: #2f6b4f;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ks-customer .ks-order-line-promo s {
+  color: #8a9088;
+  font-weight: 400;
+}
 .ks-customer .ks-order-fee-rows {
   display: grid;
   gap: 7px;
@@ -1310,6 +1329,10 @@
 .ks-customer .ks-order-fee-rows > div span:last-child {
   color: #1f2a1c;
   font-weight: 500;
+}
+.ks-customer .ks-order-fee-rows > .ks-order-fee-discount span:last-child {
+  color: #2f6b4f;
+  font-weight: 600;
 }
 .ks-customer .ks-order-summary-total {
   display: flex;

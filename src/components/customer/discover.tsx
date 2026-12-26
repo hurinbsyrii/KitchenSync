@@ -401,7 +401,21 @@ export function Discover({ listing = false }: { listing?: boolean }) {
                 <span>
                   <strong>{item.name}</strong>
                   <small>{item.category}</small>
-                  <b>{formatMoney(item.priceCents)}</b>
+                  <span className="ks-promo-price">
+                    {(item.discountPercent ?? 0) > 0 && (
+                      <s>
+                        {formatMoney(
+                          item.originalPriceCents ?? item.priceCents,
+                        )}
+                      </s>
+                    )}
+                    <b>{formatMoney(item.priceCents)}</b>
+                    {(item.discountPercent ?? 0) > 0 && (
+                      <small className="ks-promo-badge">
+                        {item.discountPercent}% off
+                      </small>
+                    )}
+                  </span>
                 </span>
               </Link>
             ))}

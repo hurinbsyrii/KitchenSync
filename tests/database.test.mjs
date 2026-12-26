@@ -536,9 +536,12 @@ test(
           await rpc("ks_read_snapshot", ["workspace", workspace.revision]),
           { revision: workspace.revision },
         );
-        await assert.rejects(
-          rpc("ks_read_snapshot", ["trace-orders", null]),
-          /employee/i,
+        const trace = await rpc("ks_read_snapshot", ["trace-orders", null]);
+        assert.deepEqual(trace.data.traced, await rpc("ks_trace_orders"));
+        assert.deepEqual(trace.data.orders, (await rpc("ks_workspace")).orders);
+        assert.deepEqual(
+          await rpc("ks_read_snapshot", ["trace-orders", trace.revision]),
+          { revision: trace.revision },
         );
         await asUser(ownerB);
         const other = await rpc("ks_read_snapshot", [
@@ -1846,6 +1849,236 @@ test(
           db.query("select * from public.ks_waste_history(1)"),
           /permission denied/,
         );
+      },
+    );
+    await t.test(
+      "menu promo discounts use effective prices and AI suggestions stay owner-controlled",
+      async () => {
+        await asUser(ownerA);
+        const promoIngredient = await rpc("ks_save_ingredient", [
+          {
+            name: "Promo test ingredient",
+            supplierId: supplier,
+            unit: "g",
+            unitAmount: 1,
+            currentStock: 0,
+            minimumStock: 0,
+          },
+        ]);
+        await db.exec("reset role");
+        await db.query(
+          `insert into public.ingredient_batches(company_id,ingredient_id,quantity,received_date,expiry_date)
+           values ($1,$2,500,$3::date,$4::date)`,
+          [companyA, promoIngredient, date, future],
+        );
+        await asUser(ownerA);
+        await rpc("ks_set_kitchen_open", [true]);
+        const promoDish = await rpc("ks_save_menu", [
+          {
+            name: "Promo dish",
+            category: "Main Course",
+            priceCents: 1001,
+            discountPercent: 20,
+            available: true,
+            recipes: [{ ingredientId: promoIngredient, quantity: 1 }],
+          },
+        ]);
+        const dishInput = {
+          id: promoDish,
+          name: "Promo dish",
+          category: "Main Course",
+          priceCents: 1001,
+          available: true,
+          recipes: [{ ingredientId: promoIngredient, quantity: 1 }],
+        };
+        let workspace = await rpc("ks_workspace");
+        let savedDish = workspace.menu.find((item) => item.id === promoDish);
+        assert.equal(savedDish.price_cents, 1001);
+        assert.equal(savedDish.discount_percent, 20);
+        assert.equal(savedDish.suggested_discount_percent, null);
+        let catalog = (await rpc("ks_catalog")).find(
+          (entry) => entry.id === companyA,
+        );
+        let catalogDish = catalog.menu.find((item) => item.id === promoDish);
+        assert.equal(catalogDish.priceCents, 801);
+        assert.equal(catalogDish.originalPriceCents, 1001);
+        assert.equal(catalogDish.discountPercent, 20);
+        await assert.rejects(
+          rpc("ks_save_menu", [{ ...dishInput, discountPercent: 91 }]),
+          /Promo discount/,
+        );
+
+        const promoToken =
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+        await rpc("ks_invite_employee", [
+          "promo-employee@example.test",
+          "Promo Employee",
+          "",
+          promoToken,
+        ]);
+        const promoEmployee = await addUser("promo-employee@example.test", {
+          signup_kind: "employee",
+          invite_token: promoToken,
+          role: "owner",
+        });
+        await asUser(promoEmployee);
+        assert.equal(await rpc("ks_bootstrap"), companyA);
+        assert.equal((await rpc("ks_workspace")).role, "employee");
+        await assert.rejects(
+          rpc("ks_save_menu", [{ ...dishInput, discountPercent: 50 }]),
+          /access denied/,
+        );
+        await assert.rejects(
+          rpc("ks_suggest_menu_discount", [promoDish, 91]),
+          /Suggested discount/,
+        );
+        await assert.rejects(
+          rpc("ks_suggest_menu_discount", [randomUUID(), 25]),
+          /Menu item not found/,
+        );
+        await rpc("ks_suggest_menu_discount", [promoDish, 35]);
+        savedDish = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === promoDish,
+        );
+        assert.equal(savedDish.discount_percent, 20);
+        assert.equal(savedDish.suggested_discount_percent, 35);
+        assert.equal(savedDish.suggested_discount_by, promoEmployee);
+        assert.ok(savedDish.suggested_discount_at);
+        catalogDish = (await rpc("ks_catalog"))
+          .find((entry) => entry.id === companyA)
+          .menu.find((item) => item.id === promoDish);
+        assert.equal(catalogDish.priceCents, 801);
+
+        await asUser(ownerA);
+        await rpc("ks_save_menu", [{ ...dishInput, discountPercent: 20 }]);
+        savedDish = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === promoDish,
+        );
+        assert.equal(savedDish.discount_percent, 20);
+        assert.equal(savedDish.suggested_discount_percent, null);
+        assert.equal(savedDish.suggested_discount_at, null);
+        assert.equal(savedDish.suggested_discount_by, null);
+
+        const promoGuest =
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+        const promoOrder = randomUUID();
+        await asUser();
+        await rpc("ks_place_order", [
+          promoOrder,
+          promoGuest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: promoDish, quantity: 2, priceCents: 1 }],
+            subtotalCents: 1,
+          },
+        ]);
+        const placedOrder = (
+          await rpc("ks_customer_orders", [promoGuest])
+        ).find((order) => order.id === promoOrder);
+        assert.equal(placedOrder.subtotalCents, 1602);
+        assert.equal(placedOrder.serviceCents, 80);
+        assert.equal(placedOrder.totalCents, 1682);
+        assert.equal(placedOrder.discountCents, 400);
+        assert.equal(placedOrder.lines[0].priceCents, 801);
+        assert.equal(placedOrder.lines[0].originalPriceCents, 1001);
+        assert.equal(placedOrder.lines[0].discountPercent, 20);
+        assert.equal(placedOrder.lines[0].discountCents, 400);
+
+        await asUser(ownerA);
+        for (const status of ["CONFIRMED", "PREPARING", "READY", "COMPLETED"])
+          await rpc("ks_order_status", [promoOrder, status]);
+        const promoInvoice = await rpc("ks_order_invoice", [
+          promoOrder,
+          null,
+          true,
+        ]);
+        assert.equal(promoInvoice.subtotalCents, 1602);
+        assert.equal(promoInvoice.serviceCents, 80);
+        assert.equal(promoInvoice.totalCents, 1682);
+        assert.equal(promoInvoice.discountCents, 400);
+        assert.equal(promoInvoice.lines[0].priceCents, 801);
+        assert.equal(promoInvoice.lines[0].originalPriceCents, 1001);
+        assert.equal(promoInvoice.lines[0].discountPercent, 20);
+        assert.equal(promoInvoice.lines[0].discountCents, 400);
+
+        await rpc("ks_save_menu", [{ ...dishInput, discountPercent: 50 }]);
+        await asUser();
+        catalog = (await rpc("ks_catalog")).find(
+          (entry) => entry.id === companyA,
+        );
+        catalogDish = catalog.menu.find((item) => item.id === promoDish);
+        assert.equal(catalogDish.priceCents, 501);
+        assert.equal(catalogDish.originalPriceCents, 1001);
+        assert.equal(catalogDish.discountPercent, 50);
+        const unchangedOrder = (
+          await rpc("ks_customer_orders", [promoGuest])
+        ).find((order) => order.id === promoOrder);
+        assert.equal(unchangedOrder.subtotalCents, 1602);
+        assert.equal(unchangedOrder.discountCents, 400);
+        assert.equal(unchangedOrder.lines[0].priceCents, 801);
+        assert.equal(unchangedOrder.lines[0].originalPriceCents, 1001);
+        assert.equal(unchangedOrder.lines[0].discountPercent, 20);
+        assert.equal(unchangedOrder.lines[0].discountCents, 400);
+        assert.equal(unchangedOrder.totalCents, 1682);
+
+        await asUser(ownerA);
+        const unchangedInvoice = await rpc("ks_order_invoice", [
+          promoOrder,
+          null,
+          true,
+        ]);
+        assert.equal(unchangedInvoice.subtotalCents, 1602);
+        assert.equal(unchangedInvoice.discountCents, 400);
+        assert.equal(unchangedInvoice.lines[0].priceCents, 801);
+        assert.equal(unchangedInvoice.lines[0].originalPriceCents, 1001);
+        assert.equal(unchangedInvoice.lines[0].discountPercent, 20);
+        assert.equal(unchangedInvoice.lines[0].discountCents, 400);
+
+        await rpc("ks_save_menu", [{ ...dishInput, discountPercent: 0 }]);
+        await asUser();
+        const regularGuest =
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+        const regularOrder = randomUUID();
+        await rpc("ks_place_order", [
+          regularOrder,
+          regularGuest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: promoDish, quantity: 1, priceCents: 1 }],
+            subtotalCents: 1,
+          },
+        ]);
+        const regularPlacedOrder = (
+          await rpc("ks_customer_orders", [regularGuest])
+        ).find((order) => order.id === regularOrder);
+        assert.equal(regularPlacedOrder.subtotalCents, 1001);
+        assert.equal(regularPlacedOrder.discountCents, 0);
+        assert.equal(regularPlacedOrder.lines[0].priceCents, 1001);
+        assert.equal(regularPlacedOrder.lines[0].originalPriceCents, 1001);
+        assert.equal(regularPlacedOrder.lines[0].discountPercent, 0);
+        assert.equal(regularPlacedOrder.lines[0].discountCents, 0);
+        await asUser(ownerA);
+        for (const status of ["CONFIRMED", "PREPARING", "READY", "COMPLETED"])
+          await rpc("ks_order_status", [regularOrder, status]);
+        const regularInvoice = await rpc("ks_order_invoice", [
+          regularOrder,
+          null,
+          true,
+        ]);
+        assert.equal(regularInvoice.subtotalCents, 1001);
+        assert.equal(regularInvoice.discountCents, 0);
+        assert.equal(regularInvoice.lines[0].priceCents, 1001);
+        assert.equal(regularInvoice.lines[0].originalPriceCents, 1001);
+        assert.equal(regularInvoice.lines[0].discountPercent, 0);
+        assert.equal(regularInvoice.lines[0].discountCents, 0);
+
+        await rpc("ks_employee_status", [promoEmployee, false]);
       },
     );
   },

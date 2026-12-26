@@ -25,8 +25,14 @@ export function CartView() {
     table,
     tableCode,
   } = useCustomer();
-  const { restaurant, lines, subtotalCents, serviceCents, chargeLines } =
-    getCartDetails(cart, restaurants);
+  const {
+    restaurant,
+    lines,
+    subtotalCents,
+    originalSubtotalCents,
+    serviceCents,
+    chargeLines,
+  } = getCartDetails(cart, restaurants);
   const menuHref = tableHref(
     `/customer/restaurants/${table?.restaurantId ?? restaurant?.id ?? ""}`,
     tableCode,
@@ -91,7 +97,19 @@ export function CartView() {
               />
               <div className="ks-cart-item-main">
                 <h2>{item.name}</h2>
-                <p>{formatMoney(item.priceCents)} each</p>
+                <p className="ks-promo-price">
+                  {(item.discountPercent ?? 0) > 0 && (
+                    <s>
+                      {formatMoney(item.originalPriceCents ?? item.priceCents)}
+                    </s>
+                  )}
+                  <span>{formatMoney(item.priceCents)} each</span>
+                  {(item.discountPercent ?? 0) > 0 && (
+                    <span className="ks-promo-badge">
+                      {item.discountPercent}% off
+                    </span>
+                  )}
+                </p>
                 {(!item.available || item.remainingQuantity === 0) && (
                   <p className="ks-cart-remaining">
                     {!item.available ? "Temporarily unavailable" : "Sold Out"}
@@ -141,6 +159,7 @@ export function CartView() {
           <h2>Order Summary</h2>
           <SummaryRows
             subtotal={subtotalCents}
+            originalSubtotal={originalSubtotalCents}
             service={serviceCents}
             charges={chargeLines}
             total={subtotalCents + serviceCents}

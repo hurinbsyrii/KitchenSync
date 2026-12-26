@@ -88,27 +88,48 @@ export function EmptyState({
 
 export function SummaryRows({
   subtotal,
+  originalSubtotal,
   service,
   charges,
   delivery,
   total,
 }: {
   subtotal: number;
+  originalSubtotal?: number;
   service: number;
   charges?: OrderChargeLine[];
   delivery?: number;
   total: number;
 }) {
+  const beforeDiscountCents = Math.max(originalSubtotal ?? subtotal, subtotal);
+  const discountCents = beforeDiscountCents - subtotal;
   const chargeRows =
     charges !== undefined
       ? charges.filter((line) => line.cents > 0)
       : orderChargeBreakdown({ serviceCents: service });
   return (
     <div className="ks-summary-rows">
-      <div>
-        <span>Subtotal</span>
-        <strong>{formatMoney(subtotal)}</strong>
-      </div>
+      {discountCents > 0 ? (
+        <>
+          <div>
+            <span>Subtotal before discount</span>
+            <strong>{formatMoney(beforeDiscountCents)}</strong>
+          </div>
+          <div className="ks-summary-discount">
+            <span>Promo discount</span>
+            <strong>-{formatMoney(discountCents)}</strong>
+          </div>
+          <div>
+            <span>Subtotal after discount</span>
+            <strong>{formatMoney(subtotal)}</strong>
+          </div>
+        </>
+      ) : (
+        <div>
+          <span>Subtotal</span>
+          <strong>{formatMoney(subtotal)}</strong>
+        </div>
+      )}
       {chargeRows.map((charge, index) => (
         <div key={`${charge.name}-${index}`}>
           <span>{formatChargeLabel(charge)}</span>

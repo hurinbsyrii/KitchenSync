@@ -36,7 +36,22 @@ export type MenuPriceEvaluation = {
 
 export const DEFAULT_MENU_OVERHEAD_PERCENT = 15;
 export const DEFAULT_MENU_PROFIT_MARGIN_PERCENT = 25;
+export const MAX_MENU_DISCOUNT_PERCENT = 90;
 const RECOMMENDED_PROFIT_MARGIN_PERCENT = 40;
+
+export function normalizeMenuDiscountPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(MAX_MENU_DISCOUNT_PERCENT, Math.round(value)));
+}
+
+export function menuEffectivePriceCents(
+  priceCents: number,
+  discountPercent = 0,
+): number {
+  const price = Number.isFinite(priceCents) ? Math.max(0, priceCents) : 0;
+  const discount = normalizeMenuDiscountPercent(discountPercent);
+  return Math.round((price * (100 - discount)) / 100);
+}
 
 function roundUpToTenCents(cents: number): number {
   if (cents <= 0) return 0;

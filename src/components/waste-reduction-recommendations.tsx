@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Sparkles, X } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Workspace } from "@/lib/backend/types";
+import { normalizeMenuDiscountPercent } from "@/lib/menu-pricing";
 import { stockExpiry } from "@/lib/stock-expiry";
 import "./waste-reduction-recommendations.css";
 
@@ -333,7 +334,7 @@ function WasteReductionPanel({
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [stockSnapshot, setStockSnapshot] = useState<BatchInput[]>([]);
   const [approved, setApproved] = useState<Record<string, boolean>>({});
-  const [discounts, setDiscounts] = useState<Record<string, number>>({});
+  const [approvingKey, setApprovingKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hasGenerated, setHasGenerated] = useState(false);
@@ -353,8 +354,7 @@ function WasteReductionPanel({
   const [showAllHistory, setShowAllHistory] = useState(false);
   const modalRef = useRef<HTMLDialogElement>(null);
   const noticeTimer = useRef<number | null>(null);
-  const storageKey = `kitchensync:waste-approvals:${data.company.id}`;
-  const discountStorageKey = `kitchensync:waste-discounts:${data.company.id}`;
+  const storageKey = `kitchensync:waste-approvals-v2:${data.company.id}`;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -366,25 +366,9 @@ function WasteReductionPanel({
       } catch {
         setApproved({});
       }
-      try {
-        const saved = window.localStorage.getItem(discountStorageKey);
-        const parsed = saved ? JSON.parse(saved) : {};
-        setDiscounts(
-          parsed && typeof parsed === "object"
-            ? Object.fromEntries(
-                Object.entries(parsed).filter(
-                  (entry): entry is [string, number] =>
-                    typeof entry[1] === "number" && Number.isFinite(entry[1]),
-                ),
-              )
-            : {},
-        );
-      } catch {
-        setDiscounts({});
-      }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [storageKey, discountStorageKey]);
+  }, [storageKey]);
 
   useEffect(
     () => () => {
@@ -535,51 +519,43 @@ function WasteReductionPanel({
     setBusy(false);
   }
 
-  function approveRecommendation(recommendation: Recommendation) {
+  async function approveRecommendation(recommendation: Recommendation) {
     const key = `${recommendation.batchId}:${recommendation.menuItemId}`;
-    if (approved[key]) return;
-    const next = { ...approved, [key]: !approved[key] };
-    setApproved(next);
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      setError("Approval could not be saved in this browser.");
-    }
-    if (discounts[key] === undefined) {
-      const suggested =
-        recommendation.suggestedDiscount ??
+    if (approved[key] || approvingKey) return;
+    const suggested = normalizeMenuDiscountPercent(
+      recommendation.suggestedDiscount ??
         (recommendation.risk === "high"
           ? 30
           : recommendation.risk === "medium"
             ? 20
-            : 10);
-      const nextDiscounts = { ...discounts, [key]: suggested };
-      setDiscounts(nextDiscounts);
-      try {
-        window.localStorage.setItem(
-          discountStorageKey,
-          JSON.stringify(nextDiscounts),
-        );
-      } catch {
-        setError("Discount could not be saved in this browser.");
-      }
-    }
-    setNotice("Suggestion approved.");
-    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(""), 3200);
-  }
-
-  function updateDiscount(key: string, value: number) {
-    const clamped = Math.max(
-      0,
-      Math.min(100, Math.round(Number.isFinite(value) ? value : 0)),
+            : 10),
     );
-    const next = { ...discounts, [key]: clamped };
-    setDiscounts(next);
+    setApprovingKey(key);
+    setError("");
     try {
-      window.localStorage.setItem(discountStorageKey, JSON.stringify(next));
-    } catch {
-      setError("Discount could not be saved in this browser.");
+      await api<{ ok: boolean }>("menu/promo-suggestion", {
+        itemId: recommendation.menuItemId,
+        discountPercent: suggested,
+      });
+      const next = { ...approved, [key]: true };
+      setApproved(next);
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        setError("Approval could not be saved in this browser.");
+      }
+      setNotice("Suggestion sent to the owner's Menu page.");
+      if (noticeTimer.current !== null)
+        window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setNotice(""), 3200);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not save the discount suggestion.",
+      );
+    } finally {
+      setApprovingKey(null);
     }
   }
 
@@ -706,14 +682,14 @@ function WasteReductionPanel({
                         const batch = batches.get(recommendation.batchId);
                         const dish = menu.get(recommendation.menuItemId);
                         const key = `${recommendation.batchId}:${recommendation.menuItemId}`;
-                        const suggestedDiscount =
+                        const suggestedDiscount = normalizeMenuDiscountPercent(
                           recommendation.suggestedDiscount ??
-                          (recommendation.risk === "high"
-                            ? 30
-                            : recommendation.risk === "medium"
-                              ? 20
-                              : 10);
-                        const discount = discounts[key] ?? suggestedDiscount;
+                            (recommendation.risk === "high"
+                              ? 30
+                              : recommendation.risk === "medium"
+                                ? 20
+                                : 10),
+                        );
                         return (
                           <article
                             className="waste-recommendation"
@@ -758,13 +734,19 @@ function WasteReductionPanel({
                               className="waste-recommendation-approve"
                               type="button"
                               aria-pressed={Boolean(approved[key])}
-                              disabled={Boolean(approved[key])}
+                              disabled={
+                                Boolean(approved[key]) || approvingKey !== null
+                              }
                               onClick={() =>
-                                approveRecommendation(recommendation)
+                                void approveRecommendation(recommendation)
                               }
                             >
                               <BadgeCheck size={13} aria-hidden="true" />
-                              {approved[key] ? "Approved" : "Approve"}
+                              {approvingKey === key
+                                ? "Saving..."
+                                : approved[key]
+                                  ? "Approved"
+                                  : "Approve"}
                             </button>
                             {approved[key] && (
                               <div className="waste-recommendation-discount">
@@ -772,30 +754,8 @@ function WasteReductionPanel({
                                   <span>Suggested discount</span>
                                   <strong>{suggestedDiscount}%</strong>
                                 </div>
-                                <label className="waste-recommendation-discount-field">
-                                  <span>Your discount</span>
-                                  <span className="waste-recommendation-discount-input">
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      max="100"
-                                      step="1"
-                                      inputMode="numeric"
-                                      value={discount}
-                                      onChange={(event) =>
-                                        updateDiscount(
-                                          key,
-                                          event.target.value === ""
-                                            ? 0
-                                            : Number(event.target.value),
-                                        )
-                                      }
-                                    />
-                                    <span>%</span>
-                                  </span>
-                                </label>
                                 <span className="waste-recommendation-discount-note">
-                                  You set the final discount.
+                                  Owner sets this in Menu.
                                 </span>
                               </div>
                             )}

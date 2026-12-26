@@ -313,6 +313,12 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         action="View Orders"
       />
     );
+  const orderDiscountCents = order.lines.reduce((sum, line) => {
+    const originalPriceCents = line.originalPriceCents ?? line.priceCents;
+    return (
+      sum + Math.max(originalPriceCents - line.priceCents, 0) * line.quantity
+    );
+  }, 0);
   const steps = [
     { label: "Order placed", icon: Clock3 },
     { label: "Preparing", icon: ChefHat },
@@ -510,23 +516,62 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           <div className="ks-receipt-billing-box">
             <div className="ks-order-lines" aria-label="Ordered items">
               <span className="ks-order-lines-label">ITEMS ORDERED</span>
-              {order.lines.map((line) => (
-                <div className="ks-order-line-row" key={line.itemId}>
-                  <span className="ks-order-line-item">
-                    <span className="ks-order-line-qty">{line.quantity}×</span>
-                    <span>{line.name}</span>
-                  </span>
-                  <strong>
-                    {formatMoney(line.quantity * line.priceCents)}
-                  </strong>
-                </div>
-              ))}
+              {order.lines.map((line) => {
+                const originalPriceCents =
+                  line.originalPriceCents ?? line.priceCents;
+                const lineDiscountCents =
+                  Math.max(originalPriceCents - line.priceCents, 0) *
+                  line.quantity;
+                const hasDiscount =
+                  (line.discountPercent ?? 0) > 0 && lineDiscountCents > 0;
+                return (
+                  <div className="ks-order-line-row" key={line.itemId}>
+                    <span className="ks-order-line-item">
+                      <span className="ks-order-line-qty">
+                        {line.quantity}×
+                      </span>
+                      <span className="ks-order-line-copy">
+                        <span>{line.name}</span>
+                        {hasDiscount && (
+                          <small className="ks-order-line-promo">
+                            <s>{formatMoney(originalPriceCents)}</s>
+                            <span>{line.discountPercent}% off</span>
+                            <span>Save {formatMoney(lineDiscountCents)}</span>
+                          </small>
+                        )}
+                      </span>
+                    </span>
+                    <strong>
+                      {formatMoney(line.quantity * line.priceCents)}
+                    </strong>
+                  </div>
+                );
+              })}
             </div>
             <div className="ks-order-fee-rows">
-              <div>
-                <span>Subtotal</span>
-                <span>{formatMoney(order.subtotalCents)}</span>
-              </div>
+              {orderDiscountCents > 0 ? (
+                <>
+                  <div>
+                    <span>Subtotal before discount</span>
+                    <span>
+                      {formatMoney(order.subtotalCents + orderDiscountCents)}
+                    </span>
+                  </div>
+                  <div className="ks-order-fee-discount">
+                    <span>Promo discount</span>
+                    <span>-{formatMoney(orderDiscountCents)}</span>
+                  </div>
+                  <div>
+                    <span>Subtotal after discount</span>
+                    <span>{formatMoney(order.subtotalCents)}</span>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <span>Subtotal</span>
+                  <span>{formatMoney(order.subtotalCents)}</span>
+                </div>
+              )}
               {orderChargeBreakdown(order).map((charge, index) => (
                 <div key={`${charge.name}-${index}`}>
                   <span>{formatChargeLabel(charge)}</span>

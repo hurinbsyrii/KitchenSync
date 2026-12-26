@@ -139,6 +139,7 @@ export const menuSchema = z.object({
   category: z.enum(["Main Course", "Snacks", "Drinks", "Dessert"]),
   image: image.default(defaultMenuImage),
   priceCents: z.number().int().min(0).max(10000000),
+  discountPercent: z.number().int().min(0).max(90).optional(),
   remainingQuantity: z.number().int().min(0).max(1000000).nullable(),
   available: z.boolean(),
   recipes: z

@@ -48,6 +48,9 @@ export type OrderLine = {
   name: string;
   image: string;
   priceCents: number;
+  originalPriceCents?: number;
+  discountPercent?: number;
+  discountCents?: number;
   quantity: number;
   review?: RestaurantReview | null;
 };
@@ -67,6 +70,7 @@ export type CustomerOrder = {
   serviceCents: number;
   deliveryCents: number;
   totalCents: number;
+  discountCents?: number;
   charges?: OrderChargeLine[];
   status: OrderStatus;
   paymentStatus?: "UNPAID" | "PAID" | null;

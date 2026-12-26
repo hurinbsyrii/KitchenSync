@@ -28,6 +28,8 @@ import { isVisitToken } from "../src/lib/customer-visit";
 import {
   calculateMenuPricing,
   evaluateMenuPrice,
+  menuEffectivePriceCents,
+  normalizeMenuDiscountPercent,
 } from "../src/lib/menu-pricing";
 import type { Workspace } from "../src/lib/backend/types";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -191,6 +193,29 @@ test("stock and recipes reject invalid measurements", () => {
       recipes: [],
     }).success,
   ).toBe(false);
+  const promoDish = {
+    name: "Bread",
+    description: "",
+    category: "Main Course",
+    priceCents: 1001,
+    available: true,
+    remainingQuantity: null,
+    recipes: [{ ingredientId: id, quantity: 1 }],
+  };
+  for (const discountPercent of [0, 35, 90])
+    expect(
+      menuSchema.safeParse({ ...promoDish, discountPercent }).success,
+    ).toBe(true);
+  for (const discountPercent of [-1, 1.5, 91, "20"])
+    expect(
+      menuSchema.safeParse({ ...promoDish, discountPercent }).success,
+    ).toBe(false);
+  expect(menuEffectivePriceCents(1000, 0)).toBe(1000);
+  expect(menuEffectivePriceCents(1001, 20)).toBe(801);
+  expect(menuEffectivePriceCents(1001, 50)).toBe(501);
+  expect(menuEffectivePriceCents(1000, 90)).toBe(100);
+  expect(normalizeMenuDiscountPercent(120)).toBe(90);
+  expect(normalizeMenuDiscountPercent(-5)).toBe(0);
 });
 test("owner registration requires consent and complete business identity", () => {
   const input = {

@@ -35,7 +35,13 @@ import {
   menuIngredientCapacity,
   menuSalesLimitError,
 } from "@/lib/menu-quantity";
-import { calculateMenuPricing, evaluateMenuPrice } from "@/lib/menu-pricing";
+import {
+  calculateMenuPricing,
+  evaluateMenuPrice,
+  MAX_MENU_DISCOUNT_PERCENT,
+  menuEffectivePriceCents,
+  normalizeMenuDiscountPercent,
+} from "@/lib/menu-pricing";
 import {
   convertRecipeQuantityToStock,
   convertStockQuantityToRecipe,
@@ -267,7 +273,13 @@ function MenuEditor({
     for (const item of data.menu) {
       const pricing = calculateMenuPricing(data, item.recipes, item.category);
       if (!pricing.hasValidRecipe) continue;
-      map.set(item.id, evaluateMenuPrice(item.price_cents, pricing));
+      map.set(
+        item.id,
+        evaluateMenuPrice(
+          menuEffectivePriceCents(item.price_cents, item.discount_percent ?? 0),
+          pricing,
+        ),
+      );
     }
     return map;
   }, [data]);
@@ -565,6 +577,13 @@ function MenuEditor({
             const evaluation = itemPriceEvaluations.get(item.id);
             const remaining =
               item.available_quantity ?? item.remaining_quantity;
+            const discountPercent = normalizeMenuDiscountPercent(
+              item.discount_percent ?? 0,
+            );
+            const effectivePriceCents = menuEffectivePriceCents(
+              item.price_cents,
+              discountPercent,
+            );
             return (
               <article
                 className={styles.dish}
@@ -617,9 +636,21 @@ function MenuEditor({
                   </span>
                   <span className={styles.dishBottom}>
                     <span>
-                      <strong className={styles.price}>
-                        {formatMoney(item.price_cents)}
-                      </strong>
+                      <span className={styles.pricePair}>
+                        <strong className={styles.price}>
+                          {formatMoney(effectivePriceCents)}
+                        </strong>
+                        {discountPercent > 0 && (
+                          <>
+                            <s className={styles.originalPrice}>
+                              {formatMoney(item.price_cents)}
+                            </s>
+                            <span className={styles.promoBadge}>
+                              {discountPercent}% off
+                            </span>
+                          </>
+                        )}
+                      </span>
                       <small
                         className={styles.quantity}
                         data-stock={
@@ -951,6 +982,13 @@ function MenuForm({
   const [price, setPrice] = useState(
     selected ? (selected.price_cents / 100).toFixed(2) : "",
   );
+  const [discount, setDiscount] = useState(
+    String(normalizeMenuDiscountPercent(selected?.discount_percent ?? 0)),
+  );
+  const suggestedDiscount =
+    selected?.suggested_discount_percent == null
+      ? null
+      : normalizeMenuDiscountPercent(selected.suggested_discount_percent);
   const [dishCategory, setDishCategory] = useState<SavedMenu["category"]>(
     selected?.category ?? "Main Course",
   );
@@ -975,11 +1013,21 @@ function MenuForm({
     Number.isFinite(enteredPriceNumber) && enteredPriceNumber >= 0
       ? Math.round(enteredPriceNumber * 100)
       : 0;
-  const priceEvaluation = evaluateMenuPrice(enteredPriceCents, pricing);
+  const discountNumber = normalizeMenuDiscountPercent(Number(discount));
+  const promoPriceCents = menuEffectivePriceCents(
+    enteredPriceCents,
+    discountNumber,
+  );
+  const priceEvaluation = evaluateMenuPrice(promoPriceCents, pricing);
   const hasCompleteRecipe =
     pricing.hasValidRecipe && pricing.lines.length === parsedRecipes.length;
   const hasEnteredPrice =
     price !== "" && enteredPriceNumber >= 0 && enteredPriceNumber <= 100000;
+  const hasValidDiscount =
+    discount !== "" &&
+    Number.isInteger(Number(discount)) &&
+    Number(discount) >= 0 &&
+    Number(discount) <= MAX_MENU_DISCOUNT_PERCENT;
   const capacity = menuIngredientCapacity(data, parsedRecipes, selected?.id);
   const limitError = menuSalesLimitError(
     data,
@@ -1055,6 +1103,12 @@ function MenuForm({
       );
       return;
     }
+    if (!hasValidDiscount) {
+      setMessage(
+        `Enter a whole-number promo discount from 0 to ${MAX_MENU_DISCOUNT_PERCENT}.`,
+      );
+      return;
+    }
     if (step < lastMenuStep) {
       goToStep(step + 1);
       return;
@@ -1080,6 +1134,9 @@ function MenuForm({
         description: f.get("description"),
         category: f.get("category"),
         priceCents: Math.round(Number(f.get("price")) * 100),
+        discountPercent: normalizeMenuDiscountPercent(
+          Number(f.get("discountPercent")),
+        ),
         available: f.get("available") === "on",
         remainingQuantity: automatic ? null : parsedQuantity,
         image,
@@ -1375,19 +1432,60 @@ function MenuForm({
           </Link>
         </p>
         <div className={styles.recipePricing}>
-          <label className={styles.sellingPrice}>
-            Selling price (MYR)
-            <input
-              name="price"
-              type="number"
-              required
-              min="0"
-              max="100000"
-              step="0.01"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          </label>
+          <div className={styles.promoFields}>
+            <label className={styles.sellingPrice}>
+              Selling price (MYR)
+              <input
+                name="price"
+                type="number"
+                required
+                min="0"
+                max="100000"
+                step="0.01"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+              />
+            </label>
+            <label className={styles.promoDiscount}>
+              Promo discount (%)
+              <input
+                name="discountPercent"
+                type="number"
+                required
+                min="0"
+                max={MAX_MENU_DISCOUNT_PERCENT}
+                step="1"
+                inputMode="numeric"
+                value={discount}
+                onChange={(event) => setDiscount(event.target.value)}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+          </div>
+          {suggestedDiscount !== null && (
+            <div className={styles.promoHint}>
+              <span>
+                AI suggests <strong>{suggestedDiscount}%</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setDiscount(String(suggestedDiscount))}
+              >
+                Use suggestion
+              </button>
+            </div>
+          )}
+          {hasEnteredPrice && discountNumber > 0 && (
+            <div className={styles.promoPreview} role="status">
+              <span>
+                Promo price <strong>{formatMoney(promoPriceCents)}</strong>
+              </span>
+              <small>
+                Customer pays {formatMoney(promoPriceCents)} instead of{" "}
+                {formatMoney(enteredPriceCents)}.
+              </small>
+            </div>
+          )}
           {hasCompleteRecipe ? (
             <div
               className="menu-pricing-guide"
@@ -1402,6 +1500,9 @@ function MenuForm({
                   <strong>
                     {profitPerServing(priceEvaluation.profitCents)}
                   </strong>
+                )}
+                {hasEnteredPrice && discountNumber > 0 && (
+                  <span>After {discountNumber}% promo discount</span>
                 )}
                 {hasEnteredPrice &&
                   priceEvaluation.status === "below-minimum" && (

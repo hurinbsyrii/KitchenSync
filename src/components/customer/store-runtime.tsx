@@ -754,6 +754,13 @@ export function getCartDetails(cart: CartLine[], restaurants: Restaurant[]) {
     (sum, l) => sum + l.item.priceCents * l.quantity,
     0,
   );
+  const originalSubtotalCents = lines.reduce((sum, l) => {
+    const originalPriceCents =
+      (l.item.discountPercent ?? 0) > 0
+        ? (l.item.originalPriceCents ?? l.item.priceCents)
+        : l.item.priceCents;
+    return sum + originalPriceCents * l.quantity;
+  }, 0);
   const { lines: chargeLines, totalChargesCents } = calculateOrderCharges(
     subtotalCents,
     restaurant?.charges,
@@ -762,6 +769,7 @@ export function getCartDetails(cart: CartLine[], restaurants: Restaurant[]) {
     restaurant,
     lines,
     subtotalCents,
+    originalSubtotalCents,
     serviceCents: totalChargesCents,
     chargeLines,
   };

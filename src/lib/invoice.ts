@@ -10,11 +10,19 @@ export type OrderInvoice = {
   buyer: { name: string; email: string; address: string };
   fulfilment: "dine-in" | "pickup" | "delivery";
   tableNumber: string;
-  lines: { name: string; quantity: number; priceCents: number }[];
+  lines: {
+    name: string;
+    quantity: number;
+    priceCents: number;
+    originalPriceCents?: number;
+    discountPercent?: number;
+    discountCents?: number;
+  }[];
   subtotalCents: number;
   serviceCents: number;
   deliveryCents: number;
   totalCents: number;
+  discountCents?: number;
   charges?: OrderChargeLine[];
 };
 

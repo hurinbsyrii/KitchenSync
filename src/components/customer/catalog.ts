@@ -8,6 +8,8 @@ export type MenuItem = {
   name: string;
   description: string;
   priceCents: number;
+  originalPriceCents?: number;
+  discountPercent?: number;
   category: MenuCategory;
   image: string;
   available: boolean;

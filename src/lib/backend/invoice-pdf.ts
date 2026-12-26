@@ -38,6 +38,15 @@ const fontBytes = Promise.all(
 );
 
 export async function generateInvoicePdf(invoice: OrderInvoice) {
+  const lineDiscountCents = (line: OrderInvoice["lines"][number]) => {
+    if (line.discountCents !== undefined)
+      return Math.max(0, line.discountCents);
+    const originalPrice = line.originalPriceCents ?? line.priceCents;
+    return Math.max(originalPrice - line.priceCents, 0) * line.quantity;
+  };
+  const totalDiscountCents =
+    invoice.discountCents ??
+    invoice.lines.reduce((sum, line) => sum + lineDiscountCents(line), 0);
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`e-Invoice ${invoice.number}`);
@@ -178,13 +187,39 @@ export async function generateInvoicePdf(invoice: OrderInvoice) {
       }
       y -= 16;
     }
+    const originalPrice = line.originalPriceCents ?? line.priceCents;
+    const discountPercent = line.discountPercent ?? 0;
+    const saved = lineDiscountCents(line);
+    if (discountPercent > 0 && saved > 0) {
+      const detail = wrap(
+        `Original RM${money(originalPrice)} each | ${discountPercent}% off | Save RM${money(saved)}`,
+        266,
+        8,
+      );
+      for (const row of detail) {
+        ensure(24, true);
+        text(row, 52, y, 8, muted);
+        y -= 14;
+      }
+    }
     y -= 12;
   }
   const chargeRows: [string, number][] = orderChargeBreakdown(invoice).map(
     (line) => [formatChargeLabel(line), line.cents],
   );
+  const subRows: [string, number][] =
+    totalDiscountCents > 0
+      ? [
+          [
+            "Subtotal before discount",
+            invoice.subtotalCents + totalDiscountCents,
+          ],
+          ["Promo discount", -totalDiscountCents],
+          ["Subtotal after discount", invoice.subtotalCents],
+        ]
+      : [["Subtotal", invoice.subtotalCents]];
   const summaryRows: [string, number][] = [
-    ["Subtotal", invoice.subtotalCents],
+    ...subRows,
     ...chargeRows,
     ["Delivery fee", invoice.deliveryCents],
   ];
