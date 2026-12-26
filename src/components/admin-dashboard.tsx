@@ -5,31 +5,25 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight } from "@carbon/icons-react";
 import {
   Activity,
-  BarChart3,
+  Bell,
   Building2,
-  Calendar,
   CheckCircle2,
   ChevronsUpDown,
   Clock,
-  Download,
-  FileText,
   KeyRound,
   LayoutGrid,
   LogOut,
-  Menu,
+  MapPin,
+  MessageSquare,
   PanelLeft,
-  PieChart,
   Search,
   ShieldCheck,
-  ShoppingCart,
-  Wallet,
+  Users,
   X,
 } from "lucide-react";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -41,93 +35,65 @@ import { api } from "@/lib/backend/client";
 import type {
   AdminCompanyRow,
   AdminDashboardData,
+  AdminFeedbackRow,
 } from "@/lib/backend/admin-dashboard";
 import "./admin-dashboard.css";
 
 type AdminView =
-  "overview" | "analytics" | "companies" | "approvals" | "reports" | "logs";
-type PeriodKey = "all" | "30d" | "7d";
-type DrawerState =
-  | { kind: "none" }
-  | { kind: "kpi"; key: "gmv" | "orders" | "companies" | "draft" }
-  | { kind: "company"; id: string }
-  | { kind: "chart" }
-  | { kind: "cuisine" }
-  | { kind: "health" }
-  | { kind: "account" };
+  | "overview"
+  | "performance"
+  | "map"
+  | "companies"
+  | "owners"
+  | "approvals"
+  | "feedback";
 
-const CUISINE_COLORS: Record<string, string> = {
-  Local: "#243b27",
-  Western: "#426b47",
-  Asian: "#b5d0ae",
-  Drinks: "#dd8e58",
+type DayKey = "today" | "weekend" | "avg";
+
+type ModalState =
+  | { kind: "none" }
+  | { kind: "kpi"; key: "users" | "companies" | "approvals" | "feedback" }
+  | { kind: "company"; id: string }
+  | { kind: "peak" }
+  | { kind: "feedback"; id: string }
+  | { kind: "password" };
+
+const VIEW_META: Record<AdminView, [string, string]> = {
+  overview: [
+    "Dashboard",
+    "System users, peak load, companies, and support in one place.",
+  ],
+  performance: [
+    "Peak hours",
+    "Live activity distribution across companies from database records.",
+  ],
+  map: [
+    "Map view",
+    "Registered company locations across Malaysia (Google Maps API ready).",
+  ],
+  companies: [
+    "Companies",
+    "Manage registered companies and inspect active user counts.",
+  ],
+  owners: ["Owners & users", "Manage owner and staff system accounts."],
+  approvals: [
+    "Approvals",
+    "Review and publish draft company registrations.",
+  ],
+  feedback: [
+    "Feedback",
+    "Customer support messages submitted by system users.",
+  ],
 };
 
-function rm(cents: number) {
-  return `RM ${(cents / 100).toLocaleString("en-MY", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-function rmShort(cents: number) {
-  return `RM ${Math.round(cents / 100).toLocaleString("en-MY")}`;
-}
-function fmt(n: number) {
-  return n.toLocaleString("en-MY");
-}
-function formatShortTime(iso: string) {
+function formatDateTime(iso: string | null) {
+  if (!iso) return "Never";
   return new Date(iso).toLocaleString("en-MY", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const csv = rows
-    .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
-function MiniRing({ pct, color }: { pct: number; color: string }) {
-  const r = 24;
-  const circ = 2 * Math.PI * r;
-  return (
-    <div className="ks-admin-ring">
-      <svg viewBox="0 0 64 64" width={64} height={64} aria-hidden="true">
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          stroke="#e6ebe4"
-          strokeWidth="6"
-        />
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={`${(Math.min(100, Math.max(0, pct)) / 100) * circ} ${circ}`}
-          transform="rotate(-90 32 32)"
-        />
-      </svg>
-      <span>{pct}%</span>
-    </div>
-  );
 }
 
 export default function AdminDashboard({
@@ -140,37 +106,50 @@ export default function AdminDashboard({
   const router = useRouter();
   const [view, setView] = useState<AdminView>("overview");
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [period, setPeriod] = useState<PeriodKey>("all");
-  const [metric, setMetric] = useState<"revenue" | "orders">("revenue");
+  const [dayKey, setDayKey] = useState<DayKey>("today");
   const [search, setSearch] = useState("");
-  const [cuisineFilter, setCuisineFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [drawer, setDrawer] = useState<DrawerState>({ kind: "none" });
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [coStatusFilter, setCoStatusFilter] = useState("all");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [fbFilter, setFbFilter] = useState("all");
+  const [mapStateFilter, setMapStateFilter] = useState("all");
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+
+  const [modal, setModal] = useState<ModalState>({ kind: "none" });
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [toast, setToast] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [readIds, setReadIds] = useState<string[]>([]);
   const [signingOut, setSigningOut] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+
+  const [fbReply, setFbReply] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordStatus, setPasswordStatus] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
-  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [pwStatus, setPwStatus] = useState("");
+  const [pwError, setPwError] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
+
   const accountWrapRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
-    function onPointerDown(event: PointerEvent) {
+    function onPointerDown(e: PointerEvent) {
       if (
         accountWrapRef.current &&
-        !accountWrapRef.current.contains(event.target as Node)
+        !accountWrapRef.current.contains(e.target as Node)
       ) {
-        setAccountMenuOpen(false);
+        setAccountOpen(false);
       }
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setAccountMenuOpen(false);
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setAccountOpen(false);
+        setNotifOpen(false);
+        setModal({ kind: "none" });
+      }
     }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -178,95 +157,183 @@ export default function AdminDashboard({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [accountMenuOpen]);
-
-  async function handleChangePassword(event: React.FormEvent) {
-    event.preventDefault();
-    if (newPassword.length < 8) {
-      setPasswordStatus("Password must be at least 8 characters.");
-      setPasswordError(true);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordStatus("Passwords do not match.");
-      setPasswordError(true);
-      return;
-    }
-    setPasswordBusy(true);
-    setPasswordStatus("");
-    setPasswordError(false);
-    try {
-      const res = await api<{ ok: boolean; message: string }>(
-        "auth/change-password",
-        { newPassword },
-      );
-      setPasswordStatus(res.message || "Password updated.");
-      setPasswordError(false);
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (error) {
-      setPasswordStatus(
-        error instanceof Error ? error.message : "Could not update password.",
-      );
-      setPasswordError(true);
-    } finally {
-      setPasswordBusy(false);
-    }
-  }
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(""), 2400);
   };
 
-  const seriesData = data.series[period];
+  const activePeak = data.peakHours[dayKey];
+  const peakChartData = activePeak.labels.map((label, i) => ({
+    label,
+    events: activePeak.counts[i] ?? 0,
+  }));
+
+  const unreadCount = data.notifications.filter(
+    (n) => !readIds.includes(n.id),
+  ).length;
+  const hasUrgentUnread = data.notifications.some(
+    (n) => !readIds.includes(n.id) && n.urgent,
+  );
+
   const filteredCompanies = useMemo(() => {
     const q = search.trim().toLowerCase();
     return data.companies.filter((c) => {
-      if (cuisineFilter !== "all" && c.cuisine !== cuisineFilter) return false;
-      if (statusFilter === "published" && !c.published) return false;
-      if (statusFilter === "draft" && c.published) return false;
+      if (coStatusFilter === "published" && !c.published) return false;
+      if (coStatusFilter === "draft" && c.published) return false;
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
         c.ownerName.toLowerCase().includes(q) ||
-        c.registrationNumber.toLowerCase().includes(q) ||
-        c.ownerEmail.toLowerCase().includes(q)
+        c.state.toLowerCase().includes(q) ||
+        c.registrationNumber.toLowerCase().includes(q)
       );
     });
-  }, [data.companies, search, cuisineFilter, statusFilter]);
+  }, [data.companies, search, coStatusFilter]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data.users.filter((u) => {
+      if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (!q) return true;
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.companyName.toLowerCase().includes(q)
+      );
+    });
+  }, [data.users, search, roleFilter]);
 
   const draftCompanies = useMemo(
     () => data.companies.filter((c) => !c.published),
     [data.companies],
   );
 
+  const filteredFeedback = useMemo(
+    () =>
+      data.feedback.filter((f) => fbFilter === "all" || f.status === fbFilter),
+    [data.feedback, fbFilter],
+  );
+
+  const mapCompanies = useMemo(
+    () =>
+      data.companies.filter(
+        (c) => mapStateFilter === "all" || c.state === mapStateFilter,
+      ),
+    [data.companies, mapStateFilter],
+  );
+
+  const selectedPin =
+    data.companies.find((c) => c.id === selectedPinId) ?? null;
+
   const selectedCompany: AdminCompanyRow | undefined =
-    drawer.kind === "company"
-      ? data.companies.find((c) => c.id === drawer.id)
+    modal.kind === "company"
+      ? data.companies.find((c) => c.id === modal.id)
       : undefined;
 
-  async function togglePublish(company: AdminCompanyRow) {
-    setBusyId(company.id);
+  const selectedFeedback: AdminFeedbackRow | undefined =
+    modal.kind === "feedback"
+      ? data.feedback.find((f) => f.id === modal.id)
+      : undefined;
+
+  async function togglePublish(co: AdminCompanyRow) {
+    setBusyKey(co.id);
     try {
       const res = await fetch("/api/admin/companies/status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId: company.id,
-          published: !company.published,
-        }),
+        body: JSON.stringify({ companyId: co.id, published: !co.published }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Update failed.");
-      showToast(
-        `${company.name} · ${company.published ? "Unpublished" : "Published"}`,
-      );
+      showToast(`${co.name} · ${co.published ? "Draft" : "Published"}`);
       router.refresh();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Update failed.");
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
+    }
+  }
+
+  async function toggleUserActive(
+    userId: string,
+    companyId: string,
+    active: boolean,
+    name: string,
+  ) {
+    const key = `${userId}:${companyId}`;
+    setBusyKey(key);
+    try {
+      const res = await fetch("/api/admin/users/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, companyId, active: !active }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Update failed.");
+      showToast(`${name} · ${active ? "Disabled" : "Enabled"}`);
+      router.refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Update failed.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function updateFeedbackStatus(
+    id: string,
+    status: "open" | "progress" | "resolved",
+  ) {
+    setBusyKey(id);
+    try {
+      const res = await fetch("/api/admin/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status, adminReply: fbReply }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Update failed.");
+      showToast(`Ticket marked ${status}`);
+      setModal({ kind: "none" });
+      router.refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Update failed.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      setPwStatus("Password must be at least 8 characters.");
+      setPwError(true);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwStatus("Passwords do not match.");
+      setPwError(true);
+      return;
+    }
+    setPwBusy(true);
+    setPwStatus("");
+    setPwError(false);
+    try {
+      const res = await api<{ ok: boolean; message: string }>(
+        "auth/change-password",
+        { newPassword },
+      );
+      setPwStatus(res.message || "Password updated.");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      setPwStatus(
+        error instanceof Error ? error.message : "Could not update password.",
+      );
+      setPwError(true);
+    } finally {
+      setPwBusy(false);
     }
   }
 
@@ -277,99 +344,29 @@ export default function AdminDashboard({
       router.replace("/login");
       router.refresh();
     } catch {
-      showToast("Could not sign out.");
+      showToast("Could not log out.");
       setSigningOut(false);
     }
   }
 
-  function exportCompaniesCsv() {
-    const rows: (string | number)[][] = [
-      [
-        "Company",
-        "Registration No",
-        "Owner",
-        "Email",
-        "Cuisine",
-        "Staff",
-        "Menu Items",
-        "Ingredients",
-        "Receipts",
-        "Orders",
-        "Revenue (RM)",
-        "Waste %",
-        "Published",
-      ],
-      ...data.companies.map((c) => [
-        c.name,
-        c.registrationNumber,
-        c.ownerName,
-        c.ownerEmail,
-        c.cuisine,
-        c.staffCount,
-        c.menuCount,
-        c.ingredientCount,
-        c.receiptCount,
-        c.ordersCount,
-        (c.revenueCents / 100).toFixed(2),
-        c.wastePercent,
-        c.published ? "Published" : "Draft",
-      ]),
-    ];
-    downloadCsv("kitchensync-companies-report.csv", rows);
-    showToast("CSV downloaded");
-  }
-
-  function exportCuisineCsv() {
-    const rows: (string | number)[][] = [
-      ["Cuisine", "Orders", "Revenue (RM)", "Share %"],
-      ...data.cuisineShare.map((c) => [
-        c.cuisine,
-        c.orders,
-        (c.revenueCents / 100).toFixed(2),
-        c.percent,
-      ]),
-    ];
-    downloadCsv("kitchensync-cuisine-report.csv", rows);
-    showToast("CSV downloaded");
-  }
-
-  function exportWasteCsv() {
-    const rows: (string | number)[][] = [
-      ["Company", "Stock In Qty", "Waste Qty", "Waste %"],
-      ...data.companies.map((c) => [
-        c.name,
-        c.stockInQty,
-        c.wasteQty,
-        c.wastePercent,
-      ]),
-    ];
-    downloadCsv("kitchensync-waste-report.csv", rows);
-    showToast("CSV downloaded");
-  }
-
-  function navButton(
+  function navBtn(
     target: AdminView,
     label: string,
     icon: ReactNode,
     badge?: number,
-    badgeTone?: "green",
+    urgent?: boolean,
   ) {
     return (
       <button
         type="button"
         className="ks-admin-nav-btn"
         aria-current={view === target ? "page" : undefined}
-        onClick={() => {
-          setView(target);
-          setMobileOpen(false);
-        }}
+        onClick={() => setView(target)}
       >
         <span className="ks-admin-nav-icon">{icon}</span>
         <span className="ks-admin-nav-text">{label}</span>
         {badge !== undefined && badge > 0 && (
-          <span
-            className={`ks-admin-badge${badgeTone === "green" ? "green" : ""}`}
-          >
+          <span className={`ks-admin-badge${urgent ? " urgent" : ""}`}>
             {badge}
           </span>
         )}
@@ -377,443 +374,368 @@ export default function AdminDashboard({
     );
   }
 
-  /* Donut SVG arcs */
-  const donutRadius = 60;
-  const donutCirc = 2 * Math.PI * donutRadius;
-  const donutTotal = data.totals.gmvCents || 1;
-  const donutSlices = data.cuisineShare.map((s, idx) => {
-    const prevSum = data.cuisineShare
-      .slice(0, idx)
-      .reduce((acc, item) => acc + item.revenueCents, 0);
-    const len = (s.revenueCents / donutTotal) * donutCirc;
-    const offset = (prevSum / donutTotal) * donutCirc;
-    return (
-      <circle
-        key={s.cuisine}
-        cx="79"
-        cy="79"
-        r={donutRadius}
-        fill="none"
-        stroke={CUISINE_COLORS[s.cuisine] ?? "#426b47"}
-        strokeWidth="20"
-        strokeDasharray={`${len} ${donutCirc - len}`}
-        strokeDashoffset={-offset}
-        transform="rotate(-90 79 79)"
-      />
-    );
-  });
+  const maxCompanyUsers = Math.max(
+    1,
+    ...data.companies.map((c) => c.usersCount),
+  );
+  const maxRegionCount = Math.max(1, ...data.regions.map((r) => r.count));
+  const [title, subtitle] = VIEW_META[view];
+  const heatColors = ["#edf1eb", "#cfe0c9", "#98bd91", "#426b47", "#243b27"];
 
-  /* Drawer content */
-  const renderDrawerContent = () => {
-    if (drawer.kind === "none") return null;
+  const renderHeatmap = () => (
+    <div className="ks-admin-heat">
+      <div />
+      {data.heatmap.hours.map((h) => (
+        <div key={h} className="ks-admin-heat-axis">
+          {h}
+        </div>
+      ))}
+      {data.heatmap.days.map((day, di) => (
+        <div key={day} style={{ display: "contents" }}>
+          <div className="ks-admin-heat-lbl">{day}</div>
+          {data.heatmap.hours.map((h, hi) => {
+            const count = data.heatmap.cells[di]?.[hi] ?? 0;
+            const level =
+              count === 0
+                ? 0
+                : Math.min(4, Math.ceil((count / data.heatmap.max) * 4));
+            return (
+              <div
+                key={`${day}-${h}`}
+                className="ks-admin-heat-cell"
+                style={{ background: heatColors[level] }}
+                title={`${day} ${h}: ${count} events`}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
 
-    if (drawer.kind === "kpi") {
-      if (drawer.key === "gmv") {
-        return {
-          title: "Gross Merchandise Value (GMV)",
-          subtitle: "All registered companies",
-          body: (
-            <>
-              <div className="ks-admin-detail-grid">
-                <div className="ks-admin-detail-stat">
-                  <small>Total Gross Merchandise Value (GMV)</small>
-                  <strong>{rm(data.totals.gmvCents)}</strong>
-                </div>
-                <div className="ks-admin-detail-stat">
-                  <small>Average Order Value (AOV)</small>
-                  <strong>{rm(data.totals.avgOrderCents)}</strong>
-                </div>
+  const renderModal = () => {
+    if (modal.kind === "none") return null;
+
+    if (modal.kind === "password") {
+      return (
+        <div className="ks-admin-backdrop" onClick={() => setModal({ kind: "none" })}>
+          <div
+            className="ks-admin-modal"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ks-admin-modal-head">
+              <div>
+                <h3>Change password</h3>
+                <span>{adminEmail}</span>
               </div>
-              <dl className="ks-admin-kv">
-                {data.companies.map((c) => (
-                  <div className="ks-admin-kv-row" key={c.id}>
-                    <span>{c.name}</span>
-                    <strong>{rm(c.revenueCents)}</strong>
-                  </div>
-                ))}
-              </dl>
-            </>
-          ),
-          foot: (
-            <>
               <button
                 type="button"
-                className="ks-admin-btn"
-                onClick={() => setDrawer({ kind: "none" })}
+                className="ks-admin-modal-close"
+                onClick={() => setModal({ kind: "none" })}
               >
-                Close
+                <X size={16} />
               </button>
-              <button
-                type="button"
-                className="ks-admin-btn ks-admin-btn-primary"
-                onClick={exportCompaniesCsv}
-              >
-                Export CSV ↓
-              </button>
-            </>
-          ),
-        };
-      }
-      if (drawer.key === "orders") {
-        return {
-          title: "Orders Breakdown",
-          subtitle: `${fmt(data.totals.orders)} total orders`,
-          body: (
-            <div className="ks-admin-detail-grid">
-              <div className="ks-admin-detail-stat">
-                <small>Completed</small>
-                <strong>{data.totals.completedOrders}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Confirmed</small>
-                <strong>{data.totals.confirmedOrders}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Pending Confirmation</small>
-                <strong>{data.totals.pendingOrders}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Cancelled / Rejected</small>
-                <strong>
-                  {data.totals.cancelledOrders + data.totals.rejectedOrders}
-                </strong>
-              </div>
             </div>
-          ),
-        };
-      }
-      if (drawer.key === "companies") {
-        return {
-          title: "Registered Companies",
-          subtitle: "Multi-tenant directory",
-          body: (
-            <div className="ks-admin-detail-grid">
-              <div className="ks-admin-detail-stat">
-                <small>Total Registered</small>
-                <strong>{data.totals.companies}</strong>
+            <form onSubmit={handleChangePassword}>
+              <div className="ks-admin-modal-body">
+                <label className="ks-admin-field">
+                  New password
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    minLength={8}
+                    required
+                  />
+                </label>
+                <label className="ks-admin-field">
+                  Confirm password
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    minLength={8}
+                    required
+                  />
+                </label>
+                {pwStatus && (
+                  <p
+                    className={`ks-admin-pw-status${pwError ? " is-error" : ""}`}
+                  >
+                    {pwStatus}
+                  </p>
+                )}
               </div>
-              <div className="ks-admin-detail-stat">
-                <small>Published (Live)</small>
-                <strong>{data.totals.publishedCompanies}</strong>
+              <div className="ks-admin-modal-foot">
+                <button
+                  type="button"
+                  className="ks-admin-btn"
+                  onClick={() => setModal({ kind: "none" })}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwBusy}
+                  className="ks-admin-btn ks-admin-btn-primary"
+                >
+                  {pwBusy ? "Saving…" : "Save password"}
+                </button>
               </div>
-              <div className="ks-admin-detail-stat">
-                <small>Kitchen Open</small>
-                <strong>{data.totals.openKitchens}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Active Staff</small>
-                <strong>{data.totals.staff}</strong>
-              </div>
-            </div>
-          ),
-          foot: (
-            <>
-              <button
-                type="button"
-                className="ks-admin-btn"
-                onClick={() => setDrawer({ kind: "none" })}
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                className="ks-admin-btn ks-admin-btn-primary"
-                onClick={() => {
-                  setDrawer({ kind: "none" });
-                  setView("companies");
-                }}
-              >
-                View All
-              </button>
-            </>
-          ),
-        };
-      }
-      return {
-        title: "Draft (Unpublished) Companies",
-        subtitle: `${draftCompanies.length} draft`,
-        body: draftCompanies.length ? (
-          <div className="ks-admin-feed">
-            {draftCompanies.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="ks-admin-feed-item"
-                onClick={() => setDrawer({ kind: "company", id: c.id })}
-              >
-                <span className="ks-admin-mono">{c.initials}</span>
-                <strong>{c.name}</strong>
-                <span className="ks-admin-status draft">Draft</span>
-              </button>
-            ))}
+            </form>
           </div>
-        ) : (
-          <p style={{ margin: 0, color: "#6b7067", fontSize: 13 }}>
-            All companies are published.
-          </p>
-        ),
-      };
+        </div>
+      );
     }
 
-    if (drawer.kind === "company" && selectedCompany) {
-      return {
-        title: selectedCompany.name,
-        subtitle: `Registration No. ${selectedCompany.registrationNumber}`,
-        body: (
-          <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <span style={{ fontSize: 12, color: "#6b7067" }}>Status</span>
+    let mTitle = "";
+    let mSub = "";
+    let mBody: ReactNode = null;
+    let mFoot: ReactNode = (
+      <button
+        type="button"
+        className="ks-admin-btn"
+        onClick={() => setModal({ kind: "none" })}
+      >
+        Close
+      </button>
+    );
+
+    if (modal.kind === "kpi") {
+      if (modal.key === "users") {
+        mTitle = "System Users";
+        mSub = "Across all registered companies";
+        mBody = (
+          <div className="ks-admin-detail-grid">
+            <div className="ks-admin-detail-stat">
+              <small>Total Users</small>
+              <strong>{data.totals.totalUsers}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Active Users</small>
+              <strong>{data.totals.activeUsers}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Owners</small>
+              <strong>{data.totals.owners}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Staff</small>
+              <strong>{data.totals.staff}</strong>
+            </div>
+          </div>
+        );
+      } else if (modal.key === "companies") {
+        mTitle = "Registered Companies";
+        mSub = "Multi-tenant directory";
+        mBody = (
+          <div className="ks-admin-detail-grid">
+            <div className="ks-admin-detail-stat">
+              <small>Total</small>
+              <strong>{data.totals.companies}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Published (Live)</small>
+              <strong>{data.totals.publishedCompanies}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Draft</small>
+              <strong>{data.totals.draftCompanies}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Kitchen Open</small>
+              <strong>{data.totals.openKitchens}</strong>
+            </div>
+          </div>
+        );
+      } else if (modal.key === "approvals") {
+        mTitle = "Draft Companies";
+        mSub = `${data.totals.draftCompanies} pending publish`;
+        mBody = (
+          <p style={{ margin: 0, fontSize: 13.5, color: "#626b65" }}>
+            {data.totals.draftCompanies > 0
+              ? `${data.totals.draftCompanies} registered company awaiting publish.`
+              : "All registered companies are currently published."}
+          </p>
+        );
+      } else {
+        mTitle = "Support Feedback";
+        mSub = data.feedbackReady
+          ? "Live database inbox"
+          : "Migration required";
+        mBody = (
+          <div className="ks-admin-detail-grid">
+            <div className="ks-admin-detail-stat">
+              <small>Open Tickets</small>
+              <strong>{data.totals.openFeedback}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Total Tickets</small>
+              <strong>{data.feedback.length}</strong>
+            </div>
+          </div>
+        );
+      }
+    } else if (modal.kind === "peak") {
+      mTitle = "Peak Hours";
+      mSub = `${activePeak.totalEvents} recorded system events`;
+      mBody = (
+        <dl className="ks-admin-kv">
+          {peakChartData.map((p) => (
+            <div key={p.label} className="ks-admin-kv-row">
+              <span>{p.label}</span>
+              <strong>{p.events} events</strong>
+            </div>
+          ))}
+        </dl>
+      );
+    } else if (modal.kind === "company" && selectedCompany) {
+      mTitle = selectedCompany.name;
+      mSub = `Registration No. ${selectedCompany.registrationNumber}`;
+      mBody = (
+        <>
+          <div className="ks-admin-detail-grid">
+            <div className="ks-admin-detail-stat">
+              <small>Total Users</small>
+              <strong>{selectedCompany.usersCount}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Active Users</small>
+              <strong>{selectedCompany.activeUsersCount}</strong>
+            </div>
+          </div>
+          <dl className="ks-admin-kv">
+            <div className="ks-admin-kv-row">
+              <span>Owner</span>
+              <strong>{selectedCompany.ownerName}</strong>
+            </div>
+            <div className="ks-admin-kv-row">
+              <span>Email</span>
+              <strong>{selectedCompany.ownerEmail}</strong>
+            </div>
+            <div className="ks-admin-kv-row">
+              <span>State</span>
+              <strong>{selectedCompany.state}</strong>
+            </div>
+            <div className="ks-admin-kv-row">
+              <span>Address</span>
+              <strong style={{ maxWidth: 220, textAlign: "right" }}>
+                {selectedCompany.address}
+              </strong>
+            </div>
+            <div className="ks-admin-kv-row">
+              <span>Status</span>
               <span
                 className={`ks-admin-status ${selectedCompany.published ? "published" : "draft"}`}
               >
                 {selectedCompany.published ? "Published (Live)" : "Draft"}
               </span>
             </div>
-            <div className="ks-admin-detail-grid">
-              <div className="ks-admin-detail-stat">
-                <small>Company Revenue</small>
-                <strong>{rmShort(selectedCompany.revenueCents)}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Total Orders</small>
-                <strong>{selectedCompany.ordersCount}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Active Staff</small>
-                <strong>{selectedCompany.staffCount}</strong>
-              </div>
-              <div className="ks-admin-detail-stat">
-                <small>Ingredient Waste Rate</small>
-                <strong>{selectedCompany.wastePercent}%</strong>
-              </div>
-            </div>
-            <dl className="ks-admin-kv">
-              <div className="ks-admin-kv-row">
-                <span>Owner</span>
-                <strong>{selectedCompany.ownerName}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Email</span>
-                <strong>{selectedCompany.ownerEmail}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Cuisine</span>
-                <strong>{selectedCompany.cuisine}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Menu Items</span>
-                <strong>{selectedCompany.menuCount}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Ingredients</span>
-                <strong>{selectedCompany.ingredientCount}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Receipts</span>
-                <strong>{selectedCompany.receiptCount}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Suppliers</span>
-                <strong>{selectedCompany.supplierCount}</strong>
-              </div>
-              <div className="ks-admin-kv-row">
-                <span>Address</span>
-                <strong style={{ maxWidth: 210, textAlign: "right" }}>
-                  {selectedCompany.address}
-                </strong>
-              </div>
-            </dl>
-          </>
-        ),
-        foot: (
-          <>
-            <button
-              type="button"
-              className="ks-admin-btn"
-              onClick={() => setDrawer({ kind: "none" })}
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              disabled={busyId === selectedCompany.id}
-              className={`ks-admin-btn ${selectedCompany.published ? "ks-admin-btn-danger" : "ks-admin-btn-hunter"}`}
-              onClick={() => togglePublish(selectedCompany)}
-            >
-              {busyId === selectedCompany.id
-                ? "Saving…"
-                : selectedCompany.published
-                  ? "Unpublish"
-                  : "Publish"}
-            </button>
-          </>
-        ),
-      };
-    }
-
-    if (drawer.kind === "chart") {
-      return {
-        title:
-          metric === "revenue" ? "Daily Revenue Trend" : "Daily Orders Trend",
-        subtitle:
-          period === "all"
-            ? "All Time"
-            : period === "30d"
-              ? "Last 30 Days"
-              : "Last 7 Days",
-        body: (
-          <dl className="ks-admin-kv">
-            {seriesData.map((p) => (
-              <div className="ks-admin-kv-row" key={p.label}>
-                <span>{p.label}</span>
-                <strong>
-                  {metric === "revenue"
-                    ? `RM ${fmt(p.revenue)}`
-                    : `${fmt(p.orders)} orders`}
-                </strong>
-              </div>
-            ))}
           </dl>
-        ),
-      };
-    }
-
-    if (drawer.kind === "cuisine") {
-      return {
-        title: "Cuisine Gross Merchandise Value (GMV) Share",
-        subtitle: "By restaurant category",
-        body: (
-          <div className="ks-admin-bars">
-            {data.cuisineShare.map((c) => (
-              <div key={c.cuisine}>
-                <div className="ks-admin-bar-meta">
-                  <strong>
-                    {c.cuisine} ({c.orders} orders)
-                  </strong>
-                  <span>
-                    {rmShort(c.revenueCents)} ({c.percent}%)
-                  </span>
-                </div>
-                <div className="ks-admin-bar-track">
-                  <div
-                    className="ks-admin-bar-fill"
-                    style={{
-                      width: `${c.percent}%`,
-                      background: CUISINE_COLORS[c.cuisine] ?? "#426b47",
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        ),
-        foot: (
-          <>
-            <button
-              type="button"
-              className="ks-admin-btn"
-              onClick={() => setDrawer({ kind: "none" })}
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              className="ks-admin-btn ks-admin-btn-primary"
-              onClick={exportCuisineCsv}
-            >
-              Export CSV ↓
-            </button>
-          </>
-        ),
-      };
-    }
-
-    if (drawer.kind === "health") {
-      return {
-        title: "Platform Health",
-        subtitle: "All registered companies",
-        body: (
-          <div className="ks-admin-detail-grid">
-            <div className="ks-admin-detail-stat">
-              <small>Published Companies Rate</small>
-              <strong>{data.totals.publishedRate}%</strong>
-            </div>
-            <div className="ks-admin-detail-stat">
-              <small>Kitchen Open Rate</small>
-              <strong>{data.totals.openKitchenRate}%</strong>
-            </div>
-            <div className="ks-admin-detail-stat">
-              <small>Order Completion Rate</small>
-              <strong>{data.totals.completionRate}%</strong>
-            </div>
-            <div className="ks-admin-detail-stat">
-              <small>Ingredient Waste Rate</small>
-              <strong>{data.totals.wastePercent}%</strong>
-            </div>
-          </div>
-        ),
-      };
-    }
-
-    return {
-      title: "System Administrator Account",
-      subtitle: "All registered companies",
-      body: (
-        <dl className="ks-admin-kv">
-          <div className="ks-admin-kv-row">
-            <span>Email</span>
-            <strong>{adminEmail}</strong>
-          </div>
-          <div className="ks-admin-kv-row">
-            <span>Role</span>
-            <strong>System Administrator</strong>
-          </div>
-          <div className="ks-admin-kv-row">
-            <span>Access Scope</span>
-            <strong>All Registered Companies</strong>
-          </div>
-        </dl>
-      ),
-      foot: (
+        </>
+      );
+      mFoot = (
         <>
           <button
             type="button"
             className="ks-admin-btn"
-            onClick={() => setDrawer({ kind: "none" })}
+            onClick={() => setModal({ kind: "none" })}
           >
             Close
           </button>
           <button
             type="button"
-            disabled={signingOut}
-            className="ks-admin-btn ks-admin-btn-danger"
-            onClick={handleSignOut}
+            disabled={busyKey === selectedCompany.id}
+            className={`ks-admin-btn ${selectedCompany.published ? "ks-admin-btn-danger" : "ks-admin-btn-hunter"}`}
+            onClick={() => togglePublish(selectedCompany)}
           >
-            <LogOut size={14} />
-            {signingOut ? "Signing out…" : "Sign out"}
+            {busyKey === selectedCompany.id
+              ? "Saving…"
+              : selectedCompany.published
+                ? "Unpublish"
+                : "Approve & Publish"}
           </button>
         </>
-      ),
-    };
-  };
+      );
+    } else if (modal.kind === "feedback" && selectedFeedback) {
+      mTitle = `${selectedFeedback.category} Feedback`;
+      mSub = `${selectedFeedback.senderName} · ${selectedFeedback.companyName}`;
+      mBody = (
+        <>
+          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
+            {selectedFeedback.message}
+          </p>
+          <label className="ks-admin-field">
+            Admin Reply
+            <textarea
+              rows={3}
+              value={fbReply}
+              onChange={(e) => setFbReply(e.target.value)}
+            />
+          </label>
+        </>
+      );
+      mFoot = (
+        <>
+          <button
+            type="button"
+            className="ks-admin-btn"
+            disabled={busyKey === selectedFeedback.id}
+            onClick={() => updateFeedbackStatus(selectedFeedback.id, "progress")}
+          >
+            In Progress
+          </button>
+          <button
+            type="button"
+            className="ks-admin-btn ks-admin-btn-primary"
+            disabled={busyKey === selectedFeedback.id}
+            onClick={() => updateFeedbackStatus(selectedFeedback.id, "resolved")}
+          >
+            Resolve
+          </button>
+        </>
+      );
+    }
 
-  const drawerContent = renderDrawerContent();
+    return (
+      <div className="ks-admin-backdrop" onClick={() => setModal({ kind: "none" })}>
+        <div
+          className="ks-admin-modal"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="ks-admin-modal-head">
+            <div>
+              <h3>{mTitle}</h3>
+              <span>{mSub}</span>
+            </div>
+            <button
+              type="button"
+              className="ks-admin-modal-close"
+              onClick={() => setModal({ kind: "none" })}
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="ks-admin-modal-body">{mBody}</div>
+          <div className="ks-admin-modal-foot">{mFoot}</div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="ks-admin-shell">
       {/* Sidebar */}
       <aside
-        className={`ks-admin-sidebar${collapsed ? "is-collapsed" : ""}${mobileOpen ? "is-mobile-open" : ""}`}
+        className={`ks-admin-sidebar${collapsed ? " is-collapsed" : ""}`}
         aria-label="System Admin Navigation"
       >
         <div className="ks-admin-side-head">
-          <BrandLogo tagline="Admin" />
+          <BrandLogo tagline="System Admin" />
           <button
             type="button"
             className="ks-admin-collapse"
@@ -824,35 +746,59 @@ export default function AdminDashboard({
           </button>
         </div>
 
+        <div className="ks-admin-side-search">
+          <Search size={14} />
+          <input
+            ref={searchInputRef}
+            type="text"
+            placeholder="Search pages..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && search.trim()) setView("companies");
+            }}
+          />
+          <kbd>⌘K</kbd>
+        </div>
+
         <nav>
           <div className="ks-admin-nav-group">
-            <p className="ks-admin-nav-label">Platform</p>
-            {navButton("overview", "Dashboard", <LayoutGrid size={17} />)}
-            {navButton("analytics", "Analytics", <BarChart3 size={17} />)}
-            {navButton(
+            <p className="ks-admin-nav-label">Main</p>
+            {navBtn("overview", "Dashboard", <LayoutGrid size={17} />)}
+            {navBtn("performance", "Peak hours", <Activity size={17} />)}
+            {navBtn("map", "Map view", <MapPin size={17} />)}
+          </div>
+          <div className="ks-admin-nav-group">
+            <p className="ks-admin-nav-label">Users</p>
+            {navBtn(
               "companies",
               "Companies",
               <Building2 size={17} />,
               data.totals.companies,
-              "green",
             )}
-            {navButton(
+            {navBtn("owners", "Owners & users", <Users size={17} />)}
+            {navBtn(
               "approvals",
               "Approvals",
               <CheckCircle2 size={17} />,
               data.totals.draftCompanies,
+              true,
             )}
           </div>
-
           <div className="ks-admin-nav-group">
-            <p className="ks-admin-nav-label">Control</p>
-            {navButton("reports", "Reports", <FileText size={17} />)}
-            {navButton("logs", "Logs", <ShieldCheck size={17} />)}
+            <p className="ks-admin-nav-label">Support</p>
+            {navBtn(
+              "feedback",
+              "Feedback",
+              <MessageSquare size={17} />,
+              data.totals.openFeedback,
+              true,
+            )}
           </div>
         </nav>
 
         <div className="ks-admin-account-wrap" ref={accountWrapRef}>
-          {accountMenuOpen && (
+          {accountOpen && (
             <div className="ks-admin-account-menu" role="menu">
               <p>System Admin</p>
               <button
@@ -860,16 +806,15 @@ export default function AdminDashboard({
                 role="menuitem"
                 className="ks-admin-menu-item"
                 onClick={() => {
-                  setAccountMenuOpen(false);
-                  setPasswordStatus("");
-                  setPasswordError(false);
+                  setAccountOpen(false);
+                  setPwStatus("");
+                  setPwError(false);
                   setNewPassword("");
                   setConfirmPassword("");
-                  setPasswordModalOpen(true);
+                  setModal({ kind: "password" });
                 }}
               >
-                <KeyRound size={16} aria-hidden="true" />
-                Change password
+                <KeyRound size={15} /> Change password
               </button>
               <button
                 type="button"
@@ -877,137 +822,95 @@ export default function AdminDashboard({
                 disabled={signingOut}
                 className="ks-admin-menu-item"
                 onClick={() => {
-                  setAccountMenuOpen(false);
+                  setAccountOpen(false);
                   void handleSignOut();
                 }}
               >
-                <LogOut size={16} aria-hidden="true" />
-                {signingOut ? "Logging out…" : "Log out"}
+                <LogOut size={15} /> {signingOut ? "Logging out…" : "Log out"}
               </button>
             </div>
           )}
           <button
             type="button"
             className="ks-admin-account"
-            aria-expanded={accountMenuOpen}
-            aria-haspopup="menu"
-            onClick={() => setAccountMenuOpen((open) => !open)}
+            aria-expanded={accountOpen}
+            onClick={() => setAccountOpen((v) => !v)}
           >
             <span className="ks-admin-avatar">KS</span>
             <span className="ks-admin-account-text">
               <strong>System Admin</strong>
               <small>{adminEmail}</small>
             </span>
-            <ChevronsUpDown
-              size={15}
-              className="ks-admin-account-chevron"
-              aria-hidden="true"
-            />
+            <ChevronsUpDown size={15} className="ks-admin-account-chevron" />
           </button>
         </div>
       </aside>
 
-      {/* Main Panel */}
+      {/* Main Rounded Panel */}
       <div className="ks-admin-panel">
         <header className="ks-admin-topbar">
-          <button
-            type="button"
-            className="ks-admin-icon-btn ks-admin-mobile-btn"
-            aria-label="Open menu"
-            onClick={() => setMobileOpen((v) => !v)}
-          >
-            <Menu size={17} />
-          </button>
-
-          <div className="ks-admin-search">
-            <Search size={15} />
-            <input
-              type="text"
-              placeholder="Search companies..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && search.trim()) setView("companies");
-              }}
-            />
+          <div className="ks-admin-heading">
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
           </div>
-
-          <div className="ks-admin-top-right">
-            <label className="ks-admin-pill">
-              <Calendar size={14} />
-              <select
-                value={period}
-                onChange={(e) => setPeriod(e.target.value as PeriodKey)}
-                aria-label="Period"
-              >
-                <option value="all">All Time</option>
-                <option value="30d">Last 30d</option>
-                <option value="7d">Last 7d</option>
-              </select>
-            </label>
+          <div className="ks-admin-role-badge">
+            <ShieldCheck size={16} /> KitchenSync Admin
           </div>
         </header>
 
         <main className="ks-admin-content">
           {view === "overview" && (
             <>
-              <div className="ks-admin-head">
-                <h1>Admin Dashboard</h1>
-                <div className="ks-admin-actions">
+              {/* Kept Today / Weekend / 7-day avg tabs */}
+              <div className="ks-admin-range-bar">
+                <div className="ks-admin-range" role="tablist">
                   <button
                     type="button"
-                    className="ks-admin-btn"
-                    onClick={() => setView("companies")}
+                    className={dayKey === "today" ? "is-active" : ""}
+                    onClick={() => setDayKey("today")}
                   >
-                    Companies
+                    Today
                   </button>
                   <button
                     type="button"
-                    className="ks-admin-btn ks-admin-btn-primary"
-                    onClick={exportCompaniesCsv}
+                    className={dayKey === "weekend" ? "is-active" : ""}
+                    onClick={() => setDayKey("weekend")}
                   >
-                    <Download size={14} /> Export CSV
+                    Weekend
+                  </button>
+                  <button
+                    type="button"
+                    className={dayKey === "avg" ? "is-active" : ""}
+                    onClick={() => setDayKey("avg")}
+                  >
+                    7-day avg
                   </button>
                 </div>
+                <span className="ks-admin-range-note">
+                  Peak activity: {activePeak.peakLabel} ({activePeak.peakCount}{" "}
+                  events)
+                </span>
               </div>
 
+              {/* Classic BEFORE layout: 4 KPI cards */}
               <div className="ks-admin-kpis">
                 <button
                   type="button"
                   className="ks-admin-kpi is-hero"
-                  onClick={() => setDrawer({ kind: "kpi", key: "gmv" })}
+                  onClick={() => setModal({ kind: "kpi", key: "users" })}
                 >
                   <div className="ks-admin-kpi-top">
                     <span className="ks-admin-kpi-icon">
-                      <Wallet size={16} />
+                      <Users size={16} />
                     </span>
                   </div>
                   <div>
-                    <div className="ks-admin-kpi-label">GMV</div>
+                    <div className="ks-admin-kpi-label">Total Users</div>
                     <div className="ks-admin-kpi-val">
-                      {rmShort(data.totals.gmvCents)}
-                    </div>
-                    <span className="ks-admin-chip">Live DB</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="ks-admin-kpi"
-                  onClick={() => setDrawer({ kind: "kpi", key: "orders" })}
-                >
-                  <div className="ks-admin-kpi-top">
-                    <span className="ks-admin-kpi-icon">
-                      <ShoppingCart size={16} />
-                    </span>
-                  </div>
-                  <div>
-                    <div className="ks-admin-kpi-label">Orders</div>
-                    <div className="ks-admin-kpi-val">
-                      {fmt(data.totals.orders)}
+                      {data.totals.totalUsers}
                     </div>
                     <span className="ks-admin-chip">
-                      {data.totals.completionRate}% done
+                      {data.totals.activeUsers} active
                     </span>
                   </div>
                 </button>
@@ -1015,13 +918,10 @@ export default function AdminDashboard({
                 <div
                   role="button"
                   tabIndex={0}
-                  className="ks-admin-kpi is-clickable"
-                  onClick={() => setDrawer({ kind: "kpi", key: "companies" })}
+                  className="ks-admin-kpi"
+                  onClick={() => setModal({ kind: "kpi", key: "companies" })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setDrawer({ kind: "kpi", key: "companies" });
-                    }
+                    if (e.key === "Enter") setModal({ kind: "kpi", key: "companies" });
                   }}
                 >
                   <div className="ks-admin-kpi-top">
@@ -1031,13 +931,13 @@ export default function AdminDashboard({
                     <button
                       type="button"
                       className="ks-admin-corner"
-                      aria-label="Open Companies page"
+                      aria-label="Open Companies"
                       onClick={(e) => {
                         e.stopPropagation();
                         setView("companies");
                       }}
                     >
-                      <ArrowUpRight size={16} aria-hidden="true" />
+                      <ArrowUpRight size={16} />
                     </button>
                   </div>
                   <div>
@@ -1054,13 +954,10 @@ export default function AdminDashboard({
                 <div
                   role="button"
                   tabIndex={0}
-                  className="ks-admin-kpi is-orange is-clickable"
-                  onClick={() => setDrawer({ kind: "kpi", key: "draft" })}
+                  className="ks-admin-kpi is-orange"
+                  onClick={() => setModal({ kind: "kpi", key: "approvals" })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setDrawer({ kind: "kpi", key: "draft" });
-                    }
+                    if (e.key === "Enter") setModal({ kind: "kpi", key: "approvals" });
                   }}
                 >
                   <div className="ks-admin-kpi-top">
@@ -1070,69 +967,86 @@ export default function AdminDashboard({
                     <button
                       type="button"
                       className="ks-admin-corner"
-                      aria-label="Open Approvals page"
+                      aria-label="Open Approvals"
                       onClick={(e) => {
                         e.stopPropagation();
                         setView("approvals");
                       }}
                     >
-                      <ArrowUpRight size={16} aria-hidden="true" />
+                      <ArrowUpRight size={16} />
                     </button>
                   </div>
                   <div>
-                    <div className="ks-admin-kpi-label">Drafts</div>
+                    <div className="ks-admin-kpi-label">Approvals</div>
                     <div className="ks-admin-kpi-val">
                       {data.totals.draftCompanies}
                     </div>
                     <span
-                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? "warn" : ""}`}
+                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? " warn" : ""}`}
                     >
                       {data.totals.draftCompanies > 0 ? "Review" : "Clear"}
                     </span>
                   </div>
                 </div>
+
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="ks-admin-kpi"
+                  onClick={() => setModal({ kind: "kpi", key: "feedback" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") setModal({ kind: "kpi", key: "feedback" });
+                  }}
+                >
+                  <div className="ks-admin-kpi-top">
+                    <span className="ks-admin-kpi-icon">
+                      <MessageSquare size={16} />
+                    </span>
+                    <button
+                      type="button"
+                      className="ks-admin-corner"
+                      aria-label="Open Feedback"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setView("feedback");
+                      }}
+                    >
+                      <ArrowUpRight size={16} />
+                    </button>
+                  </div>
+                  <div>
+                    <div className="ks-admin-kpi-label">Feedback</div>
+                    <div className="ks-admin-kpi-val">
+                      {data.totals.openFeedback}
+                    </div>
+                    <span className="ks-admin-chip">Open tickets</span>
+                  </div>
+                </div>
               </div>
 
+              {/* Middle 2-col: Peak Hours + Users per Company */}
               <div className="ks-admin-mid">
                 <div
                   className="ks-admin-card is-clickable"
-                  onClick={() => setDrawer({ kind: "chart" })}
+                  onClick={() => setModal({ kind: "peak" })}
                 >
                   <div className="ks-admin-card-head">
                     <div className="ks-admin-card-title">
                       <span className="ks-admin-card-icon">
                         <Activity size={14} />
                       </span>
-                      <h2>{metric === "revenue" ? "Revenue" : "Orders"}</h2>
+                      <h2>Peak Hours (System Activity)</h2>
                     </div>
-                    <div
-                      style={{ display: "flex", alignItems: "center", gap: 8 }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="ks-admin-seg">
-                        <button
-                          type="button"
-                          className={metric === "revenue" ? "is-active" : ""}
-                          onClick={() => setMetric("revenue")}
-                        >
-                          Revenue
-                        </button>
-                        <button
-                          type="button"
-                          className={metric === "orders" ? "is-active" : ""}
-                          onClick={() => setMetric("orders")}
-                        >
-                          Orders
-                        </button>
-                      </div>
-                    </div>
+                    <span className="ks-admin-chip">
+                      {activePeak.totalEvents} events
+                    </span>
                   </div>
                   <div className="ks-admin-chart-wrap">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={seriesData}>
+                      <AreaChart data={peakChartData}>
                         <defs>
                           <linearGradient
-                            id="ksAdminGrad"
+                            id="ksPeakGrad"
                             x1="0"
                             y1="0"
                             x2="0"
@@ -1165,377 +1079,206 @@ export default function AdminDashboard({
                           tick={{ fontSize: 11, fill: "#85897f" }}
                           axisLine={false}
                           tickLine={false}
-                          width={46}
+                          width={34}
                         />
                         <Tooltip />
                         <Area
                           type="monotone"
-                          dataKey={metric}
+                          dataKey="events"
                           stroke="#243b27"
                           strokeWidth={2.4}
-                          fill="url(#ksAdminGrad)"
+                          fill="url(#ksPeakGrad)"
                         />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
 
-                <div
-                  className="ks-admin-card is-clickable"
-                  onClick={() => setDrawer({ kind: "cuisine" })}
-                >
-                  <div className="ks-admin-card-head">
-                    <div className="ks-admin-card-title">
-                      <span className="ks-admin-card-icon">
-                        <PieChart size={14} />
-                      </span>
-                      <h2>Cuisine</h2>
-                    </div>
-                  </div>
-                  <div className="ks-admin-donut-wrap">
-                    <div className="ks-admin-donut-box">
-                      <svg viewBox="0 0 158 158" width={158} height={158}>
-                        {donutSlices}
-                      </svg>
-                      <div className="ks-admin-donut-center">
-                        <strong>
-                          {(data.totals.gmvCents / 100000).toFixed(1)}K
-                        </strong>
-                        <span>RM</span>
-                      </div>
-                    </div>
-                    <ul className="ks-admin-legend">
-                      {data.cuisineShare.length ? (
-                        data.cuisineShare.map((s) => (
-                          <li key={s.cuisine}>
-                            <i
-                              style={{
-                                background:
-                                  CUISINE_COLORS[s.cuisine] ?? "#426b47",
-                              }}
-                            />
-                            <span>{s.cuisine}</span>
-                            <b>{s.percent}%</b>
-                          </li>
-                        ))
-                      ) : (
-                        <li style={{ color: "#85897f" }}>No sales yet</li>
-                      )}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              <div className="ks-admin-bot">
                 <div className="ks-admin-card">
                   <div className="ks-admin-card-head">
                     <div className="ks-admin-card-title">
                       <span className="ks-admin-card-icon">
-                        <Building2 size={14} />
+                        <Users size={14} />
                       </span>
-                      <h2>Top Companies</h2>
+                      <h2>Users per Company</h2>
                     </div>
                     <button
                       type="button"
                       className="ks-admin-link"
-                      onClick={() => setView("companies")}
+                      onClick={() => setView("owners")}
                     >
                       All →
                     </button>
                   </div>
-                  <div className="ks-admin-table-wrap">
-                    <table className="ks-admin-table">
-                      <thead>
-                        <tr>
-                          <th>Company</th>
-                          <th>Orders</th>
-                          <th>Revenue</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.companies.slice(0, 4).map((c) => (
-                          <tr
-                            key={c.id}
-                            className="is-row-click"
-                            onClick={() =>
-                              setDrawer({ kind: "company", id: c.id })
-                            }
-                          >
-                            <td>
-                              <div className="ks-admin-co">
-                                <span
-                                  className={`ks-admin-mono${c.published ? "dark" : ""}`}
-                                >
-                                  {c.initials}
-                                </span>
-                                <strong>{c.name}</strong>
-                              </div>
-                            </td>
-                            <td>{c.ordersCount}</td>
-                            <td style={{ fontWeight: 600 }}>
-                              {rmShort(c.revenueCents)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="ks-admin-bars">
+                    {data.companies.map((c, idx) => (
+                      <div
+                        key={c.id}
+                        className="ks-admin-bar-row"
+                        onClick={() => setModal({ kind: "company", id: c.id })}
+                      >
+                        <div className="ks-admin-bar-meta">
+                          <strong>{c.name}</strong>
+                          <span>
+                            {c.activeUsersCount}/{c.usersCount} users
+                          </span>
+                        </div>
+                        <div className="ks-admin-bar-track">
+                          <div
+                            className="ks-admin-bar-fill"
+                            style={{
+                              width: `${(c.usersCount / maxCompanyUsers) * 100}%`,
+                              background:
+                                idx === 0 ? "#243b27" : "#426b47",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
+              </div>
 
+              {/* Bottom 2-col: Regional Spread + Feedback */}
+              <div className="ks-admin-equal">
                 <div className="ks-admin-card">
                   <div className="ks-admin-card-head">
                     <div className="ks-admin-card-title">
                       <span className="ks-admin-card-icon">
-                        <CheckCircle2 size={14} />
+                        <MapPin size={14} />
                       </span>
-                      <h2>Registrations</h2>
+                      <h2>Regional Spread</h2>
                     </div>
                     <button
                       type="button"
                       className="ks-admin-link"
-                      onClick={() => setView("approvals")}
+                      onClick={() => setView("map")}
                     >
-                      Review →
+                      Map →
                     </button>
                   </div>
-                  <div className="ks-admin-feed">
-                    {data.companies.slice(0, 4).map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className="ks-admin-feed-item"
-                        onClick={() => setDrawer({ kind: "company", id: c.id })}
+                  <div className="ks-admin-bars">
+                    {data.regions.map((r, i) => (
+                      <div
+                        key={r.state}
+                        className="ks-admin-bar-row"
+                        onClick={() => {
+                          setMapStateFilter(r.state);
+                          setView("map");
+                        }}
                       >
-                        <span className="ks-admin-mono">{c.initials}</span>
-                        <strong>{c.name}</strong>
-                        <span
-                          className={`ks-admin-status ${c.published ? "published" : "draft"}`}
-                        >
-                          {c.published ? "Live" : "Draft"}
-                        </span>
-                      </button>
+                        <div className="ks-admin-bar-meta">
+                          <strong>{r.state}</strong>
+                          <span>
+                            {r.count} {r.count === 1 ? "company" : "companies"}{" "}
+                            · {r.users} users
+                          </span>
+                        </div>
+                        <div className="ks-admin-bar-track">
+                          <div
+                            className="ks-admin-bar-fill"
+                            style={{
+                              width: `${(r.count / maxRegionCount) * 100}%`,
+                              background: i === 0 ? "#243b27" : "#426b47",
+                            }}
+                          />
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
 
-                <div
-                  className="ks-admin-card is-clickable"
-                  onClick={() => setDrawer({ kind: "health" })}
-                >
+                <div className="ks-admin-card">
                   <div className="ks-admin-card-head">
                     <div className="ks-admin-card-title">
                       <span className="ks-admin-card-icon">
-                        <ShieldCheck size={14} />
+                        <MessageSquare size={14} />
                       </span>
-                      <h2>Health</h2>
+                      <h2>Recent Feedback</h2>
                     </div>
+                    <button
+                      type="button"
+                      className="ks-admin-link"
+                      onClick={() => setView("feedback")}
+                    >
+                      Inbox →
+                    </button>
                   </div>
-                  <div className="ks-admin-gauges">
-                    <div className="ks-admin-gauge">
-                      <MiniRing
-                        pct={data.totals.publishedRate}
-                        color="#243b27"
-                      />
-                      <strong>Live</strong>
-                    </div>
-                    <div className="ks-admin-gauge">
-                      <MiniRing
-                        pct={data.totals.completionRate}
-                        color="#426b47"
-                      />
-                      <strong>Done</strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-
-          {view === "companies" && (
-            <>
-              <div className="ks-admin-head">
-                <h1>Companies</h1>
-                <button
-                  type="button"
-                  className="ks-admin-btn ks-admin-btn-primary"
-                  onClick={exportCompaniesCsv}
-                >
-                  <Download size={14} /> CSV
-                </button>
-              </div>
-              <div className="ks-admin-card">
-                <div className="ks-admin-toolbar">
-                  <select
-                    className="ks-admin-select"
-                    value={cuisineFilter}
-                    onChange={(e) => setCuisineFilter(e.target.value)}
-                  >
-                    <option value="all">All Cuisines</option>
-                    <option value="Local">Local</option>
-                    <option value="Western">Western</option>
-                    <option value="Asian">Asian</option>
-                    <option value="Drinks">Drinks</option>
-                  </select>
-                  <select
-                    className="ks-admin-select"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                  >
-                    <option value="all">All Status</option>
-                    <option value="published">Published</option>
-                    <option value="draft">Draft</option>
-                  </select>
-                  <span
-                    style={{
-                      marginLeft: "auto",
-                      fontSize: 12,
-                      color: "#6b7067",
-                    }}
-                  >
-                    {filteredCompanies.length} / {data.companies.length}
-                  </span>
-                </div>
-                <div className="ks-admin-table-wrap">
-                  <table className="ks-admin-table">
-                    <thead>
-                      <tr>
-                        <th>Company</th>
-                        <th>Owner</th>
-                        <th>Cuisine</th>
-                        <th>Orders</th>
-                        <th>Revenue</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredCompanies.map((c) => (
-                        <tr
-                          key={c.id}
-                          className="is-row-click"
-                          onClick={() =>
-                            setDrawer({ kind: "company", id: c.id })
-                          }
+                  {data.feedback.length ? (
+                    <div className="ks-admin-fb-list">
+                      {data.feedback.slice(0, 3).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className="ks-admin-fb-item"
+                          onClick={() => {
+                            setFbReply(f.adminReply);
+                            setModal({ kind: "feedback", id: f.id });
+                          }}
                         >
-                          <td>
-                            <div className="ks-admin-co">
-                              <span
-                                className={`ks-admin-mono${c.published ? "dark" : ""}`}
-                              >
-                                {c.initials}
-                              </span>
-                              <strong>{c.name}</strong>
-                            </div>
-                          </td>
-                          <td>{c.ownerName}</td>
-                          <td>{c.cuisine}</td>
-                          <td>{c.ordersCount}</td>
-                          <td style={{ fontWeight: 600 }}>
-                            {rmShort(c.revenueCents)}
-                          </td>
-                          <td>
-                            <span
-                              className={`ks-admin-status ${c.published ? "published" : "draft"}`}
-                            >
-                              {c.published ? "Published" : "Draft"}
+                          <div className="ks-admin-fb-top">
+                            <strong>{f.companyName}</strong>
+                            <span className={`ks-admin-status ${f.status}`}>
+                              {f.status}
                             </span>
-                          </td>
-                        </tr>
+                          </div>
+                          <span style={{ fontSize: 12.5, color: "#464e46" }}>
+                            {f.message}
+                          </span>
+                        </button>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: 13, color: "#6b7067" }}>
+                      {data.feedbackReady
+                        ? "No feedback tickets submitted yet."
+                        : "Apply migration 202612260001_support_feedback.sql in Supabase to enable live feedback."}
+                    </p>
+                  )}
                 </div>
               </div>
             </>
           )}
 
-          {view === "approvals" && (
+          {view === "performance" && (
             <>
-              <div className="ks-admin-head">
-                <h1>Approvals</h1>
-              </div>
-              <div className="ks-admin-card">
-                <div className="ks-admin-table-wrap">
-                  <table className="ks-admin-table">
-                    <thead>
-                      <tr>
-                        <th>Company</th>
-                        <th>Reg No</th>
-                        <th>Owner</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: "right" }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {draftCompanies.length ? (
-                        draftCompanies.map((c) => (
-                          <tr
-                            key={c.id}
-                            className="is-row-click"
-                            onClick={() =>
-                              setDrawer({ kind: "company", id: c.id })
-                            }
-                          >
-                            <td>
-                              <strong>{c.name}</strong>
-                            </td>
-                            <td style={{ fontFamily: "monospace" }}>
-                              {c.registrationNumber}
-                            </td>
-                            <td>{c.ownerName}</td>
-                            <td>
-                              <span className="ks-admin-status draft">
-                                Draft
-                              </span>
-                            </td>
-                            <td
-                              style={{ textAlign: "right" }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                disabled={busyId === c.id}
-                                className="ks-admin-btn ks-admin-btn-sm ks-admin-btn-hunter"
-                                onClick={() => togglePublish(c)}
-                              >
-                                {busyId === c.id ? "Saving…" : "Publish"}
-                              </button>
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td
-                            colSpan={5}
-                            style={{
-                              textAlign: "center",
-                              color: "#6b7067",
-                              padding: 28,
-                            }}
-                          >
-                            All companies are published.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+              <div className="ks-admin-range-bar">
+                <div className="ks-admin-range" role="tablist">
+                  <button
+                    type="button"
+                    className={dayKey === "today" ? "is-active" : ""}
+                    onClick={() => setDayKey("today")}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    className={dayKey === "weekend" ? "is-active" : ""}
+                    onClick={() => setDayKey("weekend")}
+                  >
+                    Weekend
+                  </button>
+                  <button
+                    type="button"
+                    className={dayKey === "avg" ? "is-active" : ""}
+                    onClick={() => setDayKey("avg")}
+                  >
+                    7-day avg
+                  </button>
                 </div>
+                <span className="ks-admin-range-note">
+                  {data.totals.totalEvents} real DB events (orders + receipts +
+                  stock movements)
+                </span>
               </div>
-            </>
-          )}
-
-          {view === "analytics" && (
-            <>
-              <div className="ks-admin-head">
-                <h1>Analytics</h1>
-              </div>
-              <div className="ks-admin-mid">
+              <div className="ks-admin-equal">
                 <div className="ks-admin-card">
                   <div className="ks-admin-card-head">
-                    <h2>Monthly Orders</h2>
+                    <h2>Activity Distribution</h2>
                   </div>
                   <div className="ks-admin-chart-wrap">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.monthlyOrders}>
+                      <AreaChart data={peakChartData}>
                         <CartesianGrid
                           strokeDasharray="3 4"
                           stroke="#ecefe9"
@@ -1551,361 +1294,471 @@ export default function AdminDashboard({
                           tick={{ fontSize: 11, fill: "#85897f" }}
                           axisLine={false}
                           tickLine={false}
-                          width={40}
+                          width={34}
                         />
                         <Tooltip />
-                        <Bar
-                          dataKey="orders"
-                          fill="#426b47"
-                          radius={[6, 6, 0, 0]}
+                        <Area
+                          type="monotone"
+                          dataKey="events"
+                          stroke="#243b27"
+                          strokeWidth={2.4}
+                          fill="#426b472b"
                         />
-                      </BarChart>
+                      </AreaChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
-
                 <div className="ks-admin-card">
                   <div className="ks-admin-card-head">
-                    <h2>Benchmarks</h2>
+                    <h2>Weekly Heatmap</h2>
                   </div>
-                  <div className="ks-admin-bars">
-                    <div>
-                      <div className="ks-admin-bar-meta">
-                        <strong>Published</strong>
-                        <span>{data.totals.publishedRate}%</span>
-                      </div>
-                      <div className="ks-admin-bar-track">
-                        <div
-                          className="ks-admin-bar-fill"
-                          style={{
-                            width: `${data.totals.publishedRate}%`,
-                            background: "#243b27",
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ks-admin-bar-meta">
-                        <strong>Kitchen Open</strong>
-                        <span>{data.totals.openKitchenRate}%</span>
-                      </div>
-                      <div className="ks-admin-bar-track">
-                        <div
-                          className="ks-admin-bar-fill"
-                          style={{ width: `${data.totals.openKitchenRate}%` }}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ks-admin-bar-meta">
-                        <strong>Completed Orders</strong>
-                        <span>{data.totals.completionRate}%</span>
-                      </div>
-                      <div className="ks-admin-bar-track">
-                        <div
-                          className="ks-admin-bar-fill"
-                          style={{
-                            width: `${data.totals.completionRate}%`,
-                            background: "#7aa37d",
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ks-admin-bar-meta">
-                        <strong>Waste Rate</strong>
-                        <span>{data.totals.wastePercent}%</span>
-                      </div>
-                      <div className="ks-admin-bar-track">
-                        <div
-                          className="ks-admin-bar-fill"
-                          style={{
-                            width: `${Math.min(100, data.totals.wastePercent)}%`,
-                            background: "#dd8e58",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  {renderHeatmap()}
                 </div>
               </div>
             </>
           )}
 
-          {view === "reports" && (
-            <>
-              <div className="ks-admin-head">
-                <h1>Reports</h1>
+          {view === "map" && (
+            <div className="ks-admin-card">
+              <div className="ks-admin-card-head">
+                <h2>Company Locations</h2>
+                <select
+                  className="ks-admin-select"
+                  value={mapStateFilter}
+                  onChange={(e) => setMapStateFilter(e.target.value)}
+                >
+                  <option value="all">All states</option>
+                  {data.regions.map((r) => (
+                    <option key={r.state} value={r.state}>
+                      {r.state}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div className="ks-admin-ring-row">
-                <button
-                  type="button"
-                  className="ks-admin-ring-card"
-                  onClick={() => setDrawer({ kind: "health" })}
-                >
-                  <MiniRing pct={data.totals.publishedRate} color="#243b27" />
-                  <strong>Live</strong>
-                </button>
-                <button
-                  type="button"
-                  className="ks-admin-ring-card"
-                  onClick={() => setDrawer({ kind: "health" })}
-                >
-                  <MiniRing pct={data.totals.openKitchenRate} color="#426b47" />
-                  <strong>Open</strong>
-                </button>
-                <button
-                  type="button"
-                  className="ks-admin-ring-card"
-                  onClick={() => setDrawer({ kind: "health" })}
-                >
-                  <MiniRing pct={data.totals.completionRate} color="#7aa37d" />
-                  <strong>Done</strong>
-                </button>
-                <button
-                  type="button"
-                  className="ks-admin-ring-card"
-                  onClick={() => setDrawer({ kind: "health" })}
-                >
-                  <MiniRing
-                    pct={Math.round(data.totals.wastePercent)}
-                    color="#dd8e58"
-                  />
-                  <strong>Waste</strong>
-                </button>
-              </div>
-              <div className="ks-admin-card">
-                <div className="ks-admin-card-head">
-                  <h2>Live Exports</h2>
+              <div className="ks-admin-map">
+                <div className="ks-admin-map-grid" />
+                <div className="ks-admin-map-badge">
+                  Google Maps API ready · Frontend preview
                 </div>
-                <div className="ks-admin-table-wrap">
-                  <table className="ks-admin-table">
-                    <thead>
-                      <tr>
-                        <th>Report</th>
-                        <th>Records</th>
-                        <th style={{ textAlign: "right" }}>Download</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <strong>Companies Directory</strong>
-                        </td>
-                        <td>{data.totals.companies}</td>
-                        <td style={{ textAlign: "right" }}>
-                          <button
-                            type="button"
-                            className="ks-admin-btn ks-admin-btn-sm"
-                            onClick={exportCompaniesCsv}
-                          >
-                            CSV ↓
-                          </button>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>Cuisine GMV Share</strong>
-                        </td>
-                        <td>{data.cuisineShare.length}</td>
-                        <td style={{ textAlign: "right" }}>
-                          <button
-                            type="button"
-                            className="ks-admin-btn ks-admin-btn-sm"
-                            onClick={exportCuisineCsv}
-                          >
-                            CSV ↓
-                          </button>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>Inventory & Waste</strong>
-                        </td>
-                        <td>{data.totals.ingredients}</td>
-                        <td style={{ textAlign: "right" }}>
-                          <button
-                            type="button"
-                            className="ks-admin-btn ks-admin-btn-sm"
-                            onClick={exportWasteCsv}
-                          >
-                            CSV ↓
-                          </button>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+                {mapCompanies.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`ks-admin-pin${c.published ? "" : " is-draft"}`}
+                    style={{ left: `${c.mapX}%`, top: `${c.mapY}%` }}
+                    onClick={() => setSelectedPinId(c.id)}
+                  >
+                    <span className="ks-admin-pin-dot">
+                      {c.initials} · {c.usersCount}
+                    </span>
+                    <span className="ks-admin-pin-stem" />
+                  </button>
+                ))}
+                <div className="ks-admin-map-info">
+                  {selectedPin ? (
+                    <>
+                      <div>
+                        <strong>{selectedPin.name}</strong>
+                        <div style={{ fontSize: 12, color: "#6b7067" }}>
+                          {selectedPin.state} · {selectedPin.usersCount} users ·{" "}
+                          {selectedPin.ownerName}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="ks-admin-btn ks-admin-btn-sm ks-admin-btn-primary"
+                        onClick={() =>
+                          setModal({ kind: "company", id: selectedPin.id })
+                        }
+                      >
+                        Details
+                      </button>
+                    </>
+                  ) : (
+                    <div>
+                      <strong>Tap any pin</strong>
+                      <div style={{ fontSize: 12, color: "#6b7067" }}>
+                        {mapCompanies.length} registered companies plotted from
+                        live database addresses
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-            </>
+            </div>
           )}
 
-          {view === "logs" && (
-            <>
-              <div className="ks-admin-head">
-                <h1>Logs</h1>
+          {view === "companies" && (
+            <div className="ks-admin-card">
+              <div className="ks-admin-toolbar">
+                <select
+                  className="ks-admin-select"
+                  value={coStatusFilter}
+                  onChange={(e) => setCoStatusFilter(e.target.value)}
+                >
+                  <option value="all">All status</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+                <span style={{ marginLeft: "auto", fontSize: 12, color: "#6b7067" }}>
+                  {filteredCompanies.length} / {data.companies.length}
+                </span>
               </div>
-              <div className="ks-admin-card">
-                <div className="ks-admin-table-wrap">
-                  <table className="ks-admin-table">
-                    <thead>
-                      <tr>
-                        <th>Time</th>
-                        <th>Actor</th>
-                        <th>Action</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.activity.map((item) => (
-                        <tr key={item.id}>
-                          <td
-                            style={{ color: "#6b7067", whiteSpace: "nowrap" }}
+              <div className="ks-admin-table-wrap">
+                <table className="ks-admin-table">
+                  <thead>
+                    <tr>
+                      <th>Company</th>
+                      <th>Owner</th>
+                      <th>State</th>
+                      <th>Users</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredCompanies.map((c) => (
+                      <tr
+                        key={c.id}
+                        className="is-row-click"
+                        onClick={() => setModal({ kind: "company", id: c.id })}
+                      >
+                        <td>
+                          <div className="ks-admin-co">
+                            <span
+                              className={`ks-admin-mono${c.published ? " dark" : ""}`}
+                            >
+                              {c.initials}
+                            </span>
+                            <strong>{c.name}</strong>
+                          </div>
+                        </td>
+                        <td>{c.ownerName}</td>
+                        <td>{c.state}</td>
+                        <td>
+                          <strong>{c.usersCount}</strong> ({c.activeUsersCount}{" "}
+                          active)
+                        </td>
+                        <td>
+                          <span
+                            className={`ks-admin-status ${c.published ? "published" : "draft"}`}
                           >
-                            {formatShortTime(item.time)}
-                          </td>
-                          <td style={{ fontWeight: 600 }}>{item.actor}</td>
-                          <td>{item.action}</td>
+                            {c.published ? "Published" : "Draft"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {view === "owners" && (
+            <div className="ks-admin-card">
+              <div className="ks-admin-toolbar">
+                <select
+                  className="ks-admin-select"
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                >
+                  <option value="all">All roles</option>
+                  <option value="owner">Owner</option>
+                  <option value="employee">Staff</option>
+                </select>
+              </div>
+              <div className="ks-admin-table-wrap">
+                <table className="ks-admin-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Company</th>
+                      <th>Role</th>
+                      <th>Last sign in</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: "right" }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map((u) => {
+                      const key = `${u.userId}:${u.companyId}`;
+                      return (
+                        <tr key={key}>
                           <td>
-                            <span className={`ks-admin-status ${item.status}`}>
-                              {item.status}
+                            <strong>{u.name}</strong>
+                          </td>
+                          <td>{u.email}</td>
+                          <td>{u.companyName}</td>
+                          <td style={{ textTransform: "capitalize" }}>
+                            {u.role}
+                          </td>
+                          <td style={{ color: "#6b7067" }}>
+                            {formatDateTime(u.lastSignInAt)}
+                          </td>
+                          <td>
+                            <span
+                              className={`ks-admin-status ${u.active ? "active" : "disabled"}`}
+                            >
+                              {u.active ? "Active" : "Disabled"}
                             </span>
                           </td>
+                          <td style={{ textAlign: "right" }}>
+                            <button
+                              type="button"
+                              disabled={busyKey === key}
+                              className={`ks-admin-btn ks-admin-btn-sm ${u.active ? "ks-admin-btn-danger" : "ks-admin-btn-hunter"}`}
+                              onClick={() =>
+                                toggleUserActive(
+                                  u.userId,
+                                  u.companyId,
+                                  u.active,
+                                  u.name,
+                                )
+                              }
+                            >
+                              {u.active ? "Disable" : "Enable"}
+                            </button>
+                          </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-            </>
+            </div>
+          )}
+
+          {view === "approvals" && (
+            <div className="ks-admin-card">
+              <div className="ks-admin-table-wrap">
+                <table className="ks-admin-table">
+                  <thead>
+                    <tr>
+                      <th>Company</th>
+                      <th>Registration No.</th>
+                      <th>Owner</th>
+                      <th>Users</th>
+                      <th style={{ textAlign: "right" }}>Decision</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draftCompanies.length ? (
+                      draftCompanies.map((c) => (
+                        <tr key={c.id}>
+                          <td>
+                            <strong>{c.name}</strong>
+                          </td>
+                          <td style={{ fontFamily: "monospace" }}>
+                            {c.registrationNumber}
+                          </td>
+                          <td>{c.ownerName}</td>
+                          <td>{c.usersCount}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <button
+                              type="button"
+                              disabled={busyKey === c.id}
+                              className="ks-admin-btn ks-admin-btn-sm ks-admin-btn-hunter"
+                              onClick={() => togglePublish(c)}
+                            >
+                              Publish
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          style={{
+                            textAlign: "center",
+                            color: "#6b7067",
+                            padding: 28,
+                          }}
+                        >
+                          All registered companies are published.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {view === "feedback" && (
+            <div className="ks-admin-card">
+              <div className="ks-admin-toolbar">
+                <select
+                  className="ks-admin-select"
+                  value={fbFilter}
+                  onChange={(e) => setFbFilter(e.target.value)}
+                >
+                  <option value="all">All status</option>
+                  <option value="open">Open</option>
+                  <option value="progress">In progress</option>
+                  <option value="resolved">Resolved</option>
+                </select>
+              </div>
+              {filteredFeedback.length ? (
+                <div className="ks-admin-fb-list">
+                  {filteredFeedback.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className="ks-admin-fb-item"
+                      onClick={() => {
+                        setFbReply(f.adminReply);
+                        setModal({ kind: "feedback", id: f.id });
+                      }}
+                    >
+                      <div className="ks-admin-fb-top">
+                        <strong>{f.companyName}</strong>
+                        <span className={`ks-admin-status ${f.status}`}>
+                          {f.status}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: 13 }}>{f.message}</span>
+                      <span style={{ fontSize: 11.5, color: "#6b7067" }}>
+                        {f.senderName} ({f.senderRole}) · {f.category} ·{" "}
+                        {formatDateTime(f.createdAt)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: "#6b7067" }}>
+                  {data.feedbackReady
+                    ? "No feedback tickets found."
+                    : "Apply supabase/migrations/202612260001_support_feedback.sql in Supabase to enable live feedback tickets."}
+                </p>
+              )}
+            </div>
           )}
         </main>
       </div>
 
-      {/* Centered Popup Modal (pops up from middle-bottom, matches Edit employee modal) */}
-      {drawerContent && (
-        <div
-          className="ks-admin-backdrop"
-          onClick={() => setDrawer({ kind: "none" })}
+      {/* Mobile Bottom Nav */}
+      <nav className="ks-admin-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          type="button"
+          className={view === "overview" ? "is-active" : ""}
+          onClick={() => setView("overview")}
         >
+          Home
+        </button>
+        <button
+          type="button"
+          className={view === "performance" ? "is-active" : ""}
+          onClick={() => setView("performance")}
+        >
+          Peak
+        </button>
+        <button
+          type="button"
+          className={view === "map" ? "is-active" : ""}
+          onClick={() => setView("map")}
+        >
+          Map
+        </button>
+        <button
+          type="button"
+          className={view === "companies" ? "is-active" : ""}
+          onClick={() => setView("companies")}
+        >
+          Companies
+        </button>
+        <button
+          type="button"
+          className={view === "feedback" ? "is-active" : ""}
+          onClick={() => setView("feedback")}
+        >
+          Support
+        </button>
+      </nav>
+
+      {/* Floating Notification Bell (kept!) */}
+      <div className="ks-admin-notif-wrap">
+        <button
+          type="button"
+          className="ks-admin-notif-fab"
+          aria-label="Open notifications"
+          onClick={() => setNotifOpen((v) => !v)}
+        >
+          <Bell size={22} />
+          {unreadCount > 0 && (
+            <span
+              className="ks-admin-notif-badge"
+              data-urgent={hasUrgentUnread ? "true" : "false"}
+            >
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      </div>
+      {notifOpen && (
+        <>
           <div
-            className="ks-admin-modal"
+            className="ks-admin-notif-backdrop"
+            onClick={() => setNotifOpen(false)}
+          />
+          <div
+            className="ks-admin-notif-dialog"
             role="dialog"
-            aria-modal="true"
-            aria-label={drawerContent.title}
-            onClick={(e) => e.stopPropagation()}
+            aria-label="Notifications"
           >
-            <div className="ks-admin-modal-head">
-              <div>
-                <h3>{drawerContent.title}</h3>
-                <span>{drawerContent.subtitle}</span>
-              </div>
+            <div className="ks-admin-notif-head">
+              <h2>Notifications</h2>
+              <button
+                type="button"
+                className="ks-admin-link"
+                onClick={() =>
+                  setReadIds(data.notifications.map((n) => n.id))
+                }
+              >
+                Mark all read
+              </button>
               <button
                 type="button"
                 className="ks-admin-modal-close"
-                aria-label="Close details"
-                onClick={() => setDrawer({ kind: "none" })}
+                aria-label="Close notifications"
+                onClick={() => setNotifOpen(false)}
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="ks-admin-modal-body">{drawerContent.body}</div>
-            <div className="ks-admin-modal-foot">
-              {drawerContent.foot ?? (
-                <button
-                  type="button"
-                  className="ks-admin-btn"
-                  onClick={() => setDrawer({ kind: "none" })}
-                >
-                  Close
-                </button>
-              )}
+            <div className="ks-admin-notif-body">
+              {data.notifications.map((n) => {
+                const unread = !readIds.includes(n.id);
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className={`ks-admin-notif-row${unread ? " unread" : ""}`}
+                    onClick={() => {
+                      setReadIds((prev) =>
+                        prev.includes(n.id) ? prev : [...prev, n.id],
+                      );
+                      setNotifOpen(false);
+                      setView(n.target);
+                    }}
+                  >
+                    <strong>
+                      {n.title}
+                      {unread && n.urgent && (
+                        <i className="ks-admin-notif-dot" />
+                      )}
+                    </strong>
+                    <span>{n.detail}</span>
+                    <small>{n.time}</small>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
+        </>
       )}
 
-      {passwordModalOpen && (
-        <div
-          className="ks-admin-backdrop"
-          onClick={() => setPasswordModalOpen(false)}
-        >
-          <div
-            className="ks-admin-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Change password"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="ks-admin-modal-head">
-              <div>
-                <h3>Change password</h3>
-                <span>{adminEmail}</span>
-              </div>
-              <button
-                type="button"
-                className="ks-admin-modal-close"
-                aria-label="Close"
-                onClick={() => setPasswordModalOpen(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleChangePassword}>
-              <div className="ks-admin-modal-body">
-                <div className="ks-admin-pw-form">
-                  <label className="ks-admin-pw-field">
-                    New password
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                    />
-                  </label>
-                  <label className="ks-admin-pw-field">
-                    Confirm password
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                    />
-                  </label>
-                  {passwordStatus && (
-                    <p
-                      role={passwordError ? "alert" : "status"}
-                      className={`ks-admin-pw-status${passwordError ? "is-error" : ""}`}
-                    >
-                      {passwordStatus}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="ks-admin-modal-foot">
-                <button
-                  type="button"
-                  className="ks-admin-btn"
-                  onClick={() => setPasswordModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={passwordBusy}
-                  className="ks-admin-btn ks-admin-btn-primary"
-                >
-                  {passwordBusy ? "Saving…" : "Save password"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {renderModal()}
 
       {toast && (
         <div role="status" className="ks-admin-toast">
