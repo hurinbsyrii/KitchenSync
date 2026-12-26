@@ -41,6 +41,7 @@ export const config = {
     "/ingredient/:path*",
     "/suppliers/:path*",
     "/employees/:path*",
+    "/support/:path*",
     "/customer/:path*",
   ],
 };

@@ -96,7 +96,16 @@ export type AdminDashboardData = {
 };
 
 const HOUR_SLOTS = [8, 10, 12, 14, 16, 18, 20, 22];
-const HOUR_LABELS = ["8a", "10a", "12p", "2p", "4p", "6p", "8p", "10p"];
+const HOUR_LABELS = [
+  "8 AM",
+  "10 AM",
+  "12 PM",
+  "2 PM",
+  "4 PM",
+  "6 PM",
+  "8 PM",
+  "10 PM",
+];
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function makeInitials(name: string) {

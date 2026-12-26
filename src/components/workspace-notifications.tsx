@@ -23,6 +23,7 @@ const workspacePaths = [
   "/preparation",
   "/trace-orders",
   "/employees",
+  "/support",
 ];
 
 const NotificationsContext = createContext<{

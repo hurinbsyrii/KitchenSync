@@ -1,5 +1,6 @@
 import {
   Book,
+  Chat,
   Dashboard,
   DeliveryParcel,
   DeliveryTruck,
@@ -19,7 +20,8 @@ export type WorkspaceArea =
   | "suppliers"
   | "receive"
   | "menu"
-  | "preparation";
+  | "preparation"
+  | "support";
 
 export type WorkspaceNavItem = {
   href: string;
@@ -123,6 +125,17 @@ export const workspaceNav: WorkspaceNavGroup[] = [
         icon: Settings,
         only: "owner",
         isCurrent: dashboardTab("settings"),
+      },
+    ],
+  },
+  {
+    label: "Support",
+    items: [
+      {
+        href: "/support",
+        label: "Support & feedback",
+        icon: Chat,
+        isCurrent: (area) => area === "support",
       },
     ],
   },

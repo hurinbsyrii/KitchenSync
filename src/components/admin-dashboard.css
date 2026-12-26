@@ -418,8 +418,10 @@
   box-shadow: 0 1px 2px #1f2a1c14;
 }
 .ks-admin-range-note {
-  color: #7d837b;
-  font-size: 12.5px;
+  color: #3c463e;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 /* Classic BEFORE dashboard layout: 4 KPI row + 2-col middle + 2-col bottom */
@@ -644,9 +646,11 @@
   color: var(--ad-muted);
 }
 .ks-admin-heat-axis {
-  font-size: 10px;
-  color: var(--ad-muted-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ad-muted);
   text-align: center;
+  white-space: nowrap;
 }
 .ks-admin-heat-cell {
   height: 22px;
