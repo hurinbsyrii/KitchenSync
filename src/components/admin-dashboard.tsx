@@ -31,6 +31,7 @@ import {
   YAxis,
 } from "recharts";
 import BrandLogo from "@/components/brand-logo";
+import AdminCompanyMap from "@/components/admin-company-map";
 import { api } from "@/lib/backend/client";
 import type {
   AdminCompanyRow,
@@ -69,7 +70,7 @@ const VIEW_META: Record<AdminView, [string, string]> = {
   ],
   map: [
     "Map view",
-    "Registered company locations across Malaysia (Google Maps API ready).",
+    "Live company locations across Malaysia.",
   ],
   companies: [
     "Companies",
@@ -223,9 +224,6 @@ export default function AdminDashboard({
       ),
     [data.companies, mapStateFilter],
   );
-
-  const selectedPin =
-    data.companies.find((c) => c.id === selectedPinId) ?? null;
 
   const selectedCompany: AdminCompanyRow | undefined =
     modal.kind === "company"
@@ -1335,56 +1333,12 @@ export default function AdminDashboard({
                   ))}
                 </select>
               </div>
-              <div className="ks-admin-map">
-                <div className="ks-admin-map-grid" />
-                <div className="ks-admin-map-badge">
-                  Google Maps API ready · Frontend preview
-                </div>
-                {mapCompanies.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`ks-admin-pin${c.published ? "" : " is-draft"}`}
-                    style={{ left: `${c.mapX}%`, top: `${c.mapY}%` }}
-                    onClick={() => setSelectedPinId(c.id)}
-                  >
-                    <span className="ks-admin-pin-dot">
-                      {c.initials} · {c.usersCount}
-                    </span>
-                    <span className="ks-admin-pin-stem" />
-                  </button>
-                ))}
-                <div className="ks-admin-map-info">
-                  {selectedPin ? (
-                    <>
-                      <div>
-                        <strong>{selectedPin.name}</strong>
-                        <div style={{ fontSize: 12, color: "#6b7067" }}>
-                          {selectedPin.state} · {selectedPin.usersCount} users ·{" "}
-                          {selectedPin.ownerName}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="ks-admin-btn ks-admin-btn-sm ks-admin-btn-primary"
-                        onClick={() =>
-                          setModal({ kind: "company", id: selectedPin.id })
-                        }
-                      >
-                        Details
-                      </button>
-                    </>
-                  ) : (
-                    <div>
-                      <strong>Tap any pin</strong>
-                      <div style={{ fontSize: 12, color: "#6b7067" }}>
-                        {mapCompanies.length} registered companies plotted from
-                        live database addresses
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <AdminCompanyMap
+                companies={mapCompanies}
+                selectedPinId={selectedPinId}
+                onSelectPin={(id) => setSelectedPinId(id)}
+                onOpenDetails={(id) => setModal({ kind: "company", id })}
+              />
             </div>
           )}
 
