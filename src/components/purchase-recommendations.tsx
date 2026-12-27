@@ -1,11 +1,30 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { BrainCircuit, PackagePlus } from "lucide-react";
+import {
+  BrainCircuit,
+  CalendarDays,
+  ClipboardList,
+  PackagePlus,
+  Phone,
+  TrendingUp,
+} from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Ingredient, Workspace } from "@/lib/backend/types";
 import {
+  buildCurrentSituation,
+  recentIngredientHistory,
+  type CurrentSituation,
+} from "@/lib/demand-situation";
+import { buildFestiveDemandGuidance } from "@/lib/festive-demand";
+import {
+  buildMalaysiaCalendarContext,
+  formatMalaysiaCalendarDate,
+  malaysiaToday,
+} from "@/lib/malaysia-calendar";
+import {
   buildPurchaseRecommendations,
+  buildSupplierPurchaseList,
   DEFAULT_PLANNING_DAYS,
   DEFAULT_SAFETY_DAYS,
   type DemandSource,
@@ -20,6 +39,7 @@ import {
   resolveAiPurchaseDemand,
   calculatePurchaseRecommendation,
   estimateDailyUsage,
+  purchaseExplanationText,
 } from "@/lib/purchase-recommendations";
 
 type ForecastResponse = {
@@ -41,61 +61,60 @@ function quantity(value: number, unit: string) {
   return `${formatQuantity(value)} ${formatUnitDisplay(unit)}`.trim();
 }
 
-function demandSourceLabel(
-  source: DemandSource | string,
-  minimumStockDriven = false,
-) {
-  if (minimumStockDriven) return "Minimum stock target";
+function demandSourceLabel(source: DemandSource | string) {
   switch (source) {
     case "historical-orders":
-      return "Gemini forecast from accepted orders";
+      return "Based on your recent orders";
     case "stock-baseline":
-      return "Estimate from available stock";
+      return "Based on the stock you have";
     default:
-      return "No usage data";
+      return "Not enough order data";
   }
 }
 
-function recentIngredientHistory(data: Workspace, ingredientId: string) {
-  const dailyUsage = new Map<string, number>();
-  const today = new Date();
-  for (let offset = 0; offset < 30; offset += 1) {
-    const date = new Date(
-      Date.UTC(
-        today.getUTCFullYear(),
-        today.getUTCMonth(),
-        today.getUTCDate() - offset,
-      ),
-    )
-      .toISOString()
-      .slice(0, 10);
-    dailyUsage.set(date, 0);
-  }
-  for (const order of data.orders) {
-    if (
-      !["CONFIRMED", "PREPARING", "READY", "COMPLETED"].includes(order.status)
-    )
-      continue;
-    const date = order.createdAt.slice(0, 10);
-    if (!dailyUsage.has(date)) continue;
-    for (const line of order.lines) {
-      const recipe =
-        data.menu.find((menuItem) => menuItem.id === line.itemId)?.recipes ??
-        [];
-      const requirement = recipe.find(
-        (item) => item.ingredientId === ingredientId,
-      );
-      if (requirement)
-        dailyUsage.set(
-          date,
-          (dailyUsage.get(date) ?? 0) + requirement.quantity * line.quantity,
-        );
-    }
-  }
-  return Array.from(dailyUsage, ([date, quantity]) => ({
-    date,
-    quantity,
-  })).reverse();
+function orderCountLabel(count: number) {
+  return `${count} ${count === 1 ? "order" : "orders"}`;
+}
+
+function situationOrderSummary(situation: CurrentSituation) {
+  const recent = situation.acceptedOrdersLast7Days;
+  const previous = situation.acceptedOrdersPrevious7Days;
+  if (recent === 0 && previous === 0) return "No orders in the last 7 days.";
+  if (previous === 0)
+    return `${orderCountLabel(recent)} in the last 7 days. There were no orders the week before.`;
+  if (situation.direction === "rising")
+    return `${orderCountLabel(recent)} in the last 7 days. That is more than the week before (${orderCountLabel(previous)}).`;
+  if (situation.direction === "falling")
+    return `${orderCountLabel(recent)} in the last 7 days. That is fewer than the week before (${orderCountLabel(previous)}).`;
+  return `${orderCountLabel(recent)} in the last 7 days. About the same as the week before (${orderCountLabel(previous)}).`;
+}
+
+function currentOrdersSummary(situation: CurrentSituation) {
+  const unfinished = situation.openOrders;
+  const waiting = situation.pendingOrders;
+  if (unfinished === 0 && waiting === 0)
+    return "No orders are waiting to be finished or approved.";
+  const parts: string[] = [];
+  if (unfinished > 0)
+    parts.push(`${orderCountLabel(unfinished)} not finished yet`);
+  if (waiting > 0)
+    parts.push(`${orderCountLabel(waiting)} waiting for approval`);
+  return `${parts.join(", ")}.`;
+}
+
+function planBasisSummary(planningDays: number) {
+  if (planningDays >= 30)
+    return "For this 30-day plan, it looks at your recent orders, how much of each ingredient you used in the last 30 days, plus any Malaysian holidays in the next 30 days.";
+  return `For this ${planningDays}-day plan, it looks at your recent orders, how much of each ingredient you used in the last ${planningDays} days and before that, plus any Malaysian holidays in the next ${planningDays} days.`;
+}
+
+function festiveGuideText(changePercent: number) {
+  const percent = Math.round(Math.abs(changePercent));
+  if (percent < 1)
+    return "Holiday effect: orders should look like a normal week.";
+  if (changePercent > 0)
+    return `Holiday effect: orders may be about ${percent}% more than the last 7 days.`;
+  return `Holiday effect: orders may be about ${percent}% less than the last 7 days.`;
 }
 
 function automaticSafetyStock(history: number[], dailyUsage: number) {
@@ -149,7 +168,9 @@ export default function PurchaseRecommendations({
   const [aiError, setAiError] = useState("");
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [supplierListOpen, setSupplierListOpen] = useState(false);
   const [now] = useState(() => Date.now());
+  const [calendarToday] = useState(() => malaysiaToday());
   const [settings, setSettings] = useState<PurchaseRecommendationSettings>({
     planningDays: DEFAULT_PLANNING_DAYS,
     safetyMode: "days",
@@ -244,10 +265,38 @@ export default function PurchaseRecommendations({
       })
     : baselineRecommendations;
   const currency = data.receipts?.[0]?.receipt.currency || "MYR";
+  const supplierPurchaseList = buildSupplierPurchaseList({
+    recommendations,
+    ingredients,
+    suppliers: data.suppliers,
+  });
+  const calendarPreview = buildMalaysiaCalendarContext({
+    days: settings.planningDays,
+    today: calendarToday,
+    startDate: calendarToday,
+  });
+  const holidaySummary = calendarPreview.holidaysInPeriod
+    .map(
+      (holiday) =>
+        `${holiday.name} (${formatMalaysiaCalendarDate(
+          holiday.date,
+          "day-month",
+        )}${holiday.scope === "state" ? ", state holiday" : ""})`,
+    )
+    .join(" · ");
+  const festiveGuidance = buildFestiveDemandGuidance({
+    today: calendarToday,
+    days: settings.planningDays,
+  });
+  const currentSituation = buildCurrentSituation({
+    orders: data.orders,
+    today: calendarToday,
+  });
   async function generateAiRecommendation() {
     setAiBusy(true);
     setAiError("");
     setHasGenerated(false);
+    setSupplierListOpen(false);
     setAiItems(null);
     try {
       const response = await fetch("/api/ai/purchase-recommendations", {
@@ -255,6 +304,13 @@ export default function PurchaseRecommendations({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           days: settings.planningDays,
+          situation: {
+            openOrders: currentSituation.openOrders,
+            pendingOrders: currentSituation.pendingOrders,
+            acceptedOrdersLast7Days: currentSituation.acceptedOrdersLast7Days,
+            acceptedOrdersPrevious7Days:
+              currentSituation.acceptedOrdersPrevious7Days,
+          },
           ingredients: ingredients.map((ingredient) => {
             const usage = estimateDailyUsage({
               ingredient,
@@ -263,6 +319,7 @@ export default function PurchaseRecommendations({
             const recentDailyUsage = recentIngredientHistory(
               data,
               ingredient.id,
+              calendarToday,
             );
             const safetyStock = automaticSafetyStock(
               usage.source === "historical-orders"
@@ -286,10 +343,7 @@ export default function PurchaseRecommendations({
       });
       const payload = await response.json();
       if (!response.ok)
-        throw new Error(
-          payload.error ||
-            "Gemini is unavailable. Average-based estimates are shown.",
-        );
+        throw new Error(payload.error || "Could not update suggestions.");
       const next: Record<
         string,
         { predictedDemand: number; safetyStock: number; explanation: string }
@@ -307,7 +361,7 @@ export default function PurchaseRecommendations({
             ? estimateDailyUsage({ ingredient, forecast: forecast ?? [] })
             : null;
           const history = ingredient
-            ? recentIngredientHistory(data, ingredient.id)
+            ? recentIngredientHistory(data, ingredient.id, calendarToday)
             : [];
           next[item.ingredientId] = {
             predictedDemand: item.predictedDemand,
@@ -322,9 +376,7 @@ export default function PurchaseRecommendations({
         }
       }
       if (Object.keys(next).length !== ingredients.length)
-        throw new Error(
-          "Gemini response was incomplete. Average-based estimates are shown.",
-        );
+        throw new Error("Some suggestions were missing.");
       setAiItems(next);
       setGeneratedAt(payload.generatedAt ?? new Date().toISOString());
       setHasGenerated(true);
@@ -333,7 +385,7 @@ export default function PurchaseRecommendations({
       setAiError(
         error instanceof Error
           ? error.message
-          : "Gemini is unavailable. Average-based estimates are shown.",
+          : "Could not update suggestions.",
       );
       setHasGenerated(true);
     } finally {
@@ -372,6 +424,7 @@ export default function PurchaseRecommendations({
               value={settings.planningDays}
               onChange={(event) => {
                 setHasGenerated(false);
+                setSupplierListOpen(false);
                 setAiItems(null);
                 setSettings((current) => ({
                   ...current,
@@ -387,6 +440,42 @@ export default function PurchaseRecommendations({
             </select>
           </label>
         </div>
+        <div className="purchase-context-notes">
+          <div className="purchase-calendar-note">
+            <CalendarDays size={16} aria-hidden="true" />
+            <div>
+              <strong>Malaysia holidays checked</strong>
+              <span>
+                {formatMalaysiaCalendarDate(
+                  calendarPreview.planningPeriod.startDate,
+                )}{" "}
+                –{" "}
+                {formatMalaysiaCalendarDate(
+                  calendarPreview.planningPeriod.endDate,
+                )}{" "}
+                · {calendarPreview.weekendDays} weekend{" "}
+                {calendarPreview.weekendDays === 1 ? "day" : "days"} ·{" "}
+                {calendarPreview.holidaysInPeriod.length > 0
+                  ? holidaySummary
+                  : "No public holidays in this window"}
+              </span>
+              <span className="purchase-calendar-guide">
+                {festiveGuideText(festiveGuidance.suggestedChangePercent)}
+              </span>
+            </div>
+          </div>
+          <div className="purchase-calendar-note purchase-situation-note">
+            <TrendingUp size={16} aria-hidden="true" />
+            <div>
+              <strong>Orders and ingredient use now</strong>
+              <span>
+                Right now: {situationOrderSummary(currentSituation)}{" "}
+                {currentOrdersSummary(currentSituation)}
+              </span>
+              <span>{planBasisSummary(settings.planningDays)}</span>
+            </div>
+          </div>
+        </div>
       </header>
       <div className="purchase-ai-action-row">
         <button
@@ -397,32 +486,116 @@ export default function PurchaseRecommendations({
         >
           <BrainCircuit size={16} aria-hidden="true" />{" "}
           {aiBusy
-            ? "Generating with Gemini…"
+            ? "Checking recent orders…"
             : aiItems
               ? "Refresh AI recommendation"
               : "Generate AI recommendation"}
         </button>
+        {hasGenerated && recommendations.length > 0 && (
+          <button
+            type="button"
+            className="inventory-secondary purchase-supplier-button"
+            aria-expanded={supplierListOpen}
+            aria-controls="purchase-supplier-list"
+            onClick={() => setSupplierListOpen((open) => !open)}
+          >
+            <ClipboardList size={16} aria-hidden="true" />{" "}
+            {supplierListOpen ? "Hide supplier list" : "Generate supplier list"}
+          </button>
+        )}
         {aiItems && (
           <span>
-            Gemini forecast
+            Updated
             {generatedAt ? ` · ${new Date(generatedAt).toLocaleString()}` : ""}
           </span>
         )}
       </div>
+      {hasGenerated && supplierListOpen && (
+        <section
+          id="purchase-supplier-list"
+          className="purchase-supplier-list"
+          aria-labelledby="purchase-supplier-list-heading"
+        >
+          <div className="purchase-supplier-list-heading">
+            <h3 id="purchase-supplier-list-heading">Supplier purchase list</h3>
+            <p>
+              {supplierPurchaseList.length === 0
+                ? "No ingredients need purchasing for this plan."
+                : `${supplierPurchaseList.length} ${
+                    supplierPurchaseList.length === 1
+                      ? "ingredient"
+                      : "ingredients"
+                  } to buy, grouped by supplier.`}
+            </p>
+          </div>
+          {supplierPurchaseList.length > 0 && (
+            <div className="purchase-supplier-list-scroll">
+              <table className="purchase-supplier-list-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Ingredient</th>
+                    <th scope="col">Buy quantity</th>
+                    <th scope="col">Supplier</th>
+                    <th scope="col">Phone number</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {supplierPurchaseList.map((item) => (
+                    <tr key={item.ingredientId}>
+                      <th scope="row">{item.ingredientName}</th>
+                      <td data-label="Buy quantity">
+                        {quantity(item.quantity, item.unit)}
+                      </td>
+                      <td data-label="Supplier">
+                        {item.supplierName ? (
+                          <span className="purchase-supplier-cell">
+                            <strong>{item.supplierName}</strong>
+                            {item.supplierContact && (
+                              <small>{item.supplierContact}</small>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="purchase-supplier-missing">
+                            No supplier assigned
+                          </span>
+                        )}
+                      </td>
+                      <td data-label="Phone number">
+                        {item.supplierPhone ? (
+                          <a
+                            href={`tel:${item.supplierPhone.replace(/[^+\d]/g, "")}`}
+                          >
+                            <Phone size={14} aria-hidden="true" />
+                            {item.supplierPhone}
+                          </a>
+                        ) : (
+                          <span className="purchase-supplier-missing">
+                            Phone unavailable
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {aiBusy && (
         <div className="purchase-ai-loading" role="status" aria-live="polite">
           <div className="purchase-ai-progress-track">
             <span />
           </div>
           <p>
-            Gemini is reviewing order history and preparing your purchase
-            recommendations…
+            Checking recent orders, current stock, and Malaysian holidays to
+            prepare your purchase suggestions…
           </p>
         </div>
       )}
       {hasGenerated && aiError && (
         <p className="purchase-ai-error" role="status">
-          {aiError} Showing the average-based estimates.
+          {aiError} Showing the usual average instead.
         </p>
       )}
       {hasGenerated && recommendations.length === 0 ? (
@@ -441,12 +614,7 @@ export default function PurchaseRecommendations({
                   <strong>{recommendation.ingredientName}</strong>
                   <span>
                     {recommendation.planningDays}-day plan ·{" "}
-                    {demandSourceLabel(
-                      recommendation.demandSource,
-                      recommendation.minimumStock >
-                        recommendation.requiredStock +
-                          recommendation.safetyStock,
-                    )}
+                    {demandSourceLabel(recommendation.demandSource)}
                   </span>
                 </div>
               </div>
@@ -464,6 +632,14 @@ export default function PurchaseRecommendations({
                   {quantity(recommendation.currentStock, recommendation.unit)}
                 </span>
               </div>
+              {aiItems?.[recommendation.ingredientId] && (
+                <p className="purchase-recommendation-explanation">
+                  {purchaseExplanationText(
+                    recommendation.recommendedPurchase,
+                    recommendation.demandExplanation,
+                  )}
+                </p>
+              )}
               <div
                 className="purchase-recommendation-result"
                 data-zero={recommendation.recommendedPurchase === 0}

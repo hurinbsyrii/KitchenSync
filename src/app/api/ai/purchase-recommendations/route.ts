@@ -1,4 +1,7 @@
 import { ApiError, requireWorkspace } from "@/lib/backend/server";
+import { analyzeUsageTrend, comparePeriods } from "@/lib/demand-situation";
+import { buildFestiveDemandGuidance } from "@/lib/festive-demand";
+import { buildMalaysiaCalendarContext } from "@/lib/malaysia-calendar";
 import { resolveAiPurchaseDemand } from "@/lib/purchase-recommendations";
 import { ApiError as GeminiApiError, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
@@ -31,6 +34,15 @@ const requestSchema = z
           .strict(),
       )
       .max(500),
+    situation: z
+      .object({
+        openOrders: z.number().int().min(0),
+        pendingOrders: z.number().int().min(0),
+        acceptedOrdersLast7Days: z.number().int().min(0),
+        acceptedOrdersPrevious7Days: z.number().int().min(0),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 const responseSchema = z
@@ -113,13 +125,42 @@ export async function POST(request: Request) {
       throw new ApiError("Invalid purchase planning inputs.");
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey)
-      throw new ApiError(
-        "AI recommendations are unavailable. Showing average-based estimates.",
-        503,
-      );
+      throw new ApiError("Could not update suggestions right now.", 503);
+    const calendar = buildMalaysiaCalendarContext({
+      days: parsed.data.days,
+    });
+    const festiveGuidance = buildFestiveDemandGuidance({
+      today: calendar.today,
+      days: parsed.data.days,
+    });
+    const situation = parsed.data.situation;
+    const orderTrend = situation
+      ? comparePeriods(
+          situation.acceptedOrdersLast7Days,
+          situation.acceptedOrdersPrevious7Days,
+        )
+      : null;
+    const currentSituation = situation
+      ? {
+          today: calendar.today,
+          ...situation,
+          orderChangePercent: orderTrend?.changePercent ?? null,
+          orderDirection: orderTrend?.direction ?? "no-data",
+        }
+      : null;
+    const ingredientsForAi = parsed.data.ingredients.map((ingredient) => ({
+      ...ingredient,
+      usageTrend: analyzeUsageTrend(
+        ingredient.recentDailyUsage,
+        calendar.today,
+      ),
+    }));
     const contents = JSON.stringify({
       planningDays: parsed.data.days,
-      ingredients: parsed.data.ingredients,
+      calendar,
+      festiveGuidance,
+      currentSituation,
+      ingredients: ingredientsForAi,
     });
     const ids = new Set(parsed.data.ingredients.map((item) => item.id));
     const usageById = new Map(
@@ -148,7 +189,7 @@ export async function POST(request: Request) {
               responseMimeType: "application/json",
               responseJsonSchema: z.toJSONSchema(responseSchema),
               systemInstruction:
-                "Forecast total ingredient demand for the selected planning period. Use only supplied accepted-order daily ingredient usage. Review recent daily usage and weekday patterns when supplied history supports that. If history is insufficient, explicitly say so and use the supplied dailyUsage multiplied by planningDays. Never invent demand, dates, IDs, prices, or stock. Return one item per ingredient, preserve IDs, and express predictedDemand in the ingredient unit for the full period. The supplied automatic safetyStock, usableStock, and unitPrice are context. KitchenSync calculates recommended purchase as max(0, predictedDemand + safetyStock - usableStock), then estimates cost using unitPrice. Return valid JSON.",
+                "Forecast total ingredient demand for the selected planning period in Malaysia using only the supplied accepted-order data, calendar context, festiveGuidance, currentSituation, and usageTrend. Weigh the current situation and recent trend heavily instead of relying only on a long-run average: compare recentDailyUsage and usageTrend (last 7 days versus previous 7 days, and recent 14 versus previous 14) and currentSituation.orderDirection/orderChangePercent (accepted order momentum in the last 7 days versus previous 7 days). If demand is rising, raise predictedDemand toward the recent higher pace; if falling, lower it toward the recent lower pace; if steady, stay near the recent pace. Do not overreact to a single unusual day; look for sustained movement across recent days and current order activity. currentSituation.openOrders are accepted orders still open, while pendingOrders are not yet confirmed: treat open orders as a sign that current demand is active and pending orders only as possible extra demand, but never add them on top of recentDailyUsage because accepted orders are already included in the daily usage history. Festive demand is different from an ordinary week: use festiveGuidance as an explicit holiday adjustment guide relative to the last 7 days. If festiveGuidance.suggestedChangePercent is positive, raise predictedDemand from the recent 7-day pace by roughly that percentage and blend it with usageTrend and current order activity; if it is negative, lower predictedDemand by roughly that percentage; if it is near zero, keep the recent pace. Use festiveGuidance.majorFestivals and festiveGuidance.planningDays to see which festival days are inside the plan and how much extra each day expects. Major festive periods (such as Hari Raya Aidilfitri, Chinese New Year, Deepavali, Christmas, Wesak, Maulidur Rasul and long weekends around public holidays) often increase restaurant demand before, during and just after the holiday, and state holidays may also add some demand. Do not ignore the festive adjustment just because the last 7 days were ordinary. If history is insufficient, explicitly say so and use the supplied dailyUsage multiplied by planningDays with the festiveGuidance adjustment. Never invent demand, dates, holidays, events, news, IDs, prices, or stock. Return one item per ingredient, preserve IDs, and express predictedDemand in the ingredient unit for the full period. Write every explanation in very simple, everyday English for older, non-technical restaurant staff: use short sentences and plain words, and avoid jargon such as forecast, derived, incorporating, uplift, baseline, planning window, demand forecast, momentum, or trend. Describe expected use and its reason only; do not tell staff to buy or not buy because KitchenSync calculates and shows the final Recommended purchase amount separately. When a festival applies, say it plainly, for example: 'Hari Raya is coming in this 7-day plan, so you may need about 15% more than usual.' or 'You used more chicken in the last week, so you may need a little extra.' or 'Orders have been steady, so this is the usual amount for 7 days.' Keep each explanation to 1-2 short sentences. The supplied automatic safetyStock, usableStock, and unitPrice are context. KitchenSync calculates recommended purchase as max(0, predictedDemand + safetyStock - usableStock), then estimates cost using unitPrice. Return valid JSON.",
             },
           });
           if (!result.text) throw new Error("Missing forecast");
@@ -183,7 +224,7 @@ export async function POST(request: Request) {
       });
       return Response.json(
         {
-          error: "Gemini could not produce a validated forecast.",
+          error: "Could not update suggestions right now.",
         },
         { status: 502, headers: { "Cache-Control": "no-store" } },
       );
@@ -192,7 +233,8 @@ export async function POST(request: Request) {
     const items = validated.items.map((item) => ({
       ...item,
       explanation:
-        item.explanation.trim() || "Gemini forecast from supplied usage data.",
+        item.explanation.trim() ||
+        "Based on the usual ingredient use from your recent orders.",
       predictedDemand: resolveAiPurchaseDemand(
         item.predictedDemand,
         usageById.get(item.ingredientId) ?? 0,
@@ -205,6 +247,19 @@ export async function POST(request: Request) {
         model: usedModel,
         generatedAt: new Date().toISOString(),
         source: "gemini",
+        calendar: {
+          today: calendar.today,
+          planningPeriod: calendar.planningPeriod,
+          holidaysInPeriod: calendar.holidaysInPeriod,
+          weekendDays: calendar.weekendDays,
+          holidayDays: calendar.holidayDays,
+        },
+        situation: currentSituation,
+        festive: {
+          majorFestivals: festiveGuidance.majorFestivals,
+          suggestedChangePercent: festiveGuidance.suggestedChangePercent,
+          summary: festiveGuidance.summary,
+        },
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -218,7 +273,7 @@ export async function POST(request: Request) {
     });
     return Response.json(
       {
-        error: "Gemini could not produce a validated forecast.",
+        error: "Could not update suggestions right now.",
       },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );

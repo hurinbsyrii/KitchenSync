@@ -2623,3 +2623,239 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
     display: inline;
   }
 }
+
+/* Malaysia calendar and current-situation context shown with AI planning. */
+.purchase-context-notes {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+.purchase-calendar-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid #e1e9de;
+  border-radius: 10px;
+  background: #f7faf5;
+  color: #52614f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.purchase-calendar-note > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #426b47;
+}
+.purchase-situation-note {
+  background: #f6f9fc;
+  border-color: #dce6ef;
+}
+.purchase-situation-note > svg {
+  color: #3f6485;
+}
+.purchase-situation-note strong {
+  color: #2f4f6b;
+}
+.purchase-calendar-note > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.purchase-calendar-note strong {
+  color: #315839;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+.purchase-calendar-note span {
+  color: #596657;
+  overflow-wrap: anywhere;
+}
+.purchase-calendar-note .purchase-calendar-guide {
+  color: #315839;
+  font-weight: 600;
+}
+.purchase-recommendation-explanation {
+  margin: 0 16px 12px;
+  padding: 8px 10px;
+  border-left: 2px solid #b9cfb3;
+  border-radius: 0 6px 6px 0;
+  background: #f9fbf8;
+  color: #5d6b5c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .purchase-recommendation-explanation {
+    margin-inline: 14px;
+  }
+}
+
+/* Supplier purchase list generated from AI purchase recommendations. */
+.purchase-supplier-button {
+  flex: 0 0 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.purchase-supplier-list {
+  margin: 0 20px 16px;
+  overflow: hidden;
+  border: 1px solid #dce7da;
+  border-radius: 11px;
+  background: #fff;
+}
+.purchase-supplier-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #edf0ea;
+  background: #f7faf5;
+}
+.purchase-supplier-list-heading h3 {
+  margin: 0;
+  color: #252a34;
+  font-family: var(--font-brand), Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 650;
+}
+.purchase-supplier-list-heading p {
+  margin: 0;
+  color: #687568;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.purchase-supplier-list-scroll {
+  overflow-x: auto;
+}
+.purchase-supplier-list-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+}
+.purchase-supplier-list-table th,
+.purchase-supplier-list-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #edf0ea;
+  text-align: left;
+  vertical-align: middle;
+}
+.purchase-supplier-list-table thead th {
+  background: #fbfcfa;
+  color: #7d877c;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+.purchase-supplier-list-table tbody tr:last-child th,
+.purchase-supplier-list-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.purchase-supplier-list-table tbody tr:hover {
+  background: #f8fbf6;
+}
+.purchase-supplier-list-table tbody th {
+  color: #252a34;
+  font-size: 13px;
+  font-weight: 650;
+}
+.purchase-supplier-list-table tbody td {
+  color: #3f4b40;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.purchase-supplier-cell {
+  display: grid;
+  gap: 2px;
+}
+.purchase-supplier-cell strong {
+  color: #2f3a31;
+  font-size: 12px;
+  font-weight: 650;
+}
+.purchase-supplier-cell small {
+  color: #7d877c;
+  font-size: 10px;
+}
+.purchase-supplier-list-table a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #315839;
+  font-weight: 650;
+  text-decoration: none;
+}
+.purchase-supplier-list-table a:hover {
+  text-decoration: underline;
+}
+.purchase-supplier-missing {
+  color: #8a9088;
+  font-size: 11px;
+  font-style: italic;
+}
+@media (max-width: 600px) {
+  .purchase-supplier-list {
+    margin-inline: 14px;
+  }
+  .purchase-supplier-list-table {
+    min-width: 0;
+  }
+  .purchase-supplier-list-table,
+  .purchase-supplier-list-table tbody,
+  .purchase-supplier-list-table tr,
+  .purchase-supplier-list-table th,
+  .purchase-supplier-list-table td {
+    display: block;
+    width: 100%;
+  }
+  .purchase-supplier-list-table thead {
+    display: none;
+  }
+  .purchase-supplier-list-table tbody tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid #edf0ea;
+  }
+  .purchase-supplier-list-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .purchase-supplier-list-table tbody th {
+    padding: 0 0 7px;
+    border: 0;
+    font-size: 13px;
+  }
+  .purchase-supplier-list-table tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+  }
+  .purchase-supplier-list-table tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: #899087;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.035em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .purchase-supplier-cell {
+    justify-items: end;
+    text-align: right;
+  }
+  .purchase-supplier-button {
+    white-space: normal;
+  }
+}

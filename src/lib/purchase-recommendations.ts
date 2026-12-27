@@ -1,4 +1,4 @@
-import type { Ingredient } from "./backend/types";
+import type { Ingredient, Supplier } from "./backend/types";
 import { formatUnitDisplay, parseMeasurementUnit, unitsMatch } from "./units";
 
 /**
@@ -144,6 +144,16 @@ export function resolveAiPurchaseDemand(
   return baseline > 0 ? baseline : 0;
 }
 
+/** Keeps explanations consistent with the final purchase recommendation. */
+export function purchaseExplanationText(
+  recommendedPurchase: number,
+  demandExplanation: string,
+) {
+  if (!Number.isFinite(recommendedPurchase) || recommendedPurchase <= 0)
+    return "Your stock is enough for this plan. No need to buy.";
+  return demandExplanation;
+}
+
 export function calculatePurchaseRecommendation({
   ingredient,
   dailyUsage,
@@ -178,9 +188,9 @@ export function calculatePurchaseRecommendation({
     safetyStockOverride ?? estimatedDailyUsage * safetyDays,
     unit,
   );
-  const demandTarget = requiredStock + safetyStock;
-  const targetStock = Math.max(demandTarget, minimumStock);
-  const minimumStockDriven = minimumStock > demandTarget;
+  // Purchases are driven by future demand for the planning period plus the
+  // safety buffer. Minimum stock is only used by inventory low-stock alerts.
+  const targetStock = requiredStock + safetyStock;
   const recommendedPurchase = roundQuantity(
     Math.max(0, targetStock - currentStock),
     unit,
@@ -212,9 +222,7 @@ export function calculatePurchaseRecommendation({
         ? null
         : Number((recommendedPurchase * cleanUnitPrice).toFixed(2)),
     demandSource,
-    demandExplanation: minimumStockDriven
-      ? `Replenishing to the configured minimum stock of ${formatQuantity(minimumStock)} ${unit}.`
-      : demandExplanation,
+    demandExplanation,
   };
 }
 
@@ -246,4 +254,68 @@ export function buildPurchaseRecommendations({
       unitPrice: unitPrices.get(ingredient.id) ?? null,
     });
   });
+}
+
+export type SupplierPurchaseItem = {
+  ingredientId: string;
+  ingredientName: string;
+  quantity: number;
+  unit: string;
+  supplierId: string | null;
+  supplierName: string;
+  supplierContact: string;
+  supplierPhone: string;
+};
+
+/**
+ * Turns positive purchase recommendations into a supplier contact list.
+ * Ingredients are grouped by supplier so one phone call can cover everything
+ * that supplier provides.
+ */
+export function buildSupplierPurchaseList({
+  recommendations,
+  ingredients,
+  suppliers,
+}: {
+  recommendations: PurchaseRecommendation[];
+  ingredients: Ingredient[];
+  suppliers: Supplier[];
+}): SupplierPurchaseItem[] {
+  const ingredientById = new Map(
+    ingredients.map((ingredient) => [ingredient.id, ingredient]),
+  );
+  const supplierById = new Map(
+    suppliers.map((supplier) => [supplier.id, supplier]),
+  );
+  return recommendations
+    .filter((recommendation) => recommendation.recommendedPurchase > 0)
+    .map((recommendation) => {
+      const ingredient = ingredientById.get(recommendation.ingredientId);
+      const supplier =
+        ingredient?.supplierId !== undefined
+          ? supplierById.get(ingredient.supplierId)
+          : undefined;
+      return {
+        ingredientId: recommendation.ingredientId,
+        ingredientName: recommendation.ingredientName,
+        quantity: recommendation.recommendedPurchase,
+        unit: recommendation.unit,
+        supplierId: supplier?.id ?? null,
+        supplierName: supplier?.name.trim() ?? "",
+        supplierContact: supplier?.contactPerson.trim() ?? "",
+        supplierPhone: supplier?.phone.trim() ?? "",
+      };
+    })
+    .sort((left, right) => {
+      const leftSupplier = left.supplierName || "\uffff";
+      const rightSupplier = right.supplierName || "\uffff";
+      return (
+        leftSupplier.localeCompare(rightSupplier, undefined, {
+          sensitivity: "base",
+        }) ||
+        left.ingredientName.localeCompare(right.ingredientName, undefined, {
+          sensitivity: "base",
+        })
+      );
+    });
 }
