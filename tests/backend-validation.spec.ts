@@ -1032,9 +1032,9 @@ test("admin peak hours never show older activity as today or the 7-day average",
     now,
   );
   expect(busy.today.totalEvents).toBe(1);
-  expect(busy.avg.totalEvents).toBe(0.4);
+  expect(busy.avg.totalEvents).toBe(1);
   expect(busy.avg.peakLabel).toBe("12 PM");
-  expect(busy.avg.peakCount).toBe(0.3);
+  expect(busy.avg.peakCount).toBe(1);
 });
 
 test("admin totals count each person once and include Telegram customers", () => {

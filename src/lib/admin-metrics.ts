@@ -63,8 +63,8 @@ export function bucketHour(hour: number) {
 }
 
 function buildPeakSeries(counts: number[], days = 1): AdminPeakSeries {
-  // Keep one decimal so quiet daily averages do not round down to zero.
-  const perDay = (value: number) => Math.round((value / days) * 10) / 10;
+  // Always round daily averages up to whole events (e.g. 11.1 -> 12).
+  const perDay = (value: number) => Math.ceil(value / days);
   const highest = Math.max(...counts);
   return {
     labels: HOUR_LABELS,
