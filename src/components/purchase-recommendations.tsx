@@ -7,14 +7,12 @@ import {
   ClipboardList,
   PackagePlus,
   Phone,
-  TrendingUp,
 } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Ingredient, Workspace } from "@/lib/backend/types";
 import {
   buildCurrentSituation,
   recentIngredientHistory,
-  type CurrentSituation,
 } from "@/lib/demand-situation";
 import { buildFestiveDemandGuidance } from "@/lib/festive-demand";
 import {
@@ -72,42 +70,6 @@ function demandSourceLabel(source: DemandSource | string) {
     default:
       return "Not enough order data";
   }
-}
-
-function orderCountLabel(count: number) {
-  return `${count} ${count === 1 ? "order" : "orders"}`;
-}
-
-function situationOrderSummary(situation: CurrentSituation) {
-  const recent = situation.acceptedOrdersLast7Days;
-  const previous = situation.acceptedOrdersPrevious7Days;
-  if (recent === 0 && previous === 0) return "No orders in the last 7 days.";
-  if (previous === 0)
-    return `${orderCountLabel(recent)} in the last 7 days. There were no orders the week before.`;
-  if (situation.direction === "rising")
-    return `${orderCountLabel(recent)} in the last 7 days. That is more than the week before (${orderCountLabel(previous)}).`;
-  if (situation.direction === "falling")
-    return `${orderCountLabel(recent)} in the last 7 days. That is fewer than the week before (${orderCountLabel(previous)}).`;
-  return `${orderCountLabel(recent)} in the last 7 days. About the same as the week before (${orderCountLabel(previous)}).`;
-}
-
-function currentOrdersSummary(situation: CurrentSituation) {
-  const unfinished = situation.openOrders;
-  const waiting = situation.pendingOrders;
-  if (unfinished === 0 && waiting === 0)
-    return "No orders are waiting to be finished or approved.";
-  const parts: string[] = [];
-  if (unfinished > 0)
-    parts.push(`${orderCountLabel(unfinished)} not finished yet`);
-  if (waiting > 0)
-    parts.push(`${orderCountLabel(waiting)} waiting for approval`);
-  return `${parts.join(", ")}.`;
-}
-
-function planBasisSummary(planningDays: number) {
-  if (planningDays >= 30)
-    return "For this 30-day plan, it looks at your recent orders, how much of each ingredient you used in the last 30 days, plus any Malaysian holidays in the next 30 days.";
-  return `For this ${planningDays}-day plan, it looks at your recent orders, how much of each ingredient you used in the last ${planningDays} days and before that, plus any Malaysian holidays in the next ${planningDays} days.`;
 }
 
 function festiveGuideText(changePercent: number) {
@@ -504,17 +466,6 @@ export default function PurchaseRecommendations({
               <span className="purchase-calendar-guide">
                 {festiveGuideText(festiveGuidance.suggestedChangePercent)}
               </span>
-            </div>
-          </div>
-          <div className="purchase-calendar-note purchase-situation-note">
-            <TrendingUp size={16} aria-hidden="true" />
-            <div>
-              <strong>Orders and ingredient use now</strong>
-              <span>
-                Right now: {situationOrderSummary(currentSituation)}{" "}
-                {currentOrdersSummary(currentSituation)}
-              </span>
-              <span>{planBasisSummary(settings.planningDays)}</span>
             </div>
           </div>
         </div>
