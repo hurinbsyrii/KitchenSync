@@ -1011,3 +1011,54 @@ test("the test email uses labelled sample stock in every urgency group", () => {
     expect(message.html).toContain(label);
   expect(message.html).toContain("Sample restaurant");
 });
+
+import { countPeople, peakHours } from "../src/lib/admin-metrics";
+
+test("admin peak hours never show older activity as today or the 7-day average", () => {
+  const now = Date.parse("2026-12-29T17:30:00Z"); // 30 Dec, 1:30 AM in Malaysia
+  const old = "2026-12-01T04:00:00Z";
+  const quiet = peakHours([old, old], now);
+  expect(quiet.today.totalEvents).toBe(0);
+  expect(quiet.today.peakLabel).toBe("—");
+  expect(quiet.avg.totalEvents).toBe(0);
+  const busy = peakHours(
+    [
+      old,
+      "2026-12-29T16:05:00Z", // today, just after midnight
+      "2026-12-29T04:00:00Z", // yesterday, noon
+      "2026-12-24T04:00:00Z", // first day in the window, noon
+      "2026-12-23T15:59:00Z", // one minute before the window
+    ],
+    now,
+  );
+  expect(busy.today.totalEvents).toBe(1);
+  expect(busy.avg.totalEvents).toBe(0.4);
+  expect(busy.avg.peakLabel).toBe("12 PM");
+  expect(busy.avg.peakCount).toBe(0.3);
+});
+
+test("admin totals count each person once and include Telegram customers", () => {
+  const member = (user_id: string, role: string, active = true) => ({
+    user_id,
+    role,
+    active,
+  });
+  expect(
+    countPeople(
+      [
+        member("a", "owner"),
+        member("a", "employee", false),
+        member("b", "employee", false),
+        member("c", "employee"),
+      ],
+      ["c", "d"],
+    ),
+  ).toEqual({
+    totalUsers: 4,
+    activeUsers: 3,
+    disabledUsers: 1,
+    owners: 1,
+    staff: 2,
+    customers: 1,
+  });
+});

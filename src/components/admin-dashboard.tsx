@@ -160,6 +160,7 @@ export default function AdminDashboard({
   };
 
   const activePeak = data.peakHours[dayKey];
+  const peakUnit = dayKey === "avg" ? "events a day" : "events";
   const peakChartData = activePeak.labels.map((label, i) => ({
     label,
     events: activePeak.counts[i] ?? 0,
@@ -501,7 +502,7 @@ export default function AdminDashboard({
     if (modal.kind === "kpi") {
       if (modal.key === "users") {
         mTitle = "System Users";
-        mSub = "Across all registered companies";
+        mSub = "Owners, staff and Telegram customers, each counted once";
         mBody = (
           <div className="ks-admin-detail-grid">
             <div className="ks-admin-detail-stat">
@@ -519,6 +520,10 @@ export default function AdminDashboard({
             <div className="ks-admin-detail-stat">
               <small>Staff</small>
               <strong>{data.totals.staff}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Customers</small>
+              <strong>{data.totals.customers}</strong>
             </div>
           </div>
         );
@@ -575,13 +580,15 @@ export default function AdminDashboard({
       }
     } else if (modal.kind === "peak") {
       mTitle = "Peak Hours";
-      mSub = `${activePeak.totalEvents} recorded system events`;
+      mSub = `${activePeak.totalEvents} ${peakUnit}`;
       mBody = (
         <dl className="ks-admin-kv">
           {peakChartData.map((p) => (
             <div key={p.label} className="ks-admin-kv-row">
               <span>{p.label}</span>
-              <strong>{p.events} events</strong>
+              <strong>
+                {p.events} {peakUnit}
+              </strong>
             </div>
           ))}
         </dl>
@@ -889,8 +896,11 @@ export default function AdminDashboard({
                   </button>
                 </div>
                 <span className="ks-admin-range-note">
-                  Peak activity: {activePeak.peakLabel} ({activePeak.peakCount}{" "}
-                  events)
+                  {activePeak.totalEvents
+                    ? `Peak activity: ${activePeak.peakLabel} (${activePeak.peakCount} ${peakUnit})`
+                    : dayKey === "today"
+                      ? "No activity yet today"
+                      : "No activity in this period"}
                 </span>
               </div>
 
@@ -1043,7 +1053,7 @@ export default function AdminDashboard({
                       <h2>Peak Hours (System Activity)</h2>
                     </div>
                     <span className="ks-admin-chip">
-                      {activePeak.totalEvents} events
+                      {activePeak.totalEvents} {peakUnit}
                     </span>
                   </div>
                   <div className="ks-admin-chart-wrap">

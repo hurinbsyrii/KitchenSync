@@ -1,5 +1,16 @@
 import "server-only";
+import type { User } from "@supabase/supabase-js";
+import {
+  bucketHour,
+  countPeople,
+  getKlParts,
+  HOUR_LABELS,
+  HOUR_SLOTS,
+  peakHours,
+  type AdminPeakSeries,
+} from "@/lib/admin-metrics";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { telegramProvider } from "@/lib/telegram-identity";
 
 export type AdminCompanyRow = {
   id: string;
@@ -44,14 +55,6 @@ export type AdminFeedbackRow = {
   createdAt: string;
 };
 
-export type AdminPeakSeries = {
-  labels: string[];
-  counts: number[];
-  peakLabel: string;
-  peakCount: number;
-  totalEvents: number;
-};
-
 export type AdminNotificationItem = {
   id: string;
   title: string;
@@ -70,6 +73,7 @@ export type AdminDashboardData = {
     disabledUsers: number;
     owners: number;
     staff: number;
+    customers: number;
     companies: number;
     publishedCompanies: number;
     draftCompanies: number;
@@ -95,17 +99,6 @@ export type AdminDashboardData = {
   notifications: AdminNotificationItem[];
 };
 
-const HOUR_SLOTS = [8, 10, 12, 14, 16, 18, 20, 22];
-const HOUR_LABELS = [
-  "8 AM",
-  "10 AM",
-  "12 PM",
-  "2 PM",
-  "4 PM",
-  "6 PM",
-  "8 PM",
-  "10 PM",
-];
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function makeInitials(name: string) {
@@ -165,67 +158,15 @@ function stateCoords(state: string, idx: number): { x: number; y: number } {
   };
 }
 
-function getKlParts(iso: string) {
-  const d = new Date(iso);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kuala_Lumpur",
-    weekday: "short",
-    hour: "2-digit",
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(d);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  const hourNum = Number(get("hour")) % 24;
-  const dayKey = `${get("year")}-${get("month")}-${get("day")}`;
-  const weekdayMap: Record<string, number> = {
-    Mon: 0,
-    Tue: 1,
-    Wed: 2,
-    Thu: 3,
-    Fri: 4,
-    Sat: 5,
-    Sun: 6,
-  };
-  return {
-    hour: hourNum,
-    dayIdx: weekdayMap[get("weekday")] ?? 0,
-    dayKey,
-  };
-}
-
-function bucketHour(hour: number) {
-  let best = 0;
-  let diff = Infinity;
-  for (let i = 0; i < HOUR_SLOTS.length; i++) {
-    const d = Math.abs(hour - HOUR_SLOTS[i]);
-    if (d < diff) {
-      diff = d;
-      best = i;
-    }
+async function listAllUsers(admin: ReturnType<typeof createAdminClient>) {
+  const users: User[] = [];
+  const perPage = 1000;
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) throw error;
+    users.push(...data.users);
+    if (data.users.length < perPage) return users;
   }
-  return best;
-}
-
-function buildPeakSeries(counts: number[], divisor = 1): AdminPeakSeries {
-  const scaled = counts.map((c) => Math.round(c / divisor));
-  let maxIdx = 0;
-  let maxVal = -1;
-  scaled.forEach((v, i) => {
-    if (v > maxVal) {
-      maxVal = v;
-      maxIdx = i;
-    }
-  });
-  const total = scaled.reduce((a, b) => a + b, 0);
-  return {
-    labels: HOUR_LABELS,
-    counts: scaled,
-    peakLabel: maxVal > 0 ? HOUR_LABELS[maxIdx] : "—",
-    peakCount: Math.max(0, maxVal),
-    totalEvents: total,
-  };
 }
 
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
@@ -238,7 +179,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     ordersRes,
     receiptsRes,
     movementsRes,
-    usersRes,
+    users,
     feedbackRes,
   ] = await Promise.all([
     admin
@@ -252,10 +193,22 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       .select("user_id,company_id,role,active,created_at")
       .order("created_at", { ascending: false }),
     admin.from("profiles").select("id,full_name"),
-    admin.from("orders").select("created_at").limit(1000),
-    admin.from("receipts").select("confirmed_at").limit(1000),
-    admin.from("stock_movements").select("created_at").limit(1000),
-    admin.auth.admin.listUsers({ perPage: 200 }),
+    admin
+      .from("orders")
+      .select("created_at")
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    admin
+      .from("receipts")
+      .select("confirmed_at")
+      .order("confirmed_at", { ascending: false })
+      .limit(1000),
+    admin
+      .from("stock_movements")
+      .select("created_at")
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    listAllUsers(admin),
     admin
       .from("support_feedback")
       .select(
@@ -278,7 +231,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     (profilesRes.data ?? []).map((p) => [p.id, p.full_name || ""]),
   );
   const authUsers = new Map(
-    (usersRes.data?.users ?? []).map((u) => [
+    users.map((u) => [
       u.id,
       { email: u.email || "—", lastSignInAt: u.last_sign_in_at ?? null },
     ]),
@@ -312,20 +265,12 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   }
 
   const userRows: AdminUserRow[] = [];
-  let activeUsers = 0;
-  let disabledUsers = 0;
-  let owners = 0;
-  let staff = 0;
 
   for (const m of memberships) {
     const co = companyMap.get(m.company_id);
     const auth = authUsers.get(m.user_id);
     const name = profiles.get(m.user_id) || auth?.email.split("@")[0] || "User";
     const email = auth?.email || "—";
-    if (m.active) activeUsers += 1;
-    else disabledUsers += 1;
-    if (m.role === "owner") owners += 1;
-    else staff += 1;
     if (co) {
       co.usersCount += 1;
       if (m.active) co.activeUsersCount += 1;
@@ -346,6 +291,13 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       createdAt: m.created_at,
     });
   }
+
+  const people = countPeople(
+    memberships,
+    users
+      .filter((user) => user.app_metadata.providers?.includes(telegramProvider))
+      .map((user) => user.id),
+  );
 
   const companyRows = [...companyMap.values()].sort(
     (a, b) => b.usersCount - a.usersCount || a.name.localeCompare(b.name),
@@ -370,23 +322,14 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     ...(movementsRes.data ?? []).map((m) => m.created_at),
   ].filter(Boolean);
 
-  const todayKey = getKlParts(new Date().toISOString()).dayKey;
-  const todayBuckets = Array(HOUR_SLOTS.length).fill(0) as number[];
-  const weekendBuckets = Array(HOUR_SLOTS.length).fill(0) as number[];
-  const allBuckets = Array(HOUR_SLOTS.length).fill(0) as number[];
   const heatCells: number[][] = Array.from({ length: 7 }, () =>
     Array(HOUR_SLOTS.length).fill(0),
   );
-  const distinctDays = new Set<string>();
 
   for (const ts of timestamps) {
     const parts = getKlParts(ts);
     const hi = bucketHour(parts.hour);
-    allBuckets[hi] += 1;
     heatCells[parts.dayIdx][hi] += 1;
-    distinctDays.add(parts.dayKey);
-    if (parts.dayKey === todayKey) todayBuckets[hi] += 1;
-    if (parts.dayIdx === 5 || parts.dayIdx === 6) weekendBuckets[hi] += 1;
   }
 
   let heatMax = 0;
@@ -396,13 +339,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     }
   }
 
-  const daysDivisor = Math.max(1, Math.min(7, distinctDays.size || 1));
-  const peakToday = buildPeakSeries(
-    todayBuckets.some((v) => v > 0) ? todayBuckets : allBuckets,
-    todayBuckets.some((v) => v > 0) ? 1 : daysDivisor,
-  );
-  const peakWeekend = buildPeakSeries(weekendBuckets, 1);
-  const peakAvg = buildPeakSeries(allBuckets, daysDivisor);
+  const peaks = peakHours(timestamps);
 
   // Feedback (graceful if migration not applied yet)
   const feedbackReady = !feedbackRes.error;
@@ -456,7 +393,9 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   }
   notifications.push({
     id: "notif-peak",
-    title: `Peak activity at ${peakAvg.peakLabel}`,
+    title: peaks.avg.totalEvents
+      ? `Peak activity at ${peaks.avg.peakLabel} this week`
+      : "No activity in the last 7 days",
     detail: `${timestamps.length} real system events tracked across ${companyRows.length} companies.`,
     time: "Live",
     urgent: false,
@@ -465,7 +404,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   notifications.push({
     id: "notif-companies",
     title: `${publishedCompanies} of ${companyRows.length} companies published`,
-    detail: `${activeUsers} active user accounts across ${regions.length} regions.`,
+    detail: `${people.activeUsers} active users across ${regions.length} regions.`,
     time: "Live",
     urgent: false,
     target: "companies",
@@ -475,11 +414,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     generatedAt: new Date().toISOString(),
     feedbackReady,
     totals: {
-      totalUsers: memberships.length,
-      activeUsers,
-      disabledUsers,
-      owners,
-      staff,
+      ...people,
       companies: companyRows.length,
       publishedCompanies,
       draftCompanies,
@@ -490,11 +425,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     companies: companyRows,
     users: userRows,
     regions,
-    peakHours: {
-      today: peakToday,
-      weekend: peakWeekend,
-      avg: peakAvg,
-    },
+    peakHours: peaks,
     heatmap: {
       days: DAY_LABELS,
       hours: HOUR_LABELS,
