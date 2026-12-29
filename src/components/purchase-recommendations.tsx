@@ -41,6 +41,7 @@ import {
   type SupplierPurchaseItem,
 } from "@/lib/purchase-recommendations";
 import { SupplierPurchasePreview } from "./supplier-purchase-preview";
+import PlanningPeriodSelect from "./planning-period-select";
 
 type ForecastResponse = {
   items?: ForecastDemand[];
@@ -421,28 +422,19 @@ export default function PurchaseRecommendations({
           className="purchase-recommendations-controls purchase-recommendations-period-only"
           role="group"
         >
-          <label className="purchase-recommendations-field">
+          <div className="purchase-recommendations-field">
             <span>Planning period</span>
-            <select
-              aria-label="Planning period"
+            <PlanningPeriodSelect
               value={settings.planningDays}
-              onChange={(event) => {
+              options={PLANNING_PERIODS}
+              onChange={(planningDays) => {
                 setHasGenerated(false);
                 setSupplierListOpen(false);
                 setAiItems(null);
-                setSettings((current) => ({
-                  ...current,
-                  planningDays: Number(event.target.value),
-                }));
+                setSettings((current) => ({ ...current, planningDays }));
               }}
-            >
-              {PLANNING_PERIODS.map((days) => (
-                <option key={days} value={days}>
-                  {days} days
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
         </div>
         <div className="purchase-context-notes">
           <div className="purchase-calendar-note">

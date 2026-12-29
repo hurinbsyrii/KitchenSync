@@ -93,8 +93,10 @@ for (const role of ["owner", "employee"] as const) {
         name: "AI recommended purchase quantities",
       }),
     ).toBeVisible();
-    await expect(page.getByLabel("Planning period")).toHaveValue("7");
-    await page.getByLabel("Planning period").selectOption("14");
+    const planningPeriod = page.getByLabel("Planning period");
+    await expect(planningPeriod).toContainText("7 days");
+    await planningPeriod.click();
+    await page.getByRole("option", { name: "14 days" }).click();
     await expect(
       page.getByRole("cell", { name: "14 days", exact: true }),
     ).toHaveCount(1);
