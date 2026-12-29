@@ -802,9 +802,117 @@
 .ks-admin-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
+}
+.ks-admin-search-input {
+  flex: 1;
+  min-width: 220px;
+  max-width: 360px;
+  height: 44px;
+  padding: 0 12px 0 14px;
+  border: 1px solid #d5ded6;
+  border-radius: 10px;
+  background: #fff;
+  color: #1c2c22;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.ks-admin-search-input:focus-within {
+  border-color: #829b88;
+  box-shadow: 0 0 0 1px #829b8840;
+}
+.ks-admin-search-input svg {
+  color: #55665a;
+  flex: none;
+}
+.ks-admin-search-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 13.5px;
+  color: #1c2c22;
+}
+.ks-admin-search-input input::placeholder {
+  color: #6c7970;
+}
+.ks-admin-search-clear {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: #edf1ec;
+  color: #4f6054;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ks-admin-search-clear:hover {
+  background: #dce4db;
+}
+
+/* Grouped users by company */
+.ks-admin-user-groups {
+  display: grid;
+  gap: 14px;
+}
+.ks-admin-user-group {
+  border: 1px solid #e3e8e2;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.ks-admin-user-group-head {
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  border-bottom: 1px solid #edf0ec;
+  background: #f6f8f5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+.ks-admin-user-group-head:hover {
+  background: #edf2eb;
+}
+.ks-admin-user-group-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ks-admin-user-group-title strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ad-ink);
+}
+.ks-admin-user-group-title span {
+  display: block;
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.ks-admin-user-group-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #55665a;
+}
+.ks-admin-group-chevron {
+  transition: transform 0.16s ease;
+}
+.ks-admin-group-chevron.is-open {
+  transform: rotate(180deg);
 }
 
 /* Custom Dropdown (exact match to KitchenSync filter & ingredient picker) */

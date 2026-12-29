@@ -8,8 +8,10 @@ import {
   Bell,
   Building2,
   CheckCircle2,
+  ChevronDown,
   ChevronsUpDown,
   Clock,
+  Download,
   KeyRound,
   LayoutGrid,
   LogOut,
@@ -92,6 +94,23 @@ function formatDateTime(iso: string | null) {
   });
 }
 
+function downloadCsv(filename: string, rows: (string | number)[][]) {
+  const csv = rows
+    .map((row) =>
+      row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(","),
+    )
+    .join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export default function AdminDashboard({
   data,
   adminEmail,
@@ -104,8 +123,14 @@ export default function AdminDashboard({
   const [collapsed, setCollapsed] = useState(false);
   const [dayKey, setDayKey] = useState<DayKey>("today");
   const [search, setSearch] = useState("");
+  const [companySearch, setCompanySearch] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [approvalSearch, setApprovalSearch] = useState("");
+  const [feedbackSearch, setFeedbackSearch] = useState("");
   const [coStatusFilter, setCoStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [userCompanyFilter, setUserCompanyFilter] = useState("all");
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const [fbFilter, setFbFilter] = useState("all");
   const [mapStateFilter, setMapStateFilter] = useState("all");
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
@@ -175,7 +200,7 @@ export default function AdminDashboard({
   );
 
   const filteredCompanies = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = (companySearch || search).trim().toLowerCase();
     return data.companies.filter((c) => {
       if (coStatusFilter === "published" && !c.published) return false;
       if (coStatusFilter === "draft" && c.published) return false;
@@ -183,35 +208,248 @@ export default function AdminDashboard({
       return (
         c.name.toLowerCase().includes(q) ||
         c.ownerName.toLowerCase().includes(q) ||
+        c.ownerEmail.toLowerCase().includes(q) ||
         c.state.toLowerCase().includes(q) ||
         c.registrationNumber.toLowerCase().includes(q)
       );
     });
-  }, [data.companies, search, coStatusFilter]);
+  }, [data.companies, companySearch, search, coStatusFilter]);
 
   const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = (userSearch || search).trim().toLowerCase();
     return data.users.filter((u) => {
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (userCompanyFilter !== "all" && u.companyId !== userCompanyFilter)
+        return false;
       if (!q) return true;
       return (
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
-        u.companyName.toLowerCase().includes(q)
+        u.companyName.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q)
       );
     });
-  }, [data.users, search, roleFilter]);
+  }, [data.users, userSearch, search, roleFilter, userCompanyFilter]);
 
-  const draftCompanies = useMemo(
-    () => data.companies.filter((c) => !c.published),
-    [data.companies],
-  );
+  const groupedUsers = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        companyId: string;
+        companyName: string;
+        initials: string;
+        state: string;
+        published: boolean;
+        users: typeof filteredUsers;
+      }
+    >();
+    const coById = new Map(data.companies.map((c) => [c.id, c]));
+    for (const u of filteredUsers) {
+      const existing = groups.get(u.companyId);
+      if (existing) {
+        existing.users.push(u);
+      } else {
+        const co = coById.get(u.companyId);
+        groups.set(u.companyId, {
+          companyId: u.companyId,
+          companyName: co?.name ?? u.companyName,
+          initials: co?.initials ?? "KS",
+          state: co?.state ?? "—",
+          published: co?.published ?? false,
+          users: [u],
+        });
+      }
+    }
+    return [...groups.values()]
+      .map((g) => ({
+        ...g,
+        users: [...g.users].sort((a, b) => {
+          if (a.role !== b.role) return a.role === "owner" ? -1 : 1;
+          return a.name.localeCompare(b.name);
+        }),
+      }))
+      .sort((a, b) => a.companyName.localeCompare(b.companyName));
+  }, [filteredUsers, data.companies]);
 
-  const filteredFeedback = useMemo(
-    () =>
-      data.feedback.filter((f) => fbFilter === "all" || f.status === fbFilter),
-    [data.feedback, fbFilter],
-  );
+  const draftCompanies = useMemo(() => {
+    const q = approvalSearch.trim().toLowerCase();
+    return data.companies.filter((c) => {
+      if (c.published) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.ownerName.toLowerCase().includes(q) ||
+        c.registrationNumber.toLowerCase().includes(q)
+      );
+    });
+  }, [data.companies, approvalSearch]);
+
+  const filteredFeedback = useMemo(() => {
+    const q = feedbackSearch.trim().toLowerCase();
+    return data.feedback.filter((f) => {
+      if (fbFilter !== "all" && f.status !== fbFilter) return false;
+      if (!q) return true;
+      return (
+        f.companyName.toLowerCase().includes(q) ||
+        f.senderName.toLowerCase().includes(q) ||
+        f.category.toLowerCase().includes(q) ||
+        f.message.toLowerCase().includes(q)
+      );
+    });
+  }, [data.feedback, fbFilter, feedbackSearch]);
+
+  function exportAllAnalyticsCsv() {
+    const rows: (string | number)[][] = [
+      ["KitchenSync Admin Analytics Snapshot"],
+      ["Generated At", data.generatedAt],
+      [],
+      ["SUMMARY"],
+      ["Total Users", data.totals.totalUsers],
+      ["Active Users", data.totals.activeUsers],
+      ["Disabled Users", data.totals.disabledUsers],
+      ["Owners", data.totals.owners],
+      ["Staff", data.totals.staff],
+      ["Companies", data.totals.companies],
+      ["Published Companies", data.totals.publishedCompanies],
+      ["Draft Companies", data.totals.draftCompanies],
+      ["Open Feedback Tickets", data.totals.openFeedback],
+      ["Total Recorded Events", data.totals.totalEvents],
+      [],
+      ["COMPANIES"],
+      [
+        "Company",
+        "Registration No.",
+        "Owner",
+        "Email",
+        "State",
+        "Total Users",
+        "Active Users",
+        "Status",
+      ],
+      ...data.companies.map((c) => [
+        c.name,
+        c.registrationNumber,
+        c.ownerName,
+        c.ownerEmail,
+        c.state,
+        c.usersCount,
+        c.activeUsersCount,
+        c.published ? "Published" : "Draft",
+      ]),
+      [],
+      ["USERS"],
+      ["Name", "Email", "Company", "Role", "Last Sign In", "Status"],
+      ...data.users.map((u) => [
+        u.name,
+        u.email,
+        u.companyName,
+        u.role,
+        formatDateTime(u.lastSignInAt),
+        u.active ? "Active" : "Disabled",
+      ]),
+      [],
+      ["PEAK HOURS"],
+      ["Hour", "Today", "Weekend", "7-day avg"],
+      ...data.peakHours.today.labels.map((label, i) => [
+        label,
+        data.peakHours.today.counts[i] ?? 0,
+        data.peakHours.weekend.counts[i] ?? 0,
+        data.peakHours.avg.counts[i] ?? 0,
+      ]),
+      [],
+      ["REGIONAL SPREAD"],
+      ["State", "Companies", "Users"],
+      ...data.regions.map((r) => [r.state, r.count, r.users]),
+    ];
+    downloadCsv("kitchensync-admin-analytics.csv", rows);
+    showToast("Analytics CSV exported");
+  }
+
+  function exportCompaniesCsv() {
+    downloadCsv("kitchensync-companies.csv", [
+      [
+        "Company",
+        "Registration No.",
+        "Owner",
+        "Email",
+        "State",
+        "Total Users",
+        "Active Users",
+        "Status",
+      ],
+      ...filteredCompanies.map((c) => [
+        c.name,
+        c.registrationNumber,
+        c.ownerName,
+        c.ownerEmail,
+        c.state,
+        c.usersCount,
+        c.activeUsersCount,
+        c.published ? "Published" : "Draft",
+      ]),
+    ]);
+    showToast("Companies CSV exported");
+  }
+
+  function exportUsersCsv() {
+    downloadCsv("kitchensync-users.csv", [
+      ["Name", "Email", "Company", "Role", "Last Sign In", "Status"],
+      ...filteredUsers.map((u) => [
+        u.name,
+        u.email,
+        u.companyName,
+        u.role,
+        formatDateTime(u.lastSignInAt),
+        u.active ? "Active" : "Disabled",
+      ]),
+    ]);
+    showToast("Users CSV exported");
+  }
+
+  function exportPeakHoursCsv() {
+    downloadCsv("kitchensync-peak-hours.csv", [
+      ["Hour", "Today", "Weekend", "7-day avg"],
+      ...data.peakHours.today.labels.map((label, i) => [
+        label,
+        data.peakHours.today.counts[i] ?? 0,
+        data.peakHours.weekend.counts[i] ?? 0,
+        data.peakHours.avg.counts[i] ?? 0,
+      ]),
+      [],
+      ["Day", ...data.heatmap.hours],
+      ...data.heatmap.days.map((day, di) => [
+        day,
+        ...(data.heatmap.cells[di] ?? []),
+      ]),
+    ]);
+    showToast("Peak hours CSV exported");
+  }
+
+  function exportFeedbackCsv() {
+    downloadCsv("kitchensync-feedback.csv", [
+      [
+        "Company",
+        "Sender",
+        "Role",
+        "Category",
+        "Message",
+        "Status",
+        "Admin Reply",
+        "Created At",
+      ],
+      ...filteredFeedback.map((f) => [
+        f.companyName,
+        f.senderName,
+        f.senderRole,
+        f.category,
+        f.message,
+        f.status,
+        f.adminReply,
+        formatDateTime(f.createdAt),
+      ]),
+    ]);
+    showToast("Feedback CSV exported");
+  }
 
   const mapCompanies = useMemo(
     () =>
@@ -903,6 +1141,14 @@ export default function AdminDashboard({
                       ? "No activity yet today"
                       : "No activity in this period"}
                 </span>
+                <button
+                  type="button"
+                  className="ks-admin-btn ks-admin-btn-primary"
+                  style={{ marginLeft: "auto" }}
+                  onClick={exportAllAnalyticsCsv}
+                >
+                  <Download size={15} /> Export CSV
+                </button>
               </div>
 
               {/* Classic BEFORE layout: 4 KPI cards */}
@@ -1285,6 +1531,14 @@ export default function AdminDashboard({
                   {data.totals.totalEvents} real DB events (orders + receipts +
                   stock movements)
                 </span>
+                <button
+                  type="button"
+                  className="ks-admin-btn ks-admin-btn-primary"
+                  style={{ marginLeft: "auto" }}
+                  onClick={exportPeakHoursCsv}
+                >
+                  <Download size={15} /> Export CSV
+                </button>
               </div>
               <div className="ks-admin-equal">
                 <div className="ks-admin-card">
@@ -1368,6 +1622,26 @@ export default function AdminDashboard({
           {view === "companies" && (
             <div className="ks-admin-card">
               <div className="ks-admin-toolbar">
+                <div className="ks-admin-search-input">
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={companySearch}
+                    onChange={(e) => setCompanySearch(e.target.value)}
+                    placeholder="Search companies, owners, reg no..."
+                    aria-label="Search companies"
+                  />
+                  {companySearch && (
+                    <button
+                      type="button"
+                      className="ks-admin-search-clear"
+                      aria-label="Clear search"
+                      onClick={() => setCompanySearch("")}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
                 <AdminSelect
                   ariaLabel="Filter companies by status"
                   value={coStatusFilter}
@@ -1391,11 +1665,14 @@ export default function AdminDashboard({
                     },
                   ]}
                 />
-                <span
-                  style={{ marginLeft: "auto", fontSize: 12, color: "#6b7067" }}
+                <button
+                  type="button"
+                  className="ks-admin-btn ks-admin-btn-primary"
+                  style={{ marginLeft: "auto" }}
+                  onClick={exportCompaniesCsv}
                 >
-                  {filteredCompanies.length} / {data.companies.length}
-                </span>
+                  <Download size={15} /> Export CSV
+                </button>
               </div>
               <div className="ks-admin-table-wrap">
                 <table className="ks-admin-table">
@@ -1449,6 +1726,45 @@ export default function AdminDashboard({
           {view === "owners" && (
             <div className="ks-admin-card">
               <div className="ks-admin-toolbar">
+                <div className="ks-admin-search-input">
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search users, emails, companies..."
+                    aria-label="Search users"
+                  />
+                  {userSearch && (
+                    <button
+                      type="button"
+                      className="ks-admin-search-clear"
+                      aria-label="Clear search"
+                      onClick={() => setUserSearch("")}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+                <AdminSelect
+                  ariaLabel="Filter users by company"
+                  value={userCompanyFilter}
+                  onChange={setUserCompanyFilter}
+                  searchPlaceholder="Search companies"
+                  searchable
+                  options={[
+                    {
+                      value: "all",
+                      label: "All companies",
+                      meta: data.totals.totalUsers,
+                    },
+                    ...data.companies.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                      meta: c.usersCount,
+                    })),
+                  ]}
+                />
                 <AdminSelect
                   ariaLabel="Filter users by role"
                   value={roleFilter}
@@ -1472,71 +1788,160 @@ export default function AdminDashboard({
                     },
                   ]}
                 />
+                <button
+                  type="button"
+                  className="ks-admin-btn ks-admin-btn-primary"
+                  style={{ marginLeft: "auto" }}
+                  onClick={exportUsersCsv}
+                >
+                  <Download size={15} /> Export CSV
+                </button>
               </div>
-              <div className="ks-admin-table-wrap">
-                <table className="ks-admin-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Company</th>
-                      <th>Role</th>
-                      <th>Last sign in</th>
-                      <th>Status</th>
-                      <th style={{ textAlign: "right" }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsers.map((u) => {
-                      const key = `${u.userId}:${u.companyId}`;
-                      return (
-                        <tr key={key}>
-                          <td>
-                            <strong>{u.name}</strong>
-                          </td>
-                          <td>{u.email}</td>
-                          <td>{u.companyName}</td>
-                          <td style={{ textTransform: "capitalize" }}>
-                            {u.role}
-                          </td>
-                          <td style={{ color: "#6b7067" }}>
-                            {formatDateTime(u.lastSignInAt)}
-                          </td>
-                          <td>
+              {groupedUsers.length ? (
+                <div className="ks-admin-user-groups">
+                  {groupedUsers.map((group) => {
+                    const isCollapsed = collapsedGroups.includes(
+                      group.companyId,
+                    );
+                    const activeCount = group.users.filter(
+                      (u) => u.active,
+                    ).length;
+                    return (
+                      <section
+                        key={group.companyId}
+                        className="ks-admin-user-group"
+                      >
+                        <button
+                          type="button"
+                          className="ks-admin-user-group-head"
+                          aria-expanded={!isCollapsed}
+                          onClick={() =>
+                            setCollapsedGroups((prev) =>
+                              prev.includes(group.companyId)
+                                ? prev.filter((id) => id !== group.companyId)
+                                : [...prev, group.companyId],
+                            )
+                          }
+                        >
+                          <div className="ks-admin-user-group-left">
                             <span
-                              className={`ks-admin-status ${u.active ? "active" : "disabled"}`}
+                              className={`ks-admin-mono ${group.published ? "dark" : ""}`}
                             >
-                              {u.active ? "Active" : "Disabled"}
+                              {group.initials}
                             </span>
-                          </td>
-                          <td style={{ textAlign: "right" }}>
-                            <button
-                              type="button"
-                              disabled={busyKey === key}
-                              className={`ks-admin-btn ks-admin-btn-sm ${u.active ? "ks-admin-btn-danger" : "ks-admin-btn-hunter"}`}
-                              onClick={() =>
-                                toggleUserActive(
-                                  u.userId,
-                                  u.companyId,
-                                  u.active,
-                                  u.name,
-                                )
-                              }
-                            >
-                              {u.active ? "Disable" : "Enable"}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <div className="ks-admin-user-group-title">
+                              <strong>{group.companyName}</strong>
+                              <span>{group.state}</span>
+                            </div>
+                          </div>
+                          <div className="ks-admin-user-group-right">
+                            <span className="ks-admin-chip">
+                              {activeCount}/{group.users.length} active
+                            </span>
+                            <ChevronDown
+                              size={16}
+                              aria-hidden="true"
+                              className={`ks-admin-group-chevron ${!isCollapsed ? "is-open" : ""}`}
+                            />
+                          </div>
+                        </button>
+                        {!isCollapsed && (
+                          <div className="ks-admin-table-wrap">
+                            <table className="ks-admin-table">
+                              <thead>
+                                <tr>
+                                  <th>Name</th>
+                                  <th>Email</th>
+                                  <th>Role</th>
+                                  <th>Last sign in</th>
+                                  <th>Status</th>
+                                  <th style={{ textAlign: "right" }}>Action</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {group.users.map((u) => {
+                                  const key = `${u.userId}:${u.companyId}`;
+                                  return (
+                                    <tr key={key}>
+                                      <td>
+                                        <strong>{u.name}</strong>
+                                      </td>
+                                      <td>{u.email}</td>
+                                      <td
+                                        style={{ textTransform: "capitalize" }}
+                                      >
+                                        {u.role}
+                                      </td>
+                                      <td style={{ color: "#6b7067" }}>
+                                        {formatDateTime(u.lastSignInAt)}
+                                      </td>
+                                      <td>
+                                        <span
+                                          className={`ks-admin-status ${u.active ? "active" : "disabled"}`}
+                                        >
+                                          {u.active ? "Active" : "Disabled"}
+                                        </span>
+                                      </td>
+                                      <td style={{ textAlign: "right" }}>
+                                        <button
+                                          type="button"
+                                          disabled={busyKey === key}
+                                          className={`ks-admin-btn ks-admin-btn-sm ${u.active ? "ks-admin-btn-danger" : "ks-admin-btn-hunter"}`}
+                                          onClick={() =>
+                                            toggleUserActive(
+                                              u.userId,
+                                              u.companyId,
+                                              u.active,
+                                              u.name,
+                                            )
+                                          }
+                                        >
+                                          {u.active ? "Disable" : "Enable"}
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: "#6b7067" }}>
+                  No users match your search.
+                </p>
+              )}
             </div>
           )}
 
           {view === "approvals" && (
             <div className="ks-admin-card">
+              <div className="ks-admin-toolbar">
+                <div className="ks-admin-search-input">
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={approvalSearch}
+                    onChange={(e) => setApprovalSearch(e.target.value)}
+                    placeholder="Search pending companies..."
+                    aria-label="Search pending companies"
+                  />
+                  {approvalSearch && (
+                    <button
+                      type="button"
+                      className="ks-admin-search-clear"
+                      aria-label="Clear search"
+                      onClick={() => setApprovalSearch("")}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className="ks-admin-table-wrap">
                 <table className="ks-admin-table">
                   <thead>
@@ -1595,6 +2000,26 @@ export default function AdminDashboard({
           {view === "feedback" && (
             <div className="ks-admin-card">
               <div className="ks-admin-toolbar">
+                <div className="ks-admin-search-input">
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={feedbackSearch}
+                    onChange={(e) => setFeedbackSearch(e.target.value)}
+                    placeholder="Search feedback, senders, companies..."
+                    aria-label="Search feedback"
+                  />
+                  {feedbackSearch && (
+                    <button
+                      type="button"
+                      className="ks-admin-search-clear"
+                      aria-label="Clear search"
+                      onClick={() => setFeedbackSearch("")}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
                 <AdminSelect
                   ariaLabel="Filter feedback by status"
                   value={fbFilter}
@@ -1626,6 +2051,14 @@ export default function AdminDashboard({
                     },
                   ]}
                 />
+                <button
+                  type="button"
+                  className="ks-admin-btn ks-admin-btn-primary"
+                  style={{ marginLeft: "auto" }}
+                  onClick={exportFeedbackCsv}
+                >
+                  <Download size={15} /> Export CSV
+                </button>
               </div>
               {filteredFeedback.length ? (
                 <div className="ks-admin-fb-list">
