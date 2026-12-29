@@ -875,3 +875,84 @@ test("Telegram sign-in reads only the phone claim Supabase copies from the ID to
   expect(telegramIdentity(user({ phone_number }, {}, "google"))).toBeNull();
   expect(telegramIdentity(null)).toBeNull();
 });
+
+import {
+  deliverExpiryEmails,
+  type ExpiryMail,
+} from "../src/lib/backend/expiry-delivery";
+
+test("expiry delivery isolates failures, skips sent reminders and previews without sending", async () => {
+  const now = Date.parse("2026-12-29T00:00:00Z");
+  const sent: Record<string, string[]> = {};
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    const company = String(args.p_company);
+    if (name === "ks_expiry_companies")
+      return { data: ["broken", "one", "two"], error: null };
+    if (name === "ks_record_expiry_delivery") {
+      const key = company + args.p_user;
+      sent[key] = [...(sent[key] ?? []), ...(args.p_keys as string[])];
+      return { data: null, error: null };
+    }
+    if (company === "broken") return { data: null, error: { code: "XX000" } };
+    return {
+      data: {
+        name: "Kitchen " + company,
+        batches: [
+          {
+            id: "batch-" + company,
+            name: "Flour " + company,
+            unit: "g",
+            quantity: 5,
+            ingredient_id: "item",
+            received_date: "2026-12-01",
+            expiry_date: "2027-01-01",
+          },
+        ],
+        recipients: ["owner", "staff"].map((id) => ({
+          id,
+          email: id + "@" + company + ".test",
+          sent: sent[company + id] ?? [],
+        })),
+      },
+      error: null,
+    };
+  };
+  const db = { rpc } as unknown as Parameters<
+    typeof deliverExpiryEmails
+  >[0]["db"];
+  const base = { db, daily: true, origin: "https://example.test", now };
+  const mails: ExpiryMail[] = [];
+  let reject = true;
+  const send = async (mail: ExpiryMail) => {
+    if (reject && mail.to === "owner@one.test")
+      throw Object.assign(new Error("rejected"), { code: "EENVELOPE" });
+    mails.push(mail);
+    return "message-id";
+  };
+  expect(await deliverExpiryEmails(base)).toEqual({
+    restaurants: 3,
+    pending: 4,
+    sent: 0,
+    failed: 1,
+  });
+  expect(sent).toEqual({});
+  expect(await deliverExpiryEmails({ ...base, send })).toEqual({
+    restaurants: 3,
+    pending: 4,
+    sent: 3,
+    failed: 2,
+  });
+  for (const mail of mails) {
+    const company = mail.to.includes("one") ? "one" : "two";
+    expect(mail.text).toContain("Flour " + company);
+    expect(mail.text).not.toContain(
+      "Flour " + (company === "one" ? "two" : "one"),
+    );
+  }
+  // The retry run sends only the address that failed.
+  reject = false;
+  mails.length = 0;
+  expect((await deliverExpiryEmails({ ...base, send })).sent).toBe(1);
+  expect(mails.map((mail) => mail.to)).toEqual(["owner@one.test"]);
+  expect((await deliverExpiryEmails({ ...base, send })).pending).toBe(0);
+});

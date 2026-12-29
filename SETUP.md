@@ -69,16 +69,15 @@ uv creates the service virtual environment and can download Python 3.12 when nee
 
 The homepage, original customer preview, and health endpoint can run without Supabase credentials. The scanner processes images locally, but saving receipts and using the workspace require Supabase configuration. Obtain the team's development credentials through a private channel and fill in the following files:
 
-| File                        | Variables                                                          | Purpose                                                                     |
-| --------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `.env.local`                | `NEXT_PUBLIC_APP_URL`                                              | Local web URL; defaults to `http://localhost:3000`.                         |
-| `.env.local`                | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase project URL and browser-safe publishable key.                      |
-| `.env.local`                | `SUPABASE_SERVICE_ROLE_KEY`                                        | Server-only administrative key, if required by future server code.          |
-| `.env.local`                | `FORECASTING_API_URL`, `FORECASTING_API_KEY`                       | Local Python URL (`http://127.0.0.1:8000`) and future shared API key.       |
-| `.env.local`                | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Future background jobs.                                                     |
-| `.env.local`                | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                              | Future email integration.                                                   |
-| `services/forecasting/.env` | `CORS_ORIGINS`                                                     | JSON array of allowed web origins; defaults to `["http://localhost:3000"]`. |
-| `services/forecasting/.env` | `FORECASTING_API_KEY`                                              | Placeholder for future endpoint authentication; currently unused.           |
+| File                        | Variables                                                                 | Purpose                                                                     |
+| --------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `.env.local`                | `NEXT_PUBLIC_APP_URL`                                                     | Local web URL; defaults to `http://localhost:3000`.                         |
+| `.env.local`                | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | Supabase project URL and browser-safe publishable key.                      |
+| `.env.local`                | `SUPABASE_SERVICE_ROLE_KEY`                                               | Server-only administrative key, if required by future server code.          |
+| `.env.local`                | `FORECASTING_API_URL`, `FORECASTING_API_KEY`                              | Local Python URL (`http://127.0.0.1:8000`) and future shared API key.       |
+| `.env.local`                | `EXPIRY_EMAIL_ENABLED`, `CRON_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Scheduled expiry reminder emails.                                           |
+| `services/forecasting/.env` | `CORS_ORIGINS`                                                            | JSON array of allowed web origins; defaults to `["http://localhost:3000"]`. |
+| `services/forecasting/.env` | `FORECASTING_API_KEY`                                                     | Placeholder for future endpoint authentication; currently unused.           |
 
 Both real environment files are ignored by Git. Never commit credentials. Variables beginning with `NEXT_PUBLIC_` can be exposed to browsers; keep administrative and secret keys server-only. Restart the relevant development server after changing environment settings.
 

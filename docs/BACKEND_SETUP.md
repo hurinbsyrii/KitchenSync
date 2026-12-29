@@ -172,31 +172,48 @@ continue to use their existing sign-in flow.
 
 ### Activate scheduled delivery
 
-1. Deploy the Next.js app with the public HTTPS origin in `NEXT_PUBLIC_APP_URL`.
-   Set `SUPABASE_SERVICE_ROLE_KEY` on the server. Configure `RESEND_API_KEY`
-   and `RESEND_FROM_EMAIL` using a verified sending domain. Supabase Auth
-   handles customer verification and password recovery separately.
-2. Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` in the deployment.
-   Sync `https://YOUR-HOST/api/inngest` in Inngest. Verify both functions
-   appear. With `EXPIRY_EMAIL_ENABLED=false` both handlers skip delivery.
-   A local GET to `/api/inngest` reports the function count during development.
-3. In **Restaurant settings → Expiry emails**, configure the owner’s digest,
+Supabase Cron starts each run and Gmail sends the emails. Both are free and
+neither needs a custom domain.
+
+1. Create a Google [App Password](https://myaccount.google.com/apppasswords)
+   for the sending Gmail account, which needs 2-Step Verification.
+2. In the Vercel project's Production environment, set:
+
+   | Variable                    | Value                                        |
+   | --------------------------- | -------------------------------------------- |
+   | `GMAIL_USER`                | The sending Gmail address                    |
+   | `GMAIL_APP_PASSWORD`        | The App Password                             |
+   | `CRON_SECRET`               | A long random value (`openssl rand -hex 32`) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase **Project Settings → API Keys**     |
+   | `EXPIRY_EMAIL_ENABLED`      | `true`                                       |
+
+   Redeploy to apply them.
+
+3. Open [`schedule-expiry-emails.sql`](../supabase/schedule-expiry-emails.sql)
+   in the Supabase SQL Editor, replace the app URL and cron secret, and run it.
+   The secret is kept in Supabase Vault. Don't commit the edited values.
+4. Check what is waiting without sending anything:
+
+   ```bash
+   curl -X POST -H "Authorization: Bearer YOUR-CRON-SECRET" "https://YOUR-HOST/api/cron/expiry?kind=daily&preview=1"
+   ```
+
+5. In **Restaurant settings → Expiry emails**, configure the owner’s digest,
    prepared alerts and employee copies. The daily digest defaults to on.
    Employee copies and prepared alerts default to off. Only active members
    with confirmed email addresses receive reminders.
-4. Set `EXPIRY_EMAIL_ENABLED=true` and redeploy to enable dispatch for all
-   participating restaurants. Verify delivery in a staging project with only
-   test recipients first. Check Inngest runs and Resend delivery status.
-   Repeating a run skips batches already sent for that recipient and deadline.
-   Turn the flag off and redeploy to pause all deliveries.
 
-The digest runs daily at 08:00 in Kuala Lumpur. It groups unsent reminders
-by restaurant and recipient, using the same 7-, 3- and 1-day windows as the
-inventory widget. Prepared stock checks run every 15 minutes and issue one
-additional warning within two hours of the use-by time. Empty, exhausted,
-expired and undated batches produce no email. An accepted send records its
-provider ID. Failed jobs retry three times. If delivery fails before recording
-the result, Resend receives the same idempotency key for the same payload.
+The digest runs daily at 08:00 in Kuala Lumpur, with retries at 08:20 and 08:40.
+It groups unsent reminders by restaurant and recipient, using the same 7-, 3-
+and 1-day windows as the inventory widget. Prepared stock checks run every 15
+minutes and issue one additional warning within two hours of the use-by time.
+Empty, exhausted, expired and undated batches produce no email. Sent reminders
+are recorded and skipped by later runs. A reminder can repeat only if Gmail
+accepts it but recording it fails.
+
+Set `EXPIRY_EMAIL_ENABLED=false` and redeploy to pause all deliveries. Gmail
+limits how many emails an account can send each day. Results of recent runs are
+in the Supabase `net._http_response` table and the Vercel function logs.
 
 ## Security and implementation
 

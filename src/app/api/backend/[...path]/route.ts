@@ -25,6 +25,7 @@ import type {
   Workspace,
 } from "@/lib/backend/types";
 import { mergeOrdersIntoTrace } from "@/lib/backend/trace-orders-source";
+import { expiryEmailEnabled } from "@/lib/backend/expiry-config";
 import * as v from "@/lib/backend/validation";
 import { menuSalesLimitError } from "@/lib/menu-quantity";
 import { validateInventory } from "@/lib/inventory";
@@ -750,14 +751,7 @@ async function handle(request: NextRequest, context: Context) {
       }
       result = {
         ...(await rpc("ks_expiry_preferences")),
-        enabled:
-          process.env.EXPIRY_EMAIL_ENABLED === "true" &&
-          Boolean(
-            process.env.INNGEST_SIGNING_KEY &&
-            process.env.RESEND_FROM_EMAIL &&
-            process.env.RESEND_API_KEY &&
-            process.env.SUPABASE_SERVICE_ROLE_KEY,
-          ),
+        enabled: expiryEmailEnabled(),
       };
     } else if (path === "payment-settings" && method === "GET") {
       await requireWorkspace(true);
