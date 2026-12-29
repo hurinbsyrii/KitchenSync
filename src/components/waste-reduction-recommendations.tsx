@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Sparkles, X } from "lucide-react";
+import { BadgeCheck, LoaderCircle, RotateCw, Sparkles, X } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Workspace } from "@/lib/backend/types";
 import { normalizeMenuDiscountPercent } from "@/lib/menu-pricing";
@@ -604,10 +604,24 @@ function WasteReductionPanel({
               className="waste-analysis-refresh"
               type="button"
               disabled={busy}
+              aria-busy={busy}
+              aria-label={
+                busy
+                  ? "Refreshing recommendations"
+                  : hasGenerated
+                    ? "Refresh recommendations"
+                    : "Generate recommendations"
+              }
+              title={
+                busy
+                  ? "Refreshing recommendations"
+                  : hasGenerated
+                    ? "Refresh recommendations"
+                    : "Generate recommendations"
+              }
               onClick={() => void generate()}
             >
-              <Sparkles size={14} aria-hidden="true" />
-              {busy ? "Generating…" : hasGenerated ? "Refresh" : "Generate"}
+              <RotateCw size={16} strokeWidth={2.2} aria-hidden="true" />
             </button>
             <button
               className="waste-analysis-modal-close"
@@ -622,8 +636,13 @@ function WasteReductionPanel({
         <div className="waste-analysis-modal-content" aria-busy={busy}>
           {busy || !hasGenerated ? (
             <p className="waste-analysis-loading" role="status">
-              <Sparkles size={18} aria-hidden="true" />
-              Analysing stock and waste…
+              <LoaderCircle
+                className="waste-analysis-spinner"
+                size={22}
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <span>Analysing stock and waste…</span>
             </p>
           ) : (
             <>

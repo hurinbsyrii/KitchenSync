@@ -61,32 +61,52 @@
 }
 
 .waste-analysis-refresh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  display: grid;
+  width: 32px;
   height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: #245a50;
-  color: #fff;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1;
-  white-space: nowrap;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #cfe0cc;
+  border-radius: 8px;
+  background: #eef5ed;
+  color: #245a50;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
 }
 
 .waste-analysis-refresh:hover:enabled {
-  background: #1b463e;
+  border-color: #245a50;
+  background: #245a50;
+  color: #fff;
+}
+
+.waste-analysis-refresh:active:enabled {
+  transform: scale(0.95);
+}
+
+.waste-analysis-refresh:focus-visible {
+  outline: 2px solid #245a50;
+  outline-offset: 2px;
 }
 
 .waste-analysis-refresh:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+.waste-analysis-refresh[aria-busy="true"] svg {
+  animation: waste-refresh-spin 0.9s linear infinite;
+}
+
+@keyframes waste-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .waste-analysis-modal-close {
@@ -132,17 +152,12 @@
 
 .waste-analysis-loading svg {
   color: #4f7d56;
-  animation: waste-sparkle 1.2s ease-in-out infinite;
+  animation: waste-analysis-spin 0.9s linear infinite;
 }
 
-@keyframes waste-sparkle {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-
-  50% {
-    opacity: 1;
+@keyframes waste-analysis-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
