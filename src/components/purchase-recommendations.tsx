@@ -77,8 +77,8 @@ function festiveGuideText(changePercent: number) {
   if (percent < 1)
     return "Holiday effect: orders should look like a normal week.";
   if (changePercent > 0)
-    return `Holiday effect: orders may be about ${percent}% more than the last 7 days.`;
-  return `Holiday effect: orders may be about ${percent}% less than the last 7 days.`;
+    return `Holiday effect: orders may be about ${percent}% more than a normal week.`;
+  return `Holiday effect: orders may be about ${percent}% less than a normal week.`;
 }
 
 function automaticSafetyStock(history: number[], dailyUsage: number) {
