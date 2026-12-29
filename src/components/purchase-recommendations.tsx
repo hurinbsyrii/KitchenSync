@@ -264,9 +264,13 @@ export default function PurchaseRecommendations({
           : baseline;
       })
     : baselineRecommendations;
+  // Only show ingredients that actually need buying; 0 kg items are hidden.
+  const purchaseRecommendations = recommendations.filter(
+    (recommendation) => recommendation.recommendedPurchase > 0,
+  );
   const currency = data.receipts?.[0]?.receipt.currency || "MYR";
   const supplierPurchaseList = buildSupplierPurchaseList({
-    recommendations,
+    recommendations: purchaseRecommendations,
     ingredients,
     suppliers: data.suppliers,
   });
@@ -491,7 +495,7 @@ export default function PurchaseRecommendations({
               ? "Refresh AI recommendation"
               : "Generate AI recommendation"}
         </button>
-        {hasGenerated && recommendations.length > 0 && (
+        {hasGenerated && purchaseRecommendations.length > 0 && (
           <button
             type="button"
             className="inventory-secondary purchase-supplier-button"
@@ -598,13 +602,15 @@ export default function PurchaseRecommendations({
           {aiError} Showing the usual average instead.
         </p>
       )}
-      {hasGenerated && recommendations.length === 0 ? (
+      {hasGenerated && purchaseRecommendations.length === 0 ? (
         <p className="purchase-recommendations-empty">
-          Add a raw ingredient to see its purchase recommendation.
+          {recommendations.length === 0
+            ? "Add a raw ingredient to see its purchase recommendation."
+            : "Your stock is enough for this plan. No need to buy."}
         </p>
       ) : hasGenerated ? (
         <div className="purchase-recommendation-list">
-          {recommendations.map((recommendation) => (
+          {purchaseRecommendations.map((recommendation) => (
             <article
               className="purchase-recommendation-card"
               key={recommendation.ingredientId}
