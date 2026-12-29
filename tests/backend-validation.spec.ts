@@ -956,3 +956,46 @@ test("expiry delivery isolates failures, skips sent reminders and previews witho
   expect(mails.map((mail) => mail.to)).toEqual(["owner@one.test"]);
   expect((await deliverExpiryEmails({ ...base, send })).pending).toBe(0);
 });
+
+test("expiry email HTML escapes names, groups by urgency and caps long lists", () => {
+  const now = Date.parse("2026-12-29T00:00:00Z");
+  const batch = (index: number, name: string, expiry_date: string) => ({
+    id: "batch-" + index,
+    name,
+    unit: "kg",
+    quantity: 2,
+    ingredient_id: "item",
+    received_date: "2026-12-01",
+    expiry_date,
+  });
+  const recipient = { id: "owner", email: "owner@example.test", sent: [] };
+  const render = (batches: ReturnType<typeof batch>[]) =>
+    expiryMessage(
+      '<img src=x onerror="1"> & Co',
+      expiryEmailLines(batches, true, now),
+      recipient,
+      true,
+      "https://example.test",
+    )!;
+  const message = render([
+    batch(1, "Milk", "2027-01-05"),
+    batch(2, "<b>Beef</b>", "2026-12-30"),
+  ]);
+  expect(message.subject).toContain("2 batches expire within 7 days");
+  expect(message.html).not.toContain("<img src=x");
+  expect(message.html).not.toContain("<b>Beef");
+  expect(message.html).toContain("&#60;b&#62;Beef");
+  expect(message.html).toContain("Tomorrow");
+  expect(message.html).not.toContain("Next 3 days");
+  expect(message.html.indexOf("Use first")).toBeLessThan(
+    message.html.indexOf("Later this week"),
+  );
+  expect(message.html).toContain('href="https://example.test/inventory"');
+  const long = render(
+    Array.from({ length: 70 }, (_, i) => batch(i, "Rice", "2027-01-01")),
+  );
+  expect(long.html).toContain("And 10 more in your inventory.");
+  expect(long.keys).toHaveLength(70);
+  // Gmail clips messages above roughly 102 KB.
+  expect(Buffer.byteLength(long.html)).toBeLessThan(100_000);
+});

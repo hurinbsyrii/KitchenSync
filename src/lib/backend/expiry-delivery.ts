@@ -5,7 +5,12 @@ import {
   type ExpirySnapshot,
 } from "@/lib/expiry-email";
 
-export type ExpiryMail = { to: string; subject: string; text: string };
+export type ExpiryMail = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+};
 // Returns the provider's message ID once the message is accepted.
 export type SendExpiryMail = (mail: ExpiryMail) => Promise<string>;
 
@@ -51,6 +56,7 @@ export async function deliverExpiryEmails({
             to: recipient.email,
             subject: message.subject,
             text: message.text,
+            html: message.html,
           });
           const recorded = await db.rpc("ks_record_expiry_delivery", {
             p_company: company,

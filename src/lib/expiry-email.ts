@@ -1,4 +1,5 @@
 import type { Batch } from "./backend/types";
+import { expiryEmailHtml } from "./expiry-email-html";
 import { stockExpiry, stockExpiryReminder } from "./stock-expiry";
 
 export type ExpiryPreferences = {
@@ -22,13 +23,31 @@ const malaysiaTime = new Intl.DateTimeFormat("en-MY", {
   hour: "numeric",
   minute: "2-digit",
 });
+const malaysiaDate = new Intl.DateTimeFormat("en-MY", {
+  timeZone: "Asia/Kuala_Lumpur",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 const quantity = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 4 });
+
+export type ExpiryLine = {
+  key: string;
+  deadline: number;
+  daysLeft: number;
+  name: string;
+  amount: string;
+  due: string;
+  batch: string;
+  text: string;
+};
 
 export function expiryEmailLines(
   batches: EmailBatch[],
   daily: boolean,
   now: number,
-) {
+): ExpiryLine[] {
   return batches
     .flatMap((batch) => {
       const reminder = stockExpiryReminder(batch, now);
@@ -39,21 +58,20 @@ export function expiryEmailLines(
       const phase = daily ? reminder.phase : "two-hours";
       const due = expiry.timed
         ? "Use by " + malaysiaTime.format(expiry.deadline) + " MYT"
-        : "Expires " + expiry.value;
+        : "Expires " +
+          malaysiaDate.format(Date.parse(expiry.value + "T00:00:00+08:00"));
+      const amount = quantity.format(batch.quantity) + " " + batch.unit;
+      const shortId = batch.id.slice(0, 8);
       return [
         {
           key: batch.id + ":" + expiry.deadline + ":" + phase,
           deadline: expiry.deadline,
-          text:
-            batch.name +
-            " · " +
-            quantity.format(batch.quantity) +
-            " " +
-            batch.unit +
-            " · " +
-            due +
-            " · Batch " +
-            batch.id.slice(0, 8),
+          daysLeft: reminder.daysLeft,
+          name: batch.name,
+          amount,
+          due,
+          batch: shortId,
+          text: [batch.name, amount, due, "Batch " + shortId].join(" · "),
         },
       ];
     })
@@ -70,15 +88,32 @@ export function expiryMessage(
   const sent = new Set(recipient.sent);
   const pending = lines.filter((line) => !sent.has(line.key));
   if (!pending.length) return null;
+  const count = pending.length === 1 ? "1 batch" : pending.length + " batches";
+  const verb = pending.length === 1 ? " expires " : " expire ";
   const title = daily
-    ? "Stock expiring within 7 days"
-    : "Prepared stock due within 2 hours";
+    ? count + verb + "within 7 days"
+    : "Use " + count + " within 2 hours";
+  const urgent = pending.filter((line) => line.daysLeft <= 1).length;
+  const intro = !daily
+    ? "This prepared stock is close to its use-by time. Use it soon to avoid waste."
+    : urgent
+      ? "Start with what expires by tomorrow, then plan the rest into this week’s menu."
+      : "Nothing expires by tomorrow. Plan these into this week’s menu to avoid waste.";
   return {
     keys: pending.map((line) => line.key),
     subject: title + " · " + name.replace(/[\r\n]+/g, " "),
+    html: expiryEmailHtml({
+      restaurant: name,
+      heading: title,
+      intro,
+      lines: pending,
+      daily,
+      origin,
+    }),
     text: [
       name,
       title,
+      intro,
       "",
       ...pending.map((line) => line.text),
       "",
