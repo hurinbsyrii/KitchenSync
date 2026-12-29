@@ -154,7 +154,7 @@ export default function SupportFeedbackPage() {
                 {notice && (
                   <p
                     role={isError ? "alert" : "status"}
-                    className={`support-notice${isError ? "is-error" : ""}`}
+                    className={`support-notice ${isError ? "is-error" : ""}`}
                   >
                     {notice}
                   </p>

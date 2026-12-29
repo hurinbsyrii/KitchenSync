@@ -739,47 +739,65 @@
   gap: 10px;
 }
 
-/* Tables / Buttons / Feedback */
+/* Standardized Pill Buttons (matches KitchenSync Add ingredient / Receive stock) */
 .ks-admin-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid #d9dfd7;
-  border-radius: 7px;
+  gap: 7px;
+  height: 42px;
+  padding: 0 22px;
+  border: 1px solid #d5dcd3;
+  border-radius: 999px;
   background: #fff;
-  color: var(--ad-ink);
-  font-size: 12.5px;
+  color: var(--ad-dark);
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.1s ease,
+    box-shadow 0.14s ease;
 }
 .ks-admin-btn:hover {
-  background: #f4f6f3;
+  background: #f2f5f1;
+  border-color: #c2ccc0;
+}
+.ks-admin-btn:active {
+  transform: scale(0.985);
 }
 .ks-admin-btn:disabled {
   opacity: 0.55;
   cursor: wait;
 }
-.ks-admin-btn-primary {
+.ks-admin-btn-primary,
+.ks-admin-btn-hunter {
   background: var(--ad-dark);
   border-color: var(--ad-dark);
   color: #fff;
+  box-shadow: 0 3px 10px #1a2d1d1c;
 }
-.ks-admin-btn-hunter {
-  background: var(--ad-hunter);
-  border-color: var(--ad-hunter);
-  color: #fff;
+.ks-admin-btn-primary:hover,
+.ks-admin-btn-hunter:hover {
+  background: #1b2e1e;
+  border-color: #1b2e1e;
 }
 .ks-admin-btn-danger {
   color: var(--ad-danger);
   border-color: #e8cbc7;
   background: #fff;
 }
+.ks-admin-btn-danger:hover {
+  background: var(--ad-danger-soft);
+  border-color: #dca9a2;
+}
 .ks-admin-btn-sm {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 11.5px;
+  height: 36px;
+  min-width: 88px;
+  padding: 0 18px;
+  font-size: 12.5px;
 }
 .ks-admin-toolbar {
   display: flex;
@@ -788,13 +806,136 @@
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
-.ks-admin-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid #e0e4de;
-  border-radius: 6px;
+
+/* Custom Dropdown (exact match to KitchenSync filter & ingredient picker) */
+.ks-admin-dropdown {
+  position: relative;
+  display: inline-block;
+  min-width: 190px;
+}
+.ks-admin-dropdown-trigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 16px;
+  border: 1px solid #d5ded6;
+  border-radius: 10px;
   background: #fff;
-  font-size: 12.5px;
+  color: #1c2c22;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.ks-admin-dropdown-trigger:hover {
+  border-color: #97ab9b;
+}
+.ks-admin-dropdown-trigger[aria-expanded="true"] {
+  border-color: #829b88;
+  box-shadow: 0 0 0 1px #829b8840;
+}
+.ks-admin-dropdown-chevron {
+  color: #4f6454;
+  transition: transform 0.16s ease;
+}
+.ks-admin-dropdown-chevron.is-open {
+  transform: rotate(180deg);
+}
+.ks-admin-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 240px;
+  width: 100%;
+  z-index: 45;
+  background: #fff;
+  border: 1px solid #c5d2c8;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px #18261b14;
+  overflow: hidden;
+}
+.ks-admin-dropdown-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  border-bottom: 1px solid #e3eae4;
+  color: #55665a;
+}
+.ks-admin-dropdown-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 14.5px;
+  color: #1c2c22;
+}
+.ks-admin-dropdown-search input::placeholder {
+  color: #5f6f63;
+}
+.ks-admin-dropdown-list {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+}
+.ks-admin-dropdown-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #1e2d24;
+  font-size: 14.5px;
+  font-weight: 450;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+.ks-admin-dropdown-item:hover {
+  background: #f2f6f3;
+}
+.ks-admin-dropdown-item.is-selected {
+  background: #ebf2ee;
+  color: #1d4e34;
+  font-weight: 700;
+}
+.ks-admin-dropdown-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-admin-dropdown-meta {
+  font-size: 13px;
+  font-weight: 400;
+  color: #5f6f63;
+  flex: none;
+}
+.ks-admin-dropdown-check {
+  color: #1d4e34;
+  flex: none;
+}
+.ks-admin-dropdown-empty {
+  margin: 0;
+  padding: 12px;
+  font-size: 13px;
+  color: #5f6f63;
+  text-align: center;
+}
+.ks-admin-toolbar .ks-admin-dropdown-panel {
+  left: 0;
+  right: auto;
 }
 .ks-admin-table-wrap {
   overflow-x: auto;

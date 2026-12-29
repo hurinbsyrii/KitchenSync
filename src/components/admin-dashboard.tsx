@@ -32,6 +32,7 @@ import {
 } from "recharts";
 import BrandLogo from "@/components/brand-logo";
 import AdminCompanyMap from "@/components/admin-company-map";
+import AdminSelect from "@/components/admin-select";
 import { api } from "@/lib/backend/client";
 import type {
   AdminCompanyRow,
@@ -359,7 +360,7 @@ export default function AdminDashboard({
         <span className="ks-admin-nav-icon">{icon}</span>
         <span className="ks-admin-nav-text">{label}</span>
         {badge !== undefined && badge > 0 && (
-          <span className={`ks-admin-badge${urgent ? "urgent" : ""}`}>
+          <span className={`ks-admin-badge ${urgent ? "urgent" : ""}`}>
             {badge}
           </span>
         )}
@@ -458,7 +459,7 @@ export default function AdminDashboard({
                 </label>
                 {pwStatus && (
                   <p
-                    className={`ks-admin-pw-status${pwError ? "is-error" : ""}`}
+                    className={`ks-admin-pw-status ${pwError ? "is-error" : ""}`}
                   >
                     {pwStatus}
                   </p>
@@ -740,7 +741,7 @@ export default function AdminDashboard({
     <div className="ks-admin-shell">
       {/* Sidebar */}
       <aside
-        className={`ks-admin-sidebar${collapsed ? "is-collapsed" : ""}`}
+        className={`ks-admin-sidebar ${collapsed ? "is-collapsed" : ""}`}
         aria-label="System Admin Navigation"
       >
         <div className="ks-admin-side-head">
@@ -996,7 +997,7 @@ export default function AdminDashboard({
                       {data.totals.draftCompanies}
                     </div>
                     <span
-                      className={`ks-admin-chip${data.totals.draftCompanies > 0 ? "warn" : ""}`}
+                      className={`ks-admin-chip ${data.totals.draftCompanies > 0 ? "warn" : ""}`}
                     >
                       {data.totals.draftCompanies > 0 ? "Review" : "Clear"}
                     </span>
@@ -1336,18 +1337,24 @@ export default function AdminDashboard({
             <div className="ks-admin-card">
               <div className="ks-admin-card-head">
                 <h2>Company Locations</h2>
-                <select
-                  className="ks-admin-select"
+                <AdminSelect
+                  ariaLabel="Filter map by state"
                   value={mapStateFilter}
-                  onChange={(e) => setMapStateFilter(e.target.value)}
-                >
-                  <option value="all">All states</option>
-                  {data.regions.map((r) => (
-                    <option key={r.state} value={r.state}>
-                      {r.state}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setMapStateFilter}
+                  searchPlaceholder="Search states"
+                  options={[
+                    {
+                      value: "all",
+                      label: "All states",
+                      meta: data.companies.length,
+                    },
+                    ...data.regions.map((r) => ({
+                      value: r.state,
+                      label: r.state,
+                      meta: r.count,
+                    })),
+                  ]}
+                />
               </div>
               <AdminCompanyMap
                 companies={mapCompanies}
@@ -1361,15 +1368,29 @@ export default function AdminDashboard({
           {view === "companies" && (
             <div className="ks-admin-card">
               <div className="ks-admin-toolbar">
-                <select
-                  className="ks-admin-select"
+                <AdminSelect
+                  ariaLabel="Filter companies by status"
                   value={coStatusFilter}
-                  onChange={(e) => setCoStatusFilter(e.target.value)}
-                >
-                  <option value="all">All status</option>
-                  <option value="published">Published</option>
-                  <option value="draft">Draft</option>
-                </select>
+                  onChange={setCoStatusFilter}
+                  searchable={false}
+                  options={[
+                    {
+                      value: "all",
+                      label: "All status",
+                      meta: data.companies.length,
+                    },
+                    {
+                      value: "published",
+                      label: "Published",
+                      meta: data.totals.publishedCompanies,
+                    },
+                    {
+                      value: "draft",
+                      label: "Draft",
+                      meta: data.totals.draftCompanies,
+                    },
+                  ]}
+                />
                 <span
                   style={{ marginLeft: "auto", fontSize: 12, color: "#6b7067" }}
                 >
@@ -1397,7 +1418,7 @@ export default function AdminDashboard({
                         <td>
                           <div className="ks-admin-co">
                             <span
-                              className={`ks-admin-mono${c.published ? "dark" : ""}`}
+                              className={`ks-admin-mono ${c.published ? "dark" : ""}`}
                             >
                               {c.initials}
                             </span>
@@ -1428,15 +1449,29 @@ export default function AdminDashboard({
           {view === "owners" && (
             <div className="ks-admin-card">
               <div className="ks-admin-toolbar">
-                <select
-                  className="ks-admin-select"
+                <AdminSelect
+                  ariaLabel="Filter users by role"
                   value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                >
-                  <option value="all">All roles</option>
-                  <option value="owner">Owner</option>
-                  <option value="employee">Staff</option>
-                </select>
+                  onChange={setRoleFilter}
+                  searchable={false}
+                  options={[
+                    {
+                      value: "all",
+                      label: "All roles",
+                      meta: data.totals.totalUsers,
+                    },
+                    {
+                      value: "owner",
+                      label: "Owner",
+                      meta: data.totals.owners,
+                    },
+                    {
+                      value: "employee",
+                      label: "Staff",
+                      meta: data.totals.staff,
+                    },
+                  ]}
+                />
               </div>
               <div className="ks-admin-table-wrap">
                 <table className="ks-admin-table">
@@ -1560,16 +1595,37 @@ export default function AdminDashboard({
           {view === "feedback" && (
             <div className="ks-admin-card">
               <div className="ks-admin-toolbar">
-                <select
-                  className="ks-admin-select"
+                <AdminSelect
+                  ariaLabel="Filter feedback by status"
                   value={fbFilter}
-                  onChange={(e) => setFbFilter(e.target.value)}
-                >
-                  <option value="all">All status</option>
-                  <option value="open">Open</option>
-                  <option value="progress">In progress</option>
-                  <option value="resolved">Resolved</option>
-                </select>
+                  onChange={setFbFilter}
+                  searchPlaceholder="Search status"
+                  options={[
+                    {
+                      value: "all",
+                      label: "All status",
+                      meta: data.feedback.length,
+                    },
+                    {
+                      value: "open",
+                      label: "Open",
+                      meta: data.feedback.filter((f) => f.status === "open")
+                        .length,
+                    },
+                    {
+                      value: "progress",
+                      label: "In progress",
+                      meta: data.feedback.filter((f) => f.status === "progress")
+                        .length,
+                    },
+                    {
+                      value: "resolved",
+                      label: "Resolved",
+                      meta: data.feedback.filter((f) => f.status === "resolved")
+                        .length,
+                    },
+                  ]}
+                />
               </div>
               {filteredFeedback.length ? (
                 <div className="ks-admin-fb-list">
@@ -1703,7 +1759,7 @@ export default function AdminDashboard({
                   <button
                     key={n.id}
                     type="button"
-                    className={`ks-admin-notif-row${unread ? "unread" : ""}`}
+                    className={`ks-admin-notif-row ${unread ? "unread" : ""}`}
                     onClick={() => {
                       setReadIds((prev) =>
                         prev.includes(n.id) ? prev : [...prev, n.id],
