@@ -2695,14 +2695,6 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
 }
 
 /* Supplier purchase list generated from AI purchase recommendations. */
-.purchase-supplier-button {
-  flex: 0 0 auto;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  white-space: nowrap;
-}
 .purchase-supplier-list {
   margin: 0 20px 16px;
   overflow: hidden;
@@ -2854,8 +2846,5 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   .purchase-supplier-cell {
     justify-items: end;
     text-align: right;
-  }
-  .purchase-supplier-button {
-    white-space: normal;
   }
 }

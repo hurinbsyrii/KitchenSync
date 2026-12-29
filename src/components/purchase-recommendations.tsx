@@ -498,7 +498,7 @@ export default function PurchaseRecommendations({
         {hasGenerated && purchaseRecommendations.length > 0 && (
           <button
             type="button"
-            className="inventory-secondary purchase-supplier-button"
+            className="inventory-primary purchase-ai-button"
             aria-expanded={supplierListOpen}
             aria-controls="purchase-supplier-list"
             onClick={() => setSupplierListOpen((open) => !open)}
