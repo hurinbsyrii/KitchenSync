@@ -18,6 +18,7 @@ export function CompletedVisit() {
   const {
     table,
     tableCode,
+    identity,
     completedVisitOrders,
     finishVisit,
     startTableBill,
@@ -242,7 +243,28 @@ export function CompletedVisit() {
           </>
         ) : (
           <>
-            <p>Finishing ends guest access to these orders.</p>
+            {identity?.mode === "phone" ? (
+              <p>
+                Your orders and invoices are saved in your account. Finishing
+                signs you out.
+              </p>
+            ) : (
+              <>
+                <p>
+                  Save these orders and invoices to view them on another device.
+                </p>
+                <button
+                  type="button"
+                  className="ks-customer-button ks-button-outline"
+                  onClick={() =>
+                    router.push(tableHref("/customer/account", tableCode))
+                  }
+                >
+                  Sign in to save orders
+                </button>
+                <p>Finishing ends guest access to these orders.</p>
+              </>
+            )}
             <button
               type="button"
               className="ks-customer-button ks-button-primary"

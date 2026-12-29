@@ -9,11 +9,20 @@ export type CustomerVisit =
       mode: "phone";
       token: string;
       phone: string;
-      completedOrderIds?: string[];
+      completedOrderIds: string[];
+      earlierTokens: string[];
     };
 
 export function isVisitToken(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+}
+export function accountVisitId(token: string) {
+  const [id, secret, ...rest] = token.split(".");
+  return !rest.length &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id) &&
+    isVisitToken(secret)
+    ? id
+    : null;
 }
 function newToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
@@ -25,19 +34,28 @@ export function readCustomerVisit(): CustomerVisit | null {
     const visit = JSON.parse(
       sessionStorage.getItem(customerVisitKey) || "null",
     );
-    if (!visit || !isVisitToken(visit.token)) return null;
-    if (visit.mode === "guest") return { mode: "guest", token: visit.token };
-    if (visit.mode === "phone" && typeof visit.phone === "string") {
+    if (visit?.mode === "guest" && isVisitToken(visit.token))
+      return { mode: "guest", token: visit.token };
+    // Legacy phone visits have no authenticated account identifier.
+    if (
+      visit?.mode === "phone" &&
+      typeof visit.token === "string" &&
+      accountVisitId(visit.token) &&
+      typeof visit.phone === "string"
+    ) {
       const phone = localMalaysianMobile(visit.phone);
       if (phone)
         return {
           mode: "phone",
-          token: visit.token,
           phone,
+          token: visit.token,
           completedOrderIds: Array.isArray(visit.completedOrderIds)
             ? visit.completedOrderIds.filter(
-                (id: unknown): id is string => typeof id === "string",
+                (id: unknown) => typeof id === "string",
               )
+            : [],
+          earlierTokens: Array.isArray(visit.earlierTokens)
+            ? visit.earlierTokens.filter(isVisitToken)
             : [],
         };
     }
@@ -47,21 +65,15 @@ export function readCustomerVisit(): CustomerVisit | null {
 export function newGuestVisit(): CustomerVisit {
   return { mode: "guest", token: newToken() };
 }
-export function phoneVisit(
-  value: string,
-): Extract<CustomerVisit, { mode: "phone" }> {
-  const phone = localMalaysianMobile(value);
-  if (!phone) throw new Error("Enter a valid Malaysian mobile number.");
-  // The opaque capability is kept on this browser. A phone number alone never
-  // grants access to orders from another browser or device.
-  const key = `ks-phone-visit-v1:${phone}`;
-  const saved = localStorage.getItem(key);
-  const token = isVisitToken(saved) ? saved : newToken();
-  localStorage.setItem(key, token);
-  return { mode: "phone", token, phone };
+// Look up the legacy capability only after verification. New sessions never
+// reuse it for orders or table access.
+export function earlierPhoneVisit(phone: string) {
+  const token = localStorage.getItem("ks-phone-visit-v1:" + phone);
+  return isVisitToken(token) ? token : null;
 }
 export function visitCartKey(visit: CustomerVisit) {
-  return `ks-visit-cart-v1:${visit.token}`;
+  const owner = accountVisitId(visit.token);
+  return "ks-visit-cart-v1:" + (owner ? "account:" + owner : visit.token);
 }
 export function readVisitCart(visit: CustomerVisit): CartLine[] {
   try {

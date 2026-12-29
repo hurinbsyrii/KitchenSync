@@ -62,6 +62,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
   const pinRequired = !!table?.pinRequired && !!table.visitId;
   const needsPin = pinRequired && !tableAccess;
   const canSeeBill =
+    pathname !== "/customer/account" &&
     !!identity &&
     !needsPin &&
     (table?.bill
@@ -72,11 +73,12 @@ export function CustomerShell({ children }: { children: ReactNode }) {
   const showIdentity =
     ready &&
     entryChecked &&
+    pathname !== "/customer/account" &&
     (welcomeRoute || pinRequired) &&
     !tableError &&
     (!tableCode || table) &&
     !waitingToBeSeated &&
-    (!entered || !identity);
+    (!identity || (!entered && identity.mode !== "phone"));
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -173,9 +175,9 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           <TableNotice error={tableError} />
         ) : tableCode && !table ? (
           <LoadingIndicator />
-        ) : waitingToBeSeated ? (
+        ) : waitingToBeSeated && pathname !== "/customer/account" ? (
           <TableNotice />
-        ) : needsPin ? (
+        ) : needsPin && pathname !== "/customer/account" ? (
           identity && !showIdentity && <TablePinGate key={table?.visitId} />
         ) : (
           children

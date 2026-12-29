@@ -10,8 +10,17 @@ import { EmptyState, SummaryRows } from "./shared";
 
 export function CheckoutView() {
   const router = useRouter();
-  const { ready, cart, placeOrder, clearCart, restaurants, table, tableCode } =
-    useCustomer();
+  const {
+    ready,
+    cart,
+    placeOrder,
+    clearCart,
+    restaurants,
+    table,
+    tableCode,
+    profile,
+    identity,
+  } = useCustomer();
   const {
     restaurant,
     lines,
@@ -124,6 +133,18 @@ export function CheckoutView() {
             {restaurant?.name} ·{" "}
             {lines.reduce((sum, line) => sum + line.quantity, 0)} items
           </p>
+          {identity?.mode === "phone" ? (
+            <p>Saving orders to {profile?.phone ?? identity.phone}</p>
+          ) : (
+            <p>
+              <Link
+                className="ks-back"
+                href={tableHref("/customer/account", tableCode)}
+              >
+                Sign in to save orders across devices
+              </Link>
+            </p>
+          )}
           <SummaryRows
             subtotal={subtotalCents}
             originalSubtotal={originalSubtotalCents}

@@ -1,12 +1,8 @@
 "use client";
 
-import { ArrowRight, ChefHat, Phone, QrCode, UserRound } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  displayMalaysianMobile,
-  limitMalaysianMobileInput,
-  localMalaysianMobile,
-} from "./phone";
+import { ChefHat, QrCode, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CustomerAuth } from "./customer-auth";
 import { useCustomer } from "./store-runtime";
 
 export function IdentityGate({
@@ -16,10 +12,8 @@ export function IdentityGate({
   tableLabel?: string;
   onContinue: () => void;
 }) {
-  const { continueAsGuest, continueWithPhone } = useCustomer();
+  const { continueAsGuest } = useCustomer();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [showPhone, setShowPhone] = useState(false);
-  const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -35,29 +29,18 @@ export function IdentityGate({
     };
   }, []);
 
-  async function proceed(phoneNumber?: string) {
+  async function proceed() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      if (phoneNumber) await continueWithPhone(phoneNumber);
-      else await continueAsGuest();
+      await continueAsGuest();
       onContinue();
     } catch {
-      setError("Could not continue right now. Please try again.");
+      setError("Could not continue. Please try again.");
     } finally {
       setBusy(false);
     }
-  }
-
-  function submitPhone(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const local = localMalaysianMobile(phone);
-    if (!local) {
-      setError("Enter a MY mobile number: 10 digits, or 11 digits for 011.");
-      return;
-    }
-    void proceed(local);
   }
 
   return (
@@ -76,92 +59,27 @@ export function IdentityGate({
       )}
       <h2 id="ks-welcome-title">Let’s get you started</h2>
       <p id="ks-welcome-description">
-        Order your favourite food quickly and easily.
+        Sign in with Telegram to see your orders and invoices on any device.
       </p>
-
-      {showPhone ? (
-        <form className="ks-welcome-form" onSubmit={submitPhone} noValidate>
-          <label htmlFor="ks-welcome-phone">Phone number</label>
-          <input
-            id="ks-welcome-phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="012-345 6789"
-            value={phone}
-            onChange={(event) => {
-              setPhone(limitMalaysianMobileInput(event.target.value));
-              setError("");
-            }}
-            onBlur={() =>
-              setPhone((current) => displayMalaysianMobile(current))
-            }
-            aria-invalid={!!error}
-            aria-describedby={error ? "ks-welcome-error" : "ks-welcome-note"}
-            maxLength={16}
-            autoFocus
-          />
-          <small id="ks-welcome-note">
-            MY mobile: 012-345 6789 or 011-1234 5678. +60 is accepted. Use the
-            same number in this browser to restore your cart and orders. No SMS
-            verification is used.
-          </small>
-          {error && (
-            <p id="ks-welcome-error" className="ks-welcome-error" role="alert">
-              {error}
-            </p>
-          )}
-          <button
-            type="submit"
-            className="ks-welcome-button ks-welcome-primary"
-            disabled={busy}
-          >
-            {busy
-              ? "Continuing…"
-              : tableLabel
-                ? "Continue to Menu"
-                : "Continue"}
-            {!busy && <ArrowRight size={18} aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="ks-welcome-back"
-            onClick={() => {
-              setShowPhone(false);
-              setError("");
-            }}
-          >
-            Back to options
-          </button>
-        </form>
-      ) : (
-        <div className="ks-welcome-options">
-          <button
-            type="button"
-            className="ks-welcome-button ks-welcome-primary"
-            onClick={() => void proceed()}
-            disabled={busy}
-          >
-            <UserRound size={19} aria-hidden="true" />
-            {busy ? "Continuing…" : "Continue as Guest"}
-            {!busy && <ArrowRight size={18} aria-hidden="true" />}
-          </button>
-          <span className="ks-welcome-divider">or</span>
-          <button
-            type="button"
-            className="ks-welcome-button ks-welcome-secondary"
-            onClick={() => setShowPhone(true)}
-            disabled={busy}
-          >
-            <Phone size={19} aria-hidden="true" /> Continue with Phone Number
-          </button>
-          {error && (
-            <p className="ks-welcome-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-      )}
+      <div className="ks-welcome-options">
+        <CustomerAuth />
+        <small>Allow Telegram to share your Malaysian mobile number.</small>
+        <span className="ks-welcome-divider">or</span>
+        <button
+          type="button"
+          className="ks-welcome-button ks-welcome-secondary"
+          onClick={() => void proceed()}
+          disabled={busy}
+        >
+          <UserRound size={19} aria-hidden="true" />
+          {busy ? "Continuing…" : "Continue as Guest"}
+        </button>
+        {error && (
+          <p className="ks-welcome-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
 
       {!tableLabel && (
         <p className="ks-welcome-qr-note">

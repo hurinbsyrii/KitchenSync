@@ -8,8 +8,8 @@ The application code and SQL migrations implement the backend. Run `npm.cmd run 
 
 1. Open the KitchenSync project in Supabase and choose **SQL Editor → New query**.
 2. Paste the entire contents of `supabase/setup.sql` and run it once. This generated file installs all migrations in one transaction. Use it for this new KitchenSync database; do not rerun it against an already installed schema. It does not drop or overwrite existing tables.
-3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the allowed redirect URLs. The customer email flow also uses `http://localhost:3000/auth/callback?next=/customer`; allow that exact URL as well.
-4. Keep email verification enabled. Configure your own SMTP provider in Supabase to deliver to employee/customer addresses outside your Supabase project team. Supabase's default test mail service restricts recipients to team addresses and has low sending limits. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
+3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the allowed redirect URLs.
+4. Keep email verification enabled. Configure your own SMTP provider in Supabase to deliver to staff addresses outside your Supabase project team. Supabase's default test mail service restricts recipients to team addresses and has low sending limits. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 5. Restart the app and run `npm.cmd run check:supabase`. It should report that the schema is available.
 
 The configured variables are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_APP_URL`. The app uses the publishable key with the user's session. It does not require `SUPABASE_SERVICE_ROLE_KEY`. Never put an administrative key in a `NEXT_PUBLIC_` variable.
@@ -109,7 +109,7 @@ API responses and do not change hosted data.
 
 ## Implemented behavior
 
-- Supabase email/password business accounts, email verification callback, session refresh, and authentication API endpoints. Customers can sign in with an email link or order as guests.
+- Supabase email/password business accounts, email verification callback, session refresh, and authentication API endpoints. Customers can sign in with Telegram using their verified mobile number, save a profile and access order history, or continue as guests.
 - Company membership and owner/employee permissions. Customers may order from multiple restaurants; they are not assigned to a restaurant's staff membership.
 - Supplier and ingredient CRUD with company-scoped foreign keys. Historical stock/recipe references prevent destructive deletion of linked records.
 - Transactional receipt confirmation, stock batches, movements, expiry-aware allocation, and waste records.
@@ -117,18 +117,86 @@ API responses and do not change hosted data.
 - Receipt, order, and waste request IDs make retrying a submission safe. Recipe and price snapshots protect already-placed orders from later menu edits.
 - A daily-average ingredient demand baseline from accepted orders over up to 28 calendar days, including days without orders. It is not a trained machine-learning forecast.
 
-Customer visits use a random 256-bit capability sent in `X-KitchenSync-Visit`;
-only its SHA-256 hash is saved with orders. These requests use an anonymous
-Supabase client so an existing workspace login cannot expose previous customer
-visits. Legacy clients still use the random HttpOnly guest cookie.
-A scanned table link is validated against the published restaurant, and the
-database supplies the table label on the order.
+Guest requests use a random 256-bit capability in the visit header. The
+API hashes the token before sending it to the order database. Each explicit
+guest entry starts a new visit. Verified customer requests include the account
+ID and a fresh visit token. The server checks the Supabase user and the
+mobile number verified by Telegram using a dedicated HttpOnly cookie before loading account data.
+A workspace login cannot replace customer verification.
 
-Each **Continue as Guest** action starts a new empty visit. Phone entry restores
-an opaque capability and cart saved for that normalized number on the current
-browser, without OTP or cross-device lookup. Clearing browser storage loses that
-capability. Leaving a customer visit preserves phone profiles and does not sign
-out staff. No database migration is required for customer visit separation.
+## Customer accounts and expiry emails
+
+Apply the following migrations after all preceding ones. For a new database,
+the generated `supabase/setup.sql` already includes them.
+
+1. [Customer history](../supabase/migrations/202612290001_customer_history.sql) enables linking a prior visit from Account. The customer must have the visit token. The database changes ownership and retires the old order key in one transaction.
+2. [Expiry emails](../supabase/migrations/202612290002_expiry_email.sql) installs owner preferences, service-role delivery functions and a private record of sent reminders.
+3. [Telegram customers](../supabase/migrations/202612290003_telegram_customer.sql) requires a mobile number verified by Telegram before earlier orders can be linked. Apply it even if the first two are already installed.
+
+### Enable Telegram customer accounts
+
+Telegram Login is free and shares a verified phone number, so no SMS provider
+is needed. The Supabase **Phone** provider stays disabled. Staff accounts
+continue to use their existing sign-in flow.
+
+1. In Telegram, open the verified **@BotFather** app, select the login bot and
+   open **Login Widget**. Switch it to **OAuth 2.0 / OpenID Connect Login**.
+   This permanently replaces the older widget for that bot. Add
+   `https://YOUR-PROJECT.supabase.co/auth/v1/callback` to the Allowed URLs,
+   then copy the Client ID and Client Secret.
+2. In Supabase **Authentication → Sign In / Providers → Custom Providers**,
+   create an OIDC provider with these values:
+
+   | Setting                   | Value                        |
+   | ------------------------- | ---------------------------- |
+   | Identifier                | `custom:telegram`            |
+   | Issuer URL                | `https://oauth.telegram.org` |
+   | Scopes                    | `openid`, `profile`, `phone` |
+   | Allow users without email | On                           |
+
+   Then run `npm run setup:telegram`. It uses the service-role key in
+   `.env.local` to allow the `phone_number` and `phone_number_verified` claims,
+   which the dashboard form does not offer. Without this step Supabase discards
+   the phone number and no customer can sign in.
+
+3. In **Authentication → URL Configuration**, add
+   `http://localhost:3000/auth/customer` and
+   `https://YOUR-HOST/auth/customer` to the allowed redirect URLs.
+4. At `/customer`, select **Continue with Telegram** and approve sharing the
+   number. Place an order, then sign in with the same Telegram account on a
+   second device and open Orders. Verify that a different Telegram account and
+   a new guest visit have separate histories.
+5. On the original browser, **Account → Link earlier orders** transfers guest
+   orders or the old local phone profile when its random token is still present.
+   A phone match alone cannot unlock older orders.
+
+### Activate scheduled delivery
+
+1. Deploy the Next.js app with the public HTTPS origin in `NEXT_PUBLIC_APP_URL`.
+   Set `SUPABASE_SERVICE_ROLE_KEY` on the server. Configure `RESEND_API_KEY`
+   and `RESEND_FROM_EMAIL` using a verified sending domain. Supabase Auth
+   handles customer verification and password recovery separately.
+2. Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` in the deployment.
+   Sync `https://YOUR-HOST/api/inngest` in Inngest. Verify both functions
+   appear. With `EXPIRY_EMAIL_ENABLED=false` both handlers skip delivery.
+   A local GET to `/api/inngest` reports the function count during development.
+3. In **Restaurant settings → Expiry emails**, configure the owner’s digest,
+   prepared alerts and employee copies. The daily digest defaults to on.
+   Employee copies and prepared alerts default to off. Only active members
+   with confirmed email addresses receive reminders.
+4. Set `EXPIRY_EMAIL_ENABLED=true` and redeploy to enable dispatch for all
+   participating restaurants. Verify delivery in a staging project with only
+   test recipients first. Check Inngest runs and Resend delivery status.
+   Repeating a run skips batches already sent for that recipient and deadline.
+   Turn the flag off and redeploy to pause all deliveries.
+
+The digest runs daily at 08:00 in Kuala Lumpur. It groups unsent reminders
+by restaurant and recipient, using the same 7-, 3- and 1-day windows as the
+inventory widget. Prepared stock checks run every 15 minutes and issue one
+additional warning within two hours of the use-by time. Empty, exhausted,
+expired and undated batches produce no email. An accepted send records its
+provider ID. Failed jobs retry three times. If delivery fails before recording
+the result, Resend receives the same idempotency key for the same payload.
 
 ## Security and implementation
 
@@ -156,9 +224,9 @@ Edit SQL under `supabase/migrations/`; regenerate the fresh-install bundle with 
 ## Remaining deployment work
 
 - Apply the schema and configure the authentication redirect URLs and email delivery.
-- Connect the restored customer interface to the order backend when ready, then run the real two-company and customer/staff browser workflow against hosted Supabase.
+- Run the real two-company and customer/staff browser workflow against hosted Supabase.
 - Configure hosting and production environment variables when ready to deploy.
-- Online payments, automated expiry email delivery/scheduling, platform-admin tools, public reviews, receipt-file cloud storage, and a trained forecasting model are not implemented. The existing Python forecasting service still only exposes its health endpoint. These integrations require separate product/deployment configuration; the app does not claim they are active.
+- Online payments, platform-admin tools, public reviews, receipt-file cloud storage, and a trained forecasting model are not implemented. The existing Python forecasting service still only exposes its health endpoint. These integrations require separate product/deployment configuration; the app does not claim they are active.
 - Public launch also needs production terms/privacy information, backup policy, and request/abuse limits beyond the database's per-guest order throttle.
 
 Reference: [Supabase Next.js authentication](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [SMTP](https://supabase.com/docs/guides/auth/auth-smtp).

@@ -11,7 +11,8 @@ test(
     const db = new PGlite();
     t.after(() => db.close());
     await db.exec(`create role anon; create role authenticated; create schema auth;
-    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema public,auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`);
     const directory = new URL("../supabase/migrations/", import.meta.url);
@@ -71,6 +72,49 @@ test(
     );
     const future = await scalar(
       "select (((now() at time zone 'Asia/Kuala_Lumpur')::date)+10)::text",
+    );
+    await t.test(
+      "only owners can manage expiry email and dispatch data is private",
+      async () => {
+        await asUser(ownerA);
+        assert.deepEqual(await rpc("ks_expiry_preferences"), {
+          daily: true,
+          prepared: false,
+          employees: false,
+        });
+        await rpc("ks_set_expiry_preferences", [false, true, true]);
+        await assert.rejects(
+          rpc("ks_expiry_snapshot", [companyB, true]),
+          /permission denied/,
+        );
+        await asUser(ownerB);
+        assert.deepEqual(await rpc("ks_expiry_preferences"), {
+          daily: true,
+          prepared: false,
+          employees: false,
+        });
+        await asUser();
+        await assert.rejects(rpc("ks_expiry_preferences"), /permission denied/);
+        await db.exec("reset role");
+        assert.equal(await rpc("ks_expiry_snapshot", [companyA, true]), null);
+        const snapshot = await rpc("ks_expiry_snapshot", [companyA, false]);
+        assert.deepEqual(
+          snapshot.recipients.map((r) => r.id),
+          [ownerA],
+        );
+        for (let i = 0; i < 2; i++)
+          await rpc("ks_record_expiry_delivery", [
+            companyA,
+            ownerA,
+            ["batch:1"],
+            "resend-id",
+          ]);
+        const next = await rpc("ks_expiry_snapshot", [companyA, false]);
+        assert.deepEqual(next.recipients[0].sent, ["batch:1"]);
+        await asUser(ownerA);
+        await rpc("ks_set_expiry_preferences", [true, false, false]);
+        await asUser(ownerB);
+      },
     );
     const earlier = await scalar(
       "select (((now() at time zone 'Asia/Kuala_Lumpur')::date)+2)::text",
@@ -600,6 +644,23 @@ test(
         });
         await asUser(employee);
         assert.equal(await rpc("ks_bootstrap"), companyA);
+        await assert.rejects(
+          rpc("ks_set_expiry_preferences", [true, true, true]),
+          /denied/,
+        );
+        await asUser(ownerA);
+        await rpc("ks_set_expiry_preferences", [true, false, true]);
+        await db.exec("reset role");
+        const emails = await rpc("ks_expiry_snapshot", [companyA, true]);
+        assert.deepEqual(
+          emails.recipients.map((r) => r.id).sort(),
+          [ownerA, employee].sort(),
+        );
+        assert.ok(emails.batches.length > 0);
+        assert.ok(
+          emails.batches.every((batch) => batch.quantity > 0 && batch.name),
+        );
+        await asUser(employee);
         const employeeWorkspace = await rpc("ks_workspace");
         assert.equal(employeeWorkspace.role, "employee");
         assert.equal(employeeWorkspace.company.id, companyA);
@@ -642,6 +703,17 @@ test(
         );
         await asUser(ownerA);
         await rpc("ks_employee_status", [employee, false]);
+        await db.exec("reset role");
+        const activeRecipients = await rpc("ks_expiry_snapshot", [
+          companyA,
+          true,
+        ]);
+        assert.deepEqual(
+          activeRecipients.recipients.map((r) => r.id),
+          [ownerA],
+        );
+        await asUser(ownerA);
+        await rpc("ks_set_expiry_preferences", [true, false, false]);
         await asUser(employee);
         await assert.rejects(rpc("ks_workspace"), /access denied/);
         await assert.rejects(
@@ -2042,6 +2114,13 @@ test(
         const regularGuest =
           randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
         const regularOrder = randomUUID();
+        const verifiedCustomer = randomUUID();
+        await db.exec("reset role");
+        await db.query(
+          "insert into auth.users(id,phone,phone_confirmed_at) values($1,'60123456789',now())",
+          [verifiedCustomer],
+        );
+        await asUser(verifiedCustomer);
         await rpc("ks_place_order", [
           regularOrder,
           regularGuest,
@@ -2058,6 +2137,21 @@ test(
           await rpc("ks_customer_orders", [regularGuest])
         ).find((order) => order.id === regularOrder);
         assert.equal(regularPlacedOrder.subtotalCents, 1001);
+        const otherDevice = "e".repeat(64);
+        assert.ok(
+          (await rpc("ks_customer_orders", [otherDevice])).some(
+            (row) => row.id === regularOrder,
+          ),
+        );
+        for (const stranger of [ownerB, null]) {
+          await asUser(stranger);
+          assert.ok(
+            !(await rpc("ks_customer_orders", [otherDevice])).some(
+              (row) => row.id === regularOrder,
+            ),
+          );
+        }
+        await asUser(verifiedCustomer);
         assert.equal(regularPlacedOrder.discountCents, 0);
         assert.equal(regularPlacedOrder.lines[0].priceCents, 1001);
         assert.equal(regularPlacedOrder.lines[0].originalPriceCents, 1001);

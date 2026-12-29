@@ -21,11 +21,8 @@ export type Fulfilment = "delivery" | "pickup" | "dine-in";
 export type Payment =
   "cash-delivery" | "cash-pickup" | "cash-dine-in" | "fpx" | "qr" | "card";
 export type CustomerIdentity =
-  | { mode: "guest" }
-  | { mode: "phone"; phone: string }
-  | { mode: "email"; email: string };
+  { mode: "guest" } | { mode: "phone"; phone: string };
 export type CustomerProfile = {
-  email: string;
   name: string;
   phone: string;
   address: string;
@@ -121,7 +118,6 @@ type Store = {
   profile: CustomerProfile | null;
   cartCount: number;
   continueAsGuest: () => void;
-  continueWithEmail: (email: string) => void;
   clearIdentity: () => void;
   saveProfile: (profile: CustomerProfile) => void;
   addItem: (
@@ -191,16 +187,9 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       );
       setSavedOrders(Array.isArray(storedOrders) ? storedOrders : []);
       setFavourites(Array.isArray(storedFavourites) ? storedFavourites : []);
-      setIdentity(
-        storedIdentity?.mode === "guest" ||
-          (storedIdentity?.mode === "email" &&
-            typeof storedIdentity.email === "string")
-          ? storedIdentity
-          : null,
-      );
+      setIdentity(storedIdentity?.mode === "guest" ? storedIdentity : null);
       setProfile(
         storedProfile &&
-          typeof storedProfile.email === "string" &&
           typeof storedProfile.name === "string" &&
           typeof storedProfile.phone === "string" &&
           typeof storedProfile.address === "string"
@@ -238,28 +227,10 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     if (ready) localStorage.setItem(profileKey, JSON.stringify(profile));
   }, [profile, ready]);
 
-  function continueWithEmail(email: string) {
-    const normalized = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized))
-      throw new Error("Enter a valid email address.");
-    setProfile((current) => (current?.email === normalized ? current : null));
-    setIdentity({ mode: "email", email: normalized });
-  }
-
   function saveProfile(input: CustomerProfile) {
-    if (identity?.mode !== "email")
-      throw new Error("Continue with an email before editing your profile.");
-    const email = input.email.trim().toLowerCase();
-    const name = input.name.trim();
-    const phone = input.phone.trim();
-    const address = input.address.trim();
-    if (!name) throw new Error("Enter your name.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new Error("Enter a valid email address.");
-    if (phone && !/^[+\d][\d\s()-]{6,19}$/.test(phone))
-      throw new Error("Enter a valid phone number.");
-    setProfile({ email, name, phone, address });
-    setIdentity({ mode: "email", email });
+    if (identity?.mode !== "phone")
+      throw new Error("Sign in with your phone first.");
+    setProfile({ ...input, phone: identity.phone });
   }
 
   function addItem(restaurantId: string, itemId: string) {
@@ -318,7 +289,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       throw new Error("This order has already been placed.");
     if (!identity)
       throw new Error(
-        "Continue with email or as a guest before placing an order.",
+        "Sign in with your phone or continue as a guest before placing an order.",
       );
     if (!cart.length) throw new Error("Your cart is empty.");
     const restaurant = getRestaurant(cart[0].restaurantId);
@@ -376,7 +347,6 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       payment: input.payment,
       tableNumber:
         input.fulfilment === "dine-in" ? input.tableNumber.trim() : undefined,
-      customerEmail: identity.mode === "email" ? identity.email : undefined,
       address:
         input.fulfilment === "delivery"
           ? input.address.trim()
@@ -407,7 +377,6 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     profile,
     cartCount: cart.reduce((sum, line) => sum + line.quantity, 0),
     continueAsGuest: () => setIdentity({ mode: "guest" }),
-    continueWithEmail,
     clearIdentity: () => setIdentity(null),
     saveProfile,
     addItem,

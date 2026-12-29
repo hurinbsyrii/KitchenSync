@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -19,14 +20,14 @@ import {
   customerVisitHeader,
   customerVisitKey,
   newGuestVisit,
-  phoneVisit,
+  earlierPhoneVisit,
   readCustomerVisit,
   readVisitCart,
   saveVisitCart,
   visitCartKey,
   type CustomerVisit,
 } from "@/lib/customer-visit";
-import { customerPhoneKey } from "./phone";
+
 import { calculateOrderCharges } from "@/lib/restaurant-charges";
 import { type Restaurant, type RestaurantReview } from "./catalog";
 import type {
@@ -45,6 +46,7 @@ type OrderInput = {
 type Store = {
   ready: boolean;
   error: string;
+  loginError: string;
   restaurants: Restaurant[];
   table: CustomerTable | null;
   tableCode: string | null;
@@ -60,8 +62,8 @@ type Store = {
   profile: CustomerProfile | null;
   cartCount: number;
   continueAsGuest: () => Promise<void>;
-  continueWithPhone: (phone: string) => Promise<void>;
-  continueWithEmail: (email: string) => Promise<{ message: string }>;
+  accountToken?: string;
+  claimHistory: (() => Promise<number>) | null;
   clearIdentity: () => Promise<void>;
   saveProfile: (profile: CustomerProfile) => Promise<void>;
   addItem: (
@@ -121,6 +123,7 @@ function CustomerSession({
   const visitRef = useRef<CustomerVisit | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [loginError, setLoginError] = useState("");
   const [table, setTable] = useState<Store["table"]>(null);
   const tableRef = useRef<Store["table"]>(null);
   const [tableError, setTableError] = useState("");
@@ -157,11 +160,14 @@ function CustomerSession({
   const endTableVisit = useCallback(
     (current: CustomerVisit) => {
       if (current !== visitRef.current || locked.current) return;
-      // Phone carts and order capabilities remain available for the next login.
-      if (current.mode === "guest")
+      if (current.mode === "phone")
+        void api("customer/logout", {}, undefined, {
+          [customerVisitHeader]: current.token,
+        }).catch(() => {});
+      // Keep only the account cart for the next verified login.
+      if (current.mode !== "phone")
         sessionStorage.removeItem(visitCartKey(current));
       sessionStorage.removeItem(customerVisitKey);
-      sessionStorage.removeItem(customerPhoneKey);
       sessionStorage.removeItem("ks-customer-entry-v2");
       visitRef.current = null;
       request.current = null;
@@ -227,6 +233,14 @@ function CustomerSession({
       );
       setOrders(history.value);
     }
+    if (
+      current?.mode === "phone" &&
+      history.status === "rejected" &&
+      history.reason instanceof BackendRequestError &&
+      history.reason.status === 401
+    ) {
+      endTableVisit(current);
+    }
     if (catalog.status === "fulfilled") setRestaurants(catalog.value);
     const failed = results.find((r) => r.status === "rejected");
     setError(
@@ -235,10 +249,136 @@ function CustomerSession({
         : "",
     );
     setReady(true);
-  }, []);
+  }, [endTableVisit]);
+  async function activateVisit(next: CustomerVisit) {
+    if (locked.current) throw new Error("Wait until your order is submitted.");
+    const previous = visitRef.current;
+    if (previous?.mode === "phone") saveVisitCart(previous, cart);
+    else if (previous) sessionStorage.removeItem(visitCartKey(previous));
+    sessionStorage.setItem(customerVisitKey, JSON.stringify(next));
+
+    visitRef.current = next;
+    request.current = null;
+    setVisit(next);
+    setIdentity(
+      next.mode === "phone"
+        ? { mode: "phone", phone: next.phone }
+        : { mode: "guest" },
+    );
+    setProfile(null);
+    setCart(readVisitCart(next));
+    setOrders([]);
+    setCompletedVisitOrders([]);
+    setError("");
+    await refresh();
+  }
+  async function continueAsGuest() {
+    // Each explicit guest entry gets an entirely new cart and order capability.
+    await activateVisit(newGuestVisit());
+  }
+  useEffect(() => {
+    if (visit?.mode !== "phone") return;
+    let active = true;
+    api<CustomerProfile>("customer/profile", undefined, undefined, {
+      [customerVisitHeader]: visit.token,
+    })
+      .then((data) => {
+        if (active) {
+          setProfile(data);
+          setIdentity({ mode: "phone", phone: data.phone });
+        }
+      })
+      .catch((cause) => {
+        if (active) setError(cause.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visit]);
+
+  async function resumeTelegram(previous: CustomerVisit | null) {
+    if (locked.current) throw new Error("Wait until your order is submitted.");
+    const user = await api<{ id: string; phone: string }>("customer/session");
+    const token = user.id + "." + newGuestVisit().token;
+    const history = await api<CustomerOrder[]>("orders", undefined, undefined, {
+      [customerVisitHeader]: token,
+    });
+    if (previous !== visitRef.current || locked.current)
+      throw new Error("Your visit changed. Sign in again.");
+    const legacy = earlierPhoneVisit(user.phone);
+    const earlierTokens: string[] = [];
+    if (previous?.mode === "guest") {
+      const earlier = await api<CustomerOrder[]>(
+        "orders",
+        undefined,
+        undefined,
+        { [customerVisitHeader]: previous.token },
+      );
+      if (earlier.length) earlierTokens.push(previous.token);
+    }
+    if (legacy && !earlierTokens.includes(legacy)) earlierTokens.push(legacy);
+    const next: CustomerVisit = {
+      mode: "phone",
+      phone: user.phone,
+      token,
+      earlierTokens,
+      completedOrderIds: history
+        .filter(
+          (order) =>
+            order.status === "COMPLETED" && order.paymentStatus !== "UNPAID",
+        )
+        .map((order) => order.id),
+    };
+    const restoredCart = readVisitCart(next);
+    const savedCart = previous ? readVisitCart(previous) : [];
+    if (savedCart.length) saveVisitCart(next, savedCart);
+    else if (!restoredCart.length && legacy)
+      saveVisitCart(next, readVisitCart({ ...next, token: legacy }));
+    await activateVisit(next);
+    sessionStorage.setItem("ks-customer-entry-v2", "yes");
+  }
+
+  const finishTelegram = useEffectEvent(async (saved: CustomerVisit | null) => {
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get("telegram");
+    if (!status) return false;
+    url.searchParams.delete("telegram");
+    window.history.replaceState(null, "", url.pathname + url.search);
+    if (status !== "connected") {
+      setLoginError(
+        status === "phone"
+          ? "Allow Telegram to share a verified Malaysian mobile number to sign in."
+          : "Could not complete Telegram login. Please try again.",
+      );
+      return false;
+    }
+    try {
+      await resumeTelegram(saved);
+      const path = sessionStorage.getItem("ks-telegram-return");
+      sessionStorage.removeItem("ks-telegram-return");
+      if (path && /^\/customer(?:\/|\?|$)/.test(path)) {
+        const target = new URL(path, window.location.origin);
+        if (
+          target.origin === window.location.origin &&
+          (target.pathname === "/customer" ||
+            target.pathname.startsWith("/customer/")) &&
+          (target.pathname !== url.pathname || target.search !== url.search)
+        )
+          router.replace(target.pathname + target.search);
+      }
+      return true;
+    } catch (cause) {
+      setLoginError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not restore your account.",
+      );
+      return false;
+    }
+  });
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => {
+    queueMicrotask(async () => {
       if (!active) return;
       const saved = readCustomerVisit();
       visitRef.current = saved;
@@ -257,6 +397,12 @@ function CustomerSession({
           ? favourites.filter((id) => typeof id === "string")
           : [],
       );
+      if (
+        window.location.pathname === "/customer/account" &&
+        new URLSearchParams(location.search).has("telegram")
+      ) {
+        if (await finishTelegram(saved)) return;
+      }
       void refresh();
     });
     // Refresh both kitchen availability and table completion on open screens.
@@ -359,53 +505,32 @@ function CustomerSession({
         localStorage.setItem("ks-favourites-v2", JSON.stringify(favourites));
       } catch {}
   }, [favourites, ready]);
-  async function activateVisit(next: CustomerVisit) {
-    if (locked.current) throw new Error("Wait until your order is submitted.");
-    const previous = visitRef.current;
-    if (previous?.mode === "phone") saveVisitCart(previous, cart);
-    else if (previous) sessionStorage.removeItem(visitCartKey(previous));
-    sessionStorage.setItem(customerVisitKey, JSON.stringify(next));
-    if (next.mode === "phone")
-      sessionStorage.setItem(customerPhoneKey, next.phone);
-    else sessionStorage.removeItem(customerPhoneKey);
-    visitRef.current = next;
-    request.current = null;
-    setVisit(next);
-    setIdentity(
-      next.mode === "phone"
-        ? { mode: "phone", phone: next.phone }
-        : { mode: "guest" },
-    );
-    setProfile(null);
-    setCart(readVisitCart(next));
-    setOrders([]);
-    setCompletedVisitOrders([]);
-    setError("");
-    await refresh();
-  }
-  async function continueAsGuest() {
-    // Each explicit guest entry gets an entirely new cart and order capability.
-    await activateVisit(newGuestVisit());
-  }
-  async function continueWithPhone(phone: string) {
-    const next = phoneVisit(phone);
-    const history = await api<CustomerOrder[]>("orders", undefined, undefined, {
-      [customerVisitHeader]: next.token,
-    });
-    // Restored completed orders belong to earlier visits, so they must not
-    // immediately sign the customer out again. Persist this across reloads.
-    await activateVisit({
-      ...next,
-      completedOrderIds: history
-        .filter(
-          (order) =>
-            order.status === "COMPLETED" && order.paymentStatus !== "UNPAID",
-        )
-        .map((order) => order.id),
-    });
-  }
-  async function continueWithEmail(email: string) {
-    return api<{ message: string }>("auth/email", { email: email.trim() });
+  async function claimHistory() {
+    const current = visitRef.current;
+    if (current?.mode !== "phone" || !current.earlierTokens.length)
+      throw new Error("No earlier visit to link.");
+    let total = 0;
+    for (const token of current.earlierTokens) {
+      const { count } = await api<{ count: number }>(
+        "customer/claim",
+        { token },
+        undefined,
+        { [customerVisitHeader]: current.token },
+      );
+      total += count;
+      if (earlierPhoneVisit(current.phone) === token) {
+        localStorage.removeItem("ks-phone-visit-v1:" + current.phone);
+        localStorage.removeItem("ks-visit-cart-v1:" + token);
+      }
+    }
+    if (visitRef.current === current) {
+      const next = { ...current, earlierTokens: [] };
+      sessionStorage.setItem(customerVisitKey, JSON.stringify(next));
+      visitRef.current = next;
+      setVisit(next);
+      await refresh();
+    }
+    return total;
   }
   async function verifyTablePin(pin: string) {
     const current = visitRef.current;
@@ -424,10 +549,13 @@ function CustomerSession({
   async function clearIdentity() {
     if (locked.current) throw new Error("Wait until your order is submitted.");
     const current = visitRef.current;
+    if (current?.mode === "phone")
+      await api("customer/logout", {}, undefined, {
+        [customerVisitHeader]: current.token,
+      });
     if (current?.mode === "phone") saveVisitCart(current, cart);
     else if (current) sessionStorage.removeItem(visitCartKey(current));
     sessionStorage.removeItem(customerVisitKey);
-    sessionStorage.removeItem(customerPhoneKey);
     sessionStorage.removeItem("ks-customer-entry-v2");
     visitRef.current = null;
     request.current = null;
@@ -440,17 +568,15 @@ function CustomerSession({
     setCompletedVisitOrders([]);
   }
   async function saveProfile(input: CustomerProfile) {
-    if (identity?.mode !== "email") throw new Error("Sign in first.");
-    if (input.email !== identity.email)
-      throw new Error(
-        "Your email address is managed by your verified account.",
-      );
-    await api("profile", {
-      name: input.name,
-      phone: input.phone,
-      address: input.address,
-    });
-    setProfile(input);
+    if (identity?.mode !== "phone" || !visitRef.current)
+      throw new Error("Sign in with Telegram first.");
+    await api(
+      "customer/profile",
+      { name: input.name, address: input.address },
+      undefined,
+      { [customerVisitHeader]: visitRef.current.token },
+    );
+    setProfile({ ...input, phone: identity.phone });
   }
   function addItem(restaurantId: string, itemId: string) {
     if (locked.current || (tableCode && table?.restaurantId !== restaurantId))
@@ -514,8 +640,7 @@ function CustomerSession({
     if (locked.current) throw new Error("Your order is being submitted.");
     if (!cart.length) throw new Error("Your cart is empty.");
     const current = visitRef.current;
-    if (!current)
-      throw new Error("Choose guest access or a phone number first.");
+    if (!current) throw new Error("Sign in or start a guest visit first.");
     const headers = { [customerVisitHeader]: current.token };
     if (tableCode && table?.restaurantId !== cart[0].restaurantId)
       throw new Error("Scan the QR code at your table again.");
@@ -549,7 +674,8 @@ function CustomerSession({
       tableNumber: input.tableNumber,
       tableCode: tableCode ?? undefined,
       tableVisitId: tableCode ? (table?.visitId ?? undefined) : undefined,
-      customerName: profile?.name || "Guest",
+      customerName:
+        profile?.name || (identity?.mode === "phone" ? "Customer" : "Guest"),
       lines: cart.map((l) => ({ itemId: l.itemId, quantity: l.quantity })),
     };
     const payload = JSON.stringify(data);
@@ -605,8 +731,7 @@ function CustomerSession({
     comment: string,
   ) {
     const current = visitRef.current;
-    if (!current)
-      throw new Error("Choose guest access or a phone number first.");
+    if (!current) throw new Error("Sign in or start a guest visit first.");
     const review = await api<RestaurantReview>(
       "reviews",
       {
@@ -678,6 +803,7 @@ function CustomerSession({
   const value: Store = {
     ready,
     error,
+    loginError,
     restaurants,
     table,
     tableCode,
@@ -706,8 +832,11 @@ function CustomerSession({
     profile,
     cartCount: cart.reduce((sum, l) => sum + l.quantity, 0),
     continueAsGuest,
-    continueWithPhone,
-    continueWithEmail,
+    accountToken: visit?.mode === "phone" ? visit.token : undefined,
+    claimHistory:
+      visit?.mode === "phone" && visit.earlierTokens.length
+        ? claimHistory
+        : null,
     clearIdentity,
     saveProfile,
     addItem,

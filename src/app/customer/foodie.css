@@ -1782,3 +1782,30 @@
     flex-direction: column;
   }
 }
+
+.ks-customer .ks-account-page .ks-profile-card + .ks-profile-card {
+  margin-top: 20px;
+}
+.ks-customer .ks-account-page .ks-welcome-form,
+.ks-customer .ks-account-page .ks-profile-form {
+  margin-top: 18px;
+  margin-bottom: 20px;
+  display: grid;
+  gap: 12px;
+}
+.ks-customer .ks-account-page .ks-profile-card h2 {
+  overflow-wrap: anywhere;
+}
+.ks-customer .ks-account-page .ks-profile-form input,
+.ks-customer .ks-account-page .ks-profile-form textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 12px;
+  border: 1px solid #dcdfe5;
+  border-radius: 10px;
+}
+
+.ks-customer .ks-account-page h2 {
+  overflow-wrap: anywhere;
+}

@@ -21,11 +21,21 @@ async function enter(page: Page, phone?: string) {
   const welcome = page.getByRole("dialog");
   await expect(welcome).toBeVisible();
   if (phone) {
+    await page.evaluate(
+      (value) => sessionStorage.setItem("mock-telegram-number", value),
+      phone.replace(/^\+60/, "0"),
+    );
+    // The menu is already open, so wait for the callback page before checking
+    // that sign-in returns to it.
+    const callback = page.waitForURL(/telegram=connected/, {
+      waitUntil: "commit",
+    });
     await welcome
-      .getByRole("button", { name: "Continue with Phone Number" })
+      .getByRole("button", { name: "Continue with Telegram" })
       .click();
-    await welcome.getByRole("textbox", { name: "Phone number" }).fill(phone);
-    await welcome.getByRole("button", { name: "Continue to Menu" }).click();
+    await callback;
+    await page.waitForURL(menuUrl);
+    await expect.poll(() => token(page)).toMatch(/^[a-f0-9-]{36}$/);
   } else {
     await welcome.getByRole("button", { name: "Continue as Guest" }).click();
   }
@@ -33,7 +43,7 @@ async function enter(page: Page, phone?: string) {
 }
 async function leave(page: Page) {
   await page.goto(href("account"));
-  await page.getByRole("button", { name: "Leave this visit" }).click();
+  await page.getByRole("button", { name: /Leave this visit|Sign out/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 async function expectCart(page: Page, count: number) {
@@ -58,8 +68,9 @@ async function expectHistory(page: Page, ids: string[]) {
 async function token(page: Page) {
   return page.evaluate(
     () =>
-      JSON.parse(sessionStorage.getItem("ks-customer-visit-v1")!)
-        .token as string,
+      JSON.parse(
+        sessionStorage.getItem("ks-customer-visit-v1") || '{"token":""}',
+      ).token.split(".")[0] as string,
   );
 }
 
@@ -123,11 +134,34 @@ test("table visits end on completion and phone profiles restore their saved cart
   let downloads = 0;
   page.on("download", () => downloads++);
   async function installApi(target: BrowserContext) {
+    // Mock the signed callback in each browser context. Sessions are unique
+    // per visit but account history is keyed by the server's stable user ID.
+    const identities = new Map<Page, string>();
     await target.route("**/api/backend/**", async (route) => {
       const request = route.request();
       const pathname = new URL(request.url()).pathname;
       let json: unknown = {};
-      if (pathname.endsWith("/catalog")) {
+      const source = request.frame().page();
+      if (pathname.endsWith("/customer/logout")) {
+        identities.delete(source);
+      } else if (pathname.endsWith("/customer/telegram")) {
+        const phone = await source.evaluate(
+          () => sessionStorage.getItem("mock-telegram-number") || "0123456789",
+        );
+        identities.set(source, phone);
+        json = { url: baseUrl + "/customer/account?telegram=connected" };
+      } else if (pathname.endsWith("/customer/session")) {
+        const phone = identities.get(source);
+        json = {
+          id:
+            phone === "0123456789"
+              ? "11111111-2222-4111-8111-111111111111"
+              : "11111111-2222-4111-8111-111111111112",
+          phone,
+        };
+      } else if (pathname.endsWith("/customer/profile")) {
+        json = { name: "Pat", phone: identities.get(source), address: "" };
+      } else if (pathname.endsWith("/catalog")) {
         json = [
           {
             id: restaurantId,
@@ -165,8 +199,8 @@ test("table visits end on completion and phone profiles restore their saved cart
         paymentMethod = request.postDataJSON().method;
         json = bill();
       } else if (pathname.endsWith("/table/access")) {
-        const visit = request.headers()["x-kitchensync-visit"];
-        expect(visit).toMatch(/^[0-9a-f]{64}$/);
+        const visit = request.headers()["x-kitchensync-visit"]?.split(".")[0];
+        expect(visit).toMatch(/^(?:[0-9a-f]{64}|[0-9a-f-]{36})$/);
         const data = request.postDataJSON();
         expect(data.tableId).toBe(tableCode);
         expect(data.visitId).toBe(tableVisitId);
@@ -199,7 +233,7 @@ test("table visits end on completion and phone profiles restore their saved cart
       } else if (pathname.endsWith("/auth/logout")) {
         logoutRequests++;
       } else if (pathname.endsWith("/invoice")) {
-        const visit = request.headers()["x-kitchensync-visit"];
+        const visit = request.headers()["x-kitchensync-visit"]?.split(".")[0];
         const id = pathname.split("/").at(-2);
         const order = histories.get(visit)?.find((order) => order.id === id);
         expect(order?.status).toBe("COMPLETED");
@@ -240,9 +274,9 @@ test("table visits end on completion and phone profiles restore their saved cart
         });
         return;
       } else if (pathname.endsWith("/orders")) {
-        const visit = request.headers()["x-kitchensync-visit"];
+        const visit = request.headers()["x-kitchensync-visit"]?.split(".")[0];
         if (!visit) unscopedOrders++;
-        expect(visit).toMatch(/^[0-9a-f]{64}$/);
+        expect(visit).toMatch(/^(?:[0-9a-f]{64}|[0-9a-f-]{36})$/);
         if (request.method() === "POST") {
           const data = request.postDataJSON();
           expect(data.tableVisitId).toBe(tableVisitId);
@@ -400,10 +434,7 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expect(completion.getByRole("alert")).toHaveText(
     "Invoice service is temporarily unavailable.",
   );
-  await completion
-    .getByRole("button", { name: "View e-Invoice" })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(
     completion.getByRole("img", { name: "e-Invoice page 1" }),
   ).toBeVisible();
@@ -423,6 +454,7 @@ test("table visits end on completion and phone profiles restore their saved cart
     path: test.info().outputPath("completed-visit-mobile.png"),
   });
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: "Close invoice preview" }).click();
   await completion.getByRole("button", { name: "Finish visit" }).click();
   billEnabled = false;
   await expect(page).toHaveURL(menuUrl, { timeout: 10000 });
@@ -466,7 +498,7 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expectCart(page, 0);
   await expectHistory(page, []);
   const phoneOrder = await orderAndStartAnotherCart();
-  // Phone visits keep their saved cart and history after finishing.
+  // A verified customer can restore the saved cart and paid order history.
   histories.get(phoneToken)![0].status = "COMPLETED";
   await expect(completion).toBeVisible({ timeout: 10000 });
   await completion.getByRole("button", { name: "Finish visit" }).click();
@@ -476,7 +508,9 @@ test("table visits end on completion and phone profiles restore their saved cart
     await page.evaluate((oldToken) => {
       return {
         visit: sessionStorage.getItem("ks-customer-visit-v1"),
-        cart: JSON.parse(localStorage.getItem(`ks-visit-cart-v1:${oldToken}`)!),
+        cart: JSON.parse(
+          localStorage.getItem(`ks-visit-cart-v1:account:${oldToken}`)!,
+        ),
       };
     }, phoneToken),
   ).toEqual({
@@ -525,16 +559,16 @@ test("table visits end on completion and phone profiles restore their saved cart
     .click();
   await expectCart(page, 2);
 
-  // Typing the number on another browser cannot retrieve that order capability.
+  // Another device can recover account history after approving the same Telegram identity.
   const otherBrowser = await browser.newContext();
   try {
     await installApi(otherBrowser);
     const stranger = await otherBrowser.newPage();
     await stranger.goto(menuUrl);
     await enter(stranger, "0123456789");
-    expect(await token(stranger)).not.toBe(phoneToken);
+    expect(await token(stranger)).toBe(phoneToken);
     await expectCart(stranger, 0);
-    await expectHistory(stranger, []);
+    await expectHistory(stranger, [phoneOrder, secondPhoneOrder]);
   } finally {
     await otherBrowser.close();
   }
@@ -547,7 +581,7 @@ test("table visits end on completion and phone profiles restore their saved cart
     page.getByRole("heading", { name: "Order Details" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "View e-Invoice" }).click();
-  const preview = page.getByRole("region", { name: "e-Invoice preview" });
+  const preview = page.getByRole("dialog", { name: "e-Invoice preview" });
   await expect(
     preview.getByRole("img", { name: "e-Invoice page 1" }),
   ).toBeVisible();
@@ -582,12 +616,15 @@ test("table visits end on completion and phone profiles restore their saved cart
   await expect(page.locator('iframe[title="Printable invoice"]')).toHaveCount(
     0,
   );
-  const detailsBounds = await page.locator(".ks-status-summary").boundingBox();
   const previewBounds = await preview.boundingBox();
-  expect(previewBounds!.y).toBeGreaterThan(
-    detailsBounds!.y + detailsBounds!.height,
+  expect(previewBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(previewBounds!.y).toBeGreaterThanOrEqual(0);
+  expect(previewBounds!.x + previewBounds!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
   );
-  expect(previewBounds!.width).toBeLessThanOrEqual(360);
+  expect(previewBounds!.y + previewBounds!.height).toBeLessThanOrEqual(
+    page.viewportSize()!.height,
+  );
   expect(downloads).toBe(1);
   await preview.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -695,4 +732,79 @@ test("table visits end on completion and phone profiles restore their saved cart
   await page.clock.fastForward(5000);
   await expect(completion.getByText(/Payment confirmed/)).toBeVisible();
   await expect(spinner).toHaveCount(0);
+});
+
+test("Telegram sign-in preserves the visit cart and uses the customer session for orders, profile and logout", async ({
+  page,
+}) => {
+  const id = "12345678-1234-4234-8234-123456789abc";
+  const phone = "0123456789";
+  const profile = { name: "Pat", phone, address: "" };
+  const observed: string[] = [];
+  await page.route("**/api/backend/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.split("/backend/")[1];
+    const visit = request.headers()["x-kitchensync-visit"];
+    let json: unknown = {};
+    if (path === "catalog") json = [];
+    else if (path === "orders") {
+      if (visit) observed.push(visit);
+      json = [];
+    } else if (path === "customer/telegram") {
+      json = { url: baseUrl + "/customer/account?telegram=connected" };
+    } else if (path === "customer/session") {
+      json = { id, phone };
+    } else if (path === "customer/profile") {
+      expect(visit.startsWith(id + ".")).toBe(true);
+      if (request.method() === "POST")
+        Object.assign(profile, request.postDataJSON());
+      json = profile;
+    } else if (path === "customer/logout") observed.push("logout");
+    else throw new Error(path);
+    await route.fulfill({ json });
+  });
+  await page.goto(baseUrl + "/customer");
+  const welcome = page.getByRole("dialog");
+  await expect(
+    welcome.locator('input[type="email"],input[type="password"]'),
+  ).toHaveCount(0);
+  await enter(page);
+  const guestKey = await token(page);
+  await page.evaluate(
+    ({ guestKey, restaurantId, itemId }) => {
+      sessionStorage.setItem(
+        "ks-visit-cart-v1:" + guestKey,
+        JSON.stringify([{ restaurantId, itemId, quantity: 2 }]),
+      );
+    },
+    { guestKey, restaurantId, itemId },
+  );
+  await page.goto(baseUrl + "/customer/account");
+  await page.goto(baseUrl + "/customer/account?telegram=failed");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Could not complete Telegram" }),
+  ).toBeVisible();
+  expect(await token(page)).toBe(guestKey);
+  await page.getByRole("button", { name: "Continue with Telegram" }).click();
+  await expect(
+    page.getByRole("heading", { name: "012-345 6789" }),
+  ).toBeVisible();
+  const accountKey = await page.evaluate(
+    () =>
+      JSON.parse(sessionStorage.getItem("ks-customer-visit-v1")!)
+        .token as string,
+  );
+  expect(accountKey.startsWith(id + ".")).toBe(true);
+  expect(observed).toContain(accountKey);
+  await expectCart(page, 2);
+  await page.getByLabel("Full name").fill("Pat Lee");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Full name")).toHaveValue("Pat Lee");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(welcome).toBeVisible();
+  expect(observed).toContain("logout");
+  await enter(page);
+  expect(await token(page)).not.toBe(accountKey);
 });

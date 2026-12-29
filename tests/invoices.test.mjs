@@ -11,7 +11,8 @@ test(
     const db = new PGlite();
     t.after(() => db.close());
     await db.exec(`create role anon; create role authenticated; create schema auth;
-    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,phone text,phone_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema public,auth to anon,authenticated;
     grant execute on function auth.uid() to anon,authenticated;`);
@@ -196,6 +197,63 @@ test(
     );
     assert.deepEqual(await invoice(ready), completed);
     assert.deepEqual(await invoice(legacy), historical);
+    await db.exec("reset role");
+    await db.exec(
+      await readFile(
+        new URL("202612290001_customer_history.sql", directory),
+        "utf8",
+      ),
+    );
+    await db.exec(
+      await readFile(
+        new URL("202612290003_telegram_customer.sql", directory),
+        "utf8",
+      ),
+    );
+    const claim = (key) =>
+      db
+        .query("select public.ks_claim_customer_orders($1) as count", [key])
+        .then((result) => result.rows[0].count);
+    await asUser();
+    await assert.rejects(claim(guest), /permission denied/);
+    await asUser(customer);
+    await assert.rejects(claim(guest), /Verify your mobile/);
+    await db.exec("reset role");
+    await db.query(
+      "update auth.users set email=null,phone='60123456789',phone_confirmed_at=now(),email_confirmed_at=null where id=$1",
+      [customer],
+    );
+    // A number outside the allowlisted claims is not proof of ownership.
+    await db.query(
+      "insert into auth.identities(user_id,provider,identity_data) values($1,'custom:telegram',$2)",
+      [
+        outsider,
+        JSON.stringify({ phone_number: "60123456788", phone_verified: false }),
+      ],
+    );
+    await db.query(
+      "insert into auth.identities(user_id,provider,identity_data) values($1,'custom:telegram',$2)",
+      [
+        customer,
+        JSON.stringify({
+          phone_verified: false,
+          custom_claims: {
+            phone_number: "60123456789",
+            phone_number_verified: true,
+          },
+        }),
+      ],
+    );
+    await asUser(customer);
+    assert.equal(await claim(stranger), 0);
+    assert.equal(await claim(guest), 4);
+    assert.equal(await claim(guest), 0);
+    assert.deepEqual(await invoice(legacy, null), historical);
+    await asUser(outsider);
+    await assert.rejects(claim(guest), /Verify your mobile/);
+    await assert.rejects(invoice(legacy, null), /not found/);
+    await asUser();
+    await assert.rejects(invoice(legacy, guest), /not found/);
     await db.exec("reset role");
     await db.query(
       "update public.company_memberships set active=false where user_id=$1",

@@ -30,7 +30,7 @@ Set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE
 | `/preparation`                  | Prepare rice, sauces, and soup in batches; track prepared portions, expiry, waste, and corrections |
 | `/inventory`                    | Ingredients, batch quantities and expiry, waste, and kitchen usage                                 |
 | `/inventory/receive`            | Receipt OCR, manual deliveries, confirmation, and delivery history                                 |
-| `/customer`                     | Published restaurant menus, guest ordering, and order history                                      |
+| `/customer`                     | Restaurant menus, customer accounts, guest ordering and order history                              |
 
 Database-backed business pages require a verified account and an active company membership. Owner-only writes are enforced by both the API and the database. Customers can order from any published restaurant. Owners can download one dine-in QR code per table from Dashboard > Tables.
 
@@ -44,16 +44,28 @@ The order backend calculates prices and service charges. Accepting a database or
 
 ## Customer visits
 
+Choose **Continue with Telegram** to create an account or sign in, and allow
+Telegram to share your Malaysian mobile number. Use the same Telegram account
+on any device to see your orders and completed invoices. **Account** lets you
+edit your name and address or sign out. Your phone number is managed in
+Telegram. Your current restaurant, table link and cart stay with you.
+
+To keep older guest or phone orders, sign in on the original browser while
+you still have the visit. Open **Account → Link earlier orders**. Only the
+active guest visit and earlier phone history with its browser key can be
+linked. Linking moves the orders into the account and retires the old access key.
+
+Restaurant owners can manage daily expiry digests and two-hour prepared stock
+alerts in **Restaurant settings → Expiry emails**. Follow the
+[activation steps](docs/BACKEND_SETUP.md#customer-accounts-and-expiry-emails)
+to install the migrations, configure authentication and enable delivery.
+
 **Continue as Guest** starts a new visit with an empty cart and order history.
 Refreshing or navigating within that visit keeps its current cart and orders.
 Guest order records remain available to the kitchen after the customer leaves.
 
-**Continue with Phone Number** restores that number's cart and order history
-on the same browser. Each number has a separate browser profile; changing
-between Guest and phone profiles does not merge their carts or orders.
-The phone flow does not send an OTP and cannot restore data on a different
-browser/device. Clearing browser storage removes access to these profiles.
-Customer visits do not sign out the owner's or employee's workspace session.
+The saved cart is local to the browser and verified account. Each table visit
+has a fresh access key. Leaving a visit preserves the staff workspace session.
 
 Run `npm.cmd run test:customer` with `KITCHENSYNC_TEST_BASE_URL` set to a running
 development server to verify these flows with mocked API data.
@@ -81,8 +93,7 @@ of the generated PDF with a separate **Download PDF** button. Table visits show 
 with the amount due for dine-in visits. Staff select **Mark paid** on each served
 order in **Active orders** after collecting payment. When the amount due is
 settled, the pop-up offers the e-Invoices and **Finish visit**. Finishing clears
-guest access and starts the next customer entry. Phone profiles can restore
-their invoices in the same browser.
+guest access and starts the next customer entry. Verified customers can reopen invoices in Orders on other devices.
 
 Apply [the counter-payment migration](supabase/migrations/202611240001_counter_payments.sql)
 after the invoice migration to enable this flow on an existing database.
@@ -131,7 +142,7 @@ npm.cmd run check:supabase
 | `src/lib/receipt*.ts`, `src/lib/inventory.ts` | Local OCR, parsing, validation, and receipt contracts                |
 | `services/forecasting/`                       | Python FastAPI health service; future trained forecasting            |
 
-The workspace demand estimate currently uses a daily-average baseline from actual accepted orders. Online payments, scheduled emails, cloud receipt-file storage, public reviews, and trained forecasting are not connected. Deployment configuration and remaining integrations are documented in [Backend setup](docs/BACKEND_SETUP.md).
+The workspace demand estimate currently uses a daily-average baseline from actual accepted orders. Online payments, cloud receipt-file storage, public reviews, and trained forecasting are not connected. Deployment configuration and remaining integrations are documented in [Backend setup](docs/BACKEND_SETUP.md).
 
 ## Cook ahead and cook on demand
 

@@ -1604,3 +1604,27 @@ body
   .inventory-danger:hover:not(:disabled) {
   background: #8b2c2c;
 }
+
+.restaurant-expiry-settings .expiry-email-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 0;
+  cursor: pointer;
+  border-top: 1px solid #e5e7eb;
+}
+.restaurant-expiry-settings .expiry-email-choice input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+  accent-color: #426b47;
+}
+.restaurant-expiry-settings .expiry-email-choice small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 4px;
+  color: #606972;
+}

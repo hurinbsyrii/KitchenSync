@@ -1,5 +1,6 @@
 "use client";
 
+import { ExpirySettings } from "./expiry-settings";
 import { RestaurantPaymentSettings } from "@/components/restaurant-payment-settings";
 import { RestaurantChargeSettingsCard } from "@/components/restaurant-charge-settings";
 import { RestaurantMenuPricingSettings } from "@/components/restaurant-menu-pricing-settings";
@@ -409,6 +410,7 @@ export default function WorkspaceDashboard({
                     key={`charges-${data.company.id}`}
                   />
                   <RestaurantPaymentSettings key={data.company.id} />
+                  <ExpirySettings key={"expiry-" + data.company.id} />
                 </div>
               )}
               {tab === "team" && data.role === "owner" && (

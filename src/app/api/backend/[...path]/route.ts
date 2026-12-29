@@ -28,7 +28,15 @@ import { mergeOrdersIntoTrace } from "@/lib/backend/trace-orders-source";
 import * as v from "@/lib/backend/validation";
 import { menuSalesLimitError } from "@/lib/menu-quantity";
 import { validateInventory } from "@/lib/inventory";
-import { customerVisitHeader, isVisitToken } from "@/lib/customer-visit";
+import {
+  customerAccount,
+  authenticatedCustomer,
+} from "@/lib/backend/customer-account";
+import {
+  accountVisitId,
+  customerVisitHeader,
+  isVisitToken,
+} from "@/lib/customer-visit";
 import { generateInvoicePdf } from "@/lib/backend/invoice-pdf";
 import { invoiceFilename, type OrderInvoice } from "@/lib/invoice";
 import { checkoutPaymentMethods } from "@/lib/restaurant-payment";
@@ -130,7 +138,8 @@ function appOrigin(request: Request) {
 async function guestKey(request: Request) {
   const visit = request.headers.get(customerVisitHeader);
   if (visit !== null) {
-    if (!isVisitToken(visit)) throw new ApiError("Invalid customer visit.");
+    if (!accountVisitId(visit) && !isVisitToken(visit))
+      throw new ApiError("Invalid customer visit.");
     return createHash("sha256").update(visit).digest("hex");
   }
   const jar = await cookies();
@@ -152,14 +161,16 @@ async function customerRpc(
   name: string,
   args: Record<string, unknown>,
 ) {
-  if (!request.headers.has(customerVisitHeader)) return rpc(name, args);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key)
     throw new ApiError("Customer ordering is unavailable.", 503);
   // Customer visits use their own capability, even while staff are signed in.
   // Forwarding the staff JWT would return orders from previous guest visits.
-  const db = createCustomerVisitClient(url, key);
+  const id = accountVisitId(request.headers.get(customerVisitHeader) ?? "");
+  const db = id
+    ? (await authenticatedCustomer(id)).db
+    : createCustomerVisitClient(url, key);
   const { data, error } = await db.rpc(name, args);
   if (error) throw error;
   return data;
@@ -178,7 +189,18 @@ async function handle(request: NextRequest, context: Context) {
     if (text.length > 250_000) throw new ApiError("Request is too large.", 413);
     const input: unknown = text ? JSON.parse(text) : {};
     let result: unknown;
-    if (method === "GET" && path === "account") {
+    if (
+      path.startsWith("customer/") &&
+      (method === "POST" || method === "GET")
+    ) {
+      result = await customerAccount(
+        path.slice(9),
+        method,
+        input,
+        request.headers.get(customerVisitHeader),
+        appOrigin(request),
+      );
+    } else if (method === "GET" && path === "account") {
       const { db, user, membership, profile } = await account();
       const picture =
         user && membership
@@ -339,18 +361,6 @@ async function handle(request: NextRequest, context: Context) {
         const cid = await rpc("ks_bootstrap");
         result = { redirect: cid ? "/dashboard" : "/customer" };
       }
-    } else if (method === "POST" && path === "auth/email") {
-      const { email } = z.object({ email: z.email().max(254) }).parse(input);
-      const db = await createClient();
-      const { error } = await db.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: `${appOrigin(request)}/auth/callback?next=/customer`,
-          data: { signup_kind: "customer" },
-        },
-      });
-      if (error) throw error;
-      result = { message: "Check your email for a sign-in link." };
     } else if (method === "POST" && path === "auth/invite") {
       const data = v.inviteSignupSchema.parse(input);
       const db = await createClient();
@@ -719,6 +729,36 @@ async function handle(request: NextRequest, context: Context) {
           throw err;
         }
       }
+    } else if (
+      path === "expiry-settings" &&
+      (method === "GET" || method === "POST")
+    ) {
+      await requireWorkspace(true);
+      if (method === "POST") {
+        const settings = z
+          .object({
+            daily: z.boolean(),
+            prepared: z.boolean(),
+            employees: z.boolean(),
+          })
+          .parse(input);
+        await rpc("ks_set_expiry_preferences", {
+          p_daily: settings.daily,
+          p_prepared: settings.prepared,
+          p_employees: settings.employees,
+        });
+      }
+      result = {
+        ...(await rpc("ks_expiry_preferences")),
+        enabled:
+          process.env.EXPIRY_EMAIL_ENABLED === "true" &&
+          Boolean(
+            process.env.INNGEST_SIGNING_KEY &&
+            process.env.RESEND_FROM_EMAIL &&
+            process.env.RESEND_API_KEY &&
+            process.env.SUPABASE_SERVICE_ROLE_KEY,
+          ),
+      };
     } else if (path === "payment-settings" && method === "GET") {
       await requireWorkspace(true);
       result = await rpc("ks_owner_payment_settings");

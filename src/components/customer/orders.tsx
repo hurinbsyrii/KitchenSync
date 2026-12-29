@@ -229,11 +229,9 @@ export function OrdersView() {
             </span>
             <h2 id="ks-orders-empty-title">No orders here yet</h2>
             <p>
-              {identity?.mode === "email"
-                ? "Orders placed while signed in with this email will appear here."
-                : identity?.mode === "phone"
-                  ? "Orders for this phone profile appear here on this browser."
-                  : "Orders placed during this guest visit will appear here. A new guest visit starts empty."}
+              {identity?.mode === "phone"
+                ? "Orders placed with this verified number appear here on any device."
+                : "Orders placed during this guest visit will appear here. A new guest visit starts empty."}
             </p>
             <Link
               href={menuHref}

@@ -754,3 +754,124 @@ test("menu recipe unit conversion lets kg stock like nuggets be sold in pcs or g
   expect(pricing.ingredientCostCents).toBe(182);
   expect(pricing.minimumProfitPriceCents).toBeLessThan(1000);
 });
+
+import {
+  expiryEmailLines,
+  expiryMessage,
+  type EmailBatch,
+} from "../src/lib/expiry-email";
+import { accountVisitId } from "../src/lib/customer-visit";
+
+test("customer account visits bind an account ID and a fresh visit key", () => {
+  const id = "00112233-4455-4677-8899-aabbccddeeff";
+  const token = "9".repeat(64);
+  expect(accountVisitId(id + "." + token)).toBe(id);
+  expect(accountVisitId(token)).toBeNull();
+  expect(accountVisitId(id + ".0123456789")).toBeNull();
+  expect(accountVisitId(id + "." + token + ".extra")).toBeNull();
+});
+
+test("expiry digests respect Malaysia dates, per-recipient phases and the two-hour use-by threshold", () => {
+  const now = Date.parse("2026-12-28T23:59:00Z");
+  const raw: EmailBatch = {
+    id: "batch-one",
+    name: "Flour",
+    unit: "g",
+    quantity: 225,
+    ingredient_id: "item",
+    received_date: "2026-12-01",
+    expiry_date: "2027-01-05",
+  };
+  const prepared = {
+    ...raw,
+    id: "batch-two",
+    name: "Sauce",
+    use_by: "2026-12-29T01:59:00Z",
+  };
+  const batches = [
+    raw,
+    prepared,
+    { ...raw, quantity: 0 },
+    { ...raw, expiry_date: null },
+    { ...raw, expiry_date: "2026-12-28" },
+    { ...raw, expiry_date: "2027-01-06" },
+  ];
+  const lines = expiryEmailLines(batches, true, now);
+  expect(lines).toHaveLength(2);
+  expect(lines[0].text).toContain("Sauce");
+  expect(lines[1].key).toMatch(/:7$/);
+  expect(expiryEmailLines([raw], true, now + 4 * 86400000)[0].key).toMatch(
+    /:3$/,
+  );
+  expect(expiryEmailLines([raw], true, now + 6 * 86400000)[0].key).toMatch(
+    /:1$/,
+  );
+  expect(
+    expiryEmailLines([raw], true, Date.parse("2027-01-05T16:00:00Z")),
+  ).toEqual([]);
+  expect(expiryEmailLines(batches, false, now - 1)).toEqual([]);
+  const urgent = expiryEmailLines(batches, false, now);
+  expect(urgent).toHaveLength(1);
+  expect(urgent[0].key).not.toBe(lines[0].key);
+  expect(expiryEmailLines(batches, false, now + 7200000)).toEqual([]);
+  const recipient = {
+    id: "owner",
+    email: "owner@example.test",
+    sent: [lines[0].key],
+  };
+  const origin = "https://example.test";
+  const message = expiryMessage("Demo", lines, recipient, true, origin);
+  expect(message?.keys).toEqual([lines[1].key]);
+  expect(message?.text).toContain("225 g");
+  expect(message?.text).not.toContain("Sauce");
+  expect(
+    expiryMessage(
+      "Demo",
+      lines,
+      { ...recipient, sent: lines.map((line) => line.key) },
+      true,
+      origin,
+    ),
+  ).toBeNull();
+});
+
+import { telegramIdentity } from "../src/lib/telegram-identity";
+
+test("Telegram sign-in reads only the phone claim Supabase copies from the ID token", () => {
+  // Shape stored by Supabase Auth for a custom OIDC provider.
+  const user = (
+    custom_claims?: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+    provider = "custom:telegram",
+  ) =>
+    ({
+      identities: [
+        {
+          provider,
+          identity_data: {
+            sub: "987654321",
+            name: "Aina",
+            email_verified: false,
+            phone_verified: false,
+            ...(custom_claims && { custom_claims }),
+            ...extra,
+          },
+        },
+      ],
+    }) as unknown as Parameters<typeof telegramIdentity>[0];
+  const phone_number = "60123456789";
+  const expected = { phone: "0123456789", name: "Aina" };
+  expect(
+    telegramIdentity(user({ phone_number, phone_number_verified: true })),
+  ).toEqual(expected);
+  expect(telegramIdentity(user({ phone_number }))).toEqual(expected);
+  expect(
+    telegramIdentity(user({ phone_number, phone_number_verified: false })),
+  ).toBeNull();
+  // Phone sharing declined, or the claim is missing from the allowlist.
+  expect(telegramIdentity(user())).toBeNull();
+  expect(telegramIdentity(user(undefined, { phone_number }))).toBeNull();
+  expect(telegramIdentity(user({ phone_number: "971577777777" }))).toBeNull();
+  expect(telegramIdentity(user({ phone_number }, {}, "google"))).toBeNull();
+  expect(telegramIdentity(null)).toBeNull();
+});
