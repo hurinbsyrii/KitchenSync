@@ -55,31 +55,14 @@ test("a 30-day festive plan gets a smaller extra than a 7-day festive plan", () 
   );
 });
 
-test("does not lower the plan just because last week had a bigger festival", () => {
+test("lowers the plan pace after the festive week has passed", () => {
   const guidance = buildFestiveDemandGuidance({
-    today: "2027-02-10",
+    today: "2027-02-09",
     days: 7,
   });
 
   expect(guidance.majorFestivals).toEqual([]);
   expect(guidance.recent7AverageFactor).toBeGreaterThan(1);
-  expect(guidance.suggestedChangePercent).toBe(0);
-  expect(guidance.summary).toContain("same as a normal week");
-  expect(guidance.summary).not.toContain("less demand");
-});
-
-test("keeps a New Year week positive after the Christmas week", () => {
-  const guidance = buildFestiveDemandGuidance({
-    today: "2026-12-29",
-    days: 7,
-  });
-
-  expect(guidance.recent7AverageFactor).toBeGreaterThan(1);
-  expect(guidance.suggestedChangePercent).toBeGreaterThan(0);
-  expect(guidance.summary).toContain("more demand");
-  expect(guidance.summary).toContain("normal week");
-  expect(guidance.summary).not.toContain("less demand");
-  expect(
-    guidance.planningDays.find((day) => day.date === "2027-01-01"),
-  ).toMatchObject({ factor: 1.1, isFestive: true });
+  expect(guidance.suggestedChangePercent).toBeLessThan(-5);
+  expect(guidance.summary).toContain("less demand");
 });

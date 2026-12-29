@@ -9,11 +9,8 @@ import {
  * The percentages are starting planning assumptions (not measured history):
  * major festivals get the largest uplift, ordinary public holidays a small
  * one, and state-only holidays a lighter effect because the business state
- * is not stored yet. The holiday effect is measured against a normal
- * non-holiday week, never against the last 7 days, because recent actual
- * orders may already include a bigger past festival (for example Christmas)
- * and must not make an ordinary or New Year week look like a demand drop.
- * Recent order trend and actual usage still decide the final AI quantity.
+ * is not stored yet. Recent order trend and actual usage still decide the
+ * final AI quantity.
  */
 export type FestiveDemandDay = {
   date: string;
@@ -215,11 +212,9 @@ export function buildFestiveDemandGuidance({
   const recent30AverageFactor = round(
     averageRangeFactor(impacts, recent30Start, today),
   );
-  // Compare the planning window with a normal non-holiday week (factor 1),
-  // not with the last 7 days. Recent days can already contain a larger
-  // festival, and using them as the baseline would wrongly tell staff to
-  // buy less right after a busy holiday week.
-  const suggestedMultiplier = round(planningAverageFactor / NORMAL_DAY_FACTOR);
+  const suggestedMultiplier = round(
+    planningAverageFactor / recent7AverageFactor,
+  );
   const suggestedChangePercent = round((suggestedMultiplier - 1) * 100, 1);
   const festiveDayCount = planningDays.filter((day) => day.isFestive).length;
 
@@ -233,12 +228,12 @@ export function buildFestiveDemandGuidance({
         : `No major festival falls in this ${planningDaysCount}-day plan.`;
   const adjustmentNote =
     suggestedChangePercent >= CHANGE_VISIBLE_PERCENT
-      ? `Compared with a normal week, plan for about ${suggestedChangePercent}% more demand for the holiday effect.`
+      ? `Compared with the last 7 days, plan for about ${suggestedChangePercent}% more demand for the holiday effect.`
       : suggestedChangePercent <= -CHANGE_VISIBLE_PERCENT
-        ? `Compared with a normal week, plan for about ${Math.abs(
+        ? `Compared with the last 7 days, plan for about ${Math.abs(
             suggestedChangePercent,
-          )}% less demand for the holiday effect.`
-        : "The holiday effect is about the same as a normal week.";
+          )}% less demand because the holiday effect is lower.`
+        : "The holiday effect is about the same as the last 7 days.";
 
   return {
     planningDays,
