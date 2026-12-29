@@ -396,7 +396,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     title: peaks.avg.totalEvents
       ? `Peak activity at ${peaks.avg.peakLabel} this week`
       : "No activity in the last 7 days",
-    detail: `${timestamps.length} real system events tracked across ${companyRows.length} companies.`,
+    detail: `${timestamps.length} restaurant activities recorded across ${companyRows.length} companies.`,
     time: "Live",
     urgent: false,
     target: "performance",

@@ -69,7 +69,7 @@ const VIEW_META: Record<AdminView, [string, string]> = {
   ],
   performance: [
     "Peak hours",
-    "Live activity distribution across companies from database records.",
+    "Busiest times across all restaurants based on recent activity.",
   ],
   map: ["Map view", "Live company locations across Malaysia."],
   companies: [
@@ -801,9 +801,7 @@ export default function AdminDashboard({
         );
       } else {
         mTitle = "Support Feedback";
-        mSub = data.feedbackReady
-          ? "Live database inbox"
-          : "Migration required";
+        mSub = data.feedbackReady ? "Support inbox" : "Migration required";
         mBody = (
           <div className="ks-admin-detail-grid">
             <div className="ks-admin-detail-stat">
@@ -1528,8 +1526,8 @@ export default function AdminDashboard({
                   </button>
                 </div>
                 <span className="ks-admin-range-note">
-                  {data.totals.totalEvents} real DB events (orders + receipts +
-                  stock movements)
+                  {data.totals.totalEvents} total restaurant activities (orders,
+                  receipts, and stock updates)
                 </span>
                 <button
                   type="button"
