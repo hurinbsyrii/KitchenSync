@@ -198,6 +198,8 @@ neither needs a custom domain.
    curl -X POST -H "Authorization: Bearer YOUR-CRON-SECRET" "https://YOUR-HOST/api/cron/expiry?kind=daily&preview=1"
    ```
 
+   Use `kind=test` instead to email made-up stock to `GMAIL_USER` only.
+
 5. In **Restaurant settings → Expiry emails**, configure the owner’s digest,
    prepared alerts and employee copies. The daily digest defaults to on.
    Employee copies and prepared alerts default to off. Only active members

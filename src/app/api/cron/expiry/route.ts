@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { expiryEmailEnabled } from "@/lib/backend/expiry-config";
 import { deliverExpiryEmails } from "@/lib/backend/expiry-delivery";
+import { sampleExpiryMessage } from "@/lib/expiry-email";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -17,17 +18,18 @@ function authorized(request: Request) {
 }
 
 // Called by Supabase Cron. Add ?preview=1 to count pending emails only.
+// kind=test sends made-up stock to the sending Gmail account and nobody else.
 export async function POST(request: Request) {
   if (!authorized(request))
     return Response.json({ error: "Not found." }, { status: 404 });
   const query = new URL(request.url).searchParams;
   const kind = query.get("kind");
-  if (kind !== "daily" && kind !== "prepared")
+  if (kind !== "daily" && kind !== "prepared" && kind !== "test")
     return Response.json(
-      { error: "Choose daily or prepared." },
+      { error: "Choose daily, prepared or test." },
       { status: 400 },
     );
-  const preview = query.get("preview") === "1";
+  const preview = kind !== "test" && query.get("preview") === "1";
   if (!preview && !expiryEmailEnabled())
     return Response.json({ enabled: false });
 
@@ -43,11 +45,20 @@ export async function POST(request: Request) {
         greetingTimeout: 10_000,
         socketTimeout: 15_000,
       });
+  const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
   try {
+    if (kind === "test") {
+      await mailer!.sendMail({
+        ...sampleExpiryMessage(origin),
+        to: user!,
+        from: { name: "KitchenSync", address: user! },
+      });
+      return Response.json({ test: "sent" });
+    }
     const result = await deliverExpiryEmails({
       db: createAdminClient(),
       daily: kind === "daily",
-      origin: process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin,
+      origin,
       send: mailer
         ? async (mail) =>
             (

@@ -122,3 +122,34 @@ export function expiryMessage(
     ].join("\n"),
   };
 }
+
+// Made-up stock for checking the design in a real inbox.
+export function sampleExpiryMessage(origin: string, now = Date.now()) {
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  });
+  const batches = [
+    { name: "Chicken thigh", quantity: 5, unit: "kg", days: 0 },
+    { name: "Coconut milk", quantity: 2.5, unit: "L", days: 1 },
+    { name: "Kangkung", quantity: 1200, unit: "g", days: 3 },
+    { name: "Eggs", quantity: 90, unit: "pcs", days: 6 },
+  ].map(({ days, ...item }, index) => ({
+    ...item,
+    id: "sample-" + (index + 1),
+    ingredient_id: "sample",
+    received_date: day.format(now),
+    expiry_date: day.format(now + days * 86_400_000),
+  }));
+  const message = expiryMessage(
+    "Sample restaurant",
+    expiryEmailLines(batches, true, now),
+    { id: "sample", email: "", sent: [] },
+    true,
+    origin,
+  )!;
+  return {
+    subject: "[Test] " + message.subject,
+    text: message.text,
+    html: message.html,
+  };
+}

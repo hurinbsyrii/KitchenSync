@@ -758,6 +758,7 @@ test("menu recipe unit conversion lets kg stock like nuggets be sold in pcs or g
 import {
   expiryEmailLines,
   expiryMessage,
+  sampleExpiryMessage,
   type EmailBatch,
 } from "../src/lib/expiry-email";
 import { accountVisitId } from "../src/lib/customer-visit";
@@ -998,4 +999,15 @@ test("expiry email HTML escapes names, groups by urgency and caps long lists", (
   expect(long.keys).toHaveLength(70);
   // Gmail clips messages above roughly 102 KB.
   expect(Buffer.byteLength(long.html)).toBeLessThan(100_000);
+});
+
+test("the test email uses labelled sample stock in every urgency group", () => {
+  const message = sampleExpiryMessage(
+    "https://example.test",
+    Date.parse("2026-12-29T17:00:00Z"),
+  );
+  expect(message.subject).toMatch(/^\[Test\] 4 batches/);
+  for (const label of ["Today", "Tomorrow", "3 days left", "6 days left"])
+    expect(message.html).toContain(label);
+  expect(message.html).toContain("Sample restaurant");
 });
