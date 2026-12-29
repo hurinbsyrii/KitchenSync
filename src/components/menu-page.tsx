@@ -22,6 +22,7 @@ import {
   Pencil,
   Plus,
   ShieldCheck,
+  Sparkles,
   Utensils,
   X,
 } from "lucide-react";
@@ -580,6 +581,9 @@ function MenuEditor({
             const discountPercent = normalizeMenuDiscountPercent(
               item.discount_percent ?? 0,
             );
+            const suggestedDiscountPercent = normalizeMenuDiscountPercent(
+              item.suggested_discount_percent ?? 0,
+            );
             const effectivePriceCents = menuEffectivePriceCents(
               item.price_cents,
               discountPercent,
@@ -633,6 +637,15 @@ function MenuEditor({
                       {item.recipes.length === 1 ? "ingredient" : "ingredients"}{" "}
                       per serving
                     </span>
+                    {data.role === "owner" && suggestedDiscountPercent > 0 && (
+                      <span
+                        className={styles.aiSuggestion}
+                        title="Open this dish to apply the suggested promo discount."
+                      >
+                        <Sparkles size={12} aria-hidden="true" />
+                        AI suggests {suggestedDiscountPercent}% off
+                      </span>
+                    )}
                   </span>
                   <span className={styles.dishBottom}>
                     <span>
@@ -894,8 +907,36 @@ function MenuForm({
   reload: () => Promise<void>;
   onSaved: () => void;
 }) {
-  const [step, setStep] = useState(0);
+  // Opening a dish that has a pending AI promo jumps straight to the discount
+  // controls, so the owner does not walk past the suggestion.
+  const [step, setStep] = useState(() => {
+    const suggested = selected?.suggested_discount_percent;
+    if (suggested == null) return 0;
+    const suggestedPercent = normalizeMenuDiscountPercent(suggested);
+    const appliedPercent = normalizeMenuDiscountPercent(
+      selected?.discount_percent ?? 0,
+    );
+    return suggestedPercent > 0 && suggestedPercent !== appliedPercent ? 1 : 0;
+  });
   const formRef = useRef<HTMLFormElement>(null);
+  const promoHintRef = useRef<HTMLDivElement>(null);
+  const scrollToPromo = useRef(step === 1);
+
+  useEffect(() => {
+    if (!scrollToPromo.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (!scrollToPromo.current) return;
+      scrollToPromo.current = false;
+      promoHintRef.current?.scrollIntoView({
+        block: "center",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
   const nextFocus = useRef<MenuField | "heading" | null>(null);
   const ingredientsById = new Map(
     data.ingredients.map((item) => [item.id, item]),
@@ -1463,7 +1504,7 @@ function MenuForm({
             </label>
           </div>
           {suggestedDiscount !== null && (
-            <div className={styles.promoHint}>
+            <div className={styles.promoHint} ref={promoHintRef}>
               <span>
                 AI suggests <strong>{suggestedDiscount}%</strong>
               </span>
