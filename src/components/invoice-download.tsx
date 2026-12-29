@@ -224,14 +224,14 @@ export function InvoiceDownload({
   );
 }
 
-async function invoicePdfRenderer() {
+export async function invoicePdfRenderer() {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = "/receipt-ocr/pdf.worker.min.mjs";
   pdfjs.GlobalWorkerOptions.rendererSrc = "/receipt-ocr/pdf.renderer.min.mjs";
   return pdfjs;
 }
 
-async function printInvoicePages(
+export async function printInvoicePages(
   frame: HTMLIFrameElement,
   blob: Blob,
   filename: string,
@@ -288,12 +288,16 @@ async function printInvoicePages(
   printWindow.print();
 }
 
-function InvoicePages({
+export function InvoicePages({
   blob,
   scrollable = false,
+  label = "e-Invoice",
+  documentName = "invoice",
 }: {
   blob: Blob;
   scrollable?: boolean;
+  label?: string;
+  documentName?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
@@ -357,9 +361,9 @@ function InvoicePages({
         aria-busy={loading}
         tabIndex={scrollable ? 0 : undefined}
         role={scrollable ? "region" : undefined}
-        aria-label={scrollable ? "Invoice document" : undefined}
+        aria-label={scrollable ? `${documentName} document` : undefined}
       >
-        {loading && <p role="status">Loading invoice preview...</p>}
+        {loading && <p role="status">Loading {documentName} preview...</p>}
         {error && (
           <div role="alert">
             <p>{error}</p>
@@ -378,7 +382,7 @@ function InvoicePages({
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label={`e-Invoice page ${pageNumber}`}
+          aria-label={`${label} page ${pageNumber}`}
           hidden={loading || !!error}
         />
       </div>
@@ -387,7 +391,7 @@ function InvoicePages({
           {pageCount > 1 && (
             <button
               type="button"
-              aria-label="Previous invoice page"
+              aria-label={`Previous ${label.toLowerCase()} page`}
               disabled={loading || pageNumber === 1}
               onClick={() => changePage(pageNumber - 1)}
             >
@@ -400,7 +404,7 @@ function InvoicePages({
           {pageCount > 1 && (
             <button
               type="button"
-              aria-label="Next invoice page"
+              aria-label={`Next ${label.toLowerCase()} page`}
               disabled={loading || pageNumber === pageCount}
               onClick={() => changePage(pageNumber + 1)}
             >

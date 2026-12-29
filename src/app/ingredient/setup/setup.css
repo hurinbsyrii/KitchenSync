@@ -2725,6 +2725,62 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   font-size: 11px;
   line-height: 1.5;
 }
+.purchase-supplier-group + .purchase-supplier-group {
+  border-top: 1px solid #e7ede5;
+}
+.purchase-supplier-group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  background: #fbfcfa;
+}
+.purchase-supplier-group-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.purchase-supplier-group-info > strong {
+  color: #252a34;
+  font-size: 13px;
+  font-weight: 650;
+}
+.purchase-supplier-group-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  color: #687568;
+  font-size: 11px;
+}
+.purchase-supplier-group-meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #315839;
+  font-weight: 650;
+  text-decoration: none;
+}
+.purchase-supplier-group-meta a:hover {
+  text-decoration: underline;
+}
+.purchase-supplier-preview {
+  display: flex;
+  flex: 0 0 auto;
+}
+.purchase-supplier-pdf-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
 .purchase-supplier-list-scroll {
   overflow-x: auto;
 }

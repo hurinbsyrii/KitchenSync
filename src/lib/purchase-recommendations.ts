@@ -261,6 +261,8 @@ export type SupplierPurchaseItem = {
   ingredientName: string;
   quantity: number;
   unit: string;
+  unitPrice: number | null;
+  estimatedCost: number | null;
   supplierId: string | null;
   supplierName: string;
   supplierContact: string;
@@ -300,6 +302,8 @@ export function buildSupplierPurchaseList({
         ingredientName: recommendation.ingredientName,
         quantity: recommendation.recommendedPurchase,
         unit: recommendation.unit,
+        unitPrice: recommendation.unitPrice,
+        estimatedCost: recommendation.estimatedPurchaseCost,
         supplierId: supplier?.id ?? null,
         supplierName: supplier?.name.trim() ?? "",
         supplierContact: supplier?.contactPerson.trim() ?? "",

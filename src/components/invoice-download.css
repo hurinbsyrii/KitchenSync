@@ -242,7 +242,10 @@ html:has(.ks-invoice-modal[open]) {
 }
 
 .ks-invoice-modal .ks-invoice-modal-heading > button {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -287,6 +290,9 @@ html:has(.ks-invoice-modal[open]) {
 }
 
 .ks-invoice-modal-error button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 38px;
   padding: 8px 16px;
   border: 1px solid #d3d7cc;

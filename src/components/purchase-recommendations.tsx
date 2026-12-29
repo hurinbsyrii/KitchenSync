@@ -40,7 +40,9 @@ import {
   calculatePurchaseRecommendation,
   estimateDailyUsage,
   purchaseExplanationText,
+  type SupplierPurchaseItem,
 } from "@/lib/purchase-recommendations";
+import { SupplierPurchasePreview } from "./supplier-purchase-preview";
 
 type ForecastResponse = {
   items?: ForecastDemand[];
@@ -274,6 +276,42 @@ export default function PurchaseRecommendations({
     ingredients,
     suppliers: data.suppliers,
   });
+  type SupplierGroup = {
+    key: string;
+    supplierId: string | null;
+    supplierName: string;
+    supplierContact: string;
+    supplierPhone: string;
+    supplierEmail: string;
+    supplierAddress: string;
+    items: SupplierPurchaseItem[];
+  };
+  const supplierGroups = Array.from(
+    supplierPurchaseList
+      .reduce((groups, item) => {
+        const key = item.supplierId ?? "__unassigned__";
+        let group = groups.get(key);
+        if (!group) {
+          const supplier = item.supplierId
+            ? data.suppliers.find((entry) => entry.id === item.supplierId)
+            : undefined;
+          group = {
+            key,
+            supplierId: item.supplierId,
+            supplierName: item.supplierName,
+            supplierContact: item.supplierContact,
+            supplierPhone: item.supplierPhone,
+            supplierEmail: supplier?.email.trim() ?? "",
+            supplierAddress: supplier?.address.trim() ?? "",
+            items: [],
+          };
+          groups.set(key, group);
+        }
+        group.items.push(item);
+        return groups;
+      }, new Map<string, SupplierGroup>())
+      .values(),
+  );
   const calendarPreview = buildMalaysiaCalendarContext({
     days: settings.planningDays,
     today: calendarToday,
@@ -532,56 +570,95 @@ export default function PurchaseRecommendations({
                   } to buy, grouped by supplier.`}
             </p>
           </div>
-          {supplierPurchaseList.length > 0 && (
-            <div className="purchase-supplier-list-scroll">
-              <table className="purchase-supplier-list-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Ingredient</th>
-                    <th scope="col">Buy quantity</th>
-                    <th scope="col">Supplier</th>
-                    <th scope="col">Phone number</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {supplierPurchaseList.map((item) => (
-                    <tr key={item.ingredientId}>
-                      <th scope="row">{item.ingredientName}</th>
-                      <td data-label="Buy quantity">
-                        {quantity(item.quantity, item.unit)}
-                      </td>
-                      <td data-label="Supplier">
-                        {item.supplierName ? (
-                          <span className="purchase-supplier-cell">
-                            <strong>{item.supplierName}</strong>
-                            {item.supplierContact && (
-                              <small>{item.supplierContact}</small>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="purchase-supplier-missing">
-                            No supplier assigned
-                          </span>
+          {supplierGroups.length > 0 && (
+            <div className="purchase-supplier-groups">
+              {supplierGroups.map((group) => (
+                <section
+                  key={group.key}
+                  className="purchase-supplier-group"
+                  aria-label={
+                    group.supplierName
+                      ? `Supplier ${group.supplierName}`
+                      : "No supplier assigned"
+                  }
+                >
+                  <div className="purchase-supplier-group-heading">
+                    <div className="purchase-supplier-group-info">
+                      {group.supplierName ? (
+                        <strong>{group.supplierName}</strong>
+                      ) : (
+                        <strong className="purchase-supplier-missing">
+                          No supplier assigned
+                        </strong>
+                      )}
+                      <div className="purchase-supplier-group-meta">
+                        {group.supplierContact && (
+                          <span>{group.supplierContact}</span>
                         )}
-                      </td>
-                      <td data-label="Phone number">
-                        {item.supplierPhone ? (
+                        {group.supplierPhone ? (
                           <a
-                            href={`tel:${item.supplierPhone.replace(/[^+\d]/g, "")}`}
+                            href={`tel:${group.supplierPhone.replace(/[^+\d]/g, "")}`}
                           >
                             <Phone size={14} aria-hidden="true" />
-                            {item.supplierPhone}
+                            {group.supplierPhone}
                           </a>
                         ) : (
                           <span className="purchase-supplier-missing">
                             Phone unavailable
                           </span>
                         )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </div>
+                    {group.supplierId && (
+                      <SupplierPurchasePreview
+                        company={data.company}
+                        supplier={{
+                          name: group.supplierName,
+                          contactPerson: group.supplierContact,
+                          phone: group.supplierPhone,
+                          email: group.supplierEmail,
+                          address: group.supplierAddress,
+                        }}
+                        items={group.items}
+                        planningDays={settings.planningDays}
+                        currency={currency}
+                      />
+                    )}
+                  </div>
+                  <div className="purchase-supplier-list-scroll">
+                    <table className="purchase-supplier-list-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Ingredient</th>
+                          <th scope="col">Buy quantity</th>
+                          <th scope="col">Unit price</th>
+                          <th scope="col">Est. cost</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.items.map((item) => (
+                          <tr key={item.ingredientId}>
+                            <th scope="row">{item.ingredientName}</th>
+                            <td data-label="Buy quantity">
+                              {quantity(item.quantity, item.unit)}
+                            </td>
+                            <td data-label="Unit price">
+                              {item.unitPrice === null
+                                ? "Price unavailable"
+                                : money(item.unitPrice, currency)}
+                            </td>
+                            <td data-label="Est. cost">
+                              {item.estimatedCost === null
+                                ? "Price unavailable"
+                                : money(item.estimatedCost, currency)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </section>
