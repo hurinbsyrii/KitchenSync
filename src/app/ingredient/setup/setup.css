@@ -2678,6 +2678,16 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   color: #315839;
   font-weight: 600;
 }
+.purchase-ai-holiday-note {
+  margin: 0 20px 14px;
+  padding: 9px 12px;
+  border-left: 2px solid #9dc39a;
+  border-radius: 0 8px 8px 0;
+  background: #f3f9f2;
+  color: #315839;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .purchase-recommendation-explanation {
   margin: 0 16px 12px;
   padding: 8px 10px;

@@ -1,101 +1,73 @@
-import {
-  addMalaysiaDays,
-  getMalaysiaHolidays,
-  type MalaysiaHoliday,
-} from "./malaysia-calendar";
+import { addMalaysiaDays, getMalaysiaHolidays } from "./malaysia-calendar";
 
 /**
- * Transparent holiday-demand guide for AI purchase planning.
- * The percentages are starting planning assumptions (not measured history):
- * major festivals get the largest uplift, ordinary public holidays a small
- * one, and state-only holidays a lighter effect because the business state
- * is not stored yet. Recent order trend and actual usage still decide the
- * final AI quantity.
+ * Raw demand evidence for AI purchase planning.
+ *
+ * This module intentionally does not calculate expected orders, uplift
+ * percentages, or fixed holiday factors. It only supplies the AI with real
+ * accepted-order history and the calendar/event labels attached to each day
+ * so the model can compare upcoming dates with similar past dates itself.
  */
-export type FestiveDemandDay = {
+export type DailyOrderObservation = {
   date: string;
-  factor: number;
-  extraPercent: number;
-  reason: string;
-  isFestive: boolean;
+  acceptedOrders: number;
 };
 
-export type FestiveDemandGuidance = {
-  planningDays: FestiveDemandDay[];
-  majorFestivals: string[];
-  festiveDayCount: number;
-  planningAverageFactor: number;
-  recent7AverageFactor: number;
-  recent30AverageFactor: number;
-  suggestedMultiplier: number;
-  suggestedChangePercent: number;
-  summary: string;
+export type DemandEventMark = {
+  date: string;
+  name: string;
 };
 
-type HolidayImpact = {
-  factor: number;
-  festival?: string;
-  major: boolean;
-  eveFactor?: number;
-  afterFactor?: number;
+export type DemandHistoryDay = {
+  date: string;
+  weekday: string;
+  acceptedOrders: number;
+  events: string[];
 };
 
-const MAJOR_FESTIVALS: { match: string; label: string }[] = [
-  { match: "chinese new year", label: "Chinese New Year" },
-  { match: "hari raya aidilfitri", label: "Hari Raya Aidilfitri" },
-  { match: "hari raya aidiladha", label: "Hari Raya Aidiladha" },
-  { match: "deepavali", label: "Deepavali" },
-  { match: "christmas day", label: "Christmas" },
-  { match: "wesak day", label: "Wesak Day" },
-  { match: "maulidur rasul", label: "Maulidur Rasul" },
-  { match: "awal muharram", label: "Awal Muharram" },
-  { match: "thaipusam", label: "Thaipusam" },
-  { match: "gawai dayak", label: "Gawai Dayak" },
-  { match: "tadau kaamatan", label: "Tadau Kaamatan" },
-];
+export type DemandUpcomingDay = {
+  date: string;
+  weekday: string;
+  events: string[];
+};
 
-const NORMAL_DAY_FACTOR = 1;
-const CHANGE_VISIBLE_PERCENT = 0.5;
+export type DemandEvidence = {
+  today: string;
+  dataAvailable: boolean;
+  historyDays: number;
+  historyStart: string | null;
+  historyEnd: string | null;
+  dailyHistory: DemandHistoryDay[];
+  upcomingDays: DemandUpcomingDay[];
+  eventsInPlan: string[];
+  eventDayCount: number;
+};
 
-function round(value: number, digits = 2) {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const MAX_HISTORY_DAYS = 365;
+
+function parseDate(date: string) {
+  return new Date(`${date}T00:00:00.000Z`);
 }
 
-function holidayImpact(holiday: MalaysiaHoliday): HolidayImpact {
-  const name = holiday.name.toLowerCase();
-  const major = MAJOR_FESTIVALS.find((festival) =>
-    name.includes(festival.match),
-  );
-  if (major) {
-    return holiday.scope === "national"
-      ? {
-          factor: 1.3,
-          festival: major.label,
-          major: true,
-          eveFactor: 1.15,
-          afterFactor: 1.1,
-        }
-      : {
-          factor: 1.2,
-          festival: major.label,
-          major: true,
-          eveFactor: 1.1,
-          afterFactor: 1.05,
-        };
-  }
-  if (name.includes("new year")) {
-    return { factor: 1.1, major: false };
-  }
-  return holiday.scope === "national"
-    ? { factor: 1.1, major: false }
-    : { factor: 1.06, major: false };
+function isValidDate(date: unknown): date is string {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return false;
+  return !Number.isNaN(parseDate(date).getTime());
 }
 
-type DayImpact = {
-  factor: number;
-  reason: string;
-};
+function weekdayOf(date: string) {
+  return WEEKDAYS[parseDate(date).getUTCDay()];
+}
 
 function datesBetween(startDate: string, endDate: string) {
   const dates: string[] = [];
@@ -109,141 +81,111 @@ function datesBetween(startDate: string, endDate: string) {
   return dates;
 }
 
-function collectImpacts(startDate: string, endDate: string) {
-  const impacts = new Map<string, DayImpact>();
-  const apply = (date: string, factor: number, reason: string) => {
-    const existing = impacts.get(date);
-    if (!existing || factor > existing.factor) {
-      impacts.set(date, { factor, reason });
-      return;
-    }
-    if (factor === existing.factor && !existing.reason.includes(reason)) {
-      existing.reason = `${existing.reason} / ${reason}`;
-    }
-  };
-
-  // Fetch one extra day on each side so eve/day-after effects cross the edges.
-  const holidays = getMalaysiaHolidays(
-    addMalaysiaDays(startDate, -1),
-    addMalaysiaDays(endDate, 1),
-  );
-  for (const holiday of holidays) {
-    const impact = holidayImpact(holiday);
-    const label = impact.festival ?? holiday.name;
-    apply(holiday.date, impact.factor, label);
-    if (!impact.major) continue;
-    if (impact.eveFactor)
-      apply(
-        addMalaysiaDays(holiday.date, -1),
-        impact.eveFactor,
-        `Before ${label}`,
-      );
-    if (impact.afterFactor)
-      apply(
-        addMalaysiaDays(holiday.date, 1),
-        impact.afterFactor,
-        `After ${label}`,
-      );
-  }
-  return impacts;
+function normalizeEventName(name: string) {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-function averageRangeFactor(
-  impacts: Map<string, DayImpact>,
-  startDate: string,
-  endDate: string,
-) {
-  const dates = datesBetween(startDate, endDate);
-  if (dates.length === 0) return NORMAL_DAY_FACTOR;
-  const total = dates.reduce(
-    (sum, date) => sum + (impacts.get(date)?.factor ?? NORMAL_DAY_FACTOR),
-    0,
-  );
-  return total / dates.length;
-}
-
-export function buildFestiveDemandGuidance({
+export function buildDemandEvidence({
   today,
   days,
   startDate = today,
+  dailyOrders = [],
+  events = [],
 }: {
   today: string;
   days: number;
   startDate?: string;
-}): FestiveDemandGuidance {
+  dailyOrders?: DailyOrderObservation[];
+  events?: DemandEventMark[];
+}): DemandEvidence {
   const planningDaysCount = Math.max(1, Math.trunc(days));
   const planStart = startDate;
   const planEnd = addMalaysiaDays(planStart, planningDaysCount - 1);
-  const recent7Start = addMalaysiaDays(today, -6);
-  const recent30Start = addMalaysiaDays(today, -29);
-  const latestDate = planEnd > today ? planEnd : today;
-  const impacts = collectImpacts(recent30Start, latestDate);
+  const cleanObservations = dailyOrders.filter(
+    (entry) =>
+      isValidDate(entry.date) &&
+      entry.date <= today &&
+      Number.isFinite(entry.acceptedOrders),
+  );
+  const earliestObservation = cleanObservations.reduce(
+    (earliest, entry) =>
+      earliest === null || entry.date < earliest ? entry.date : earliest,
+    null as string | null,
+  );
+  const boundedHistoryStart = addMalaysiaDays(today, -(MAX_HISTORY_DAYS - 1));
+  const historyStart =
+    earliestObservation && earliestObservation > boundedHistoryStart
+      ? earliestObservation
+      : earliestObservation
+        ? boundedHistoryStart
+        : null;
+  const historyEnd = historyStart ? today : null;
+  const historyDates =
+    historyStart && historyEnd ? datesBetween(historyStart, historyEnd) : [];
 
-  const planningDays: FestiveDemandDay[] = datesBetween(planStart, planEnd).map(
-    (date) => {
-      const impact = impacts.get(date);
-      const factor = impact?.factor ?? NORMAL_DAY_FACTOR;
-      return {
-        date,
-        factor,
-        extraPercent: round((factor - 1) * 100, 1),
-        reason: impact?.reason ?? "Normal day",
-        isFestive: factor > NORMAL_DAY_FACTOR,
-      };
-    },
-  );
+  const ordersByDate = new Map<string, number>();
+  for (const entry of cleanObservations) {
+    if (!historyStart || entry.date < historyStart) continue;
+    ordersByDate.set(
+      entry.date,
+      (ordersByDate.get(entry.date) ?? 0) + Math.max(0, entry.acceptedOrders),
+    );
+  }
 
-  const majorFestivals = Array.from(
-    new Set(
-      getMalaysiaHolidays(planStart, planEnd).flatMap((holiday) => {
-        const impact = holidayImpact(holiday);
-        return impact.major && impact.festival ? [impact.festival] : [];
-      }),
-    ),
-  );
+  const calendarStart = historyStart ?? today;
+  const eventNameByDate = new Map<string, Map<string, string>>();
+  const addEvent = (date: string, name: string) => {
+    if (!isValidDate(date) || date < calendarStart || date > planEnd) return;
+    const key = normalizeEventName(name);
+    if (!key) return;
+    const names = eventNameByDate.get(date) ?? new Map<string, string>();
+    if (names.has(key)) return;
+    names.set(key, name.trim());
+    eventNameByDate.set(date, names);
+  };
+  for (const holiday of getMalaysiaHolidays(calendarStart, planEnd)) {
+    addEvent(holiday.date, holiday.name);
+  }
+  for (const event of events) {
+    if (isValidDate(event.date)) addEvent(event.date, event.name);
+  }
+  const eventsOnDate = (date: string) =>
+    Array.from(eventNameByDate.get(date)?.values() ?? []);
 
-  const planningAverageFactor = round(
-    planningDays.reduce((sum, day) => sum + day.factor, 0) /
-      planningDays.length,
-  );
-  const recent7AverageFactor = round(
-    averageRangeFactor(impacts, recent7Start, today),
-  );
-  const recent30AverageFactor = round(
-    averageRangeFactor(impacts, recent30Start, today),
-  );
-  const suggestedMultiplier = round(
-    planningAverageFactor / recent7AverageFactor,
-  );
-  const suggestedChangePercent = round((suggestedMultiplier - 1) * 100, 1);
-  const festiveDayCount = planningDays.filter((day) => day.isFestive).length;
+  const dailyHistory: DemandHistoryDay[] = historyDates.map((date) => ({
+    date,
+    weekday: weekdayOf(date),
+    acceptedOrders: ordersByDate.get(date) ?? 0,
+    events: eventsOnDate(date),
+  }));
 
-  const festivalNote =
-    majorFestivals.length > 0
-      ? `${majorFestivals.join(", ")} ${
-          majorFestivals.length === 1 ? "falls" : "fall"
-        } in this ${planningDaysCount}-day plan.`
-      : festiveDayCount > 0
-        ? `Public holidays fall in this ${planningDaysCount}-day plan.`
-        : `No major festival falls in this ${planningDaysCount}-day plan.`;
-  const adjustmentNote =
-    suggestedChangePercent >= CHANGE_VISIBLE_PERCENT
-      ? `Compared with the last 7 days, plan for about ${suggestedChangePercent}% more demand for the holiday effect.`
-      : suggestedChangePercent <= -CHANGE_VISIBLE_PERCENT
-        ? `Compared with the last 7 days, plan for about ${Math.abs(
-            suggestedChangePercent,
-          )}% less demand because the holiday effect is lower.`
-        : "The holiday effect is about the same as the last 7 days.";
+  const upcomingDays: DemandUpcomingDay[] = datesBetween(
+    planStart,
+    planEnd,
+  ).map((date) => ({
+    date,
+    weekday: weekdayOf(date),
+    events: eventsOnDate(date),
+  }));
+
+  const eventsInPlan = Array.from(
+    new Set(upcomingDays.flatMap((day) => day.events)),
+  );
+  const eventDayCount = upcomingDays.filter(
+    (day) => day.events.length > 0,
+  ).length;
+  const historyDays = historyDates.length;
+  const dataAvailable = historyStart !== null && historyDays >= 7;
 
   return {
-    planningDays,
-    majorFestivals,
-    festiveDayCount,
-    planningAverageFactor,
-    recent7AverageFactor,
-    recent30AverageFactor,
-    suggestedMultiplier,
-    suggestedChangePercent,
-    summary: `${festivalNote} ${adjustmentNote}`,
+    today,
+    dataAvailable,
+    historyDays,
+    historyStart,
+    historyEnd,
+    dailyHistory,
+    upcomingDays,
+    eventsInPlan,
+    eventDayCount,
   };
 }

@@ -474,6 +474,15 @@ async function handle(request: NextRequest, context: Context) {
     } else if (method === "GET" && path === "forecast") {
       await requireWorkspace();
       result = await rpc("ks_forecast");
+    } else if (method === "GET" && path === "order-demand-history") {
+      await requireWorkspace();
+      const requestedDays = Number(
+        request.nextUrl.searchParams.get("days") ?? "365",
+      );
+      const days = Number.isFinite(requestedDays)
+        ? Math.min(730, Math.max(1, Math.trunc(requestedDays)))
+        : 365;
+      result = await rpc("ks_order_demand_history", { p_days: days });
     } else if (method === "GET" && path === "employees/photos") {
       const { db, membership } = await requireWorkspace(true);
       const { data, error } = await db

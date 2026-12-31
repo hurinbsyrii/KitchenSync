@@ -4,6 +4,7 @@ import {
   analyzeUsageTrend,
   buildCurrentSituation,
   comparePeriods,
+  recentDailyOrderHistory,
   recentIngredientHistory,
 } from "../src/lib/demand-situation";
 import { addMalaysiaDays } from "../src/lib/malaysia-calendar";
@@ -124,6 +125,26 @@ test("builds current situation from open, pending, and accepted orders", () => {
     direction: "rising",
     changePercent: null,
   });
+});
+
+test("recent daily order history fills missing days and keeps accepted orders only", () => {
+  const orders = [
+    { status: "CONFIRMED", createdAt: "2026-12-27T01:00:00Z" },
+    { status: "COMPLETED", createdAt: "2026-12-27T02:00:00Z" },
+    { status: "READY", createdAt: "2026-12-25T16:30:00Z" },
+    { status: "PENDING_CONFIRMATION", createdAt: "2026-12-26T02:00:00Z" },
+    { status: "REJECTED", createdAt: "2026-12-26T03:00:00Z" },
+  ] as Pick<WorkspaceOrder, "status" | "createdAt">[];
+
+  const history = recentDailyOrderHistory(orders, "2026-12-27", 5);
+
+  expect(history).toEqual([
+    { date: "2026-12-23", acceptedOrders: 0 },
+    { date: "2026-12-24", acceptedOrders: 0 },
+    { date: "2026-12-25", acceptedOrders: 0 },
+    { date: "2026-12-26", acceptedOrders: 1 },
+    { date: "2026-12-27", acceptedOrders: 2 },
+  ]);
 });
 
 test("recent ingredient history uses Malaysia dates and accepted orders only", () => {

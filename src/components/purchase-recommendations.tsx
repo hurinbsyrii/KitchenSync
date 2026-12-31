@@ -12,9 +12,10 @@ import { api } from "@/lib/backend/client";
 import type { Ingredient, Workspace } from "@/lib/backend/types";
 import {
   buildCurrentSituation,
+  recentDailyOrderHistory,
   recentIngredientHistory,
+  type DailyOrderPoint,
 } from "@/lib/demand-situation";
-import { buildFestiveDemandGuidance } from "@/lib/festive-demand";
 import {
   buildMalaysiaCalendarContext,
   formatMalaysiaCalendarDate,
@@ -73,15 +74,6 @@ function demandSourceLabel(source: DemandSource | string) {
   }
 }
 
-function festiveGuideText(changePercent: number) {
-  const percent = Math.round(Math.abs(changePercent));
-  if (percent < 1)
-    return "Holiday effect: orders should look like a normal week.";
-  if (changePercent > 0)
-    return `Holiday effect: orders may be about ${percent}% more than the last 7 days.`;
-  return `Holiday effect: orders may be about ${percent}% less than the last 7 days.`;
-}
-
 function automaticSafetyStock(history: number[], dailyUsage: number) {
   if (
     history.length < 7 ||
@@ -131,16 +123,45 @@ export default function PurchaseRecommendations({
   > | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [aiHolidayNote, setAiHolidayNote] = useState("");
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [hasGenerated, setHasGenerated] = useState(false);
   const [supplierListOpen, setSupplierListOpen] = useState(false);
   const [now] = useState(() => Date.now());
   const [calendarToday] = useState(() => malaysiaToday());
+  const [dailyOrders, setDailyOrders] = useState<DailyOrderPoint[]>(() =>
+    recentDailyOrderHistory(data.orders, calendarToday, 90),
+  );
   const [settings, setSettings] = useState<PurchaseRecommendationSettings>({
     planningDays: DEFAULT_PLANNING_DAYS,
     safetyMode: "days",
     safetyValue: DEFAULT_SAFETY_DAYS,
   });
+
+  useEffect(() => {
+    let active = true;
+    void api<DailyOrderPoint[]>("order-demand-history?days=365").then(
+      (history) => {
+        if (!active) return;
+        if (
+          Array.isArray(history) &&
+          history.every(
+            (entry) =>
+              typeof entry?.date === "string" &&
+              Number.isFinite(entry?.acceptedOrders),
+          )
+        ) {
+          setDailyOrders(history);
+        }
+      },
+      () => {
+        // Keep the workspace order window as a fallback when history is not available.
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [data]);
 
   // Batch stock is the live inventory balance. Older ingredient records can
   // have a stale currentStock value, so use usable batch quantities whenever
@@ -289,10 +310,6 @@ export default function PurchaseRecommendations({
         )}${holiday.scope === "state" ? ", state holiday" : ""})`,
     )
     .join(" · ");
-  const festiveGuidance = buildFestiveDemandGuidance({
-    today: calendarToday,
-    days: settings.planningDays,
-  });
   const currentSituation = buildCurrentSituation({
     orders: data.orders,
     today: calendarToday,
@@ -300,6 +317,7 @@ export default function PurchaseRecommendations({
   async function generateAiRecommendation() {
     setAiBusy(true);
     setAiError("");
+    setAiHolidayNote("");
     setHasGenerated(false);
     setSupplierListOpen(false);
     setAiItems(null);
@@ -309,6 +327,7 @@ export default function PurchaseRecommendations({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           days: settings.planningDays,
+          dailyOrders,
           situation: {
             openOrders: currentSituation.openOrders,
             pendingOrders: currentSituation.pendingOrders,
@@ -383,6 +402,11 @@ export default function PurchaseRecommendations({
       if (Object.keys(next).length !== ingredients.length)
         throw new Error("Some suggestions were missing.");
       setAiItems(next);
+      setAiHolidayNote(
+        typeof payload.holidayNote === "string"
+          ? payload.holidayNote.trim()
+          : "",
+      );
       setGeneratedAt(payload.generatedAt ?? new Date().toISOString());
       setHasGenerated(true);
     } catch (error) {
@@ -431,6 +455,7 @@ export default function PurchaseRecommendations({
                 setHasGenerated(false);
                 setSupplierListOpen(false);
                 setAiItems(null);
+                setAiHolidayNote("");
                 setSettings((current) => ({ ...current, planningDays }));
               }}
             />
@@ -454,9 +479,6 @@ export default function PurchaseRecommendations({
                 {calendarPreview.holidaysInPeriod.length > 0
                   ? holidaySummary
                   : "No public holidays in this window"}
-              </span>
-              <span className="purchase-calendar-guide">
-                {festiveGuideText(festiveGuidance.suggestedChangePercent)}
               </span>
             </div>
           </div>
@@ -621,6 +643,9 @@ export default function PurchaseRecommendations({
         <p className="purchase-ai-error" role="status">
           {aiError} Showing the usual average instead.
         </p>
+      )}
+      {hasGenerated && !aiError && aiHolidayNote && (
+        <p className="purchase-ai-holiday-note">{aiHolidayNote}</p>
       )}
       {hasGenerated && purchaseRecommendations.length === 0 ? (
         <p className="purchase-recommendations-empty">

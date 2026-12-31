@@ -30,6 +30,11 @@ export type DailyUsagePoint = {
   quantity: number;
 };
 
+export type DailyOrderPoint = {
+  date: string;
+  acceptedOrders: number;
+};
+
 export type CurrentSituation = TrendComparison & {
   today: string;
   openOrders: number;
@@ -163,6 +168,33 @@ export function buildCurrentSituation({
     acceptedOrdersPrevious7Days,
     ...comparePeriods(acceptedOrdersLast7Days, acceptedOrdersPrevious7Days),
   };
+}
+
+/**
+ * Accepted orders per Malaysia calendar day for the recent window, including
+ * days with zero orders so the AI can compare weekday and event patterns from
+ * real order history.
+ */
+export function recentDailyOrderHistory(
+  orders: Pick<WorkspaceOrder, "status" | "createdAt">[],
+  today = malaysiaToday(),
+  days = 90,
+): DailyOrderPoint[] {
+  const windowDays = Math.max(1, Math.trunc(days));
+  const byDate = new Map<string, number>();
+  for (let offset = 0; offset < windowDays; offset += 1) {
+    byDate.set(addMalaysiaDays(today, -offset), 0);
+  }
+  for (const order of orders) {
+    if (!ACCEPTED_ORDER_STATUSES.has(order.status)) continue;
+    const date = malaysiaDateOf(order.createdAt);
+    if (!byDate.has(date)) continue;
+    byDate.set(date, (byDate.get(date) ?? 0) + 1);
+  }
+  return Array.from(byDate, ([date, acceptedOrders]) => ({
+    date,
+    acceptedOrders,
+  })).sort((left, right) => left.date.localeCompare(right.date));
 }
 
 /**

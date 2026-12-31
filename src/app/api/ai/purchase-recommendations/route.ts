@@ -1,6 +1,6 @@
 import { ApiError, requireWorkspace } from "@/lib/backend/server";
 import { analyzeUsageTrend, comparePeriods } from "@/lib/demand-situation";
-import { buildFestiveDemandGuidance } from "@/lib/festive-demand";
+import { buildDemandEvidence } from "@/lib/festive-demand";
 import { buildMalaysiaCalendarContext } from "@/lib/malaysia-calendar";
 import { resolveAiPurchaseDemand } from "@/lib/purchase-recommendations";
 import { ApiError as GeminiApiError, GoogleGenAI } from "@google/genai";
@@ -43,10 +43,33 @@ const requestSchema = z
       })
       .strict()
       .optional(),
+    dailyOrders: z
+      .array(
+        z
+          .object({
+            date: z.iso.date(),
+            acceptedOrders: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .max(366)
+      .optional(),
+    events: z
+      .array(
+        z
+          .object({
+            date: z.iso.date(),
+            name: z.string().min(1).max(120),
+          })
+          .strict(),
+      )
+      .max(100)
+      .optional(),
   })
   .strict();
 const responseSchema = z
   .object({
+    holidayNote: z.string().max(400),
     items: z
       .array(
         z
@@ -63,6 +86,7 @@ const responseSchema = z
 // Gemini occasionally wraps JSON in a code fence or adds whitespace. Parse
 // tolerantly while still requiring every ingredient to have a valid forecast.
 const parsedResponseSchema = z.object({
+  holidayNote: z.string().optional().default(""),
   items: z.array(
     z.object({
       ingredientId: z.string(),
@@ -129,9 +153,11 @@ export async function POST(request: Request) {
     const calendar = buildMalaysiaCalendarContext({
       days: parsed.data.days,
     });
-    const festiveGuidance = buildFestiveDemandGuidance({
+    const demandEvidence = buildDemandEvidence({
       today: calendar.today,
       days: parsed.data.days,
+      dailyOrders: parsed.data.dailyOrders ?? [],
+      events: parsed.data.events ?? [],
     });
     const situation = parsed.data.situation;
     const orderTrend = situation
@@ -158,7 +184,8 @@ export async function POST(request: Request) {
     const contents = JSON.stringify({
       planningDays: parsed.data.days,
       calendar,
-      festiveGuidance,
+      demandEvidence,
+      upcomingEvents: parsed.data.events ?? [],
       currentSituation,
       ingredients: ingredientsForAi,
     });
@@ -188,8 +215,20 @@ export async function POST(request: Request) {
               ]),
               responseMimeType: "application/json",
               responseJsonSchema: z.toJSONSchema(responseSchema),
-              systemInstruction:
-                "Forecast total ingredient demand for the selected planning period in Malaysia using only the supplied accepted-order data, calendar context, festiveGuidance, currentSituation, and usageTrend. Weigh the current situation and recent trend heavily instead of relying only on a long-run average: compare recentDailyUsage and usageTrend (last 7 days versus previous 7 days, and recent 14 versus previous 14) and currentSituation.orderDirection/orderChangePercent (accepted order momentum in the last 7 days versus previous 7 days). If demand is rising, raise predictedDemand toward the recent higher pace; if falling, lower it toward the recent lower pace; if steady, stay near the recent pace. Do not overreact to a single unusual day; look for sustained movement across recent days and current order activity. currentSituation.openOrders are accepted orders still open, while pendingOrders are not yet confirmed: treat open orders as a sign that current demand is active and pending orders only as possible extra demand, but never add them on top of recentDailyUsage because accepted orders are already included in the daily usage history. Festive demand is different from an ordinary week: use festiveGuidance as an explicit holiday adjustment guide relative to the last 7 days. If festiveGuidance.suggestedChangePercent is positive, raise predictedDemand from the recent 7-day pace by roughly that percentage and blend it with usageTrend and current order activity; if it is negative, lower predictedDemand by roughly that percentage; if it is near zero, keep the recent pace. Use festiveGuidance.majorFestivals and festiveGuidance.planningDays to see which festival days are inside the plan and how much extra each day expects. Major festive periods (such as Hari Raya Aidilfitri, Chinese New Year, Deepavali, Christmas, Wesak, Maulidur Rasul and long weekends around public holidays) often increase restaurant demand before, during and just after the holiday, and state holidays may also add some demand. Do not ignore the festive adjustment just because the last 7 days were ordinary. If history is insufficient, explicitly say so and use the supplied dailyUsage multiplied by planningDays with the festiveGuidance adjustment. Never invent demand, dates, holidays, events, news, IDs, prices, or stock. Return one item per ingredient, preserve IDs, and express predictedDemand in the ingredient unit for the full period. Write every explanation in very simple, everyday English for older, non-technical restaurant staff: use short sentences and plain words, and avoid jargon such as forecast, derived, incorporating, uplift, baseline, planning window, demand forecast, momentum, or trend. Describe expected use and its reason only; do not tell staff to buy or not buy because KitchenSync calculates and shows the final Recommended purchase amount separately. When a festival applies, say it plainly, for example: 'Hari Raya is coming in this 7-day plan, so you may need about 15% more than usual.' or 'You used more chicken in the last week, so you may need a little extra.' or 'Orders have been steady, so this is the usual amount for 7 days.' Keep each explanation to 1-2 short sentences. The supplied automatic safetyStock, usableStock, and unitPrice are context. KitchenSync calculates recommended purchase as max(0, predictedDemand + safetyStock - usableStock), then estimates cost using unitPrice. Return valid JSON.",
+              systemInstruction: [
+                "Forecast total ingredient demand for the selected planning period in Malaysia using only the supplied raw data: demandEvidence.dailyHistory, demandEvidence.upcomingDays, calendar, currentSituation, recentDailyUsage, and usageTrend.",
+                "demandEvidence.dailyHistory is the real accepted-order count for every past date in the history window, including zero-order days, with holiday and event labels attached to each date. demandEvidence.upcomingDays lists the future planning dates with their weekday and holiday/event labels. Each dailyHistory entry is real recorded data, not a prediction.",
+                "You must calculate expected order changes yourself from this raw history. Compare each upcoming day with past days in dailyHistory that share the same weekday and, when it has a holiday/event label, with past days that share the same event label. Estimate the normal weekday level from the actual acceptedOrders values, estimate any event effect by comparing past event days with nearby normal same-weekday days, and consider the recent level from the latest dailyHistory days. Do not use any fixed percentage or assumption for normal days, holidays, or events.",
+                "If an upcoming day has a holiday/event label but dailyHistory has no matching past labelled day, do not assume a spike. Use the normal weekday pattern and clearly tell staff there is not enough past data for that event.",
+                "If demandEvidence.dataAvailable is false or historyDays is less than 7, say there is not enough order history and estimate using the supplied dailyUsage multiplied by planningDays.",
+                "Weigh the current situation and recent trend heavily instead of relying only on a long-run average: compare recentDailyUsage and usageTrend (last 7 days versus previous 7 days, and recent 14 versus previous 14) and currentSituation.orderDirection/orderChangePercent (accepted order momentum in the last 7 days versus previous 7 days). If demand is rising, raise predictedDemand toward the recent higher pace; if falling, lower it toward the recent lower pace; if steady, stay near the recent pace. Do not overreact to a single unusual day; look for sustained movement across recent days and current order activity.",
+                "currentSituation.openOrders are accepted orders still open, while pendingOrders are not yet confirmed: treat open orders as a sign that current demand is active and pending orders only as possible extra demand, but never add them on top of recentDailyUsage because accepted orders are already included in the daily usage history.",
+                "Never invent demand, dates, holidays, events, news, IDs, prices, or stock. Return one item per ingredient, preserve IDs, and express predictedDemand in the ingredient unit for the full period.",
+                "Write every explanation in very simple, everyday English for older, non-technical restaurant staff: use short sentences and plain words, and avoid jargon such as forecast, derived, incorporating, uplift, baseline, planning window, demand forecast, momentum, or trend. Describe expected use and its reason only; do not tell staff to buy or not buy because KitchenSync calculates and shows the final Recommended purchase amount separately.",
+                "Each ingredient explanation must talk only about that ingredient's expected use and its reason, for example: 'You used more chicken in the last week, so you may need a little extra.' or 'Orders have been steady, so this is the usual amount for 7 days.' Do not mention holidays or events in individual ingredient explanations because that belongs in holidayNote. Keep each explanation to 1-2 short sentences.",
+                "Return holidayNote once for the whole plan, not per ingredient. If a holiday or event falls in this planning period, write 1-2 short simple sentences: when past orders show it changed demand, say that plainly (for example: 'New Year's Day is coming in this plan and orders were higher on that day in the past, so we planned a little more.'); when there is no matching past data, say plainly there is not enough past data for that day so the usual weekday amount was used. If there are no holidays or events in this plan, return an empty string for holidayNote.",
+                "The supplied automatic safetyStock, usableStock, and unitPrice are context. KitchenSync calculates recommended purchase as max(0, predictedDemand + safetyStock - usableStock), then estimates cost using unitPrice. Return valid JSON.",
+              ].join(" "),
             },
           });
           if (!result.text) throw new Error("Missing forecast");
@@ -244,6 +283,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         items,
+        holidayNote: validated.holidayNote.trim(),
         model: usedModel,
         generatedAt: new Date().toISOString(),
         source: "gemini",
@@ -256,9 +296,9 @@ export async function POST(request: Request) {
         },
         situation: currentSituation,
         festive: {
-          majorFestivals: festiveGuidance.majorFestivals,
-          suggestedChangePercent: festiveGuidance.suggestedChangePercent,
-          summary: festiveGuidance.summary,
+          eventsInPlan: demandEvidence.eventsInPlan,
+          dataAvailable: demandEvidence.dataAvailable,
+          historyDays: demandEvidence.historyDays,
         },
       },
       { headers: { "Cache-Control": "no-store" } },
