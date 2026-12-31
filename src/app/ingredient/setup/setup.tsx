@@ -184,6 +184,43 @@ export default function IngredientSetup({
     setToast(message);
   }
 
+  function openPurchaseDialog() {
+    const dialog = purchaseDialogRef.current;
+    if (!dialog) return;
+    dialog.classList.remove("is-closing");
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function closePurchaseDialog() {
+    const dialog = purchaseDialogRef.current;
+    if (!dialog || !dialog.open || dialog.classList.contains("is-closing"))
+      return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dialog.close();
+      return;
+    }
+    dialog.classList.add("is-closing");
+    let finished = false;
+    let fallbackTimer = 0;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      dialog.removeEventListener("animationend", onAnimationEnd);
+      window.clearTimeout(fallbackTimer);
+      dialog.classList.remove("is-closing");
+      if (dialog.open) dialog.close();
+    };
+    const onAnimationEnd = (event: AnimationEvent) => {
+      if (
+        event.target === dialog &&
+        event.animationName === "purchase-dialog-suck-out"
+      )
+        finish();
+    };
+    dialog.addEventListener("animationend", onAnimationEnd);
+    fallbackTimer = window.setTimeout(finish, 750);
+  }
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -646,16 +683,20 @@ export default function IngredientSetup({
               ref={purchaseDialogRef}
               className="inventory-purchase-dialog"
               aria-label="AI purchase recommendations"
+              onCancel={(event) => {
+                event.preventDefault();
+                closePurchaseDialog();
+              }}
               onClick={(event) => {
                 if (event.target === purchaseDialogRef.current)
-                  purchaseDialogRef.current?.close();
+                  closePurchaseDialog();
               }}
             >
               <button
                 type="button"
                 className="inventory-purchase-dialog-close"
                 aria-label="Close recommendations"
-                onClick={() => purchaseDialogRef.current?.close()}
+                onClick={closePurchaseDialog}
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -763,7 +804,7 @@ export default function IngredientSetup({
                     <button
                       className="inventory-primary stock-ai-recommendation-button"
                       type="button"
-                      onClick={() => purchaseDialogRef.current?.showModal()}
+                      onClick={openPurchaseDialog}
                     >
                       <span className="stock-ai-recommendation-label">
                         AI Purchase Recommendation
