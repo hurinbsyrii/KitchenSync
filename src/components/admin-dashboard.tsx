@@ -186,6 +186,7 @@ export default function AdminDashboard({
   };
 
   const activePeak = data.peakHours[dayKey];
+  const activeBreakdown = data.peakBreakdown[dayKey];
   const peakUnit = dayKey === "avg" ? "events a day" : "events";
   const peakChartData = activePeak.labels.map((label, i) => ({
     label,
@@ -254,7 +255,7 @@ export default function AdminDashboard({
           companyId: u.companyId,
           companyName: co?.name ?? u.companyName,
           initials: co?.initials ?? "KS",
-          state: co?.state ?? "—",
+          state: co?.state ?? "-",
           published: co?.published ?? false,
           users: [u],
         });
@@ -408,6 +409,21 @@ export default function AdminDashboard({
 
   function exportPeakHoursCsv() {
     downloadCsv("kitchensync-peak-hours.csv", [
+      [
+        `Breakdown (${dayKey === "today" ? "Today" : dayKey === "weekend" ? "Weekend" : "7-day avg"})`,
+        "Customer Orders",
+        "Stock Receipts",
+        "Stock Updates",
+        "Total",
+      ],
+      ...activeBreakdown.rows.map((r) => [
+        r.label,
+        r.orders,
+        r.receipts,
+        r.stock,
+        r.total,
+      ]),
+      [],
       ["Hour", "Today", "Weekend", "7-day avg"],
       ...data.peakHours.today.labels.map((label, i) => [
         label,
@@ -1538,14 +1554,52 @@ export default function AdminDashboard({
                   <Download size={15} /> Export CSV
                 </button>
               </div>
-              <div className="ks-admin-equal">
+              <div className="ks-admin-maint-strip">
+                <div className="ks-admin-maint-card">
+                  <div>
+                    <small>Best time for maintenance (least activity)</small>
+                    <strong>{activeBreakdown.quietestLabel}</strong>
+                  </div>
+                  <span className="ks-admin-status published">
+                    {activeBreakdown.quietestCount}{" "}
+                    {activeBreakdown.quietestCount === 1
+                      ? "activity"
+                      : "activities"}
+                  </span>
+                </div>
+                <div className="ks-admin-maint-card is-busy">
+                  <div>
+                    <small>Busiest hour (avoid maintenance)</small>
+                    <strong>{activeBreakdown.busiestLabel}</strong>
+                  </div>
+                  <span className="ks-admin-status progress">
+                    {activeBreakdown.busiestCount}{" "}
+                    {activeBreakdown.busiestCount === 1
+                      ? "activity"
+                      : "activities"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="ks-admin-equal" style={{ marginBottom: 14 }}>
                 <div className="ks-admin-card">
                   <div className="ks-admin-card-head">
                     <h2>Activity Distribution</h2>
+                    <div className="ks-admin-chart-legend">
+                      <span>
+                        <i style={{ background: "#243b27" }} /> Customer orders
+                      </span>
+                      <span>
+                        <i style={{ background: "#426b47" }} /> Stock receipts
+                      </span>
+                      <span>
+                        <i style={{ background: "#dd8e58" }} /> Stock updates
+                      </span>
+                    </div>
                   </div>
                   <div className="ks-admin-chart-wrap">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={peakChartData}>
+                      <AreaChart data={activeBreakdown.rows}>
                         <CartesianGrid
                           strokeDasharray="3 4"
                           stroke="#ecefe9"
@@ -1558,6 +1612,7 @@ export default function AdminDashboard({
                           tickLine={false}
                         />
                         <YAxis
+                          allowDecimals={false}
                           tick={{ fontSize: 11, fill: "#85897f" }}
                           axisLine={false}
                           tickLine={false}
@@ -1566,10 +1621,27 @@ export default function AdminDashboard({
                         <Tooltip />
                         <Area
                           type="monotone"
-                          dataKey="events"
+                          dataKey="orders"
+                          name="Customer orders"
                           stroke="#243b27"
-                          strokeWidth={2.4}
-                          fill="#426b472b"
+                          strokeWidth={2.2}
+                          fill="#243b271a"
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="receipts"
+                          name="Stock receipts"
+                          stroke="#426b47"
+                          strokeWidth={2.2}
+                          fill="#426b471a"
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="stock"
+                          name="Stock updates"
+                          stroke="#dd8e58"
+                          strokeWidth={2.2}
+                          fill="#dd8e5822"
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -1580,6 +1652,63 @@ export default function AdminDashboard({
                     <h2>Weekly Heatmap</h2>
                   </div>
                   {renderHeatmap()}
+                </div>
+              </div>
+
+              <div className="ks-admin-card">
+                <div className="ks-admin-card-head">
+                  <h2>Activity Breakdown by Hour</h2>
+                </div>
+                <div className="ks-admin-table-wrap">
+                  <table className="ks-admin-table">
+                    <thead>
+                      <tr>
+                        <th>Time slot</th>
+                        <th>Customer orders</th>
+                        <th>Stock receipts</th>
+                        <th>Stock updates</th>
+                        <th>Total</th>
+                        <th>Maintenance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeBreakdown.rows.map((row) => {
+                        const isQuietest =
+                          row.label === activeBreakdown.quietestLabel;
+                        const isBusiest =
+                          row.label === activeBreakdown.busiestLabel &&
+                          row.total > 0;
+                        return (
+                          <tr key={row.label}>
+                            <td>
+                              <strong>{row.label}</strong>
+                            </td>
+                            <td>{row.orders}</td>
+                            <td>{row.receipts}</td>
+                            <td>{row.stock}</td>
+                            <td>
+                              <strong>{row.total}</strong>
+                            </td>
+                            <td>
+                              {isQuietest ? (
+                                <span className="ks-admin-status published">
+                                  Best time
+                                </span>
+                              ) : isBusiest ? (
+                                <span className="ks-admin-status disabled">
+                                  Peak (avoid)
+                                </span>
+                              ) : (
+                                <span className="ks-admin-status open">
+                                  Moderate
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </>

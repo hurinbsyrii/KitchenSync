@@ -176,7 +176,7 @@ export default function AdminCompanyMap({
           const cached = geocodeCache.get(c.id);
           if (cached) return Promise.resolve(cached);
           const query =
-            c.address && c.address !== "—"
+            c.address && c.address !== "-"
               ? `${c.address}, Malaysia`
               : `${c.state}, Malaysia`;
           return new Promise((resolve) => {

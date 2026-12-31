@@ -69,7 +69,7 @@ function buildPeakSeries(counts: number[], days = 1): AdminPeakSeries {
   return {
     labels: HOUR_LABELS,
     counts: counts.map(perDay),
-    peakLabel: highest > 0 ? HOUR_LABELS[counts.indexOf(highest)] : "—",
+    peakLabel: highest > 0 ? HOUR_LABELS[counts.indexOf(highest)] : "-",
     peakCount: perDay(highest),
     totalEvents: perDay(counts.reduce((sum, value) => sum + value, 0)),
   };
@@ -97,6 +97,100 @@ export function peakHours(timestamps: string[], now = Date.now()) {
     today: buildPeakSeries(today),
     weekend: buildPeakSeries(weekend),
     avg: buildPeakSeries(week, recentDays.length),
+  };
+}
+
+export type AdminActivityKind = "order" | "receipt" | "stock";
+
+export type AdminActivityEvent = {
+  timestamp: string;
+  kind: AdminActivityKind;
+};
+
+export type AdminPeakBreakdownRow = {
+  label: string;
+  orders: number;
+  receipts: number;
+  stock: number;
+  total: number;
+};
+
+export type AdminPeakBreakdown = {
+  rows: AdminPeakBreakdownRow[];
+  quietestLabel: string;
+  quietestCount: number;
+  busiestLabel: string;
+  busiestCount: number;
+};
+
+export function peakBreakdown(
+  events: AdminActivityEvent[],
+  now = Date.now(),
+): Record<"today" | "weekend" | "avg", AdminPeakBreakdown> {
+  const emptyBuckets = () =>
+    HOUR_SLOTS.map(() => ({ orders: 0, receipts: 0, stock: 0 }));
+  const today = emptyBuckets();
+  const weekend = emptyBuckets();
+  const week = emptyBuckets();
+  const recentDays = Array.from(
+    { length: 7 },
+    (_, index) =>
+      getKlParts(new Date(now - index * DAY_MS).toISOString()).dayKey,
+  );
+
+  for (const ev of events) {
+    const { hour, dayIdx, dayKey } = getKlParts(ev.timestamp);
+    const slot = bucketHour(hour);
+    const add = (bucket: {
+      orders: number;
+      receipts: number;
+      stock: number;
+    }) => {
+      if (ev.kind === "order") bucket.orders += 1;
+      else if (ev.kind === "receipt") bucket.receipts += 1;
+      else bucket.stock += 1;
+    };
+    if (dayKey === recentDays[0]) add(today[slot]);
+    if (dayIdx >= 5) add(weekend[slot]);
+    if (recentDays.includes(dayKey)) add(week[slot]);
+  }
+
+  const finalize = (
+    buckets: { orders: number; receipts: number; stock: number }[],
+    days = 1,
+  ): AdminPeakBreakdown => {
+    const ceilDiv = (n: number) => Math.ceil(n / days);
+    const rows: AdminPeakBreakdownRow[] = buckets.map((b, i) => {
+      const orders = ceilDiv(b.orders);
+      const receipts = ceilDiv(b.receipts);
+      const stock = ceilDiv(b.stock);
+      return {
+        label: HOUR_LABELS[i],
+        orders,
+        receipts,
+        stock,
+        total: orders + receipts + stock,
+      };
+    });
+    let quietest = rows[0];
+    let busiest = rows[0];
+    for (const r of rows) {
+      if (r.total < quietest.total) quietest = r;
+      if (r.total > busiest.total) busiest = r;
+    }
+    return {
+      rows,
+      quietestLabel: quietest.label,
+      quietestCount: quietest.total,
+      busiestLabel: busiest.label,
+      busiestCount: busiest.total,
+    };
+  };
+
+  return {
+    today: finalize(today),
+    weekend: finalize(weekend),
+    avg: finalize(week, recentDays.length),
   };
 }
 

@@ -6,7 +6,10 @@ import {
   getKlParts,
   HOUR_LABELS,
   HOUR_SLOTS,
+  peakBreakdown,
   peakHours,
+  type AdminActivityEvent,
+  type AdminPeakBreakdown,
   type AdminPeakSeries,
 } from "@/lib/admin-metrics";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -88,6 +91,11 @@ export type AdminDashboardData = {
     today: AdminPeakSeries;
     weekend: AdminPeakSeries;
     avg: AdminPeakSeries;
+  };
+  peakBreakdown: {
+    today: AdminPeakBreakdown;
+    weekend: AdminPeakBreakdown;
+    avg: AdminPeakBreakdown;
   };
   heatmap: {
     days: string[];
@@ -233,7 +241,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const authUsers = new Map(
     users.map((u) => [
       u.id,
-      { email: u.email || "—", lastSignInAt: u.last_sign_in_at ?? null },
+      { email: u.email || "-", lastSignInAt: u.last_sign_in_at ?? null },
     ]),
   );
 
@@ -248,14 +256,14 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       id: c.id,
       name: c.name,
       registrationNumber: c.registration_number,
-      address: c.address || "—",
+      address: c.address || "-",
       state,
       cuisine: c.cuisine || "Local",
       published: Boolean(c.published),
       kitchenOpen: Boolean(c.kitchen_open),
       createdAt: c.created_at,
-      ownerName: "—",
-      ownerEmail: "—",
+      ownerName: "-",
+      ownerEmail: "-",
       usersCount: 0,
       activeUsersCount: 0,
       initials: makeInitials(c.name),
@@ -270,7 +278,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     const co = companyMap.get(m.company_id);
     const auth = authUsers.get(m.user_id);
     const name = profiles.get(m.user_id) || auth?.email.split("@")[0] || "User";
-    const email = auth?.email || "—";
+    const email = auth?.email || "-";
     if (co) {
       co.usersCount += 1;
       if (m.active) co.activeUsersCount += 1;
@@ -316,11 +324,18 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     .sort((a, b) => b.count - a.count || b.users - a.users);
 
   // Real Peak Hours & Weekly Heatmap from orders + receipts + stock_movements
-  const timestamps: string[] = [
-    ...(ordersRes.data ?? []).map((o) => o.created_at),
-    ...(receiptsRes.data ?? []).map((r) => r.confirmed_at),
-    ...(movementsRes.data ?? []).map((m) => m.created_at),
-  ].filter(Boolean);
+  const activityEvents: AdminActivityEvent[] = [
+    ...(ordersRes.data ?? [])
+      .filter((o) => Boolean(o.created_at))
+      .map((o) => ({ timestamp: o.created_at, kind: "order" as const })),
+    ...(receiptsRes.data ?? [])
+      .filter((r) => Boolean(r.confirmed_at))
+      .map((r) => ({ timestamp: r.confirmed_at, kind: "receipt" as const })),
+    ...(movementsRes.data ?? [])
+      .filter((m) => Boolean(m.created_at))
+      .map((m) => ({ timestamp: m.created_at, kind: "stock" as const })),
+  ];
+  const timestamps = activityEvents.map((e) => e.timestamp);
 
   const heatCells: number[][] = Array.from({ length: 7 }, () =>
     Array(HOUR_SLOTS.length).fill(0),
@@ -340,6 +355,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   }
 
   const peaks = peakHours(timestamps);
+  const breakdowns = peakBreakdown(activityEvents);
 
   // Feedback (graceful if migration not applied yet)
   const feedbackReady = !feedbackRes.error;
@@ -426,6 +442,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     users: userRows,
     regions,
     peakHours: peaks,
+    peakBreakdown: breakdowns,
     heatmap: {
       days: DAY_LABELS,
       hours: HOUR_LABELS,

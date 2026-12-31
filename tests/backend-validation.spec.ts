@@ -1019,7 +1019,7 @@ test("admin peak hours never show older activity as today or the 7-day average",
   const old = "2026-12-01T04:00:00Z";
   const quiet = peakHours([old, old], now);
   expect(quiet.today.totalEvents).toBe(0);
-  expect(quiet.today.peakLabel).toBe("—");
+  expect(quiet.today.peakLabel).toBe("-");
   expect(quiet.avg.totalEvents).toBe(0);
   const busy = peakHours(
     [
