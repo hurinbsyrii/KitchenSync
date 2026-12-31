@@ -504,31 +504,6 @@ export default function AdminDashboard({
     }
   }
 
-  async function toggleUserActive(
-    userId: string,
-    companyId: string,
-    active: boolean,
-    name: string,
-  ) {
-    const key = `${userId}:${companyId}`;
-    setBusyKey(key);
-    try {
-      const res = await fetch("/api/admin/users/status", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, companyId, active: !active }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || "Update failed.");
-      showToast(`${name} · ${active ? "Disabled" : "Enabled"}`);
-      router.refresh();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Update failed.");
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
   async function updateFeedbackStatus(
     id: string,
     status: "open" | "progress" | "resolved",
@@ -1982,7 +1957,6 @@ export default function AdminDashboard({
                                   <th>Role</th>
                                   <th>Last sign in</th>
                                   <th>Status</th>
-                                  <th style={{ textAlign: "right" }}>Action</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -2008,23 +1982,6 @@ export default function AdminDashboard({
                                         >
                                           {u.active ? "Active" : "Disabled"}
                                         </span>
-                                      </td>
-                                      <td style={{ textAlign: "right" }}>
-                                        <button
-                                          type="button"
-                                          disabled={busyKey === key}
-                                          className={`ks-admin-btn ks-admin-btn-sm ${u.active ? "ks-admin-btn-danger" : "ks-admin-btn-hunter"}`}
-                                          onClick={() =>
-                                            toggleUserActive(
-                                              u.userId,
-                                              u.companyId,
-                                              u.active,
-                                              u.name,
-                                            )
-                                          }
-                                        >
-                                          {u.active ? "Disable" : "Enable"}
-                                        </button>
                                       </td>
                                     </tr>
                                   );
