@@ -318,6 +318,136 @@
   overflow-wrap: anywhere;
 }
 
+.reasonNote {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #fdf2f0;
+  border: 1px solid #ecd4cf;
+  color: #6e342d;
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.reasonNote strong {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8f3c31;
+  margin-bottom: 1px;
+}
+
+.reasonPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.reasonPreset {
+  padding: 6px 12px;
+  border: 1px solid #d5e0d7;
+  border-radius: 999px;
+  background: #f5f8f5;
+  color: #264231;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.reasonPreset:hover {
+  background: #e8f0e9;
+}
+
+.reasonPreset[aria-pressed="true"] {
+  border-color: #243b27;
+  background: #243b27;
+  color: #fff;
+}
+
+.reasonField {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #20382d;
+}
+
+.reasonField textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 10px 12px;
+  border: 1px solid #cfdcd2;
+  border-radius: 10px;
+  background: #fcfdfc;
+  color: #1e2923;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.reasonField textarea:focus {
+  outline: none;
+  border-color: #426b47;
+  box-shadow: 0 0 0 3px #426b4718;
+}
+
+.reasonActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.reasonCancel,
+.reasonConfirm {
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reasonCancel {
+  border: 1px solid #d4dfd6;
+  background: #fff;
+  color: #243b27;
+}
+
+.reasonConfirm {
+  border: 1px solid #8f3c31;
+  background: #8f3c31;
+  color: #fff;
+}
+
+.reasonClose {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0f4f1;
+  color: #2c4334;
+  cursor: pointer;
+  flex: none;
+}
+
+.reasonBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #15291e73;
+  backdrop-filter: blur(2px);
+}
+
 .directory .editDialog .closeEdit {
   display: grid;
   flex: 0 0 36px;

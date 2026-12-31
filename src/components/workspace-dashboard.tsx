@@ -418,8 +418,12 @@ export default function WorkspaceDashboard({
                   members={data.employees}
                   currentUserId={currentUserId}
                   busy={busy}
-                  onAccessChange={(id, active) =>
-                    void action("employees/status", { id, active })
+                  onAccessChange={(id, active, reason) =>
+                    void action("employees/status", {
+                      id,
+                      active,
+                      ...(reason ? { reason } : {}),
+                    })
                   }
                   onNameChange={(id, name) => {
                     if (id === currentUserId)

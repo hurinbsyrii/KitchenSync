@@ -527,10 +527,59 @@ async function handle(request: NextRequest, context: Context) {
         data,
         `${appOrigin(request)}/auth/callback`,
       );
+    } else if (method === "GET" && path === "employees/deactivation-reasons") {
+      const { db, membership } = await requireWorkspace(true);
+      const { data, error } = await db
+        .from("company_memberships")
+        .select("user_id,deactivation_reason,deactivated_at")
+        .eq("company_id", membership.company_id)
+        .eq("active", false);
+      if (error) {
+        const errCode = "code" in error ? String(error.code) : "";
+        if (errCode === "42703" || errCode === "PGRST204") {
+          result = {};
+        } else {
+          throw error;
+        }
+      } else {
+        result = Object.fromEntries(
+          (data ?? [])
+            .filter((row) => row.deactivation_reason)
+            .map((row) => [
+              row.user_id,
+              {
+                reason: row.deactivation_reason as string,
+                deactivatedAt: (row.deactivated_at as string | null) ?? null,
+              },
+            ]),
+        );
+      }
     } else if (method === "POST" && path === "employees/status") {
-      await requireWorkspace(true);
-      const data = z.object({ id: z.uuid(), active: z.boolean() }).parse(input);
+      const { membership } = await requireWorkspace(true);
+      const data = z
+        .object({
+          id: z.uuid(),
+          active: z.boolean(),
+          reason: z.string().trim().max(500).optional(),
+        })
+        .parse(input);
       await rpc("ks_employee_status", { p_id: data.id, p_active: data.active });
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const admin = createAdminClient();
+      const { error: reasonError } = await admin
+        .from("company_memberships")
+        .update({
+          deactivation_reason: data.active ? "" : (data.reason ?? ""),
+          deactivated_at: data.active ? null : new Date().toISOString(),
+        })
+        .eq("company_id", membership.company_id)
+        .eq("user_id", data.id);
+      if (reasonError) {
+        const errCode = "code" in reasonError ? String(reasonError.code) : "";
+        if (errCode !== "42703" && errCode !== "PGRST204") {
+          throw reasonError;
+        }
+      }
       result = { ok: true };
     } else if (method === "POST" && path === "employees") {
       await requireWorkspace(true);
