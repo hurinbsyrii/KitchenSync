@@ -91,6 +91,7 @@ export default function WorkspaceDashboard({
   const [orderView, setOrderView] = useState<OrderView>(initialOrderView);
   const [orderTable, setOrderTable] = useState(initialTable);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState<string>("");
   const [newOrderCount, setNewOrderCount] = useState(0);
   const [accountRevision, setAccountRevision] = useState(0);
   const router = useRouter();
@@ -99,8 +100,6 @@ export default function WorkspaceDashboard({
   const knownPendingOrderIds = useRef<Set<string> | null>(null);
   const workspaceRequests = useRef({ latest: 0 });
   const kitchenTogglePending = useRef(false);
-  const pendingOrders =
-    data?.orders.filter((order) => order.status === pendingOrderStatus) ?? [];
   function openOrders() {
     if (initialOrderId) router.push(workspaceOrdersHref);
     setOrderView("active");
@@ -157,8 +156,9 @@ export default function WorkspaceDashboard({
       window.removeEventListener("focus", poll);
     };
   }, [reload]);
-  async function action(path: string, body: unknown) {
+  async function action(path: string, body: unknown, label = "") {
     if (busy) return false;
+    setBusyLabel(label);
     setBusy(true);
     setError("");
     try {
@@ -170,6 +170,7 @@ export default function WorkspaceDashboard({
       return false;
     } finally {
       setBusy(false);
+      setBusyLabel("");
     }
   }
   return (
@@ -234,77 +235,73 @@ export default function WorkspaceDashboard({
               </button>
             </div>
           )}
-          {tab !== "team" && (tab === "overview" || data) && (
+          {tab !== "team" && tab !== "overview" && data && (
             <div className="dash-header">
-              <div>
-                {tab === "overview" && data && (
-                  <>
-                    <p className="dash-greeting">{greetingFor(new Date())}</p>
-                    <p>
-                      {`${new Date().toLocaleDateString(undefined, {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                      })} · ${data.company.name}`}
-                    </p>
-                  </>
-                )}
-              </div>
-              {data && (
-                <div className="dash-header-actions">
-                  {data.role === "owner" && (
-                    <button
-                      type="button"
-                      className="dash-publish-chip"
-                      data-published={data.company.published}
-                      onClick={() => setTab("settings")}
-                    >
-                      <span aria-hidden="true" />
-                      {data.company.published ? "Published" : "Not published"}
-                    </button>
-                  )}
-                  <div
-                    className="dash-kitchen"
-                    data-open={data.company.kitchen_open}
-                    aria-live="polite"
+              <div />
+              <div className="dash-header-actions">
+                {data.role === "owner" && (
+                  <button
+                    type="button"
+                    className="dash-publish-chip"
+                    data-published={data.company.published}
+                    onClick={() => setTab("settings")}
                   >
-                    <span className="dash-kitchen-label">
-                      {data.company.kitchen_open
-                        ? "Kitchen open"
-                        : "Kitchen closed"}
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-label="Accept customer orders"
-                      aria-checked={data.company.kitchen_open}
-                      className="backend-kitchen-toggle"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (kitchenTogglePending.current) return;
-                        kitchenTogglePending.current = true;
-                        try {
-                          await action("kitchen/status", {
+                    <span aria-hidden="true" />
+                    {data.company.published ? "Published" : "Not published"}
+                  </button>
+                )}
+                <div
+                  className="dash-kitchen"
+                  data-open={data.company.kitchen_open}
+                  aria-live="polite"
+                >
+                  <span className="dash-kitchen-label">
+                    {data.company.kitchen_open
+                      ? "Kitchen open"
+                      : "Kitchen closed"}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="Accept customer orders"
+                    aria-checked={data.company.kitchen_open}
+                    className="backend-kitchen-toggle"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (kitchenTogglePending.current) return;
+                      kitchenTogglePending.current = true;
+                      try {
+                        await action(
+                          "kitchen/status",
+                          {
                             open: !data.company.kitchen_open,
-                          });
-                        } finally {
-                          kitchenTogglePending.current = false;
-                        }
-                      }}
-                    >
-                      <span
-                        className="backend-kitchen-track"
-                        aria-hidden="true"
-                      >
-                        <span />
-                      </span>
-                    </button>
-                  </div>
+                          },
+                          data.company.kitchen_open
+                            ? "Closing Kitchen"
+                            : "Opening Kitchen",
+                        );
+                      } finally {
+                        kitchenTogglePending.current = false;
+                      }
+                    }}
+                  >
+                    <span className="backend-kitchen-track" aria-hidden="true">
+                      <span />
+                    </span>
+                  </button>
                 </div>
-              )}
+              </div>
             </div>
           )}
-          {busy && <LoadingIndicator />}
+          {busy && (
+            <div className="dash-busy-indicator">
+              <div className="dash-busy-card">
+                <LoadingIndicator>
+                  {busyLabel || "Loading…"}
+                </LoadingIndicator>
+              </div>
+            </div>
+          )}
           {error && (
             <p className="backend-message" role="alert">
               {error}
@@ -329,30 +326,107 @@ export default function WorkspaceDashboard({
           ) : (
             <>
               {tab === "overview" && (
-                <>
-                  {pendingOrders.length > 0 && (
-                    <div className="dash-strip" role="status">
-                      <span>
-                        <b>{pendingOrders.length}</b>{" "}
-                        {pendingOrders.length === 1
-                          ? "order is waiting"
-                          : "orders are waiting"}
-                      </span>
-                      <button type="button" onClick={openOrders}>
-                        Review →
-                      </button>
+                <div className="dash-overview-shell">
+                  <div className="dash-hero-backdrop" aria-hidden="true">
+                    <Image
+                      key={data.company.image || defaultRestaurantImage}
+                      src={data.company.image || defaultRestaurantImage}
+                      alt=""
+                      fill
+                      unoptimized={Boolean(
+                        data.company.image?.startsWith("data:"),
+                      )}
+                      sizes="100vw"
+                      className="dash-hero-stage-photo"
+                    />
+                  </div>
+                  <div className="dash-hero-stage">
+                    <div className="dash-header">
+                      <div>
+                        <p className="dash-greeting">
+                          {greetingFor(new Date())}
+                        </p>
+                        <p>
+                          {`${new Date().toLocaleDateString(undefined, {
+                            weekday: "long",
+                            day: "numeric",
+                            month: "long",
+                          })} · ${data.company.name}`}
+                        </p>
+                      </div>
+                      <div className="dash-header-actions">
+                        {data.role === "owner" && (
+                          <button
+                            type="button"
+                            className="dash-publish-chip"
+                            data-published={data.company.published}
+                            onClick={() => setTab("settings")}
+                          >
+                            <span aria-hidden="true" />
+                            {data.company.published
+                              ? "Published"
+                              : "Not published"}
+                          </button>
+                        )}
+                        <div
+                          className="dash-kitchen"
+                          data-open={data.company.kitchen_open}
+                          aria-live="polite"
+                        >
+                          <span className="dash-kitchen-label">
+                            {data.company.kitchen_open
+                              ? "Kitchen open"
+                              : "Kitchen closed"}
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-label="Accept customer orders"
+                            aria-checked={data.company.kitchen_open}
+                            className="backend-kitchen-toggle"
+                            disabled={busy}
+                            onClick={async () => {
+                              if (kitchenTogglePending.current) return;
+                              kitchenTogglePending.current = true;
+                              try {
+                                await action(
+                                  "kitchen/status",
+                                  {
+                                    open: !data.company.kitchen_open,
+                                  },
+                                  data.company.kitchen_open
+                                    ? "Closing Kitchen"
+                                    : "Opening Kitchen",
+                                );
+                              } finally {
+                                kitchenTogglePending.current = false;
+                              }
+                            }}
+                          >
+                            <span
+                              className="backend-kitchen-track"
+                              aria-hidden="true"
+                            >
+                              <span />
+                            </span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  {data.role === "owner" && !data.company.published && (
-                    <div className="dash-strip dash-strip-quiet">
-                      <span>Finish setup to start taking orders</span>
-                      <button type="button" onClick={() => setTab("settings")}>
-                        Continue setup →
-                      </button>
-                    </div>
-                  )}
-                  <DashboardAnalytics data={data} />
-                </>
+                    {data.role === "owner" && !data.company.published && (
+                      <div className="dash-strip dash-strip-quiet">
+                        <span>Finish setup to start taking orders</span>
+                        <button
+                          type="button"
+                          onClick={() => setTab("settings")}
+                        >
+                          Continue setup →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <DashboardAnalytics data={data} onOpenOrders={openOrders} />
+                </div>
               )}
               {tab === "orders" && (
                 <WorkspaceOrders

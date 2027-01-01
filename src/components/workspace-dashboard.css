@@ -1414,22 +1414,28 @@
   align-items: center;
   gap: 10px;
 }
-.backend-main .dash-publish-chip {
+.backend-main .dash-header-actions .dash-publish-chip {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  height: 38px;
   min-height: 38px;
   padding: 0 12px;
   border: 1px solid #e6e6e6;
   border-radius: 4px;
   background: #fff;
   color: var(--ks-jet, #2a2a2a);
+  font: inherit;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   cursor: pointer;
 }
-.backend-main .dash-publish-chip:hover {
+.backend-main .dash-header-actions .dash-publish-chip:hover {
   background: #f6f6f6;
+  border-color: #d4d4d4;
 }
 .dash-publish-chip > span {
   width: 7px;
@@ -1440,10 +1446,12 @@
 .dash-publish-chip[data-published="true"] > span {
   background: var(--ks-hunter, #426b47);
 }
-.dash-kitchen {
-  display: flex;
+.backend-main .dash-header-actions .dash-kitchen {
+  box-sizing: border-box;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
+  height: 38px;
   min-height: 38px;
   padding: 0 6px 0 12px;
   border: 1px solid #e6e6e6;
@@ -1454,6 +1462,7 @@
   color: #6b6b6b;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1;
 }
 .dash-kitchen[data-open="true"] .dash-kitchen-label {
   color: var(--ks-dark-green, #243b27);

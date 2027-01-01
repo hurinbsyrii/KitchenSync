@@ -1,38 +1,59 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight } from "@carbon/icons-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  Flame,
+  History,
+  MessageSquareWarning,
+  PackageCheck,
+  Receipt,
+  Star,
+  Trash2,
+  UtensilsCrossed,
+} from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { api } from "@/lib/backend/client";
-import type { Workspace } from "@/lib/backend/types";
+import {
+  pendingOrderStatus,
+  type Batch,
+  type DashboardInsights,
+  type Workspace,
+} from "@/lib/backend/types";
+import { stockExpiry } from "@/lib/stock-expiry";
+import { formatUnitDisplay } from "@/lib/units";
 import { formatMoney } from "./customer/catalog";
 import "./dashboard-analytics.css";
 
 export type AnalyticsRange = "today" | "7d" | "30d";
 
 type Order = Workspace["orders"][number];
-type ForecastItem = {
-  name: string;
-  unit: string;
-  daily: number;
-  nextSevenDays: number;
-};
 
-/* Orders that count as sales: accepted by the kitchen, not rejected. */
+/* Orders that count as sales: accepted by the kitchen, not rejected/cancelled. */
 const SOLD = new Set(["CONFIRMED", "PREPARING", "READY", "COMPLETED"]);
-
-/* Validated categorical order (dine-in, pickup, delivery); always labelled. */
-const MIX = [
-  { key: "dine-in", label: "Dine-in", color: "#3e8a4f" },
-  { key: "pickup", label: "Pickup", color: "#4a78c2" },
-  { key: "delivery", label: "Delivery", color: "var(--ks-orange)" },
-] as const;
+const PREP = new Set(["CONFIRMED", "PREPARING"]);
 
 const TOP_DISH_LIMIT = 8;
+const DAY_MS = 86_400_000;
 
-const DAY_MS = 86400000;
+const qtyFormatter = new Intl.NumberFormat("en-MY", {
+  maximumFractionDigits: 3,
+});
+const dateFormatter = new Intl.DateTimeFormat("en-MY", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Kuala_Lumpur",
+});
+const timeFormatter = new Intl.DateTimeFormat("en-MY", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kuala_Lumpur",
+});
 
 function startOfDay(date: Date) {
   const copy = new Date(date);
@@ -53,9 +74,35 @@ function change(current: number, previous: number) {
 }
 
 function hourLabel(hour: number) {
-  const suffix = hour < 12 ? "am" : "pm";
-  const display = hour % 12 === 0 ? 12 : hour % 12;
+  const normalized = ((hour % 24) + 24) % 24;
+  const suffix = normalized < 12 ? "am" : "pm";
+  const display = normalized % 12 === 0 ? 12 : normalized % 12;
   return `${display} ${suffix}`;
+}
+
+function formatShortWhen(value: string) {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return value;
+  const now = new Date();
+  const date = new Date(time);
+  if (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  ) {
+    return `Today, ${timeFormatter.format(date)}`;
+  }
+  return `${dateFormatter.format(date)}, ${timeFormatter.format(date)}`;
+}
+
+function formatExpiryLabel(value: string | null, timed: boolean) {
+  if (!value) return "No date";
+  if (!timed) {
+    const parsed = Date.parse(`${value}T00:00:00+08:00`);
+    return Number.isFinite(parsed) ? dateFormatter.format(new Date(parsed)) : value;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? formatShortWhen(value) : value;
 }
 
 function Delta({ value }: { value: number | null }) {
@@ -77,34 +124,86 @@ function Corner({ href, label }: { href: string; label: string }) {
   );
 }
 
-export default function DashboardAnalytics({ data }: { data: Workspace }) {
-  const [range, setRange] = useState<AnalyticsRange>("7d");
-  const [forecast, setForecast] = useState<ForecastItem[] | null>(null);
+type StockAlertItem = {
+  id: string;
+  name: string;
+  kind: "ingredient" | "batch";
+  quantity: number;
+  unit: string;
+  status: "Expired" | "Expiring soon";
+  deadline: number;
+  value: string | null;
+  timed: boolean;
+};
+
+type ActivityItem = {
+  id: string;
+  type: "paid" | "waste" | "stock";
+  title: string;
+  detail: string;
+  timestamp: number;
+  href: string;
+};
+
+export default function DashboardAnalytics({
+  data,
+  onOpenOrders,
+}: {
+  data: Workspace;
+  onOpenOrders?: () => void;
+}) {
+  const [range, setRange] = useState<AnalyticsRange>("today");
+  const [focusedTop, setFocusedTop] = useState<"revenue" | "peak">("revenue");
+  const [insights, setInsights] = useState<DashboardInsights | null>(null);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
-    api<{ items: ForecastItem[] }>("forecast")
-      .then((result) => {
-        if (active) setForecast(result.items);
-      })
-      .catch(() => {
-        if (active) setForecast([]);
-      });
+    const load = () => {
+      api<DashboardInsights>("dashboard-insights")
+        .then((result) => {
+          if (active) setInsights(result);
+        })
+        .catch(() => {
+          if (active)
+            setInsights((current) =>
+              current ?? { waste: [], reviews: [], diningTables: [] },
+            );
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 20000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [data.orders.length, data.receipts.length]);
+
+  const ingredientMap = useMemo(
+    () => new Map(data.ingredients.map((ing) => [ing.id, ing])),
+    [data.ingredients],
+  );
+
+  const menuMap = useMemo(
+    () => new Map(data.menu.map((item) => [item.id, item])),
+    [data.menu],
+  );
+
+  const supplierMap = useMemo(
+    () => new Map(data.suppliers.map((supplier) => [supplier.id, supplier])),
+    [data.suppliers],
+  );
 
   const stats = useMemo(() => {
-    const now = new Date();
-    const { days, start, previousStart } = rangeWindow(range, now);
+    const currentNow = new Date(now);
+    const { days, start, previousStart } = rangeWindow(range, currentNow);
     const sold = data.orders.filter((order) => SOLD.has(order.status));
     const inRange = (order: Order, from: Date, to: Date) => {
       const time = new Date(order.createdAt).getTime();
       return time >= from.getTime() && time < to.getTime();
     };
     const current = sold.filter((order) =>
-      inRange(order, start, new Date(now.getTime() + 1)),
+      inRange(order, start, new Date(currentNow.getTime() + 1)),
     );
     const previous = sold.filter((order) =>
       inRange(order, previousStart, start),
@@ -114,12 +213,8 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
 
     const revenue = sum(current);
     const previousRevenue = sum(previous);
-    const average = current.length ? revenue / current.length : 0;
-    const previousAverage = previous.length
-      ? previousRevenue / previous.length
-      : 0;
 
-    // Revenue series: by hour for today, by day otherwise.
+    // Revenue series: hourly for day, daily for weekly/monthly.
     const series =
       range === "today"
         ? Array.from({ length: 24 }, (_, hour) => ({
@@ -146,11 +241,6 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
             };
           });
 
-    const mix = MIX.map((slot) => ({
-      ...slot,
-      count: current.filter((order) => order.fulfilment === slot.key).length,
-    }));
-
     const dishes = new Map<string, number>();
     for (const order of current) {
       for (const line of order.lines) {
@@ -161,110 +251,313 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
       .sort((a, b) => b[1] - a[1])
       .slice(0, TOP_DISH_LIMIT);
 
-    // Busy hours: weekday x hour counts across the range.
-    const heat = Array.from({ length: 7 }, () => Array(24).fill(0) as number[]);
+    // Peak hour only (no full busy hours grid).
+    const hourTotals = Array(24).fill(0) as number[];
     for (const order of current) {
-      const created = new Date(order.createdAt);
-      heat[(created.getDay() + 6) % 7][created.getHours()] += 1;
+      hourTotals[new Date(order.createdAt).getHours()] += 1;
     }
-    const hourTotals = Array.from({ length: 24 }, (_, hour) =>
-      heat.reduce((total, row) => total + row[hour], 0),
-    );
-    const busiest = Math.max(...hourTotals);
-    const peakHour = busiest > 0 ? hourTotals.indexOf(busiest) : null;
-    const activeHours = hourTotals
-      .map((count, hour) => (count > 0 ? hour : -1))
-      .filter((hour) => hour >= 0);
-    const firstHour = Math.min(8, ...activeHours);
-    const lastHour = Math.max(21, ...activeHours);
+    const peakOrders = Math.max(...hourTotals);
+    const peakHour = peakOrders > 0 ? hourTotals.indexOf(peakOrders) : null;
 
     return {
       revenue,
       revenueChange: change(revenue, previousRevenue),
-      orders: current.length,
-      ordersChange: change(current.length, previous.length),
-      average,
-      averageChange: change(average, previousAverage),
       series,
-      mix,
       topDishes,
-      heat,
       peakHour,
-      hours: Array.from(
-        { length: lastHour - firstHour + 1 },
-        (_, index) => firstHour + index,
-      ),
-      heatMax: Math.max(1, ...heat.flat()),
+      peakOrders,
       capped: data.orders.length >= 200,
     };
-  }, [data.orders, range]);
+  }, [data.orders, now, range]);
 
-  const cover = useMemo(() => {
-    if (!forecast) return null;
-    return forecast
-      .filter((item) => item.daily > 0)
-      .map((item) => {
-        const stock =
-          data.ingredients.find(
-            (ingredient) =>
-              ingredient.name.toLowerCase() === item.name.toLowerCase(),
-          )?.currentStock ?? 0;
-        return { name: item.name, days: stock / item.daily };
-      })
-      .sort((a, b) => a.days - b.days)
-      .slice(0, 5);
-  }, [forecast, data.ingredients]);
+  const stockAlerts = useMemo(() => {
+    const collect = (
+      batches: Batch[] | undefined,
+      kind: "ingredient" | "batch",
+    ): StockAlertItem[] => {
+      if (!batches) return [];
+      const list: StockAlertItem[] = [];
+      for (const batch of batches) {
+        if (batch.quantity <= 0) continue;
+        const expiry = stockExpiry(batch, now);
+        if (expiry.status !== "Expired" && expiry.status !== "Expiring soon") {
+          continue;
+        }
+        const ingredient = ingredientMap.get(batch.ingredient_id);
+        list.push({
+          id: `${kind}-${batch.id}`,
+          name: ingredient?.name ?? (kind === "batch" ? "Prepared batch" : "Ingredient"),
+          kind,
+          quantity: batch.quantity,
+          unit: ingredient?.unit ?? "",
+          status: expiry.status,
+          deadline: expiry.deadline,
+          value: expiry.value,
+          timed: expiry.timed,
+        });
+      }
+      return list;
+    };
 
-  const shortCount = cover?.filter((item) => item.days < 7).length ?? 0;
-  const mixTotal = stats.mix.reduce((total, slot) => total + slot.count, 0);
+    const all = [
+      ...collect(data.batches, "ingredient"),
+      ...collect(data.preparedBatches, "batch"),
+    ];
+    all.sort((a, b) => {
+      if (a.status !== b.status) return a.status === "Expired" ? -1 : 1;
+      return a.deadline - b.deadline;
+    });
+    return {
+      all,
+      expiredCount: all.filter((item) => item.status === "Expired").length,
+      soonCount: all.filter((item) => item.status === "Expiring soon").length,
+      ingredientCount: all.filter((item) => item.kind === "ingredient").length,
+      batchCount: all.filter((item) => item.kind === "batch").length,
+    };
+  }, [data.batches, data.preparedBatches, ingredientMap, now]);
+
+  const pendingOrdersCount = useMemo(
+    () =>
+      data.orders.filter((order) => order.status === pendingOrderStatus).length,
+    [data.orders],
+  );
+
+  const liveKitchen = useMemo(() => {
+    const tables = insights?.diningTables ?? [];
+    const activeTables = tables.filter((table) => table.active);
+    const occupiedTables = activeTables.filter(
+      (table) => table.status === "occupied",
+    ).length;
+    const prepOrders = data.orders.filter((order) => PREP.has(order.status));
+    const readyOrders = data.orders.filter((order) => order.status === "READY");
+    return {
+      occupiedTables,
+      totalTables: activeTables.length,
+      prepCount: prepOrders.length,
+      readyCount: readyOrders.length,
+      readyPreview: readyOrders.slice(0, 2),
+      prepPreview: prepOrders.slice(0, 2),
+    };
+  }, [data.orders, insights?.diningTables]);
+
+  const wasteSummary = useMemo(() => {
+    const entries = insights?.waste ?? [];
+    const { start } = rangeWindow(range, new Date(now));
+    const inPeriod = entries.filter(
+      (entry) => Date.parse(entry.recorded_at) >= start.getTime(),
+    );
+    return {
+      recent: entries.slice(0, 5),
+      periodCount: inPeriod.length,
+      totalLoaded: entries.length,
+    };
+  }, [insights?.waste, now, range]);
+
+  const reviewsSummary = useMemo(() => {
+    const reviews = [...(insights?.reviews ?? [])].sort((a, b) => {
+      if (a.rating !== b.rating) return a.rating - b.rating;
+      return Date.parse(b.created_at) - Date.parse(a.created_at);
+    });
+    const avg = reviews.length
+      ? reviews.reduce((total, review) => total + review.rating, 0) /
+        reviews.length
+      : null;
+    return {
+      average: avg,
+      count: reviews.length,
+      items: reviews.slice(0, 5),
+    };
+  }, [insights?.reviews]);
+
+  const recentActivity = useMemo(() => {
+    const items: ActivityItem[] = [];
+
+    for (const order of data.orders) {
+      if (order.paymentStatus === "PAID" || order.status === "COMPLETED") {
+        const ts = Date.parse(order.createdAt);
+        if (!Number.isFinite(ts)) continue;
+        const label =
+          order.fulfilment === "dine-in" && order.tableNumber
+            ? `Table ${order.tableNumber}`
+            : order.fulfilment;
+        items.push({
+          id: `paid-${order.id}`,
+          type: "paid",
+          title: `Paid ${formatMoney(order.totalCents)}`,
+          detail: `${label} · ${order.lines.reduce((s, l) => s + l.quantity, 0)} items`,
+          timestamp: ts,
+          href: "/dashboard?tab=orders&view=history",
+        });
+      }
+    }
+
+    for (const waste of insights?.waste ?? []) {
+      const ts = Date.parse(waste.recorded_at);
+      if (!Number.isFinite(ts)) continue;
+      items.push({
+        id: `waste-${waste.id}`,
+        type: "waste",
+        title: `Waste: ${waste.ingredient_name}`,
+        detail: `${qtyFormatter.format(waste.quantity)} ${formatUnitDisplay(waste.unit)}${waste.reason ? ` · ${waste.reason}` : ""}`,
+        timestamp: ts,
+        href: "/inventory/waste-history",
+      });
+    }
+
+    for (const receipt of data.receipts) {
+      const rawDate = receipt.confirmed_at || receipt.receipt.purchase_date;
+      const ts = rawDate ? Date.parse(rawDate) : NaN;
+      if (!Number.isFinite(ts)) continue;
+      const supplierName =
+        receipt.receipt.supplier ||
+        (receipt.receipt.supplier_id
+          ? supplierMap.get(receipt.receipt.supplier_id)?.name
+          : undefined) ||
+        "Supplier";
+      const itemCount = receipt.items?.length ?? 0;
+      items.push({
+        id: `stock-${receipt.id}`,
+        type: "stock",
+        title: `Stock entry · ${supplierName}`,
+        detail: `${itemCount} ${itemCount === 1 ? "item" : "items"} received`,
+        timestamp: ts,
+        href: "/inventory/receive",
+      });
+    }
+
+    return items.sort((a, b) => b.timestamp - a.timestamp).slice(0, 6);
+  }, [data.orders, data.receipts, insights?.waste, supplierMap]);
+
   const topCount = stats.topDishes[0]?.[1] ?? 1;
   const rangeLabel =
-    range === "today"
-      ? "today"
-      : range === "7d"
-        ? "last 7 days"
-        : "last 30 days";
+    range === "today" ? "day" : range === "7d" ? "weekly" : "monthly";
+  const hasAlerts = pendingOrdersCount > 0 || stockAlerts.all.length > 0;
 
   return (
-    <section className="bento-wrap" aria-label="Sales and kitchen analytics">
-      <div className="bento-toolbar">
-        <div className="bento-range" role="group" aria-label="Date range">
-          {(
-            [
-              ["today", "Today"],
-              ["7d", "7 days"],
-              ["30d", "30 days"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={range === value}
-              onClick={() => setRange(value)}
-            >
-              {label}
-            </button>
-          ))}
+    <section className="bento-wrap" aria-label="Restaurant dashboard">
+      {/* 1. Alert container */}
+      <div
+        className="dash-alert-box"
+        data-clear={!hasAlerts || undefined}
+        role="status"
+        aria-live="polite"
+      >
+        <div className="dash-alert-head">
+          <span className="dash-alert-title">
+            {hasAlerts ? (
+              <AlertTriangle size={16} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={16} aria-hidden="true" />
+            )}
+            Alerts
+          </span>
+          {hasAlerts && (
+            <span className="dash-alert-count">
+              {pendingOrdersCount + stockAlerts.all.length} need attention
+            </span>
+          )}
         </div>
-        {stats.capped && (
-          <span className="bento-note">Based on your latest 200 orders</span>
+        {hasAlerts ? (
+          <div className="dash-alert-grid">
+            {pendingOrdersCount > 0 && (
+              <button
+                type="button"
+                className="dash-alert-item"
+                data-tone="order"
+                onClick={onOpenOrders}
+              >
+                <span className="dash-alert-badge">Orders</span>
+                <strong>
+                  {pendingOrdersCount}{" "}
+                  {pendingOrdersCount === 1
+                    ? "order needs review"
+                    : "orders need review"}
+                </strong>
+                <span className="dash-alert-link">Review →</span>
+              </button>
+            )}
+            {stockAlerts.batchCount > 0 && (
+              <Link
+                href="/preparation"
+                className="dash-alert-item"
+                data-tone="batch"
+              >
+                <span className="dash-alert-badge">Batch cook</span>
+                <strong>
+                  {stockAlerts.batchCount}{" "}
+                  {stockAlerts.batchCount === 1 ? "batch" : "batches"} expiring
+                  or expired
+                </strong>
+                <span className="dash-alert-link">Open prep →</span>
+              </Link>
+            )}
+            {stockAlerts.ingredientCount > 0 && (
+              <Link
+                href="/inventory"
+                className="dash-alert-item"
+                data-tone="stock"
+              >
+                <span className="dash-alert-badge">Ingredients</span>
+                <strong>
+                  {stockAlerts.ingredientCount}{" "}
+                  {stockAlerts.ingredientCount === 1 ? "item" : "items"}{" "}
+                  expiring or expired
+                </strong>
+                <span className="dash-alert-link">Check stock →</span>
+              </Link>
+            )}
+          </div>
+        ) : (
+          <p className="dash-alert-clear">
+            All clear — no orders waiting for review and no ingredients or batch
+            cook items expiring soon.
+          </p>
         )}
       </div>
 
-      <div className="bento">
-        {/* Revenue hero */}
-        <article className="bento-tile bento-hero">
-          <span className="bento-pill">revenue · {rangeLabel}</span>
+      {/* Top row: 2. Revenue chart + 4. Peak hour only */}
+      <div className="bento bento-top-row" data-focus={focusedTop}>
+        <article
+          className="bento-tile bento-hero"
+          onMouseEnter={() => setFocusedTop("revenue")}
+          onFocus={() => setFocusedTop("revenue")}
+        >
+          <div className="bento-hero-top">
+            <span className="bento-pill">revenue · {rangeLabel}</span>
+            <div className="bento-range" role="group" aria-label="Revenue period">
+              {(
+                [
+                  ["today", "Day"],
+                  ["7d", "Weekly"],
+                  ["30d", "Monthly"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={range === value}
+                  onClick={() => setRange(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <Corner href="/dashboard?tab=orders" label="Open orders" />
-          <strong className="bento-hero-value">
-            {formatMoney(stats.revenue)}
-          </strong>
-          <Delta value={stats.revenueChange} />
+          <div className="bento-hero-meta">
+            <strong className="bento-hero-value">
+              {formatMoney(stats.revenue)}
+            </strong>
+            <Delta value={stats.revenueChange} />
+            {stats.capped && (
+              <span className="bento-note">Latest 200 orders</span>
+            )}
+          </div>
           <div className="bento-hero-chart">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={stats.series}
-                margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+                margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
               >
                 <defs>
                   <linearGradient
@@ -274,8 +567,8 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
                     x2="0"
                     y2="1"
                   >
-                    <stop offset="0%" stopColor="#3e8a4f" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="#3e8a4f" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#3e8a4f" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="#3e8a4f" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <XAxis
@@ -312,220 +605,378 @@ export default function DashboardAnalytics({ data }: { data: Workspace }) {
           </div>
         </article>
 
-        {/* Order mix */}
-        <article className="bento-tile bento-mix">
-          <span className="bento-pill">order mix</span>
-          {mixTotal ? (
-            <>
-              <div
-                className="bento-mix-bar"
-                role="img"
-                aria-label={stats.mix
-                  .map(
-                    (slot) =>
-                      `${slot.label} ${Math.round((slot.count / mixTotal) * 100)}%`,
-                  )
-                  .join(", ")}
-              >
-                {stats.mix
-                  .filter((slot) => slot.count)
-                  .map((slot) => (
-                    <span
-                      key={slot.key}
-                      style={{
-                        flexGrow: slot.count,
-                        background: slot.color,
-                      }}
-                      title={`${slot.label}: ${slot.count} orders`}
-                    />
-                  ))}
-              </div>
-              <ul className="bento-legend">
-                {stats.mix.map((slot) => (
-                  <li key={slot.key}>
-                    <i style={{ background: slot.color }} aria-hidden="true" />
-                    {slot.label}
-                    <b>{Math.round((slot.count / mixTotal) * 100)}%</b>
+        {/* 4. Peak hour only (busy hours heatmap removed) */}
+        <article
+          className="bento-tile bento-peak"
+          onMouseEnter={() => setFocusedTop("peak")}
+          onFocus={() => setFocusedTop("peak")}
+        >
+          <span className="bento-pill bento-pill-light">peak hour</span>
+          <div className="bento-peak-body">
+            <p className="bento-peak-text">
+              {stats.peakHour === null ? (
+                "Waiting for the first rush"
+              ) : (
+                <>
+                  {hourLabel(stats.peakHour)}
+                  <br />
+                  to {hourLabel(stats.peakHour + 1)}
+                </>
+              )}
+            </p>
+            <p className="bento-peak-sub">
+              {stats.peakHour === null
+                ? `No orders in this ${rangeLabel} view`
+                : `${stats.peakOrders} ${stats.peakOrders === 1 ? "order" : "orders"} in busiest hour`}
+            </p>
+          </div>
+        </article>
+      </div>
+
+      {/* Main grid: Admin-style clean cards (2-column rhythm) */}
+      <div className="bento bento-main-grid">
+        {/* 7. Live kitchen view */}
+        <article className="bento-tile bento-span-7">
+          <div className="adm-card-head">
+            <div className="adm-card-title">
+              <span className="adm-icon-box" aria-hidden="true">
+                <ChefHat size={16} />
+              </span>
+              <h3>Live Kitchen View</h3>
+            </div>
+            <Link
+              href="/dashboard?tab=orders&view=kitchen"
+              className="adm-card-link"
+            >
+              Kitchen →
+            </Link>
+          </div>
+          <div className="adm-kpi-grid">
+            <div className="adm-kpi-card" data-accent="dark">
+              <span className="adm-kpi-label">Tables occupied</span>
+              <strong className="adm-kpi-val">
+                {insights ? liveKitchen.occupiedTables : "–"}
+                {liveKitchen.totalTables > 0 && (
+                  <small>/{liveKitchen.totalTables}</small>
+                )}
+              </strong>
+              <span className="adm-kpi-pill">
+                {liveKitchen.totalTables > 0
+                  ? `${Math.max(0, liveKitchen.totalTables - liveKitchen.occupiedTables)} free`
+                  : "Floor live"}
+              </span>
+            </div>
+            <div className="adm-kpi-card">
+              <span className="adm-kpi-label">Order prep</span>
+              <strong className="adm-kpi-val" data-tone="prep">
+                {liveKitchen.prepCount}
+              </strong>
+              <span className="adm-kpi-pill" data-tone="prep">
+                In progress
+              </span>
+            </div>
+            <div className="adm-kpi-card">
+              <span className="adm-kpi-label">Ready to serve</span>
+              <strong className="adm-kpi-val" data-tone="ready">
+                {liveKitchen.readyCount}
+              </strong>
+              <span className="adm-kpi-pill" data-tone="ready">
+                At pass
+              </span>
+            </div>
+          </div>
+          <div className="adm-card-foot">
+            {liveKitchen.readyPreview.length > 0 ? (
+              <ul className="adm-row-cards">
+                {liveKitchen.readyPreview.map((order) => (
+                  <li key={order.id} className="adm-row-card">
+                    <div className="adm-row-main">
+                      <strong>
+                        {order.tableNumber
+                          ? `Table ${order.tableNumber}`
+                          : order.fulfilment}
+                      </strong>
+                      <span>
+                        {order.lines.reduce((s, l) => s + l.quantity, 0)} items
+                        waiting at the pass
+                      </span>
+                    </div>
+                    <em className="bento-chip" data-tone="ready">
+                      • Ready
+                    </em>
                   </li>
                 ))}
               </ul>
-            </>
-          ) : (
-            <p className="bento-empty">No orders {rangeLabel}</p>
-          )}
-        </article>
-
-        {/* Peak hour, tall photo tile */}
-        <article className="bento-tile bento-peak">
-          <Image
-            key={data.company.image || "/images/cafe-morning.webp"}
-            src={data.company.image || "/images/cafe-morning.webp"}
-            alt=""
-            fill
-            unoptimized={Boolean(data.company.image?.startsWith("data:"))}
-            sizes="(max-width: 1100px) 50vw, 25vw"
-            className="bento-peak-photo"
-          />
-          <span className="bento-pill bento-pill-light">peak hour</span>
-          <p className="bento-peak-text">
-            {stats.peakHour === null ? (
-              "Waiting for the first rush"
+            ) : liveKitchen.prepPreview.length > 0 ? (
+              <ul className="adm-row-cards">
+                {liveKitchen.prepPreview.map((order) => (
+                  <li key={order.id} className="adm-row-card">
+                    <div className="adm-row-main">
+                      <strong>
+                        {order.tableNumber
+                          ? `Table ${order.tableNumber}`
+                          : order.fulfilment}
+                      </strong>
+                      <span>
+                        {order.lines.reduce((s, l) => s + l.quantity, 0)} items
+                        being prepared
+                      </span>
+                    </div>
+                    <em className="bento-chip" data-tone="prep">
+                      • Preparing
+                    </em>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <>
-                Busiest
-                <br />
-                12 am to 1 pm
-              </>
+              <p className="bento-empty">
+                <Clock size={14} aria-hidden="true" /> No active orders in the
+                kitchen right now
+              </p>
             )}
-          </p>
-        </article>
-
-        {/* Stock cover */}
-        <article className="bento-tile bento-stock">
-          <span className="bento-pill">stock</span>
-          <Corner href="/inventory" label="Open inventory" />
-          <strong className="bento-big">{cover ? shortCount : "–"}</strong>
-          <p className="bento-caption">
-            ingredients run out
-            <br />
-            within a week
-          </p>
-        </article>
-
-        {/* Orders count */}
-        <article className="bento-tile bento-orders">
-          <span className="bento-pill">orders</span>
-          <Corner href="/dashboard?tab=orders" label="Open orders" />
-          <div className="bento-stat-row">
-            <p className="bento-caption">
-              orders served
-              <br />
-              {rangeLabel}
-            </p>
-            <strong className="bento-big">+{stats.orders}</strong>
           </div>
-          <Delta value={stats.ordersChange} />
         </article>
 
-        {/* Average order, solid accent */}
-        <article className="bento-tile bento-average">
-          <span className="bento-pill bento-pill-light">avg order</span>
-          <div className="bento-stat-row">
-            <p className="bento-caption">
-              spent per order
-              <br />
-              {rangeLabel}
-            </p>
-            <strong className="bento-big">
-              {stats.orders ? formatMoney(Math.round(stats.average)) : "–"}
-            </strong>
+        {/* 3. Expiring soon & expired stock */}
+        <article className="bento-tile bento-span-5">
+          <div className="adm-card-head">
+            <div className="adm-card-title">
+              <span className="adm-icon-box" data-tone="danger" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </span>
+              <h3>Expiring &amp; Expired Stock</h3>
+            </div>
+            <Link href="/inventory" className="adm-card-link">
+              All →
+            </Link>
           </div>
-          <Delta value={stats.averageChange} />
-        </article>
-
-        {/* Top dishes */}
-        <article className="bento-tile bento-dishes">
-          <span className="bento-pill">top dishes</span>
-          <Corner href="/menu" label="Open menu" />
-          {stats.topDishes.length ? (
-            <ol className="bento-tags">
-              {stats.topDishes.map(([name, count], index) => (
-                <li
-                  key={name}
-                  data-top={index === 0 || undefined}
-                  style={{
-                    fontSize: `${12 + Math.round((count / topCount) * 6)}px`,
-                  }}
-                  title={`${count} sold`}
-                >
-                  <span className="bento-tag-name">{name}</span>
-                  <span className="bento-tag-count">{count}</span>
+          <div className="bento-inline-counts">
+            <span className="adm-count-pill" data-tone="expired">
+              <b>{stockAlerts.expiredCount}</b> expired
+            </span>
+            <span className="adm-count-pill" data-tone="soon">
+              <b>{stockAlerts.soonCount}</b> expiring soon
+            </span>
+          </div>
+          {stockAlerts.all.length ? (
+            <ul className="adm-row-cards">
+              {stockAlerts.all.slice(0, 4).map((item) => (
+                <li key={item.id} className="adm-row-card">
+                  <div className="adm-row-main">
+                    <strong>{item.name}</strong>
+                    <span>
+                      {item.kind === "batch" ? "Batch cook" : "Ingredient"} ·{" "}
+                      {qtyFormatter.format(item.quantity)}{" "}
+                      {formatUnitDisplay(item.unit)} ·{" "}
+                      {formatExpiryLabel(item.value, item.timed)}
+                    </span>
+                  </div>
+                  <em
+                    className="bento-chip"
+                    data-tone={item.status === "Expired" ? "expired" : "soon"}
+                  >
+                    • {item.status}
+                  </em>
                 </li>
               ))}
-            </ol>
+            </ul>
           ) : (
-            <p className="bento-empty">
-              Top sellers appear after your first orders
-            </p>
+            <p className="bento-empty">All stock is within safe dates</p>
           )}
         </article>
 
-        {/* Busy hours heatmap */}
-        <article className="bento-tile bento-hours">
-          <span className="bento-pill">busy hours</span>
-          <div
-            className="bento-heat"
-            style={{
-              gridTemplateColumns: `28px repeat(${stats.hours.length}, minmax(0, 1fr))`,
-            }}
-            role="img"
-            aria-label={
-              stats.peakHour === null
-                ? "No orders in this range"
-                : `Most orders arrive around ${hourLabel(stats.peakHour)}`
-            }
-          >
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
-              (day, row) => (
-                <div className="bento-heat-row" key={day}>
-                  <span className="bento-heat-day">{day}</span>
-                  {stats.hours.map((hour) => {
-                    const count = stats.heat[row][hour];
-                    return (
-                      <span
-                        key={hour}
-                        className="bento-heat-cell"
-                        style={{
-                          background: count
-                            ? `color-mix(in oklab, #2f6b3c ${Math.round(
-                                18 + (count / stats.heatMax) * 82,
-                              )}%, #eef2ec)`
-                            : undefined,
-                        }}
-                        title={`${day} ${hourLabel(hour)}: ${count} order${count === 1 ? "" : "s"}`}
-                      />
-                    );
-                  })}
-                </div>
-              ),
-            )}
-            <div className="bento-heat-row bento-heat-axis" aria-hidden="true">
-              <span />
-              {stats.hours.map((hour) => (
-                <span key={hour}>{hour % 3 === 0 ? hourLabel(hour) : ""}</span>
-              ))}
+        {/* 6. Top dishes (Admin horizontal bar style) */}
+        <article className="bento-tile bento-span-6">
+          <div className="adm-card-head">
+            <div className="adm-card-title">
+              <span className="adm-icon-box" aria-hidden="true">
+                <Flame size={16} />
+              </span>
+              <h3>Top Dishes</h3>
             </div>
+            <Link href="/menu" className="adm-card-link">
+              Menu →
+            </Link>
           </div>
-        </article>
-
-        {/* Days of stock left */}
-        <article className="bento-tile bento-cover">
-          <span className="bento-pill">days of stock left</span>
-          <Corner href="/inventory/receive" label="Receive stock" />
-          {cover === null ? (
-            <p className="bento-empty">Loading forecast…</p>
-          ) : cover.length ? (
-            <ul className="bento-bars">
-              {cover.map((item) => (
-                <li key={item.name} title={`${item.days.toFixed(1)} days`}>
-                  <span className="bento-bar-name">{item.name}</span>
-                  <span className="bento-bar-track">
+          {stats.topDishes.length ? (
+            <ul className="adm-bars">
+              {stats.topDishes.slice(0, 6).map(([name, count]) => (
+                <li key={name} className="adm-bar-item">
+                  <div className="adm-bar-meta">
+                    <strong>{name}</strong>
+                    <span>
+                      {count} {count === 1 ? "order" : "orders"}
+                    </span>
+                  </div>
+                  <div className="adm-bar-track">
                     <span
-                      className="bento-bar-fill"
+                      className="adm-bar-fill"
                       style={{
-                        width: `${Math.max(4, Math.min(100, (item.days / 14) * 100))}%`,
+                        width: `${Math.max(6, Math.round((count / topCount) * 100))}%`,
                       }}
                     />
-                  </span>
-                  <span className="bento-bar-value">
-                    {item.days >= 14 ? "14+" : item.days.toFixed(1)}d
-                  </span>
+                  </div>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="bento-empty">
-              Forecast appears once orders use your recipes
+              <UtensilsCrossed size={14} aria-hidden="true" /> Top sellers
+              appear after your first orders
+            </p>
+          )}
+        </article>
+
+        {/* 8. Customer rating (lowest rating top, Admin Recent Feedback style) */}
+        <article className="bento-tile bento-span-6">
+          <div className="adm-card-head">
+            <div className="adm-card-title">
+              <span className="adm-icon-box" aria-hidden="true">
+                <MessageSquareWarning size={16} />
+              </span>
+              <h3>Customer Rating</h3>
+            </div>
+            {reviewsSummary.average !== null ? (
+              <span className="adm-count-pill" data-tone="soon">
+                <Star size={11} fill="currentColor" aria-hidden="true" />
+                {reviewsSummary.average.toFixed(1)} · {reviewsSummary.count}
+              </span>
+            ) : (
+              <span className="adm-card-muted">Lowest first</span>
+            )}
+          </div>
+          {insights === null ? (
+            <p className="bento-empty">Loading reviews…</p>
+          ) : reviewsSummary.items.length ? (
+            <ul className="adm-row-cards">
+              {reviewsSummary.items.slice(0, 4).map((review) => {
+                const dishName = review.menu_item_id
+                  ? menuMap.get(review.menu_item_id)?.name ?? "Menu item"
+                  : "Overall order";
+                return (
+                  <li key={review.id} className="adm-row-card">
+                    <div className="adm-row-main">
+                      <strong>{dishName}</strong>
+                      <span className="bento-review-comment">
+                        {review.comment}
+                      </span>
+                    </div>
+                    <div className="bento-list-side">
+                      <em
+                        className="bento-chip"
+                        data-tone={
+                          review.rating <= 2
+                            ? "expired"
+                            : review.rating === 3
+                              ? "soon"
+                              : "ready"
+                        }
+                      >
+                        <Star size={11} fill="currentColor" aria-hidden="true" />
+                        {review.rating}/5
+                      </em>
+                      <small>
+                        {dateFormatter.format(new Date(review.created_at))}
+                      </small>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="bento-empty">No customer ratings yet</p>
+          )}
+        </article>
+
+        {/* 5. Waste logged */}
+        <article className="bento-tile bento-span-6">
+          <div className="adm-card-head">
+            <div className="adm-card-title">
+              <span className="adm-icon-box" data-tone="danger" aria-hidden="true">
+                <Trash2 size={16} />
+              </span>
+              <h3>Waste Logged</h3>
+            </div>
+            <Link href="/inventory/waste-history" className="adm-card-link">
+              History →
+            </Link>
+          </div>
+          <div className="bento-inline-counts">
+            <span className="adm-count-pill">
+              <b>{insights ? wasteSummary.periodCount : "–"}</b>{" "}
+              {wasteSummary.periodCount === 1 ? "entry" : "entries"} ({rangeLabel})
+            </span>
+          </div>
+          {insights === null ? (
+            <p className="bento-empty">Loading waste logs…</p>
+          ) : wasteSummary.recent.length ? (
+            <ul className="adm-row-cards">
+              {wasteSummary.recent.slice(0, 4).map((entry) => (
+                <li key={entry.id} className="adm-row-card">
+                  <div className="adm-row-main">
+                    <strong>{entry.ingredient_name}</strong>
+                    <span>
+                      {entry.reason || "Logged waste"} ·{" "}
+                      {formatShortWhen(entry.recorded_at)}
+                    </span>
+                  </div>
+                  <strong className="bento-qty">
+                    -{qtyFormatter.format(entry.quantity)}{" "}
+                    {formatUnitDisplay(entry.unit)}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="bento-empty">No waste logged yet</p>
+          )}
+        </article>
+
+        {/* 9. Recent activity (paid, waste logged, stock entry) */}
+        <article className="bento-tile bento-span-6">
+          <div className="adm-card-head">
+            <div className="adm-card-title">
+              <span className="adm-icon-box" aria-hidden="true">
+                <History size={16} />
+              </span>
+              <h3>Recent Activity</h3>
+            </div>
+            <span className="adm-card-muted">Paid · Waste · Stock</span>
+          </div>
+          {recentActivity.length ? (
+            <ul className="adm-row-cards">
+              {recentActivity.slice(0, 5).map((item) => {
+                const Icon =
+                  item.type === "paid"
+                    ? Receipt
+                    : item.type === "waste"
+                      ? Trash2
+                      : PackageCheck;
+                return (
+                  <li key={item.id}>
+                    <Link href={item.href} className="adm-row-card adm-row-link">
+                      <span
+                        className="bento-activity-icon"
+                        data-type={item.type}
+                        aria-hidden="true"
+                      >
+                        <Icon size={14} />
+                      </span>
+                      <div className="adm-row-main">
+                        <strong>{item.title}</strong>
+                        <span>{item.detail}</span>
+                      </div>
+                      <small className="adm-row-time">
+                        {formatShortWhen(new Date(item.timestamp).toISOString())}
+                      </small>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="bento-empty">
+              Paid orders, waste logs, and stock entries appear here
             </p>
           )}
         </article>

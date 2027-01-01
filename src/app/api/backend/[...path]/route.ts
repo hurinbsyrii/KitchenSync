@@ -483,6 +483,51 @@ async function handle(request: NextRequest, context: Context) {
         ? Math.min(730, Math.max(1, Math.trunc(requestedDays)))
         : 365;
       result = await rpc("ks_order_demand_history", { p_days: days });
+    } else if (method === "GET" && path === "dashboard-insights") {
+      const { db, membership } = await requireWorkspace();
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const admin = createAdminClient();
+      const [wasteRes, reviewsRes, tablesRes] = await Promise.all([
+        db.rpc("ks_waste_history", { p_page: 1 }),
+        admin
+          .from("order_reviews")
+          .select("id,order_id,menu_item_id,rating,comment,created_at")
+          .eq("company_id", membership.company_id)
+          .order("rating", { ascending: true })
+          .order("created_at", { ascending: false })
+          .limit(50),
+        db.rpc("ks_dining_floor"),
+      ]);
+      const waste = (
+        wasteRes.error ? [] : (wasteRes.data ?? [])
+      ) as {
+        id: string;
+        ingredient_name: string;
+        batch_id: string;
+        quantity: number;
+        unit: string;
+        reason: string | null;
+        recorded_at: string;
+        recorded_by: string | null;
+      }[];
+      const normalizedWaste = waste.map((entry) => {
+        if (entry.unit === "pcs") {
+          const match = entry.ingredient_name.match(LEGACY_PART_SUFFIX);
+          if (match) {
+            return {
+              ...entry,
+              ingredient_name: match[1].trim(),
+              unit: match[2].trim(),
+            };
+          }
+        }
+        return entry;
+      });
+      result = {
+        waste: normalizedWaste,
+        reviews: reviewsRes.error ? [] : (reviewsRes.data ?? []),
+        diningTables: tablesRes.error ? [] : (tablesRes.data ?? []),
+      };
     } else if (method === "GET" && path === "employees/photos") {
       const { db, membership } = await requireWorkspace(true);
       const { data, error } = await db

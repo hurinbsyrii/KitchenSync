@@ -230,3 +230,29 @@ export type TraceOrderAction = {
   | { action: "complete_portion"; itemId: string; expectedCompleted: number }
   | { action: "complete_order" | "ready" }
 );
+
+export type DashboardWasteEntry = {
+  id: string;
+  ingredient_name: string;
+  batch_id: string;
+  quantity: number;
+  unit: string;
+  reason: string | null;
+  recorded_at: string;
+  recorded_by: string | null;
+};
+
+export type DashboardReviewEntry = {
+  id: string;
+  order_id: string;
+  menu_item_id: string | null;
+  rating: number;
+  comment: string;
+  created_at: string;
+};
+
+export type DashboardInsights = {
+  waste: DashboardWasteEntry[];
+  reviews: DashboardReviewEntry[];
+  diningTables: DiningTable[];
+};
