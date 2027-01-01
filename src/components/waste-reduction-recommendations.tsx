@@ -14,6 +14,7 @@ type Recommendation = {
   risk: "low" | "medium" | "high";
   promotionCopy: string;
   suggestedDiscount?: number;
+  suggestedServings?: number;
 };
 export type WasteRecordForAnalysis = {
   ingredient_name: string;
@@ -62,7 +63,12 @@ type BatchInput = {
   quantity: number;
   unit: string;
   daysLeft: number;
-  dishes: { id: string; name: string; recentOrders: number }[];
+  dishes: {
+    id: string;
+    name: string;
+    recentOrders: number;
+    maxServings: number;
+  }[];
 };
 
 const dayMs = 86_400_000;
@@ -72,6 +78,11 @@ const HISTORY_DAYS: AnalysisPeriod = 30;
 
 function normalized(value: string) {
   return value.trim().toLocaleLowerCase();
+}
+
+function formatQuantity(value: number) {
+  if (!Number.isFinite(value)) return "0";
+  return String(Number(value.toFixed(4)));
 }
 
 function buildWasteAnalysisInput(
@@ -250,6 +261,24 @@ function getExpiringBatches(
             .flatMap((order) => order.lines)
             .filter((line) => line.itemId === menu.id)
             .reduce((total, line) => total + line.quantity, 0),
+          maxServings: Math.max(
+            1,
+            Math.min(
+              10000,
+              Math.floor(
+                Math.min(
+                  batch.quantity /
+                    Math.max(
+                      menu.recipes.find(
+                        (recipe) => recipe.ingredientId === ingredient.id,
+                      )?.quantity ?? 1,
+                      0.0001,
+                    ),
+                  menu.available_quantity ?? menu.remaining_quantity ?? 10000,
+                ),
+              ),
+            ),
+          ),
         }));
 
       return dishes.length
@@ -530,12 +559,17 @@ function WasteReductionPanel({
             ? 20
             : 10),
     );
+    const suggestedServings =
+      recommendation.suggestedServings == null
+        ? null
+        : Math.max(1, Math.round(recommendation.suggestedServings));
     setApprovingKey(key);
     setError("");
     try {
       await api<{ ok: boolean }>("menu/promo-suggestion", {
         itemId: recommendation.menuItemId,
         discountPercent: suggested,
+        servings: suggestedServings,
       });
       const next = { ...approved, [key]: true };
       setApproved(next);
@@ -736,7 +770,8 @@ function WasteReductionPanel({
                                     <strong className="waste-recommendation-ingredient">
                                       {batch.ingredientName}
                                     </strong>{" "}
-                                    · {batch.quantity} {batch.unit} ·{" "}
+                                    · {formatQuantity(batch.quantity)}{" "}
+                                    {batch.unit} ·{" "}
                                     {batch.daysLeft === 0
                                       ? "expires today"
                                       : `${batch.daysLeft}d left`}
@@ -773,6 +808,19 @@ function WasteReductionPanel({
                                   <span>Suggested discount</span>
                                   <strong>{suggestedDiscount}%</strong>
                                 </div>
+                                {recommendation.suggestedServings != null && (
+                                  <div className="waste-recommendation-discount-suggested">
+                                    <span>Suggested servings</span>
+                                    <strong>
+                                      {Math.max(
+                                        1,
+                                        Math.round(
+                                          recommendation.suggestedServings,
+                                        ),
+                                      )}
+                                    </strong>
+                                  </div>
+                                )}
                                 <span className="waste-recommendation-discount-note">
                                   Owner sets this in Menu.
                                 </span>
@@ -898,7 +946,8 @@ function WasteReductionPanel({
                                   <div className="waste-detail-item-top">
                                     <strong>{item.name}</strong>
                                     <span>
-                                      {item.quantity} {item.unit}
+                                      {formatQuantity(item.quantity)}{" "}
+                                      {item.unit}
                                     </span>
                                   </div>
                                   <span className="waste-detail-meta">
@@ -906,7 +955,8 @@ function WasteReductionPanel({
                                     {item.deliveries === 1
                                       ? "delivery"
                                       : "deliveries"}{" "}
-                                    · use ~{item.estimatedUsage} {item.unit}
+                                    · use ~{formatQuantity(item.estimatedUsage)}{" "}
+                                    {item.unit}
                                   </span>
                                 </li>
                               ))}
@@ -944,7 +994,8 @@ function WasteReductionPanel({
                                   <div className="waste-detail-item-top">
                                     <strong>{item.name}</strong>
                                     <span>
-                                      {item.quantity} {item.unit}
+                                      {formatQuantity(item.quantity)}{" "}
+                                      {item.unit}
                                     </span>
                                   </div>
                                   <span className="waste-detail-meta">

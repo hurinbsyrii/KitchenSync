@@ -27,6 +27,7 @@ const requestSchema = z
                     id: z.string().min(1).max(128),
                     name: z.string().min(1).max(120),
                     recentOrders: z.number().int().min(0),
+                    maxServings: z.number().int().min(1).max(10000),
                   })
                   .strict(),
               )
@@ -50,6 +51,7 @@ const responseSchema = z.object({
       risk: riskSchema,
       promotionCopy: z.string(),
       suggestedDiscount: z.number(),
+      suggestedServings: z.number(),
     }),
   ),
 });
@@ -68,6 +70,10 @@ const parsedResponseSchema = z.object({
           .union([z.number(), z.string()])
           .nullable()
           .optional(),
+        suggestedServings: z
+          .union([z.number(), z.string()])
+          .nullable()
+          .optional(),
       }),
     )
     .optional()
@@ -80,6 +86,7 @@ type Suggestion = {
   risk: z.infer<typeof riskSchema>;
   promotionCopy: string;
   suggestedDiscount: number;
+  suggestedServings: number;
 };
 
 const MAX_ATTEMPTS = 2;
@@ -98,6 +105,19 @@ function resolveSuggestedDiscount(
       : Number(String(value).replace(/%/g, "").trim());
   if (!Number.isFinite(numeric)) return fallback;
   return Math.max(0, Math.min(70, Math.round(numeric)));
+}
+
+function resolveSuggestedServings(
+  value: number | string | null | undefined,
+  maxServings: number,
+) {
+  if (value === null || value === undefined || value === "") return maxServings;
+  const numeric =
+    typeof value === "number"
+      ? value
+      : Number(String(value).replace(/\D/g, "").trim());
+  if (!Number.isFinite(numeric)) return maxServings;
+  return Math.max(1, Math.min(maxServings, Math.round(numeric)));
 }
 
 function parseResponseText(text: string) {
@@ -151,7 +171,7 @@ export async function POST(request: Request) {
             temperature: attempt === 1 ? 0.2 : 0.5,
             responseMimeType: "application/json",
             responseJsonSchema: z.toJSONSchema(responseSchema),
-            systemInstruction: `Suggest practical ways to use unexpired restaurant stock that will expire within ${parsed.data.windowDays} days. Only recommend supplied menu dishes linked to each ingredient. Return at most one suggestion per batch. Preserve supplied batchId and menuItemId exactly. Assess risk from remaining quantity, days to expiry, and recent orders for candidate dishes. Write promotionCopy as one short, simple sentence (about 5-10 words) in everyday English. Use plain words like "try", "today", "fresh", "hot", and "add". Avoid fancy or formal words such as "elevate", "delight", "savor", "perfectly", and "burst", and avoid slogans or hype. Example: "Try the chicken burger today." For suggestedDiscount, suggest a practical whole-number percentage between 5 and 50 based on risk and days left (higher risk or fewer days left can justify a larger discount). It is only a suggestion because the restaurant owner will set the final discount themselves. Never invent prices, dates, IDs, stock, or dishes, and never recommend using expired stock. Return valid JSON.`,
+            systemInstruction: `Suggest practical ways to use unexpired restaurant stock that will expire within ${parsed.data.windowDays} days. Only recommend supplied menu dishes linked to each ingredient. Return at most one suggestion per batch. Preserve supplied batchId and menuItemId exactly. Assess risk from remaining quantity, days to expiry, and recent orders for candidate dishes. Write promotionCopy as one short, simple sentence (about 5-10 words) in everyday English. Use plain words like "try", "today", "fresh", "hot", and "add". Avoid fancy or formal words such as "elevate", "delight", "savor", "perfectly", and "burst", and avoid slogans or hype. Example: "Try the chicken burger today." For suggestedDiscount, suggest a practical whole-number percentage between 5 and 50 based on risk and days left (higher risk or fewer days left can justify a larger discount). It is only a suggestion because the restaurant owner will set the final discount themselves. For suggestedServings, suggest how many servings of that dish should get the promo price so the expiring stock is used before it goes bad; it must be a whole number between 1 and the dish maxServings value. Never suggest more servings than maxServings, and use a smaller number when recent orders show the dish already sells well. Never invent prices, dates, IDs, stock, or dishes, and never recommend using expired stock. Return valid JSON.`,
           },
         });
         if (!result.text) throw new Error("Missing waste suggestions");
@@ -178,6 +198,10 @@ export async function POST(request: Request) {
             suggestedDiscount: resolveSuggestedDiscount(
               item.suggestedDiscount,
               risk,
+            ),
+            suggestedServings: resolveSuggestedServings(
+              item.suggestedServings,
+              dish.maxServings,
             ),
           });
         }

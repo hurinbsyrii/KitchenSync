@@ -241,30 +241,12 @@ export function CompletedVisit() {
               </div>
             )}
           </>
-        ) : (
+        ) : identity?.mode === "phone" ? (
           <>
-            {identity?.mode === "phone" ? (
-              <p>
-                Your orders and invoices are saved in your account. Finishing
-                signs you out.
-              </p>
-            ) : (
-              <>
-                <p>
-                  Save these orders and invoices to view them on another device.
-                </p>
-                <button
-                  type="button"
-                  className="ks-customer-button ks-button-outline"
-                  onClick={() =>
-                    router.push(tableHref("/customer/account", tableCode))
-                  }
-                >
-                  Sign in to save orders
-                </button>
-                <p>Finishing ends guest access to these orders.</p>
-              </>
-            )}
+            <p>
+              Your orders and invoices are saved in your account. Finishing
+              signs you out.
+            </p>
             <button
               type="button"
               className="ks-customer-button ks-button-primary"
@@ -273,6 +255,33 @@ export function CompletedVisit() {
               Finish visit
             </button>
           </>
+        ) : (
+          <div className="ks-visit-footer-guest">
+            <p className="ks-visit-footer-note">
+              Save these orders and invoices to view them on another device.
+            </p>
+            <div className="ks-visit-footer-actions">
+              <button
+                type="button"
+                className="ks-customer-button ks-button-outline"
+                onClick={() =>
+                  router.push(tableHref("/customer/account", tableCode))
+                }
+              >
+                Sign in to save orders
+              </button>
+              <button
+                type="button"
+                className="ks-customer-button ks-button-primary"
+                onClick={finishVisit}
+              >
+                Finish visit
+              </button>
+            </div>
+            <p className="ks-visit-footer-hint">
+              Finishing ends guest access to these orders.
+            </p>
+          </div>
         )}
       </footer>
     </dialog>

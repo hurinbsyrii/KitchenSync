@@ -965,8 +965,24 @@
 }
 
 .sellingPrice,
-.promoDiscount {
+.promoDiscount,
+.promoLimit {
   width: 100%;
+}
+
+.promoLimit small {
+  display: block;
+  margin-top: 4px;
+  color: var(--menu-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.promoLimit input:disabled {
+  background: #f2f5f3;
+  color: var(--menu-muted);
+  cursor: not-allowed;
 }
 
 .promoHint,

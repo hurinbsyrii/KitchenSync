@@ -61,7 +61,10 @@ export type SavedMenu = {
   category: "Main Course" | "Snacks" | "Drinks" | "Dessert";
   price_cents: number;
   discount_percent: number;
+  promo_servings_limit?: number | null;
+  promo_servings_used?: number | null;
   suggested_discount_percent?: number | null;
+  suggested_promo_servings?: number | null;
   suggested_discount_at?: string | null;
   suggested_discount_by?: string | null;
   available: boolean;

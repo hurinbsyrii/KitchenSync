@@ -584,6 +584,10 @@ function MenuEditor({
             const suggestedDiscountPercent = normalizeMenuDiscountPercent(
               item.suggested_discount_percent ?? 0,
             );
+            const suggestedPromoServings =
+              item.suggested_promo_servings != null
+                ? Math.max(1, Math.round(item.suggested_promo_servings))
+                : null;
             const effectivePriceCents = menuEffectivePriceCents(
               item.price_cents,
               discountPercent,
@@ -640,10 +644,12 @@ function MenuEditor({
                     {data.role === "owner" && suggestedDiscountPercent > 0 && (
                       <span
                         className={styles.aiSuggestion}
-                        title="Open this dish to apply the suggested promo discount."
+                        title="Open this dish to apply the suggested promo discount and serving limit."
                       >
                         <Sparkles size={12} aria-hidden="true" />
                         AI suggests {suggestedDiscountPercent}% off
+                        {suggestedPromoServings !== null &&
+                          ` · ${suggestedPromoServings} servings`}
                       </span>
                     )}
                   </span>
@@ -910,13 +916,20 @@ function MenuForm({
   // Opening a dish that has a pending AI promo jumps straight to the discount
   // controls, so the owner does not walk past the suggestion.
   const [step, setStep] = useState(() => {
-    const suggested = selected?.suggested_discount_percent;
-    if (suggested == null) return 0;
-    const suggestedPercent = normalizeMenuDiscountPercent(suggested);
-    const appliedPercent = normalizeMenuDiscountPercent(
-      selected?.discount_percent ?? 0,
+    if (!selected) return 0;
+    const suggestedPercent = normalizeMenuDiscountPercent(
+      selected.suggested_discount_percent ?? 0,
     );
-    return suggestedPercent > 0 && suggestedPercent !== appliedPercent ? 1 : 0;
+    const appliedPercent = normalizeMenuDiscountPercent(
+      selected.discount_percent ?? 0,
+    );
+    const suggestedServings = selected.suggested_promo_servings ?? 0;
+    const appliedServings = selected.promo_servings_limit ?? 0;
+    const pendingDiscount =
+      suggestedPercent > 0 && suggestedPercent !== appliedPercent;
+    const pendingServings =
+      suggestedServings > 0 && suggestedServings !== appliedServings;
+    return pendingDiscount || pendingServings ? 1 : 0;
   });
   const formRef = useRef<HTMLFormElement>(null);
   const promoHintRef = useRef<HTMLDivElement>(null);
@@ -1026,10 +1039,19 @@ function MenuForm({
   const [discount, setDiscount] = useState(
     String(normalizeMenuDiscountPercent(selected?.discount_percent ?? 0)),
   );
+  const [promoServings, setPromoServings] = useState(
+    selected?.promo_servings_limit != null
+      ? String(selected.promo_servings_limit)
+      : "",
+  );
   const suggestedDiscount =
     selected?.suggested_discount_percent == null
       ? null
       : normalizeMenuDiscountPercent(selected.suggested_discount_percent);
+  const suggestedPromoServings =
+    selected?.suggested_promo_servings == null
+      ? null
+      : Math.max(1, Math.round(selected.suggested_promo_servings));
   const [dishCategory, setDishCategory] = useState<SavedMenu["category"]>(
     selected?.category ?? "Main Course",
   );
@@ -1055,6 +1077,13 @@ function MenuForm({
       ? Math.round(enteredPriceNumber * 100)
       : 0;
   const discountNumber = normalizeMenuDiscountPercent(Number(discount));
+  const promoServingLimit =
+    discountNumber > 0 &&
+    promoServings !== "" &&
+    Number.isInteger(Number(promoServings)) &&
+    Number(promoServings) > 0
+      ? Number(promoServings)
+      : null;
   const promoPriceCents = menuEffectivePriceCents(
     enteredPriceCents,
     discountNumber,
@@ -1178,6 +1207,7 @@ function MenuForm({
         discountPercent: normalizeMenuDiscountPercent(
           Number(f.get("discountPercent")),
         ),
+        promoServings: promoServingLimit,
         available: f.get("available") === "on",
         remainingQuantity: automatic ? null : parsedQuantity,
         image,
@@ -1502,15 +1532,42 @@ function MenuForm({
                 onFocus={(event) => event.currentTarget.select()}
               />
             </label>
+            <label className={styles.promoLimit}>
+              Promo serving limit
+              <input
+                name="promoServings"
+                type="number"
+                min="1"
+                max="10000"
+                step="1"
+                inputMode="numeric"
+                placeholder="No limit"
+                value={promoServings}
+                disabled={discountNumber === 0}
+                onChange={(event) => setPromoServings(event.target.value)}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <small>Servings that get the promo price.</small>
+            </label>
           </div>
           {suggestedDiscount !== null && (
             <div className={styles.promoHint} ref={promoHintRef}>
               <span>
                 AI suggests <strong>{suggestedDiscount}%</strong>
+                {suggestedPromoServings !== null && (
+                  <>
+                    {" "}
+                    for <strong>{suggestedPromoServings} servings</strong>
+                  </>
+                )}
               </span>
               <button
                 type="button"
-                onClick={() => setDiscount(String(suggestedDiscount))}
+                onClick={() => {
+                  setDiscount(String(suggestedDiscount));
+                  if (suggestedPromoServings !== null)
+                    setPromoServings(String(suggestedPromoServings));
+                }}
               >
                 Use suggestion
               </button>
@@ -1524,6 +1581,13 @@ function MenuForm({
               <small>
                 Customer pays {formatMoney(promoPriceCents)} instead of{" "}
                 {formatMoney(enteredPriceCents)}.
+                {promoServingLimit !== null &&
+                  ` Promo applies to ${promoServingLimit} ${
+                    promoServingLimit === 1 ? "serving" : "servings"
+                  }.`}
+                {promoServingLimit !== null &&
+                  (selected?.promo_servings_used ?? 0) > 0 &&
+                  ` ${selected?.promo_servings_used} already sold at promo price.`}
               </small>
             </div>
           )}

@@ -22,7 +22,7 @@ import {
 import { useEffect, useState } from "react";
 import { formatMoney, type MenuCategory } from "./catalog";
 import { ReviewPreview } from "./review-preview";
-import { tableHref, useCustomer } from "./store-runtime";
+import { cartLinePricing, tableHref, useCustomer } from "./store-runtime";
 import { EmptyState, FoodImage, toast } from "./shared";
 
 const menuCategories: Array<"All" | MenuCategory> = [
@@ -77,14 +77,16 @@ export function MenuView({ restaurantId }: { restaurantId: string }) {
   );
   const cartSubtotal = restaurantCart.reduce((sum, line) => {
     const item = restaurant.menu.find((entry) => entry.id === line.itemId);
-    return sum + (item?.priceCents ?? 0) * line.quantity;
+    return item ? sum + cartLinePricing(item, line.quantity).amountCents : sum;
   }, 0);
   const cartSavings = restaurantCart.reduce((sum, line) => {
     const item = restaurant.menu.find((entry) => entry.id === line.itemId);
-    if (!item || (item.discountPercent ?? 0) <= 0) return sum;
-    const originalPriceCents = item.originalPriceCents ?? item.priceCents;
+    if (!item) return sum;
+    const pricing = cartLinePricing(item, line.quantity);
     return (
-      sum + Math.max(originalPriceCents - item.priceCents, 0) * line.quantity
+      sum +
+      Math.max(pricing.originalPriceCents - item.priceCents, 0) *
+        pricing.promoQty
     );
   }, 0);
   const bagItems = restaurantCart.flatMap((line) => {

@@ -2175,5 +2175,199 @@ test(
         await rpc("ks_employee_status", [promoEmployee, false]);
       },
     );
+
+    await t.test(
+      "promo serving limits cap the promo price and return quota when cancelled",
+      async () => {
+        await asUser(ownerA);
+        const quotaIngredient = await rpc("ks_save_ingredient", [
+          {
+            name: "Promo quota ingredient",
+            supplierId: supplier,
+            unit: "g",
+            unitAmount: 1,
+            currentStock: 0,
+            minimumStock: 0,
+          },
+        ]);
+        await db.exec("reset role");
+        await db.query(
+          `insert into public.ingredient_batches(company_id,ingredient_id,quantity,received_date,expiry_date)
+           values ($1,$2,5000,$3::date,$4::date)`,
+          [companyA, quotaIngredient, date, future],
+        );
+        await asUser(ownerA);
+        await rpc("ks_set_kitchen_open", [true]);
+        const quotaDish = await rpc("ks_save_menu", [
+          {
+            name: "Quota dish",
+            category: "Main Course",
+            priceCents: 1001,
+            discountPercent: 20,
+            promoServings: 2,
+            available: true,
+            recipes: [{ ingredientId: quotaIngredient, quantity: 1 }],
+          },
+        ]);
+        const quotaInput = {
+          id: quotaDish,
+          name: "Quota dish",
+          category: "Main Course",
+          priceCents: 1001,
+          available: true,
+          recipes: [{ ingredientId: quotaIngredient, quantity: 1 }],
+        };
+        let quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.promo_servings_limit, 2);
+        assert.equal(quotaDishRow.promo_servings_used, 0);
+        let quotaCatalog = (await rpc("ks_catalog"))
+          .find((entry) => entry.id === companyA)
+          .menu.find((item) => item.id === quotaDish);
+        assert.equal(quotaCatalog.promoServingsLeft, 2);
+
+        const quotaGuest =
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+        const quotaOrder = randomUUID();
+        await asUser();
+        await rpc("ks_place_order", [
+          quotaOrder,
+          quotaGuest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: quotaDish, quantity: 5 }],
+          },
+        ]);
+        const quotaPlaced = (
+          await rpc("ks_customer_orders", [quotaGuest])
+        ).find((order) => order.id === quotaOrder);
+        assert.equal(quotaPlaced.subtotalCents, 2 * 801 + 3 * 1001);
+        assert.equal(quotaPlaced.discountCents, 2 * 200);
+        assert.equal(quotaPlaced.lines.length, 2);
+        assert.equal(quotaPlaced.lines[0].quantity, 2);
+        assert.equal(quotaPlaced.lines[0].priceCents, 801);
+        assert.equal(quotaPlaced.lines[1].quantity, 3);
+        assert.equal(quotaPlaced.lines[1].priceCents, 1001);
+        quotaCatalog = (await rpc("ks_catalog"))
+          .find((entry) => entry.id === companyA)
+          .menu.find((item) => item.id === quotaDish);
+        assert.equal(quotaCatalog.promoServingsLeft, 0);
+
+        const secondGuest =
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+        const secondOrder = randomUUID();
+        await rpc("ks_place_order", [
+          secondOrder,
+          secondGuest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: quotaDish, quantity: 1 }],
+          },
+        ]);
+        const secondPlaced = (
+          await rpc("ks_customer_orders", [secondGuest])
+        ).find((order) => order.id === secondOrder);
+        assert.equal(secondPlaced.subtotalCents, 1001);
+        assert.equal(secondPlaced.discountCents, 0);
+        assert.equal(secondPlaced.lines.length, 1);
+        assert.equal(secondPlaced.lines[0].priceCents, 1001);
+
+        await asUser(ownerA);
+        await rpc("ks_order_status", [quotaOrder, "CANCELLED"]);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.promo_servings_used, 0);
+        quotaCatalog = (await rpc("ks_catalog"))
+          .find((entry) => entry.id === companyA)
+          .menu.find((item) => item.id === quotaDish);
+        assert.equal(quotaCatalog.promoServingsLeft, 2);
+
+        const reuseGuest =
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+        const reuseOrder = randomUUID();
+        await asUser();
+        await rpc("ks_place_order", [
+          reuseOrder,
+          reuseGuest,
+          {
+            restaurantId: companyA,
+            fulfilment: "pickup",
+            address: "",
+            tableNumber: "",
+            lines: [{ itemId: quotaDish, quantity: 5 }],
+          },
+        ]);
+        await asUser(ownerA);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.promo_servings_used, 2);
+        await rpc("ks_save_menu", [
+          { ...quotaInput, discountPercent: 20, promoServings: 5 },
+        ]);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.promo_servings_limit, 5);
+        assert.equal(quotaDishRow.promo_servings_used, 2);
+        quotaCatalog = (await rpc("ks_catalog"))
+          .find((entry) => entry.id === companyA)
+          .menu.find((item) => item.id === quotaDish);
+        assert.equal(quotaCatalog.promoServingsLeft, 3);
+
+        await rpc("ks_save_menu", [
+          { ...quotaInput, discountPercent: 10, promoServings: 5 },
+        ]);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.promo_servings_used, 0);
+        quotaCatalog = (await rpc("ks_catalog"))
+          .find((entry) => entry.id === companyA)
+          .menu.find((item) => item.id === quotaDish);
+        assert.equal(quotaCatalog.promoServingsLeft, 5);
+
+        await rpc("ks_save_menu", [
+          { ...quotaInput, discountPercent: 0, promoServings: 5 },
+        ]);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.promo_servings_limit, null);
+        await assert.rejects(
+          rpc("ks_save_menu", [
+            { ...quotaInput, discountPercent: 20, promoServings: 0 },
+          ]),
+          /Promo serving limit/,
+        );
+
+        await asUser();
+        const suggestionTarget = randomUUID();
+        await assert.rejects(
+          rpc("ks_suggest_menu_discount", [suggestionTarget, 20, 3]),
+          /permission denied/,
+        );
+        await asUser(ownerA);
+        await rpc("ks_suggest_menu_discount", [quotaDish, 25, 4]);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.suggested_discount_percent, 25);
+        assert.equal(quotaDishRow.suggested_promo_servings, 4);
+        await rpc("ks_save_menu", [{ ...quotaInput, discountPercent: 20 }]);
+        quotaDishRow = (await rpc("ks_workspace")).menu.find(
+          (item) => item.id === quotaDish,
+        );
+        assert.equal(quotaDishRow.suggested_promo_servings, null);
+      },
+    );
   },
 );

@@ -140,6 +140,7 @@ export const menuSchema = z.object({
   image: image.default(defaultMenuImage),
   priceCents: z.number().int().min(0).max(10000000),
   discountPercent: z.number().int().min(0).max(90).optional(),
+  promoServings: z.number().int().min(1).max(10000).nullable().optional(),
   remainingQuantity: z.number().int().min(0).max(1000000).nullable(),
   available: z.boolean(),
   recipes: z

@@ -699,12 +699,14 @@ async function handle(request: NextRequest, context: Context) {
         .object({
           itemId: z.uuid(),
           discountPercent: z.number().int().min(0).max(90),
+          servings: z.number().int().min(1).max(10000).nullable().optional(),
         })
         .strict()
         .parse(input);
       await rpc("ks_suggest_menu_discount", {
         p_item: data.itemId,
         p_discount: data.discountPercent,
+        p_servings: data.servings ?? null,
       });
       result = { ok: true };
     } else if (method === "POST" && path === "menu/sold-out") {

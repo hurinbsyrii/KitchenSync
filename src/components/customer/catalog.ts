@@ -10,6 +10,7 @@ export type MenuItem = {
   priceCents: number;
   originalPriceCents?: number;
   discountPercent?: number;
+  promoServingsLeft?: number | null;
   category: MenuCategory;
   image: string;
   available: boolean;

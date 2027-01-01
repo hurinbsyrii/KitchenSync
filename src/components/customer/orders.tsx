@@ -514,7 +514,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           <div className="ks-receipt-billing-box">
             <div className="ks-order-lines" aria-label="Ordered items">
               <span className="ks-order-lines-label">ITEMS ORDERED</span>
-              {order.lines.map((line) => {
+              {order.lines.map((line, index) => {
                 const originalPriceCents =
                   line.originalPriceCents ?? line.priceCents;
                 const lineDiscountCents =
@@ -523,7 +523,10 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
                 const hasDiscount =
                   (line.discountPercent ?? 0) > 0 && lineDiscountCents > 0;
                 return (
-                  <div className="ks-order-line-row" key={line.itemId}>
+                  <div
+                    className="ks-order-line-row"
+                    key={`${line.itemId}-${index}`}
+                  >
                     <span className="ks-order-line-item">
                       <span className="ks-order-line-qty">
                         {line.quantity}×
@@ -606,9 +609,15 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             choose.
           </p>
           <div className="ks-order-review-items">
-            {order.lines.map((line) => (
-              <ItemReview key={line.itemId} orderId={order.id} line={line} />
-            ))}
+            {order.lines
+              .filter(
+                (line, index, all) =>
+                  all.findIndex((entry) => entry.itemId === line.itemId) ===
+                  index,
+              )
+              .map((line) => (
+                <ItemReview key={line.itemId} orderId={order.id} line={line} />
+              ))}
           </div>
         </section>
       )}

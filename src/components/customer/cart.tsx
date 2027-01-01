@@ -11,7 +11,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatMoney } from "./catalog";
-import { getCartDetails, tableHref, useCustomer } from "./store-runtime";
+import {
+  cartLinePricing,
+  getCartDetails,
+  tableHref,
+  useCustomer,
+} from "./store-runtime";
 import { EmptyState, FoodImage, SummaryRows } from "./shared";
 
 export function CartView() {
@@ -88,72 +93,90 @@ export function CartView() {
       </div>
       <div className="ks-cart-grid">
         <div className="ks-cart-list">
-          {lines.map(({ item, quantity }) => (
-            <article className="ks-cart-item" key={item.id}>
-              <FoodImage
-                src={item.image}
-                alt={item.name}
-                className="ks-cart-photo"
-              />
-              <div className="ks-cart-item-main">
-                <h2>{item.name}</h2>
-                <p className="ks-promo-price">
-                  {(item.discountPercent ?? 0) > 0 && (
-                    <s>
-                      {formatMoney(item.originalPriceCents ?? item.priceCents)}
-                    </s>
+          {lines.map(({ item, quantity }) => {
+            const pricing = cartLinePricing(item, quantity);
+            const hasPromo = pricing.promoQty > 0;
+            return (
+              <article className="ks-cart-item" key={item.id}>
+                <FoodImage
+                  src={item.image}
+                  alt={item.name}
+                  className="ks-cart-photo"
+                />
+                <div className="ks-cart-item-main">
+                  <h2>{item.name}</h2>
+                  <div className="ks-line-pricing">
+                    {hasPromo && (
+                      <span className="ks-line-price ks-line-price-promo">
+                        <span className="ks-line-price-tag">Promo</span>
+                        <span>
+                          {formatMoney(item.priceCents)} × {pricing.promoQty}
+                        </span>
+                        <span className="ks-promo-badge">
+                          {item.discountPercent}% off
+                        </span>
+                      </span>
+                    )}
+                    {pricing.normalQty > 0 && (
+                      <span className="ks-line-price">
+                        {hasPromo && (
+                          <span className="ks-line-price-tag ks-line-price-tag-normal">
+                            Normal
+                          </span>
+                        )}
+                        <span>
+                          {hasPromo
+                            ? `${formatMoney(pricing.originalPriceCents)} × ${pricing.normalQty}`
+                            : `${formatMoney(pricing.originalPriceCents)} each`}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                  {(!item.available || item.remainingQuantity === 0) && (
+                    <p className="ks-cart-remaining">
+                      {!item.available ? "Temporarily unavailable" : "Sold Out"}
+                    </p>
                   )}
-                  <span>{formatMoney(item.priceCents)} each</span>
-                  {(item.discountPercent ?? 0) > 0 && (
-                    <span className="ks-promo-badge">
-                      {item.discountPercent}% off
-                    </span>
-                  )}
-                </p>
-                {(!item.available || item.remainingQuantity === 0) && (
-                  <p className="ks-cart-remaining">
-                    {!item.available ? "Temporarily unavailable" : "Sold Out"}
-                  </p>
-                )}
-                <div className="ks-quantity">
-                  <button
-                    type="button"
-                    aria-label={`Decrease ${item.name} quantity`}
-                    disabled={quantity <= 1}
-                    onClick={() => changeQuantity(item.id, -1)}
-                  >
-                    <Minus size={15} />
-                  </button>
-                  <strong>{quantity}</strong>
-                  <button
-                    type="button"
-                    aria-label={`Increase ${item.name} quantity`}
-                    disabled={
-                      kitchenClosed ||
-                      !item.available ||
-                      quantity >= 99 ||
-                      (item.remainingQuantity !== undefined &&
-                        quantity >= item.remainingQuantity)
-                    }
-                    onClick={() => changeQuantity(item.id, 1)}
-                  >
-                    <Plus size={15} />
-                  </button>
+                  <div className="ks-quantity">
+                    <button
+                      type="button"
+                      aria-label={`Decrease ${item.name} quantity`}
+                      disabled={quantity <= 1}
+                      onClick={() => changeQuantity(item.id, -1)}
+                    >
+                      <Minus size={15} />
+                    </button>
+                    <strong>{quantity}</strong>
+                    <button
+                      type="button"
+                      aria-label={`Increase ${item.name} quantity`}
+                      disabled={
+                        kitchenClosed ||
+                        !item.available ||
+                        quantity >= 99 ||
+                        (item.remainingQuantity !== undefined &&
+                          quantity >= item.remainingQuantity)
+                      }
+                      onClick={() => changeQuantity(item.id, 1)}
+                    >
+                      <Plus size={15} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="ks-cart-item-end">
-                <button
-                  type="button"
-                  className="ks-remove"
-                  aria-label={`Remove ${item.name}`}
-                  onClick={() => removeItem(item.id)}
-                >
-                  <Trash2 size={19} />
-                </button>
-                <strong>{formatMoney(item.priceCents * quantity)}</strong>
-              </div>
-            </article>
-          ))}
+                <div className="ks-cart-item-end">
+                  <button
+                    type="button"
+                    className="ks-remove"
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => removeItem(item.id)}
+                  >
+                    <Trash2 size={19} />
+                  </button>
+                  <strong>{formatMoney(pricing.amountCents)}</strong>
+                </div>
+              </article>
+            );
+          })}
         </div>
         <section className="ks-summary-card">
           <h2>Order Summary</h2>

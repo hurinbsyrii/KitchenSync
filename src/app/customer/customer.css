@@ -2752,6 +2752,41 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.ks-customer .ks-line-pricing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 5px 0 10px;
+  color: #737780;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ks-customer .ks-line-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ks-customer .ks-line-price-promo {
+  color: #35543a;
+  font-weight: 600;
+}
+.ks-customer .ks-line-price-tag {
+  display: inline-flex;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e7eee4;
+  color: #426b47;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.ks-customer .ks-line-price-tag-normal {
+  background: #eef0f3;
+  color: #6b7078;
+}
 .ks-customer .ks-promo-price .ks-promo-badge {
   display: inline-flex;
   padding: 2px 6px;
@@ -3408,6 +3443,29 @@
 
 .ks-completed-visit-footer > button {
   flex-shrink: 0;
+}
+
+.ks-customer .ks-visit-footer-guest {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ks-customer .ks-visit-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ks-customer .ks-visit-footer-actions > button {
+  flex: 1 1 160px;
+}
+
+.ks-customer .ks-visit-footer-hint {
+  color: #7d857f;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .ks-bill-payment-status {

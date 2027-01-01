@@ -873,6 +873,35 @@ export function useCustomer() {
 export function tableHref(path: string, code: string | null) {
   return code ? `${path}?table=${encodeURIComponent(code)}` : path;
 }
+export function cartLinePricing(
+  item: {
+    priceCents: number;
+    originalPriceCents?: number;
+    discountPercent?: number;
+    promoServingsLeft?: number | null;
+  },
+  quantity: number,
+) {
+  const hasPromo = (item.discountPercent ?? 0) > 0;
+  const originalPriceCents = hasPromo
+    ? (item.originalPriceCents ?? item.priceCents)
+    : item.priceCents;
+  const left = item.promoServingsLeft;
+  const promoQty =
+    hasPromo && left != null
+      ? Math.min(quantity, Math.max(0, left))
+      : hasPromo
+        ? quantity
+        : 0;
+  const normalQty = quantity - promoQty;
+  return {
+    promoQty,
+    normalQty,
+    originalPriceCents,
+    amountCents: item.priceCents * promoQty + originalPriceCents * normalQty,
+  };
+}
+
 export function getCartDetails(cart: CartLine[], restaurants: Restaurant[]) {
   const restaurant = restaurants.find((r) => r.id === cart[0]?.restaurantId);
   const lines = cart.flatMap((line) => {
@@ -880,16 +909,14 @@ export function getCartDetails(cart: CartLine[], restaurants: Restaurant[]) {
     return item ? [{ ...line, item }] : [];
   });
   const subtotalCents = lines.reduce(
-    (sum, l) => sum + l.item.priceCents * l.quantity,
+    (sum, l) => sum + cartLinePricing(l.item, l.quantity).amountCents,
     0,
   );
-  const originalSubtotalCents = lines.reduce((sum, l) => {
-    const originalPriceCents =
-      (l.item.discountPercent ?? 0) > 0
-        ? (l.item.originalPriceCents ?? l.item.priceCents)
-        : l.item.priceCents;
-    return sum + originalPriceCents * l.quantity;
-  }, 0);
+  const originalSubtotalCents = lines.reduce(
+    (sum, l) =>
+      sum + cartLinePricing(l.item, l.quantity).originalPriceCents * l.quantity,
+    0,
+  );
   const { lines: chargeLines, totalChargesCents } = calculateOrderCharges(
     subtotalCents,
     restaurant?.charges,
