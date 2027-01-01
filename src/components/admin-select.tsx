@@ -6,16 +6,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 export type AdminSelectOption = {
   value: string;
   label: string;
-  meta?: string | number;
 };
-
-function formatTriggerLabel(opt?: AdminSelectOption, showCount = false) {
-  if (!opt) return "Select";
-  if (showCount && opt.meta !== undefined) {
-    return `${opt.label} (${opt.meta})`;
-  }
-  return opt.label;
-}
 
 export default function AdminSelect({
   value,
@@ -87,7 +78,7 @@ export default function AdminSelect({
           if (open) setQuery("");
         }}
       >
-        <span>{formatTriggerLabel(selected, !showSearch)}</span>
+        <span>{selected?.label ?? "Select"}</span>
         <ChevronDown
           size={15}
           aria-hidden="true"
@@ -126,21 +117,15 @@ export default function AdminSelect({
                       setQuery("");
                     }}
                   >
-                    <span className="ks-admin-dropdown-label">
-                      {!showSearch && opt.meta !== undefined
-                        ? `${opt.label} (${opt.meta})`
-                        : opt.label}
-                    </span>
-                    {!showSearch && isSelected ? (
+                    <span className="ks-admin-dropdown-label">{opt.label}</span>
+                    {isSelected && (
                       <Check
                         size={16}
                         strokeWidth={2.2}
                         aria-hidden="true"
                         className="ks-admin-dropdown-check"
                       />
-                    ) : showSearch && opt.meta !== undefined ? (
-                      <span className="ks-admin-dropdown-meta">{opt.meta}</span>
-                    ) : null}
+                    )}
                   </button>
                 );
               })

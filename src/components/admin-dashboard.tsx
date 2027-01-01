@@ -575,13 +575,7 @@ export default function AdminDashboard({
     }
   }
 
-  function navBtn(
-    target: AdminView,
-    label: string,
-    icon: ReactNode,
-    badge?: number,
-    urgent?: boolean,
-  ) {
+  function navBtn(target: AdminView, label: string, icon: ReactNode) {
     return (
       <button
         type="button"
@@ -591,11 +585,6 @@ export default function AdminDashboard({
       >
         <span className="ks-admin-nav-icon">{icon}</span>
         <span className="ks-admin-nav-text">{label}</span>
-        {badge !== undefined && badge > 0 && (
-          <span className={`ks-admin-badge ${urgent ? "urgent" : ""}`}>
-            {badge}
-          </span>
-        )}
       </button>
     );
   }
@@ -1036,30 +1025,13 @@ export default function AdminDashboard({
           </div>
           <div className="ks-admin-nav-group">
             <p className="ks-admin-nav-label">Users</p>
-            {navBtn(
-              "companies",
-              "Companies",
-              <Building2 size={17} />,
-              data.totals.companies,
-            )}
+            {navBtn("companies", "Companies", <Building2 size={17} />)}
             {navBtn("owners", "Owners & users", <Users size={17} />)}
-            {navBtn(
-              "approvals",
-              "Approvals",
-              <CheckCircle2 size={17} />,
-              data.totals.draftCompanies,
-              true,
-            )}
+            {navBtn("approvals", "Approvals", <CheckCircle2 size={17} />)}
           </div>
           <div className="ks-admin-nav-group">
             <p className="ks-admin-nav-label">Support</p>
-            {navBtn(
-              "feedback",
-              "Feedback",
-              <MessageSquare size={17} />,
-              data.totals.openFeedback,
-              true,
-            )}
+            {navBtn("feedback", "Feedback", <MessageSquare size={17} />)}
           </div>
         </nav>
 
@@ -1755,12 +1727,10 @@ export default function AdminDashboard({
                     {
                       value: "all",
                       label: "All states",
-                      meta: data.companies.length,
                     },
                     ...data.regions.map((r) => ({
                       value: r.state,
                       label: r.state,
-                      meta: r.count,
                     })),
                   ]}
                 />
@@ -1806,17 +1776,14 @@ export default function AdminDashboard({
                     {
                       value: "all",
                       label: "All status",
-                      meta: data.companies.length,
                     },
                     {
                       value: "published",
                       label: "Published",
-                      meta: data.totals.publishedCompanies,
                     },
                     {
                       value: "draft",
                       label: "Draft",
-                      meta: data.totals.draftCompanies,
                     },
                   ]}
                 />
@@ -1911,12 +1878,10 @@ export default function AdminDashboard({
                     {
                       value: "all",
                       label: "All companies",
-                      meta: data.totals.totalUsers,
                     },
                     ...data.companies.map((c) => ({
                       value: c.id,
                       label: c.name,
-                      meta: c.usersCount,
                     })),
                   ]}
                 />
@@ -1929,17 +1894,14 @@ export default function AdminDashboard({
                     {
                       value: "all",
                       label: "All roles",
-                      meta: data.totals.totalUsers,
                     },
                     {
                       value: "owner",
                       label: "Owner",
-                      meta: data.totals.owners,
                     },
                     {
                       value: "employee",
                       label: "Staff",
-                      meta: data.totals.staff,
                     },
                   ]}
                 />
@@ -2166,25 +2128,18 @@ export default function AdminDashboard({
                     {
                       value: "all",
                       label: "All status",
-                      meta: data.feedback.length,
                     },
                     {
                       value: "open",
                       label: "Open",
-                      meta: data.feedback.filter((f) => f.status === "open")
-                        .length,
                     },
                     {
                       value: "progress",
                       label: "In progress",
-                      meta: data.feedback.filter((f) => f.status === "progress")
-                        .length,
                     },
                     {
                       value: "resolved",
                       label: "Resolved",
-                      meta: data.feedback.filter((f) => f.status === "resolved")
-                        .length,
                     },
                   ]}
                 />
