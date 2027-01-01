@@ -636,8 +636,8 @@
 /* Heatmap */
 .ks-admin-heat {
   display: grid;
-  grid-template-columns: 36px repeat(8, 1fr);
-  gap: 4px;
+  grid-template-columns: 36px repeat(12, minmax(0, 1fr));
+  gap: 3px;
   align-items: center;
   margin-top: 8px;
 }
@@ -646,7 +646,7 @@
   color: var(--ad-muted);
 }
 .ks-admin-heat-axis {
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 500;
   color: var(--ad-muted);
   text-align: center;
@@ -714,6 +714,62 @@
 @media (max-width: 720px) {
   .ks-admin-maint-strip {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Stacked Horizontal Breakdown Rows */
+.ks-admin-breakdown-list {
+  display: grid;
+  gap: 8px;
+}
+.ks-admin-breakdown-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 44px 112px;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  border: 1px solid #ebeee9;
+  border-radius: 10px;
+  background: #fafbf9;
+  text-align: left;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+.ks-admin-breakdown-row:hover {
+  background: #f2f6f2;
+  border-color: #c8d5c7;
+}
+.ks-admin-breakdown-time {
+  font-size: 13.5px;
+  color: var(--ad-ink);
+  white-space: nowrap;
+}
+.ks-admin-stacked-track {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  background: #eaece8;
+  overflow: hidden;
+  gap: 1px;
+}
+.ks-admin-breakdown-total {
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ad-ink);
+}
+.ks-admin-breakdown-row .ks-admin-status {
+  justify-self: end;
+}
+@media (max-width: 600px) {
+  .ks-admin-breakdown-row {
+    grid-template-columns: 56px minmax(0, 1fr) 36px;
+    gap: 10px;
+  }
+  .ks-admin-breakdown-row .ks-admin-status {
+    display: none;
   }
 }
 

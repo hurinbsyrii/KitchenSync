@@ -26,6 +26,8 @@ import {
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -59,6 +61,7 @@ type ModalState =
   | { kind: "kpi"; key: "users" | "companies" | "approvals" | "feedback" }
   | { kind: "company"; id: string }
   | { kind: "peak" }
+  | { kind: "hour"; label: string }
   | { kind: "feedback"; id: string }
   | { kind: "password" };
 
@@ -821,6 +824,32 @@ export default function AdminDashboard({
           ))}
         </dl>
       );
+    } else if (modal.kind === "hour") {
+      const row = activeBreakdown.rows.find((r) => r.label === modal.label);
+      if (row) {
+        mTitle = `${row.label} Activity`;
+        mSub = `${dayKey === "today" ? "Today" : dayKey === "weekend" ? "Weekend" : "7-day avg"} breakdown`;
+        mBody = (
+          <div className="ks-admin-detail-grid">
+            <div className="ks-admin-detail-stat">
+              <small>Total</small>
+              <strong>{row.total}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Customer orders</small>
+              <strong>{row.orders}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Stock receipts</small>
+              <strong>{row.receipts}</strong>
+            </div>
+            <div className="ks-admin-detail-stat">
+              <small>Stock updates</small>
+              <strong>{row.stock}</strong>
+            </div>
+          </div>
+        );
+      }
     } else if (modal.kind === "company" && selectedCompany) {
       mTitle = selectedCompany.name;
       mSub = `Registration No. ${selectedCompany.registrationNumber}`;
@@ -1517,8 +1546,14 @@ export default function AdminDashboard({
                   </button>
                 </div>
                 <span className="ks-admin-range-note">
-                  {data.totals.totalEvents} total restaurant activities (orders,
-                  receipts, and stock updates)
+                  {activeBreakdown.rows.reduce((sum, r) => sum + r.total, 0)}{" "}
+                  activities shown (
+                  {dayKey === "today"
+                    ? "Today"
+                    : dayKey === "weekend"
+                      ? "Weekend"
+                      : "7-day avg"}
+                  ) · {data.totals.totalEvents} all-time
                 </span>
                 <button
                   type="button"
@@ -1574,7 +1609,7 @@ export default function AdminDashboard({
                   </div>
                   <div className="ks-admin-chart-wrap">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={activeBreakdown.rows}>
+                      <BarChart data={activeBreakdown.rows}>
                         <CartesianGrid
                           strokeDasharray="3 4"
                           stroke="#ecefe9"
@@ -1594,31 +1629,28 @@ export default function AdminDashboard({
                           width={34}
                         />
                         <Tooltip />
-                        <Area
-                          type="monotone"
+                        <Bar
                           dataKey="orders"
+                          stackId="activity"
                           name="Customer orders"
-                          stroke="#243b27"
-                          strokeWidth={2.2}
-                          fill="#243b271a"
+                          fill="#243b27"
+                          radius={[0, 0, 0, 0]}
                         />
-                        <Area
-                          type="monotone"
+                        <Bar
                           dataKey="receipts"
+                          stackId="activity"
                           name="Stock receipts"
-                          stroke="#426b47"
-                          strokeWidth={2.2}
-                          fill="#426b471a"
+                          fill="#426b47"
+                          radius={[0, 0, 0, 0]}
                         />
-                        <Area
-                          type="monotone"
+                        <Bar
                           dataKey="stock"
+                          stackId="activity"
                           name="Stock updates"
-                          stroke="#dd8e58"
-                          strokeWidth={2.2}
-                          fill="#dd8e5822"
+                          fill="#dd8e58"
+                          radius={[5, 5, 0, 0]}
                         />
-                      </AreaChart>
+                      </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
@@ -1633,57 +1665,78 @@ export default function AdminDashboard({
               <div className="ks-admin-card">
                 <div className="ks-admin-card-head">
                   <h2>Activity Breakdown by Hour</h2>
+                  <div className="ks-admin-chart-legend">
+                    <span>
+                      <i style={{ background: "#243b27" }} /> Orders
+                    </span>
+                    <span>
+                      <i style={{ background: "#426b47" }} /> Receipts
+                    </span>
+                    <span>
+                      <i style={{ background: "#dd8e58" }} /> Stock updates
+                    </span>
+                  </div>
                 </div>
-                <div className="ks-admin-table-wrap">
-                  <table className="ks-admin-table">
-                    <thead>
-                      <tr>
-                        <th>Time slot</th>
-                        <th>Customer orders</th>
-                        <th>Stock receipts</th>
-                        <th>Stock updates</th>
-                        <th>Total</th>
-                        <th>Maintenance</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activeBreakdown.rows.map((row) => {
-                        const isQuietest =
-                          row.label === activeBreakdown.quietestLabel;
-                        const isBusiest =
-                          row.label === activeBreakdown.busiestLabel &&
-                          row.total > 0;
-                        return (
-                          <tr key={row.label}>
-                            <td>
-                              <strong>{row.label}</strong>
-                            </td>
-                            <td>{row.orders}</td>
-                            <td>{row.receipts}</td>
-                            <td>{row.stock}</td>
-                            <td>
-                              <strong>{row.total}</strong>
-                            </td>
-                            <td>
-                              {isQuietest ? (
-                                <span className="ks-admin-status published">
-                                  Best time
-                                </span>
-                              ) : isBusiest ? (
-                                <span className="ks-admin-status disabled">
-                                  Peak (avoid)
-                                </span>
-                              ) : (
-                                <span className="ks-admin-status open">
-                                  Moderate
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="ks-admin-breakdown-list">
+                  {activeBreakdown.rows.map((row) => {
+                    const max = Math.max(1, activeBreakdown.busiestCount);
+                    const ratio =
+                      activeBreakdown.busiestCount > 0
+                        ? row.total / activeBreakdown.busiestCount
+                        : 0;
+                    const badge =
+                      row.total === 0 || ratio <= 0.25
+                        ? { cls: "published", label: "Best time" }
+                        : ratio >= 0.7
+                          ? { cls: "disabled", label: "Peak (avoid)" }
+                          : { cls: "open", label: "Moderate" };
+                    return (
+                      <button
+                        key={row.label}
+                        type="button"
+                        className="ks-admin-breakdown-row"
+                        onClick={() =>
+                          setModal({ kind: "hour", label: row.label })
+                        }
+                      >
+                        <strong className="ks-admin-breakdown-time">
+                          {row.label}
+                        </strong>
+                        <div className="ks-admin-stacked-track">
+                          {row.orders > 0 && (
+                            <span
+                              style={{
+                                width: `${(row.orders / max) * 100}%`,
+                                background: "#243b27",
+                              }}
+                            />
+                          )}
+                          {row.receipts > 0 && (
+                            <span
+                              style={{
+                                width: `${(row.receipts / max) * 100}%`,
+                                background: "#426b47",
+                              }}
+                            />
+                          )}
+                          {row.stock > 0 && (
+                            <span
+                              style={{
+                                width: `${(row.stock / max) * 100}%`,
+                                background: "#dd8e58",
+                              }}
+                            />
+                          )}
+                        </div>
+                        <span className="ks-admin-breakdown-total">
+                          {row.total}
+                        </span>
+                        <span className={`ks-admin-status ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </>

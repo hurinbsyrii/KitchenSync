@@ -6,8 +6,12 @@ export type AdminPeakSeries = {
   totalEvents: number;
 };
 
-export const HOUR_SLOTS = [8, 10, 12, 14, 16, 18, 20, 22];
+export const HOUR_SLOTS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
 export const HOUR_LABELS = [
+  "12 AM",
+  "2 AM",
+  "4 AM",
+  "6 AM",
   "8 AM",
   "10 AM",
   "12 PM",
@@ -50,16 +54,7 @@ export function getKlParts(iso: string) {
 }
 
 export function bucketHour(hour: number) {
-  let best = 0;
-  let diff = Infinity;
-  for (let i = 0; i < HOUR_SLOTS.length; i++) {
-    const d = Math.abs(hour - HOUR_SLOTS[i]);
-    if (d < diff) {
-      diff = d;
-      best = i;
-    }
-  }
-  return best;
+  return Math.max(0, Math.min(HOUR_SLOTS.length - 1, Math.floor(hour / 2)));
 }
 
 function buildPeakSeries(counts: number[], days = 1): AdminPeakSeries {
