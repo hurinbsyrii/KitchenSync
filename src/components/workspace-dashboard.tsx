@@ -296,9 +296,7 @@ export default function WorkspaceDashboard({
           {busy && (
             <div className="dash-busy-indicator">
               <div className="dash-busy-card">
-                <LoadingIndicator>
-                  {busyLabel || "Loading…"}
-                </LoadingIndicator>
+                <LoadingIndicator>{busyLabel || "Loading…"}</LoadingIndicator>
               </div>
             </div>
           )}

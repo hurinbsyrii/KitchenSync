@@ -498,9 +498,7 @@ async function handle(request: NextRequest, context: Context) {
           .limit(50),
         db.rpc("ks_dining_floor"),
       ]);
-      const waste = (
-        wasteRes.error ? [] : (wasteRes.data ?? [])
-      ) as {
+      const waste = (wasteRes.error ? [] : (wasteRes.data ?? [])) as {
         id: string;
         ingredient_name: string;
         batch_id: string;

@@ -1093,7 +1093,11 @@
       rgba(255, 255, 255, 0.45) 88%,
       #ffffff 100%
     ),
-    radial-gradient(ellipse at center top, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.22) 100%);
+    radial-gradient(
+      ellipse at center top,
+      rgba(0, 0, 0, 0) 35%,
+      rgba(0, 0, 0, 0.22) 100%
+    );
 }
 .dash-hero-stage {
   position: relative;

@@ -99,7 +99,9 @@ function formatExpiryLabel(value: string | null, timed: boolean) {
   if (!value) return "No date";
   if (!timed) {
     const parsed = Date.parse(`${value}T00:00:00+08:00`);
-    return Number.isFinite(parsed) ? dateFormatter.format(new Date(parsed)) : value;
+    return Number.isFinite(parsed)
+      ? dateFormatter.format(new Date(parsed))
+      : value;
   }
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? formatShortWhen(value) : value;
@@ -166,8 +168,9 @@ export default function DashboardAnalytics({
         })
         .catch(() => {
           if (active)
-            setInsights((current) =>
-              current ?? { waste: [], reviews: [], diningTables: [] },
+            setInsights(
+              (current) =>
+                current ?? { waste: [], reviews: [], diningTables: [] },
             );
         });
     };
@@ -286,7 +289,9 @@ export default function DashboardAnalytics({
         const ingredient = ingredientMap.get(batch.ingredient_id);
         list.push({
           id: `${kind}-${batch.id}`,
-          name: ingredient?.name ?? (kind === "batch" ? "Prepared batch" : "Ingredient"),
+          name:
+            ingredient?.name ??
+            (kind === "batch" ? "Prepared batch" : "Ingredient"),
           kind,
           quantity: batch.quantity,
           unit: ingredient?.unit ?? "",
@@ -524,7 +529,11 @@ export default function DashboardAnalytics({
         >
           <div className="bento-hero-top">
             <span className="bento-pill">revenue · {rangeLabel}</span>
-            <div className="bento-range" role="group" aria-label="Revenue period">
+            <div
+              className="bento-range"
+              role="group"
+              aria-label="Revenue period"
+            >
               {(
                 [
                   ["today", "Day"],
@@ -568,7 +577,11 @@ export default function DashboardAnalytics({
                     y2="1"
                   >
                     <stop offset="0%" stopColor="#3e8a4f" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#3e8a4f" stopOpacity={0.02} />
+                    <stop
+                      offset="100%"
+                      stopColor="#3e8a4f"
+                      stopOpacity={0.02}
+                    />
                   </linearGradient>
                 </defs>
                 <XAxis
@@ -741,7 +754,11 @@ export default function DashboardAnalytics({
         <article className="bento-tile bento-span-5">
           <div className="adm-card-head">
             <div className="adm-card-title">
-              <span className="adm-icon-box" data-tone="danger" aria-hidden="true">
+              <span
+                className="adm-icon-box"
+                data-tone="danger"
+                aria-hidden="true"
+              >
                 <AlertTriangle size={16} />
               </span>
               <h3>Expiring &amp; Expired Stock</h3>
@@ -851,7 +868,7 @@ export default function DashboardAnalytics({
             <ul className="adm-row-cards">
               {reviewsSummary.items.slice(0, 4).map((review) => {
                 const dishName = review.menu_item_id
-                  ? menuMap.get(review.menu_item_id)?.name ?? "Menu item"
+                  ? (menuMap.get(review.menu_item_id)?.name ?? "Menu item")
                   : "Overall order";
                 return (
                   <li key={review.id} className="adm-row-card">
@@ -872,7 +889,11 @@ export default function DashboardAnalytics({
                               : "ready"
                         }
                       >
-                        <Star size={11} fill="currentColor" aria-hidden="true" />
+                        <Star
+                          size={11}
+                          fill="currentColor"
+                          aria-hidden="true"
+                        />
                         {review.rating}/5
                       </em>
                       <small>
@@ -892,7 +913,11 @@ export default function DashboardAnalytics({
         <article className="bento-tile bento-span-6">
           <div className="adm-card-head">
             <div className="adm-card-title">
-              <span className="adm-icon-box" data-tone="danger" aria-hidden="true">
+              <span
+                className="adm-icon-box"
+                data-tone="danger"
+                aria-hidden="true"
+              >
                 <Trash2 size={16} />
               </span>
               <h3>Waste Logged</h3>
@@ -904,7 +929,8 @@ export default function DashboardAnalytics({
           <div className="bento-inline-counts">
             <span className="adm-count-pill">
               <b>{insights ? wasteSummary.periodCount : "–"}</b>{" "}
-              {wasteSummary.periodCount === 1 ? "entry" : "entries"} ({rangeLabel})
+              {wasteSummary.periodCount === 1 ? "entry" : "entries"} (
+              {rangeLabel})
             </span>
           </div>
           {insights === null ? (
@@ -954,7 +980,10 @@ export default function DashboardAnalytics({
                       : PackageCheck;
                 return (
                   <li key={item.id}>
-                    <Link href={item.href} className="adm-row-card adm-row-link">
+                    <Link
+                      href={item.href}
+                      className="adm-row-card adm-row-link"
+                    >
                       <span
                         className="bento-activity-icon"
                         data-type={item.type}
@@ -967,7 +996,9 @@ export default function DashboardAnalytics({
                         <span>{item.detail}</span>
                       </div>
                       <small className="adm-row-time">
-                        {formatShortWhen(new Date(item.timestamp).toISOString())}
+                        {formatShortWhen(
+                          new Date(item.timestamp).toISOString(),
+                        )}
                       </small>
                     </Link>
                   </li>
