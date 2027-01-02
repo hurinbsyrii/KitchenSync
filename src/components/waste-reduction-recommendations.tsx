@@ -239,6 +239,29 @@ function suggestedPromo(recommendation: Recommendation) {
   };
 }
 
+// Each refresh can suggest new numbers, so the batch alone identifies the
+// suggestion already sent. Show what was sent while stock still covers it.
+function promoSelection(
+  recommendation: Recommendation,
+  dish: SavedMenu,
+  batch: BatchInput,
+) {
+  const { discountPercent, servings } = suggestedPromo(recommendation);
+  const sentDiscount = dish.suggested_discount_percent ?? 0;
+  const sentServings = dish.suggested_promo_servings ?? 0;
+  const maxServings =
+    batch.dishes.find((item) => item.id === dish.id)?.maxServings ?? 0;
+  const selected =
+    dish.suggested_batch_id === recommendation.batchId && sentDiscount > 0;
+  const sent = selected && sentServings > 0 && sentServings <= maxServings;
+  return {
+    selected,
+    sent,
+    suggestedDiscount: sent ? sentDiscount : discountPercent,
+    servings: sent ? sentServings : servings,
+  };
+}
+
 function batchUsage(dish: SavedMenu, ingredientId: string) {
   return dish.recipes.reduce(
     (sum, recipe) =>
@@ -821,13 +844,8 @@ export default function WasteReductionRecommendations({
                         const dish = menu.get(recommendation.menuItemId);
                         const key = `${recommendation.batchId}:${recommendation.menuItemId}`;
                         if (!dish || !batch || !data) return null;
-                        const { discountPercent: suggestedDiscount, servings } =
-                          suggestedPromo(recommendation);
-                        const sent =
-                          dish.suggested_batch_id === recommendation.batchId &&
-                          dish.suggested_discount_percent ===
-                            suggestedDiscount &&
-                          (dish.suggested_promo_servings ?? null) === servings;
+                        const { selected, sent, suggestedDiscount, servings } =
+                          promoSelection(recommendation, dish, batch);
                         return (
                           <article
                             className="waste-recommendation"
@@ -877,9 +895,11 @@ export default function WasteReductionRecommendations({
                                 ? "Sending…"
                                 : sent
                                   ? "Sent to Menu"
-                                  : dish.suggested_discount_percent
-                                    ? "Review replacement"
-                                    : "Send to Menu"}
+                                  : selected
+                                    ? "Review update"
+                                    : dish.suggested_discount_percent
+                                      ? "Review replacement"
+                                      : "Send to Menu"}
                             </button>
                             <div className="waste-recommendation-discount">
                               <div className="waste-recommendation-discount-suggested">
