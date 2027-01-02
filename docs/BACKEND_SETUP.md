@@ -1,5 +1,19 @@
 # KitchenSync backend setup
 
+## Batch-specific kitchen promotions
+
+For an existing database with migrations through 202701020002, run
+[202701020003_batch_promotions.sql](../supabase/migrations/202701020003_batch_promotions.sql)
+once in Supabase SQL Editor before deploying the new client. For a fresh
+installation use the generated setup bundle.
+
+Waste History sends one pending suggestion per dish. Replacing it requires
+the timestamp of the previous suggestion. The owner selects **Use suggestion**
+and saves in Menu to activate the batch. Orders reserve that batch for the
+discounted portions. Staff confirm the order to deduct it, or reject a pending
+order if it expires. Kitchen tickets use the last eight characters of the batch
+ID shown in Inventory. Ordinary portions use earliest expiry first.
+
 ## Current status
 
 The application code and SQL migrations implement the backend. Run `npm.cmd run check:supabase` to check the configured project. The customer interface uses published menus and the order backend. The deduction simulator uses sample data. Local PostgreSQL tests use a disposable PGlite database and do not modify Supabase.

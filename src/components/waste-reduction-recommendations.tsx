@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, LoaderCircle, RotateCw, Sparkles, X } from "lucide-react";
+import {
+  BadgeCheck,
+  Info,
+  LoaderCircle,
+  RotateCw,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { api } from "@/lib/backend/client";
-import type { Workspace } from "@/lib/backend/types";
+import { batchLabel, batchSummary } from "@/lib/promo-batch";
+import type { SavedMenu, Workspace } from "@/lib/backend/types";
+import { menuIngredientCapacity } from "@/lib/menu-quantity";
+import { formatUnitDisplay } from "@/lib/units";
 import { normalizeMenuDiscountPercent } from "@/lib/menu-pricing";
 import { stockExpiry } from "@/lib/stock-expiry";
 import "./waste-reduction-recommendations.css";
@@ -216,6 +226,106 @@ function buildWasteAnalysisInput(
   };
 }
 
+function suggestedPromo(recommendation: Recommendation) {
+  const { risk, suggestedDiscount, suggestedServings } = recommendation;
+  return {
+    discountPercent: normalizeMenuDiscountPercent(
+      suggestedDiscount ?? (risk === "high" ? 30 : risk === "medium" ? 20 : 10),
+    ),
+    servings:
+      suggestedServings == null
+        ? null
+        : Math.max(1, Math.round(suggestedServings)),
+  };
+}
+
+function batchUsage(dish: SavedMenu, ingredientId: string) {
+  return dish.recipes.reduce(
+    (sum, recipe) =>
+      recipe.ingredientId === ingredientId ? sum + recipe.quantity : sum,
+    0,
+  );
+}
+
+function servingCount(count: number) {
+  return `${count} ${count === 1 ? "serving" : "servings"}`;
+}
+
+function ServingExplanation({
+  data,
+  batch,
+  dish,
+  servings,
+  promotionCopy,
+}: {
+  data: Workspace;
+  batch: BatchInput;
+  dish: SavedMenu;
+  servings: number;
+  promotionCopy: string;
+}) {
+  const candidate = batch.dishes.find((item) => item.id === dish.id);
+  if (!candidate) return null;
+  const { maxServings, recentOrders } = candidate;
+  const capacity = menuIngredientCapacity(data, dish.recipes);
+  const perServing = batchUsage(dish, batch.ingredientId);
+  const unit = formatUnitDisplay(batch.unit);
+  const used = perServing * servings;
+  const left = Math.max(0, batch.quantity - used);
+  const limit = capacity.limitingStock;
+  const stockLimited = limit && capacity.max === maxServings;
+  const batchLimited =
+    Math.floor((batch.quantity + 1e-7) / perServing) === maxServings;
+  const menuLimited = dish.remaining_quantity === maxServings;
+  const title = stockLimited
+    ? `${capacity.ingredient} limits you to ${servingCount(maxServings)}`
+    : menuLimited
+      ? `Menu limit: ${servingCount(maxServings)} left`
+      : batchLimited
+        ? `This batch makes ${servingCount(maxServings)}`
+        : `Promo limit: ${servingCount(maxServings)}`;
+  return (
+    <div className="waste-serving-info">
+      <Info size={15} aria-hidden="true" />
+      <div>
+        <strong>{title}</strong>
+        <p>
+          {left > 0
+            ? `${formatQuantity(left)} ${unit} of ${batch.ingredientName} left if all promo servings sell.`
+            : "Selling all promo servings would finish this batch."}
+        </p>
+        <details>
+          <summary>Why?</summary>
+          {stockLimited && (
+            <p>
+              {capacity.ingredient}: {formatQuantity(limit.remaining)}{" "}
+              {formatUnitDisplay(limit.unit)} available ÷{" "}
+              {formatQuantity(limit.perServing)} {formatUnitDisplay(limit.unit)}{" "}
+              per serving = {servingCount(maxServings)}.
+            </p>
+          )}
+          <p>
+            {servingCount(servings)} × {formatQuantity(perServing)} {unit} of{" "}
+            {batch.ingredientName} = {formatQuantity(used)} {unit} used.
+          </p>
+          <p>
+            Sales: {servingCount(recentOrders)} in {WASTE_DAYS} days. AI
+            considers recent sales, stock and time to expiry when assessing
+            waste risk.
+          </p>
+          {servings < maxServings && (
+            <p>
+              AI suggests discounting {servings} of the {maxServings} possible
+              servings.
+            </p>
+          )}
+          <p>Promo idea: {promotionCopy}</p>
+        </details>
+      </div>
+    </div>
+  );
+}
+
 function getExpiringBatches(
   data: Workspace,
   windowDays: AnalysisPeriod,
@@ -244,7 +354,6 @@ function getExpiringBatches(
               (recipe) => recipe.ingredientId === ingredient.id,
             ),
         )
-        .slice(0, 12)
         .map((menu) => ({
           id: menu.id,
           name: menu.name,
@@ -261,25 +370,18 @@ function getExpiringBatches(
             .flatMap((order) => order.lines)
             .filter((line) => line.itemId === menu.id)
             .reduce((total, line) => total + line.quantity, 0),
-          maxServings: Math.max(
-            1,
-            Math.min(
-              10000,
-              Math.floor(
-                Math.min(
-                  batch.quantity /
-                    Math.max(
-                      menu.recipes.find(
-                        (recipe) => recipe.ingredientId === ingredient.id,
-                      )?.quantity ?? 1,
-                      0.0001,
-                    ),
-                  menu.available_quantity ?? menu.remaining_quantity ?? 10000,
-                ),
-              ),
+          maxServings: Math.min(
+            10000,
+            Math.floor(
+              (batch.quantity + 1e-7) / batchUsage(menu, ingredient.id),
             ),
+            menu.available_quantity ??
+              menuIngredientCapacity(data, menu.recipes).max,
+            menu.remaining_quantity ?? Infinity,
           ),
-        }));
+        }))
+        .filter((dish) => dish.maxServings > 0)
+        .slice(0, 12);
 
       return dishes.length
         ? [
@@ -307,62 +409,10 @@ export default function WasteReductionRecommendations({
   analysisError?: string | null;
 }) {
   const [data, setData] = useState<Workspace | null>(null);
-  const [loadError, setLoadError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void api<Workspace>("workspace").then(
-      (workspace) => {
-        if (active) setData(workspace);
-      },
-      () => {
-        if (active) setLoadError("Could not load stock for AI suggestions.");
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (!data)
-    return (
-      <section
-        className="waste-recommendations"
-        aria-label="AI waste reduction"
-      >
-        {loadError ? (
-          <p className="waste-recommendations-error" role="alert">
-            {loadError}
-          </p>
-        ) : (
-          <p className="waste-recommendations-note" role="status">
-            Loading stock for AI suggestions…
-          </p>
-        )}
-      </section>
-    );
-
-  return (
-    <WasteReductionPanel
-      data={data}
-      wasteRecords={wasteRecords}
-      analysisError={analysisError}
-    />
-  );
-}
-
-function WasteReductionPanel({
-  data,
-  wasteRecords,
-  analysisError,
-}: {
-  data: Workspace;
-  wasteRecords: WasteRecordForAnalysis[];
-  analysisError?: string | null;
-}) {
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [stockSnapshot, setStockSnapshot] = useState<BatchInput[]>([]);
-  const [approved, setApproved] = useState<Record<string, boolean>>({});
+  const [replacement, setReplacement] = useState<Recommendation | null>(null);
+  const replaceDialog = useRef<HTMLDialogElement>(null);
   const [approvingKey, setApprovingKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -383,21 +433,6 @@ function WasteReductionPanel({
   const [showAllHistory, setShowAllHistory] = useState(false);
   const modalRef = useRef<HTMLDialogElement>(null);
   const noticeTimer = useRef<number | null>(null);
-  const storageKey = `kitchensync:waste-approvals-v2:${data.company.id}`;
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(storageKey);
-        setApproved(
-          saved ? (JSON.parse(saved) as Record<string, boolean>) : {},
-        );
-      } catch {
-        setApproved({});
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [storageKey]);
 
   useEffect(
     () => () => {
@@ -415,12 +450,26 @@ function WasteReductionPanel({
   }, [modalOpen]);
 
   async function generate(refreshHistory = true) {
-    if (busy) return;
+    if (busy || approvingKey) return;
     const days = WASTE_DAYS;
-    const batches = getExpiringBatches(data, days);
     setBusy(true);
+    setNotice("");
     setError("");
     setHasGenerated(false);
+    let workspace: Workspace;
+    try {
+      workspace = await api<Workspace>("workspace");
+    } catch {
+      setError("Could not load current stock. Refresh to try again.");
+      setStockSnapshot([]);
+      setRecommendations([]);
+      setActiveTab("expiring");
+      setHasGenerated(true);
+      setBusy(false);
+      return;
+    }
+    setData(workspace);
+    const batches = getExpiringBatches(workspace, days);
     setStockSnapshot(batches);
     setRecommendations([]);
     setShowAllExpiring(false);
@@ -433,7 +482,7 @@ function WasteReductionPanel({
       setHistorySummary(null);
       if (!analysisError) {
         historyInput = buildWasteAnalysisInput(
-          data,
+          workspace,
           wasteRecords,
           HISTORY_DAYS,
         );
@@ -548,37 +597,58 @@ function WasteReductionPanel({
     setBusy(false);
   }
 
+  function requestSuggestion(recommendation: Recommendation) {
+    const dish = menu.get(recommendation.menuItemId);
+    if (dish?.suggested_discount_percent) {
+      setReplacement(recommendation);
+      replaceDialog.current?.showModal();
+      return;
+    }
+    void approveRecommendation(recommendation);
+  }
+
   async function approveRecommendation(recommendation: Recommendation) {
     const key = `${recommendation.batchId}:${recommendation.menuItemId}`;
-    if (approved[key] || approvingKey) return;
-    const suggested = normalizeMenuDiscountPercent(
-      recommendation.suggestedDiscount ??
-        (recommendation.risk === "high"
-          ? 30
-          : recommendation.risk === "medium"
-            ? 20
-            : 10),
-    );
-    const suggestedServings =
-      recommendation.suggestedServings == null
-        ? null
-        : Math.max(1, Math.round(recommendation.suggestedServings));
+    const dish = menu.get(recommendation.menuItemId);
+    const batch = data?.batches.find((b) => b.id === recommendation.batchId);
+    const ingredient = ingredients.get(batch?.ingredient_id ?? "");
+    if (approvingKey || !dish || !batch || !ingredient) return;
+    const { discountPercent, servings } = suggestedPromo(recommendation);
     setApprovingKey(key);
     setError("");
     try {
-      await api<{ ok: boolean }>("menu/promo-suggestion", {
+      const saved = await api<{ at: string }>("menu/promo-suggestion", {
+        batchId: batch.id,
+        expectedAt: dish.suggested_discount_at ?? null,
         itemId: recommendation.menuItemId,
-        discountPercent: suggested,
-        servings: suggestedServings,
+        discountPercent,
+        servings,
       });
-      const next = { ...approved, [key]: true };
-      setApproved(next);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        setError("Approval could not be saved in this browser.");
-      }
-      setNotice("Suggestion sent to the owner's Menu page.");
+      setData(
+        (current) =>
+          current && {
+            ...current,
+            menu: current.menu.map((dish) =>
+              dish.id === recommendation.menuItemId
+                ? {
+                    ...dish,
+                    suggested_batch_id: batch.id,
+                    suggested_batch: {
+                      batchId: batch.id,
+                      ingredient: ingredient.name,
+                      expires: batch.expiry_date,
+                      useBy: batch.use_by ?? null,
+                      received: batch.received_date,
+                    },
+                    suggested_discount_at: saved.at,
+                    suggested_discount_percent: discountPercent,
+                    suggested_promo_servings: servings,
+                  }
+                : dish,
+            ),
+          },
+      );
+      setNotice(`${batchLabel(batch.id)} sent to Menu for owner review.`);
       if (noticeTimer.current !== null)
         window.clearTimeout(noticeTimer.current);
       noticeTimer.current = window.setTimeout(() => setNotice(""), 3200);
@@ -594,8 +664,21 @@ function WasteReductionPanel({
   }
 
   const batches = new Map(stockSnapshot.map((batch) => [batch.id, batch]));
-  const menu = new Map(data.menu.map((item) => [item.id, item]));
-  const ingredients = new Map(data.ingredients.map((item) => [item.id, item]));
+  const menu = new Map(data?.menu.map((item) => [item.id, item]));
+  const ingredients = new Map(data?.ingredients.map((item) => [item.id, item]));
+  const previous = replacement && menu.get(replacement.menuItemId);
+  const incoming = replacement && batches.get(replacement.batchId);
+  const earlierBatch = previous?.suggested_batch;
+  const oldExpiry =
+    earlierBatch &&
+    stockExpiry(
+      {
+        expiry_date: earlierBatch.expires,
+        use_by: earlierBatch.useBy,
+      },
+      0,
+    ).deadline;
+  const newBatch = data?.batches.find((b) => b.id === replacement?.batchId);
   const orderedHistoryRecommendations = [...historyRecommendations].sort(
     (a, b) => Number(Boolean(b.menuIdea)) - Number(Boolean(a.menuIdea)),
   );
@@ -626,7 +709,9 @@ function WasteReductionPanel({
         className="waste-analysis-modal"
         ref={modalRef}
         aria-labelledby="waste-analysis-modal-title"
-        onClose={() => setModalOpen(false)}
+        onClose={(event) => {
+          if (event.target === event.currentTarget) setModalOpen(false);
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
@@ -637,7 +722,7 @@ function WasteReductionPanel({
             <button
               className="waste-analysis-refresh"
               type="button"
-              disabled={busy}
+              disabled={busy || approvingKey !== null}
               aria-busy={busy}
               aria-label={
                 busy
@@ -712,7 +797,7 @@ function WasteReductionPanel({
                   <div className="waste-panel-head waste-panel-head-period">
                     <span>Next {WASTE_DAYS} days</span>
                   </div>
-                  {stockSnapshot.length === 0 && (
+                  {stockSnapshot.length === 0 && !error && (
                     <p className="waste-empty" role="status">
                       No expiring stock for available dishes.
                     </p>
@@ -735,14 +820,14 @@ function WasteReductionPanel({
                         const batch = batches.get(recommendation.batchId);
                         const dish = menu.get(recommendation.menuItemId);
                         const key = `${recommendation.batchId}:${recommendation.menuItemId}`;
-                        const suggestedDiscount = normalizeMenuDiscountPercent(
-                          recommendation.suggestedDiscount ??
-                            (recommendation.risk === "high"
-                              ? 30
-                              : recommendation.risk === "medium"
-                                ? 20
-                                : 10),
-                        );
+                        if (!dish || !batch || !data) return null;
+                        const { discountPercent: suggestedDiscount, servings } =
+                          suggestedPromo(recommendation);
+                        const sent =
+                          dish.suggested_batch_id === recommendation.batchId &&
+                          dish.suggested_discount_percent ===
+                            suggestedDiscount &&
+                          (dish.suggested_promo_servings ?? null) === servings;
                         return (
                           <article
                             className="waste-recommendation"
@@ -752,79 +837,73 @@ function WasteReductionPanel({
                             <div className="waste-recommendation-body">
                               <div className="waste-recommendation-title-row">
                                 <strong className="waste-recommendation-title">
-                                  {dish?.name ??
-                                    batch?.ingredientName ??
-                                    "Waste reduction suggestion"}
+                                  {dish.name}
                                 </strong>
                                 <span className="waste-recommendation-risk">
-                                  {recommendation.risk}
+                                  {recommendation.risk} waste risk
                                 </span>
                               </div>
                               <p className="waste-recommendation-meta">
-                                {batch ? (
-                                  <>
-                                    <span className="waste-recommendation-expiring">
-                                      Expiring
-                                    </span>
-                                    :{" "}
-                                    <strong className="waste-recommendation-ingredient">
-                                      {batch.ingredientName}
-                                    </strong>{" "}
-                                    · {formatQuantity(batch.quantity)}{" "}
-                                    {batch.unit} ·{" "}
-                                    {batch.daysLeft === 0
-                                      ? "expires today"
-                                      : `${batch.daysLeft}d left`}
-                                  </>
-                                ) : (
-                                  "Expiring stock"
-                                )}
-                              </p>
-                              <p className="waste-recommendation-copy">
-                                {recommendation.promotionCopy}
+                                <span className="waste-recommendation-expiring">
+                                  Expiring
+                                </span>
+                                :{" "}
+                                <strong className="waste-recommendation-ingredient">
+                                  {batch.ingredientName}
+                                </strong>{" "}
+                                · {batchLabel(batch.id)} ·{" "}
+                                {formatQuantity(batch.quantity)}{" "}
+                                {formatUnitDisplay(batch.unit)} ·{" "}
+                                {batch.daysLeft === 0
+                                  ? "expires today"
+                                  : batch.daysLeft === 1
+                                    ? "1 day left"
+                                    : `${batch.daysLeft} days left`}
                               </p>
                             </div>
                             <button
                               className="waste-recommendation-approve"
                               type="button"
-                              aria-pressed={Boolean(approved[key])}
+                              data-sent={sent}
                               disabled={
-                                Boolean(approved[key]) || approvingKey !== null
+                                sent ||
+                                approvingKey !== null ||
+                                servings === null
                               }
-                              onClick={() =>
-                                void approveRecommendation(recommendation)
-                              }
+                              onClick={() => requestSuggestion(recommendation)}
                             >
                               <BadgeCheck size={13} aria-hidden="true" />
                               {approvingKey === key
-                                ? "Saving..."
-                                : approved[key]
-                                  ? "Approved"
-                                  : "Approve"}
+                                ? "Sending…"
+                                : sent
+                                  ? "Sent to Menu"
+                                  : dish.suggested_discount_percent
+                                    ? "Review replacement"
+                                    : "Send to Menu"}
                             </button>
-                            {approved[key] && (
-                              <div className="waste-recommendation-discount">
-                                <div className="waste-recommendation-discount-suggested">
-                                  <span>Suggested discount</span>
-                                  <strong>{suggestedDiscount}%</strong>
-                                </div>
-                                {recommendation.suggestedServings != null && (
-                                  <div className="waste-recommendation-discount-suggested">
-                                    <span>Suggested servings</span>
-                                    <strong>
-                                      {Math.max(
-                                        1,
-                                        Math.round(
-                                          recommendation.suggestedServings,
-                                        ),
-                                      )}
-                                    </strong>
-                                  </div>
-                                )}
-                                <span className="waste-recommendation-discount-note">
-                                  Owner sets this in Menu.
-                                </span>
+                            <div className="waste-recommendation-discount">
+                              <div className="waste-recommendation-discount-suggested">
+                                <span>Discount</span>
+                                <strong>{suggestedDiscount}%</strong>
                               </div>
+                              {servings !== null && (
+                                <div className="waste-recommendation-discount-suggested">
+                                  <span>Promo servings</span>
+                                  <strong>{servings}</strong>
+                                </div>
+                              )}
+                              <span className="waste-recommendation-discount-note">
+                                Owner activates in Menu.
+                              </span>
+                            </div>
+                            {servings !== null && (
+                              <ServingExplanation
+                                data={data}
+                                batch={batch}
+                                dish={dish}
+                                servings={servings}
+                                promotionCopy={recommendation.promotionCopy}
+                              />
                             )}
                           </article>
                         );
@@ -1027,6 +1106,78 @@ function WasteReductionPanel({
             </>
           )}
         </div>
+        <dialog
+          className="waste-replace"
+          ref={replaceDialog}
+          aria-labelledby="replace-promo-title"
+          onClose={() => setReplacement(null)}
+        >
+          {previous && incoming && replacement && (
+            <>
+              <h3 id="replace-promo-title">Replace the current suggestion?</h3>
+              <p>
+                {previous.name} can have one pending suggestion. The active
+                promo stays in place until the owner saves changes.
+              </p>
+              <div className="waste-compare">
+                <span>Current</span>
+                <strong>
+                  {previous.suggested_discount_percent}% off ·{" "}
+                  {previous.suggested_promo_servings
+                    ? servingCount(previous.suggested_promo_servings)
+                    : "No limit"}
+                </strong>
+                <small>
+                  {earlierBatch
+                    ? batchSummary(earlierBatch)
+                    : "No batch selected"}
+                </small>
+              </div>
+              <div className="waste-compare" data-new="true">
+                <span>New</span>
+                <strong>
+                  {suggestedPromo(replacement).discountPercent}% off ·{" "}
+                  {servingCount(replacement.suggestedServings ?? 0)}
+                </strong>
+                <small>
+                  {newBatch &&
+                    batchSummary({
+                      batchId: newBatch.id,
+                      ingredient: incoming.ingredientName,
+                      expires: newBatch.expiry_date,
+                      useBy: newBatch.use_by ?? null,
+                      received: newBatch.received_date,
+                    })}
+                </small>
+              </div>
+              {oldExpiry &&
+                newBatch &&
+                oldExpiry < stockExpiry(newBatch, 0).deadline && (
+                  <p className="waste-replace-warning">
+                    The current batch expires sooner. Check its remaining stock
+                    before switching.
+                  </p>
+                )}
+              <footer>
+                <button
+                  type="button"
+                  onClick={() => replaceDialog.current?.close()}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    replaceDialog.current?.close();
+                    void approveRecommendation(replacement);
+                  }}
+                >
+                  Replace suggestion
+                </button>
+              </footer>
+            </>
+          )}
+        </dialog>
       </dialog>
     </section>
   );

@@ -1,6 +1,7 @@
 import type { Workspace, WorkspaceOrder } from "./backend/types";
 import {
   addMalaysiaDays,
+  formatMalaysiaCalendarDate,
   malaysiaDateOf,
   malaysiaToday,
 } from "./malaysia-calendar";
@@ -56,6 +57,51 @@ const ACCEPTED_ORDER_STATUSES = new Set([
   "READY",
   "COMPLETED",
 ]);
+
+export function missingUsageReason(
+  data: Pick<
+    Workspace,
+    "menu" | "orders" | "ingredients" | "preparationRecipes"
+  >,
+  ingredientId: string,
+  today: string,
+  historyDays: number,
+) {
+  const menus = data.menu.filter((item) =>
+    item.recipes.some((recipe) => recipe.ingredientId === ingredientId),
+  );
+  if (!menus.length) {
+    const components = new Set(
+      data.preparationRecipes
+        ?.filter((recipe) => recipe.ingredientId === ingredientId)
+        .map((recipe) => recipe.componentId),
+    );
+    const prepared = data.ingredients
+      .filter((item) => components.has(item.id) && item.kind === "prepared")
+      .map((item) => item.name);
+    if (prepared.length) {
+      return `Used in preparation (${prepared.join(", ")}). This forecast only counts ingredients listed directly in menu recipes.`;
+    }
+    return "No menu recipe lists this ingredient. Check the recipe links in Menu.";
+  }
+
+  const ids = new Set(menus.map((menu) => menu.id));
+  let latest = "";
+  for (const order of data.orders) {
+    if (!ACCEPTED_ORDER_STATUSES.has(order.status)) continue;
+    if (!order.lines.some((line) => ids.has(line.itemId))) continue;
+    const date = malaysiaDateOf(order.createdAt);
+    if (date > latest) latest = date;
+  }
+  const names = menus.map((menu) => menu.name).join(", ");
+  if (!latest)
+    return `No accepted orders found for ${names} in the available records.`;
+  if (latest < addMalaysiaDays(today, 1 - historyDays)) {
+    return `Last accepted order for ${names} was on ${formatMalaysiaCalendarDate(latest)}, outside the ${historyDays}-day history used for this estimate.`;
+  }
+  return `Recent orders for ${names} have no matching usage record for this ingredient. Check the recipe quantity and unit.`;
+}
+
 const OPEN_ORDER_STATUSES = new Set(["CONFIRMED", "PREPARING", "READY"]);
 const TREND_THRESHOLD_PERCENT = 10;
 

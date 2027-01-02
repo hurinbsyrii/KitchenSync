@@ -54,7 +54,28 @@ export type Company = {
   menu_overhead_percent?: number;
   menu_profit_margin_percent?: number;
 };
+export type PromoBatch = {
+  batchId: string;
+  ingredient: string;
+  expires: string | null;
+  useBy: string | null;
+  received: string;
+};
+
+export type PromoBatchInstruction = PromoBatch & {
+  quantity: number;
+  unit: string;
+  dish: string;
+  servings: number;
+  expired: boolean | null;
+};
+
 export type SavedMenu = {
+  suggested_batch?: PromoBatch | null;
+  promo_batch?: PromoBatch | null;
+  suggested_batch_id?: string | null;
+  promo_batch_id?: string | null;
+  batch_promo_left?: number | null;
   id: string;
   name: string;
   description: string;
@@ -149,6 +170,7 @@ export type CustomerTable = {
 export const pendingOrderStatus = "PENDING_CONFIRMATION";
 
 export type WorkspaceOrder = CustomerOrder & {
+  promoBatches?: PromoBatchInstruction[] | null;
   readyBy?: string | null;
   readyByName?: string | null;
   completedBy?: string | null;
@@ -192,6 +214,7 @@ export type Account = {
 };
 
 export type TraceOrder = {
+  promoBatches?: PromoBatchInstruction[] | null;
   id: string;
   createdAt: string;
   tableNumber: string;

@@ -742,16 +742,20 @@ async function handle(request: NextRequest, context: Context) {
         .object({
           itemId: z.uuid(),
           discountPercent: z.number().int().min(0).max(90),
-          servings: z.number().int().min(1).max(10000).nullable().optional(),
+          servings: z.number().int().min(1).max(10000),
+          batchId: z.uuid(),
+          expectedAt: z.iso.datetime({ offset: true }).nullable(),
         })
         .strict()
         .parse(input);
-      await rpc("ks_suggest_menu_discount", {
+      const saved = await rpc("ks_suggest_menu_discount", {
         p_item: data.itemId,
         p_discount: data.discountPercent,
-        p_servings: data.servings ?? null,
+        p_servings: data.servings,
+        p_batch: data.batchId,
+        p_expected_at: data.expectedAt,
       });
-      result = { ok: true };
+      result = saved;
     } else if (method === "POST" && path === "menu/sold-out") {
       await requireWorkspace();
       const data = z

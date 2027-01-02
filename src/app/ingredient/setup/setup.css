@@ -1092,7 +1092,10 @@
   margin: 0;
   font-size: 13px;
 }
-.inventory-workspace .inventory-main .inventory-intro > .inventory-primary {
+.inventory-workspace .inventory-main .inventory-intro > .inventory-primary,
+.purchase-recommendations
+  :is(.purchase-ai-action-row, .purchase-supplier-preview)
+  > .inventory-primary {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -1109,6 +1112,9 @@
 .inventory-workspace
   .inventory-main
   .inventory-intro
+  > .inventory-primary:hover,
+.purchase-recommendations
+  :is(.purchase-ai-action-row, .purchase-supplier-preview)
   > .inventory-primary:hover {
   background: var(--ks-hunter, #426b47);
 }
@@ -1876,6 +1882,53 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   color: #667080;
   font-weight: 500;
 }
+.purchase-history-notice {
+  margin: 0 20px 18px;
+  padding: 14px 16px;
+  border: 1px solid #e8d9b8;
+  border-radius: 10px;
+  background: #fffbf2;
+  color: #594c34;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.purchase-history-notice h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.purchase-history-notice p {
+  margin: 4px 0 12px;
+}
+.purchase-history-notice dl {
+  margin: 0;
+}
+.purchase-history-notice dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 12px;
+  border-top: 1px solid #eee3cb;
+  padding: 10px 0;
+}
+.purchase-history-notice dl > div:last-child {
+  padding-bottom: 0;
+}
+.purchase-history-notice dt {
+  font-weight: 700;
+}
+.purchase-history-notice dd {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .purchase-history-notice {
+    margin-inline: 14px;
+  }
+  .purchase-history-notice dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
 .purchase-recommendations-empty {
   margin: 0;
   padding: 26px 20px;
@@ -2362,19 +2415,8 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 0 20px 12px;
-}
-.purchase-ai-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 190px;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
-  padding: 0 16px;
-  white-space: nowrap;
+  margin: 0 20px 12px;
 }
 .purchase-ai-action-row > span,
 .purchase-ai-status {
@@ -2514,7 +2556,7 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
     align-items: stretch;
     margin-inline: 14px;
   }
-  .purchase-ai-button {
+  .purchase-ai-action-row > .inventory-primary {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
@@ -2873,17 +2915,6 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   display: flex;
   flex: 0 0 auto;
 }
-.purchase-supplier-pdf-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
 .purchase-supplier-list-scroll {
   overflow-x: auto;
 }
@@ -2899,10 +2930,10 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
   text-align: left;
   vertical-align: middle;
 }
-.purchase-supplier-list-table thead th {
-  background: #fbfcfa;
-  color: #7d877c;
-  font-size: 10px;
+.purchase-recommendations .purchase-supplier-list-table thead th {
+  background: #f1f7ef;
+  color: #426047;
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.045em;
   text-transform: uppercase;
@@ -2914,12 +2945,15 @@ html[data-inventory-morph]::view-transition-old(*):only-child {
 .purchase-supplier-list-table tbody tr:hover {
   background: #f8fbf6;
 }
-.purchase-supplier-list-table tbody th {
+.purchase-recommendations .purchase-supplier-list-table tbody :is(th, td) {
+  background: transparent;
+}
+.purchase-recommendations .purchase-supplier-list-table tbody th {
   color: #252a34;
   font-size: 13px;
   font-weight: 650;
 }
-.purchase-supplier-list-table tbody td {
+.purchase-recommendations .purchase-supplier-list-table tbody td {
   color: #3f4b40;
   font-size: 12px;
   font-variant-numeric: tabular-nums;

@@ -60,6 +60,72 @@ test.afterAll(async () => {
   await rmdir(inventoryFixtureDir);
 });
 
+test("dashboard updates revenue and batch deadlines while open", async ({
+  page,
+}) => {
+  const start = new Date(2027, 0, 2, 12).getTime();
+  await page.clock.install({ time: start });
+  const workspace = {
+    role: "employee",
+    company: {
+      id: restaurantId,
+      name: "Dashboard test kitchen",
+      published: true,
+      kitchen_open: true,
+    },
+    orders: [] as CustomerOrder[],
+    preparedBatches: [
+      {
+        id: "rice",
+        quantity: 3,
+        use_by: new Date(start + 2 * 60 * 60 * 1000 + 15000).toISOString(),
+      },
+    ],
+    ingredients: [],
+    suppliers: [],
+    menu: [],
+    receipts: [],
+    batches: [],
+    employees: [],
+  };
+  await page.route("**/api/backend/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    await route.fulfill({
+      json: path.endsWith("/workspace")
+        ? workspace
+        : { waste: [], reviews: [], diningTables: [] },
+    });
+  });
+  await page.goto(fixtureUrl);
+  const revenue = page.locator(".bento-hero-value");
+  await expect(revenue).toHaveText("RM0.00");
+  await expect(page.getByText("All stock is within safe dates")).toBeVisible();
+  await page.clock.fastForward(5000);
+  workspace.orders.push({
+    id: "new-sale",
+    restaurantId,
+    restaurantName: workspace.company.name,
+    status: "CONFIRMED",
+    fulfilment: "pickup",
+    payment: "cash-pickup",
+    address: "",
+    createdAt: new Date(start + 5000).toISOString(),
+    lines: [],
+    subtotalCents: 500,
+    serviceCents: 25,
+    deliveryCents: 0,
+    totalCents: 525,
+  });
+  await page.clock.fastForward(20000);
+  await expect(revenue).toHaveText("RM5.25");
+  const batch = page
+    .locator(".adm-row-card")
+    .filter({ hasText: "Prepared batch" });
+  await expect(batch).toContainText("Expiring soon");
+  await page.clock.fastForward(2 * 60 * 60 * 1000);
+  await expect(batch).toContainText("Expired");
+});
+
 test("staff can mark the whole table bill paid from the order board", async ({
   page,
 }) => {

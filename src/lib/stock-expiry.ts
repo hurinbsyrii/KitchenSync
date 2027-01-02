@@ -16,7 +16,7 @@ const malaysiaDay = new Intl.DateTimeFormat("en-CA", {
 });
 
 export function stockExpiry(
-  batch: Batch,
+  batch: Pick<Batch, "expiry_date" | "use_by">,
   now: number,
 ): {
   status: "Available" | "Expiring soon" | "Date unknown" | "Expired";

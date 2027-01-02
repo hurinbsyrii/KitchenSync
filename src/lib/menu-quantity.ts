@@ -66,10 +66,11 @@ export function menuIngredientCapacity(
   if (!needed.size) return { max: 0, ingredient: "Add a recipe ingredient" };
   let max = 1_000_000;
   let ingredient = "";
+  let limitingStock;
   for (const [ingredientId, perServing] of needed) {
+    const item = workspace.ingredients.find((i) => i.id === ingredientId);
     const remaining =
-      workspace.ingredients.find((i) => i.id === ingredientId)
-        ?.availableStock ??
+      item?.availableStock ??
       (stock.get(ingredientId) ?? 0) - (committed.get(ingredientId) ?? 0);
     const possible = Math.max(
       0,
@@ -77,12 +78,11 @@ export function menuIngredientCapacity(
     );
     if (possible < max) {
       max = possible;
-      ingredient =
-        workspace.ingredients.find((item) => item.id === ingredientId)?.name ??
-        "an ingredient";
+      ingredient = item?.name ?? "an ingredient";
+      limitingStock = { remaining, perServing, unit: item?.unit ?? "" };
     }
   }
-  return { max, ingredient };
+  return { max, ingredient, limitingStock };
 }
 
 export function menuSalesLimitError(

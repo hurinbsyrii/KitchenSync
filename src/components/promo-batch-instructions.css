@@ -1,0 +1,29 @@
+.ks-batch-picks {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.ks-batch-picks > div {
+  display: grid;
+  gap: 3px;
+  background: #f1f7ef;
+  border-left: 3px solid #49754e;
+  padding: 9px 11px;
+  border-radius: 6px;
+  color: #28482e;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ks-batch-picks > div[data-expired="true"] {
+  background: #fff2ec;
+  border-color: #b84230;
+  color: #912d20;
+}
+.ks-batch-picks strong {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Download, FileText, Printer, X } from "lucide-react";
+import { Download, Printer, X } from "lucide-react";
 import type { Company, Supplier } from "@/lib/backend/types";
 import type { SupplierPurchaseItem } from "@/lib/purchase-recommendations";
 import { generateSupplierPurchasePdf } from "@/lib/supplier-purchase-pdf";
@@ -161,12 +161,11 @@ export function SupplierPurchasePreview({
       <button
         ref={triggerRef}
         type="button"
-        className="inventory-primary purchase-supplier-pdf-button"
+        className="inventory-primary"
         onClick={preview}
         aria-haspopup="dialog"
         aria-controls={previewId}
       >
-        <FileText size={14} aria-hidden="true" />
         View PDF
       </button>
       <dialog

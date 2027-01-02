@@ -133,6 +133,9 @@ export const traceOrderActionSchema = z.discriminatedUnion("action", [
   z.strictObject({ requestId: id, orderId: id, action: z.literal("ready") }),
 ]);
 export const menuSchema = z.object({
+  expectedSuggestionAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  expectedActiveBatchId: id.nullable().optional(),
+  applyBatchSuggestion: z.boolean().optional(),
   id: id.optional(),
   name,
   description: z.string().max(1000),
@@ -211,7 +214,11 @@ export const orderSchema = z
     paymentMethod: z.enum(checkoutPaymentMethods).optional(),
     lines: z
       .array(
-        z.object({ itemId: id, quantity: z.number().int().min(1).max(99) }),
+        z.object({
+          itemId: id,
+          quantity: z.number().int().min(1).max(99),
+          quotedCents: z.number().int().nonnegative().optional(),
+        }),
       )
       .min(1)
       .max(50),

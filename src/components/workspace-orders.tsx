@@ -1,3 +1,4 @@
+import PromoBatchInstructions from "./promo-batch-instructions";
 import { SearchFilterBar } from "./search-filter-bar";
 import { InvoiceDownload } from "./invoice-download";
 import Link from "next/link";
@@ -807,6 +808,7 @@ function HistoryRow({
                   </span>
                 </p>
               ))}
+              <PromoBatchInstructions order={order} />
               {order.lines.length > 0 ? (
                 <ul className={styles.detailLines}>
                   {order.lines.map((line, index) => (
@@ -906,6 +908,7 @@ function OrderCard({
           <span>{showTable ? locationLabel(order) : fulfilmentLabel}</span>
         </div>
       </header>
+      <PromoBatchInstructions order={order} />
       {order.lines.length > 0 && (
         <ul className={styles.lines}>
           {order.lines.map((line, index) => (
@@ -938,7 +941,10 @@ function OrderCard({
             <button
               type="button"
               className={styles.primary}
-              disabled={busy}
+              disabled={
+                busy ||
+                order.promoBatches?.some((pick) => pick.expired === true)
+              }
               onClick={() => onStatusChange(order.id, "CONFIRMED")}
             >
               Start preparing <ArrowRight size={14} aria-hidden="true" />

@@ -2369,5 +2369,166 @@ test(
         assert.equal(quotaDishRow.suggested_promo_servings, null);
       },
     );
+    await t.test(
+      "batch promos replace safely, reserve the chosen batch and preserve mixed tickets",
+      async () => {
+        await asUser(ownerA);
+        const chicken = await rpc("ks_save_ingredient", [
+          {
+            name: "Batch promo chicken",
+            supplierId: supplier,
+            unit: "pcs",
+            unitAmount: 1,
+            currentStock: 0,
+            minimumStock: 0,
+          },
+        ]);
+        const [first, second, third] = [
+          randomUUID(),
+          randomUUID(),
+          randomUUID(),
+        ];
+        await db.exec("reset role");
+        await db.query(
+          `insert into public.ingredient_batches(company_id,ingredient_id,id,quantity,received_date,expiry_date)
+        values ($1,$2,$3,10,$6::date,$6::date),($1,$2,$4,10,$6::date,$7::date),($1,$2,$5,10,$6::date,$7::date+1)`,
+          [companyA, chicken, first, second, third, date, future],
+        );
+        await asUser(ownerA);
+        const dish = {
+          name: "Batch promo test",
+          category: "Main Course",
+          priceCents: 1000,
+          available: true,
+          remainingQuantity: null,
+          recipes: [{ ingredientId: chicken, quantity: 1 }],
+        };
+        const id = await rpc("ks_save_menu", [dish]);
+        const item = async () =>
+          (await rpc("ks_workspace")).menu.find((m) => m.id === id);
+        const suggest = (batch, qty, at = null) =>
+          rpc("ks_suggest_menu_discount", [id, 30, qty, batch, at]);
+        const activate = (qty, at, active = null) =>
+          rpc("ks_save_menu", [
+            {
+              ...dish,
+              id,
+              discountPercent: 30,
+              promoServings: qty,
+              applyBatchSuggestion: true,
+              expectedSuggestionAt: at,
+              expectedActiveBatchId: active,
+            },
+          ]);
+        const a = await suggest(first, 2);
+        await assert.rejects(suggest(second, 10), /changed/);
+        const b = await suggest(second, 10, a.at);
+        await assert.rejects(suggest(third, 1, a.at), /changed/);
+        await assert.rejects(activate(2, a.at), /changed/);
+        assert.equal((await item()).suggested_batch.batchId, second);
+        await activate(10, b.at);
+        assert.equal((await item()).promo_batch.batchId, second);
+        const makeOrder = async (quantity) => {
+          await asUser();
+          const orderId = randomUUID();
+          await rpc("ks_place_order", [
+            orderId,
+            randomUUID().replaceAll("-", "").repeat(2),
+            {
+              restaurantId: companyA,
+              fulfilment: "pickup",
+              address: "",
+              tableNumber: "",
+              lines: [{ itemId: id, quantity }],
+            },
+          ]);
+          await asUser(ownerA);
+          return orderId;
+        };
+        await asUser();
+        await assert.rejects(
+          rpc("ks_place_order", [
+            randomUUID(),
+            randomUUID().replaceAll("-", "").repeat(2),
+            {
+              restaurantId: companyA,
+              fulfilment: "pickup",
+              address: "",
+              tableNumber: "",
+              lines: [{ itemId: id, quantity: 1, quotedCents: 1000 }],
+            },
+          ]),
+          /price changed/,
+        );
+        await asUser(ownerA);
+        assert.equal((await item()).promo_servings_used, 0);
+        const ticket = await makeOrder(12);
+        const pending = (await rpc("ks_workspace")).orders.find(
+          (o) => o.id === ticket,
+        );
+        assert.equal(pending.promoBatches[0].batchId, second);
+        assert.equal(pending.promoBatches[0].quantity, 10);
+        assert.equal(pending.promoBatches[0].servings, 10);
+        assert.equal((await item()).batch_promo_left, 0);
+        await db.exec("reset role");
+        await assert.rejects(
+          db.query(
+            "update public.ingredient_batches set quantity=quantity-1 where id=$1",
+            [second],
+          ),
+          /reserved/,
+        );
+        await asUser(ownerA);
+        const c = await suggest(third, 3);
+        assert.equal((await item()).promo_batch_id, second);
+        await activate(3, c.at, second);
+        const another = await makeOrder(1);
+        await rpc("ks_order_status", [ticket, "CONFIRMED"]);
+        const balance = async (bid) =>
+          Number(
+            await scalar(
+              "select quantity from public.ingredient_batches where id=$1",
+              [bid],
+            ),
+          );
+        assert.equal(await balance(first), 8);
+        assert.equal(await balance(second), 0);
+        assert.equal(await balance(third), 10);
+        await rpc("ks_order_status", [ticket, "CANCELLED"]);
+        assert.equal(await balance(first), 10);
+        assert.equal(await balance(second), 10);
+        assert.equal((await item()).promo_servings_used, 1);
+        await rpc("ks_order_status", [another, "REJECTED"]);
+        assert.equal((await item()).promo_servings_used, 0);
+        const pendingId = await makeOrder(1);
+        await db.exec("reset role");
+        await db.query(
+          "update public.ingredient_batches set received_date=$1::date-5,expiry_date=$1::date-1 where id=$2",
+          [date, third],
+        );
+        await asUser(ownerA);
+        assert.equal((await item()).batch_promo_left, 0);
+        const catalog = (await rpc("ks_catalog"))
+          .find((c) => c.id === companyA)
+          .menu.find((m) => m.id === id);
+        assert.equal(catalog.discountPercent, 0);
+        assert.equal(catalog.priceCents, 1000);
+        await assert.rejects(
+          rpc("ks_order_status", [pendingId, "CONFIRMED"]),
+          /expired or insufficient/,
+        );
+        assert.equal(await balance(first), 10);
+        await rpc("ks_order_status", [pendingId, "REJECTED"]);
+        const regular = await makeOrder(1);
+        const plain = (await rpc("ks_workspace")).orders.find(
+          (o) => o.id === regular,
+        );
+        assert.equal(plain.promoBatches, null);
+        assert.equal(plain.lines[0].priceCents, 1000);
+        await rpc("ks_order_status", [regular, "REJECTED"]);
+        await assert.rejects(suggest(third, 1), /unavailable/);
+        await assert.rejects(suggest(randomUUID(), 1), /unavailable/);
+      },
+    );
   },
 );

@@ -1,17 +1,12 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import {
-  BrainCircuit,
-  CalendarDays,
-  ClipboardList,
-  PackagePlus,
-  Phone,
-} from "lucide-react";
+import { BrainCircuit, CalendarDays, PackagePlus, Phone } from "lucide-react";
 import { api } from "@/lib/backend/client";
 import type { Ingredient, Workspace } from "@/lib/backend/types";
 import {
   buildCurrentSituation,
+  missingUsageReason,
   recentDailyOrderHistory,
   recentIngredientHistory,
   type DailyOrderPoint,
@@ -45,9 +40,8 @@ import { SupplierPurchasePreview } from "./supplier-purchase-preview";
 import PlanningPeriodSelect from "./planning-period-select";
 
 type ForecastResponse = {
-  items?: ForecastDemand[];
-  orders?: number;
-  days?: number;
+  items: ForecastDemand[];
+  days: number;
 };
 
 // Reuse the existing forecast and receipt pricing endpoints; recommendations
@@ -116,7 +110,10 @@ export default function PurchaseRecommendations({
   data: Workspace;
   ingredients: Ingredient[];
 }) {
-  const [forecast, setForecast] = useState<ForecastDemand[] | null>(null);
+  const [forecastResult, setForecastResult] = useState<ForecastResponse | null>(
+    null,
+  );
+  const forecast = forecastResult?.items ?? null;
   const [aiItems, setAiItems] = useState<Record<
     string,
     { predictedDemand: number; safetyStock: number; explanation: string }
@@ -186,20 +183,23 @@ export default function PurchaseRecommendations({
     void api<ForecastResponse>("forecast").then(
       (result) => {
         if (!active) return;
-        setForecast(
-          Array.isArray(result?.items)
-            ? result.items.filter(
-                (item) =>
-                  typeof item?.name === "string" &&
-                  typeof item?.unit === "string" &&
-                  Number.isFinite(item?.daily),
-              )
-            : [],
-        );
+        if (!Array.isArray(result?.items)) {
+          setForecastResult({ items: [], days: 0 });
+          return;
+        }
+        setForecastResult({
+          days: result.days ?? 28,
+          items: result.items.filter(
+            (item) =>
+              typeof item?.name === "string" &&
+              typeof item?.unit === "string" &&
+              Number.isFinite(item?.daily),
+          ),
+        });
       },
       () => {
         if (!active) return;
-        setForecast([]);
+        setForecastResult({ items: [], days: 0 });
       },
     );
     return () => {
@@ -250,7 +250,11 @@ export default function PurchaseRecommendations({
           : baseline;
       })
     : baselineRecommendations;
-  // Only show ingredients that actually need buying; 0 kg items are hidden.
+  const missingHistory = hasGenerated
+    ? recommendations.filter(
+        (item) => item.demandSource !== "historical-orders",
+      )
+    : [];
   const purchaseRecommendations = recommendations.filter(
     (recommendation) => recommendation.recommendedPurchase > 0,
   );
@@ -487,11 +491,10 @@ export default function PurchaseRecommendations({
       <div className="purchase-ai-action-row">
         <button
           type="button"
-          className="inventory-primary purchase-ai-button"
+          className="inventory-primary"
           disabled={aiBusy || forecast === null || ingredients.length === 0}
           onClick={() => void generateAiRecommendation()}
         >
-          <BrainCircuit size={16} aria-hidden="true" />{" "}
           {aiBusy
             ? "Checking recent orders…"
             : aiItems
@@ -501,12 +504,11 @@ export default function PurchaseRecommendations({
         {hasGenerated && purchaseRecommendations.length > 0 && (
           <button
             type="button"
-            className="inventory-primary purchase-ai-button"
+            className="inventory-primary"
             aria-expanded={supplierListOpen}
             aria-controls="purchase-supplier-list"
             onClick={() => setSupplierListOpen((open) => !open)}
           >
-            <ClipboardList size={16} aria-hidden="true" />{" "}
             {supplierListOpen ? "Hide supplier list" : "Generate supplier list"}
           </button>
         )}
@@ -647,13 +649,52 @@ export default function PurchaseRecommendations({
       {hasGenerated && !aiError && aiHolidayNote && (
         <p className="purchase-ai-holiday-note">{aiHolidayNote}</p>
       )}
-      {hasGenerated && purchaseRecommendations.length === 0 ? (
+      {hasGenerated && missingHistory.length > 0 && (
+        <section
+          className="purchase-history-notice"
+          aria-labelledby="purchase-history-heading"
+        >
+          <h3 id="purchase-history-heading">
+            {forecastResult?.days
+              ? "Not enough recent usage data"
+              : "Order history unavailable"}
+          </h3>
+          <p>
+            {forecastResult?.days
+              ? "Check these ingredients manually before deciding how much to buy."
+              : "We couldn't load ingredient usage. Reopen this page to try again."}
+          </p>
+          <dl>
+            {missingHistory.map((item) => (
+              <div key={item.ingredientId}>
+                <dt>{item.ingredientName}</dt>
+                <dd>
+                  {forecastResult?.days
+                    ? missingUsageReason(
+                        data,
+                        item.ingredientId,
+                        calendarToday,
+                        forecastResult.days,
+                      )
+                    : null}{" "}
+                  {item.demandSource === "stock-baseline"
+                    ? "The estimate uses your current stock as a guide."
+                    : "No usable stock recorded."}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {hasGenerated &&
+      purchaseRecommendations.length === 0 &&
+      missingHistory.length === 0 ? (
         <p className="purchase-recommendations-empty">
           {recommendations.length === 0
             ? "Add a raw ingredient to see its purchase recommendation."
             : "Your stock is enough for this plan. No need to buy."}
         </p>
-      ) : hasGenerated ? (
+      ) : hasGenerated && purchaseRecommendations.length > 0 ? (
         <div className="purchase-recommendation-list">
           {purchaseRecommendations.map((recommendation) => (
             <article

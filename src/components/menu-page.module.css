@@ -1133,3 +1133,32 @@
     width: 100%;
   }
 }
+
+.dishBody .aiSuggestion {
+  flex-wrap: wrap;
+  border-radius: 9px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.aiSuggestion span {
+  flex-basis: 100%;
+}
+.batchStatus {
+  display: block;
+  margin: 4px 0;
+  color: #305736;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.batchStatus[data-ended="true"] {
+  color: #96372d;
+}
+.main .promoPreview button {
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  color: var(--menu-green);
+  cursor: pointer;
+}

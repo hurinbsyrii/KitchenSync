@@ -157,7 +157,20 @@ export default function DashboardAnalytics({
   const [range, setRange] = useState<AnalyticsRange>("today");
   const [focusedTop, setFocusedTop] = useState<"revenue" | "peak">("revenue");
   const [insights, setInsights] = useState<DashboardInsights | null>(null);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    // Expiry deadlines and reporting periods can change even with a cached workspace.
+    const updateClock = () => setNow(Date.now());
+    const timer = window.setInterval(updateClock, 10000);
+    window.addEventListener("focus", updateClock);
+    document.addEventListener("visibilitychange", updateClock);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", updateClock);
+      document.removeEventListener("visibilitychange", updateClock);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;

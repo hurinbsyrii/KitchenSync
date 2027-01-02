@@ -20,6 +20,7 @@ export function mergeOrdersIntoTrace(
     if (!source) return order;
     return {
       ...order,
+      promoBatches: source.promoBatches,
       handledBy: order.handledBy ?? source.handledBy ?? null,
       handledByName: order.handledByName ?? source.handledByName ?? null,
       readyBy: order.readyBy ?? source.readyBy ?? null,
@@ -37,6 +38,7 @@ export function mergeOrdersIntoTrace(
     )
     .map((order) => ({
       id: order.id,
+      promoBatches: order.promoBatches,
       createdAt: order.createdAt,
       tableNumber: order.tableNumber ?? "",
       fulfilment: order.fulfilment,

@@ -20,7 +20,9 @@ test(
     const directory = new URL("../supabase/migrations/", import.meta.url);
     const migration = "202611200001_trace_orders.sql";
     for (const file of (await readdir(directory))
-      .filter((f) => f.endsWith(".sql") && f !== migration)
+      // Seed the historical schema before the kitchen upgrade. Later migrations
+      // depend on trace_order_actions and are exercised by the full DB suite.
+      .filter((f) => f.endsWith(".sql") && f < migration)
       .sort()) {
       await db.exec(await readFile(new URL(file, directory), "utf8"));
     }

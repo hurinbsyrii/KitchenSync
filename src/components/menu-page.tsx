@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { batchSummary } from "@/lib/promo-batch";
 import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
@@ -579,7 +580,7 @@ function MenuEditor({
             const remaining =
               item.available_quantity ?? item.remaining_quantity;
             const discountPercent = normalizeMenuDiscountPercent(
-              item.discount_percent ?? 0,
+              item.batch_promo_left === 0 ? 0 : item.discount_percent ?? 0,
             );
             const suggestedDiscountPercent = normalizeMenuDiscountPercent(
               item.suggested_discount_percent ?? 0,
@@ -650,9 +651,23 @@ function MenuEditor({
                         AI suggests {suggestedDiscountPercent}% off
                         {suggestedPromoServings !== null &&
                           ` · ${suggestedPromoServings} servings`}
+                        {item.suggested_batch && (
+                          <span>{batchSummary(item.suggested_batch)}</span>
+                        )}
                       </span>
                     )}
                   </span>
+                  {item.promo_batch && item.discount_percent > 0 && (
+                    <span
+                      className={styles.batchStatus}
+                      data-ended={item.batch_promo_left === 0}
+                    >
+                      {item.batch_promo_left === 0
+                        ? "Promo stopped"
+                        : "Active promo"}{" "}
+                      · {batchSummary(item.promo_batch)}
+                    </span>
+                  )}
                   <span className={styles.dishBottom}>
                     <span>
                       <span className={styles.pricePair}>
@@ -929,7 +944,9 @@ function MenuForm({
       suggestedPercent > 0 && suggestedPercent !== appliedPercent;
     const pendingServings =
       suggestedServings > 0 && suggestedServings !== appliedServings;
-    return pendingDiscount || pendingServings ? 1 : 0;
+    return selected.suggested_batch_id || pendingDiscount || pendingServings
+      ? 1
+      : 0;
   });
   const formRef = useRef<HTMLFormElement>(null);
   const promoHintRef = useRef<HTMLDivElement>(null);
@@ -1039,6 +1056,7 @@ function MenuForm({
   const [discount, setDiscount] = useState(
     String(normalizeMenuDiscountPercent(selected?.discount_percent ?? 0)),
   );
+  const [applyBatch, setApplyBatch] = useState(false);
   const [promoServings, setPromoServings] = useState(
     selected?.promo_servings_limit != null
       ? String(selected.promo_servings_limit)
@@ -1208,6 +1226,9 @@ function MenuForm({
           Number(f.get("discountPercent")),
         ),
         promoServings: promoServingLimit,
+        expectedSuggestionAt: selected?.suggested_discount_at ?? null,
+        expectedActiveBatchId: selected?.promo_batch_id ?? null,
+        applyBatchSuggestion: applyBatch && discountNumber > 0,
         available: f.get("available") === "on",
         remainingQuantity: automatic ? null : parsedQuantity,
         image,
@@ -1550,6 +1571,17 @@ function MenuForm({
               <small>Servings that get the promo price.</small>
             </label>
           </div>
+          {selected?.promo_batch && (
+            <p
+              className={styles.batchStatus}
+              data-ended={selected.batch_promo_left === 0}
+            >
+              {selected.batch_promo_left === 0
+                ? "Promo stopped · Check stock or expiry"
+                : "Active promo"}{" "}
+              · {batchSummary(selected.promo_batch)}
+            </p>
+          )}
           {suggestedDiscount !== null && (
             <div className={styles.promoHint} ref={promoHintRef}>
               <span>
@@ -1560,16 +1592,42 @@ function MenuForm({
                     for <strong>{suggestedPromoServings} servings</strong>
                   </>
                 )}
+                {selected?.suggested_batch && (
+                  <span className={styles.batchStatus}>
+                    {batchSummary(selected.suggested_batch)}
+                  </span>
+                )}
               </span>
               <button
                 type="button"
                 onClick={() => {
+                  setApplyBatch(Boolean(selected?.suggested_batch_id));
                   setDiscount(String(suggestedDiscount));
                   if (suggestedPromoServings !== null)
                     setPromoServings(String(suggestedPromoServings));
                 }}
               >
-                Use suggestion
+                {applyBatch ? "Suggestion selected" : "Use suggestion"}
+              </button>
+            </div>
+          )}
+          {applyBatch && selected?.suggested_batch && discountNumber > 0 && (
+            <div className={styles.promoPreview}>
+              <span>
+                On save, the kitchen will use{" "}
+                <strong>{batchSummary(selected.suggested_batch)}</strong> for
+                new promo orders.
+                {selected.promo_batch_id && " This replaces the active promo."}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setApplyBatch(false);
+                  setDiscount(String(selected.discount_percent));
+                  setPromoServings(String(selected.promo_servings_limit ?? ""));
+                }}
+              >
+                Undo selection
               </button>
             </div>
           )}
@@ -1586,6 +1644,7 @@ function MenuForm({
                     promoServingLimit === 1 ? "serving" : "servings"
                   }.`}
                 {promoServingLimit !== null &&
+                  !applyBatch &&
                   (selected?.promo_servings_used ?? 0) > 0 &&
                   ` ${selected?.promo_servings_used} already sold at promo price.`}
               </small>

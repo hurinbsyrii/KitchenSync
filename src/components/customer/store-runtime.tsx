@@ -676,7 +676,14 @@ function CustomerSession({
       tableVisitId: tableCode ? (table?.visitId ?? undefined) : undefined,
       customerName:
         profile?.name || (identity?.mode === "phone" ? "Customer" : "Guest"),
-      lines: cart.map((l) => ({ itemId: l.itemId, quantity: l.quantity })),
+      lines: cart.map((line) => {
+        const dish = restaurant.menu.find((item) => item.id === line.itemId)!;
+        return {
+          itemId: line.itemId,
+          quantity: line.quantity,
+          quotedCents: cartLinePricing(dish, line.quantity).amountCents,
+        };
+      }),
     };
     const payload = JSON.stringify(data);
     if (request.current?.payload !== payload)

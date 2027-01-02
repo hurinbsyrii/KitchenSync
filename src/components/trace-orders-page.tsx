@@ -1,5 +1,6 @@
 "use client";
 
+import PromoBatchInstructions from "./promo-batch-instructions";
 import { SearchFilterBar } from "./search-filter-bar";
 
 import Link from "next/link";
@@ -311,7 +312,11 @@ export default function TraceOrdersPage({
         if (!mounted.current) return;
         setOrders((current) =>
           (current ?? [])
-            .map((order) => (order.id === saved.id ? saved : order))
+            .map((order) =>
+              order.id === saved.id
+                ? { ...saved, promoBatches: order.promoBatches }
+                : order,
+            )
             .filter((order) =>
               [
                 "PENDING_CONFIRMATION",
@@ -720,6 +725,7 @@ export default function TraceOrdersPage({
                               </div>
                             )}
 
+                            <PromoBatchInstructions order={order} />
                             <ul
                               className="trace-dish-list"
                               aria-label="Order dishes"

@@ -294,7 +294,14 @@ export default function StockExpiryTable({
         a.key.localeCompare(b.key),
     );
   const batches = allBatches.filter(
-    ({ batch, ingredient, groupIngredient, pieces }) => {
+    ({
+      batch,
+      ingredient,
+      groupIngredient,
+      pieces,
+      displayBatchId,
+      splitBatches,
+    }) => {
       if (
         batchDate &&
         ![batch.received_date, batch.expiry_date, batch.use_by].some(
@@ -309,6 +316,9 @@ export default function StockExpiryTable({
         ingredient?.unit,
         supplierNames.get(ingredient?.supplierId ?? ""),
         batch.received_date,
+        displayBatchId,
+        batch.id,
+        ...splitBatches.map((part) => part.id),
         ...pieces.map((part) => part.name),
       ]
         .join(" ")
@@ -1255,6 +1265,9 @@ function WasteRow({
       <th scope="row">
         <span className="sr-only">{name} </span>
         <span title={displayBatchId}>Batch {displayBatchId.slice(-8)}</span>
+        {wasteBatches.filter(({batch:child})=>child.id!==displayBatchId).map(({batch:child,name})=>(
+          <span key={child.id} className="stock-expiry-detail" title={child.id}>{name} · Batch {child.id.slice(-8)}</span>
+        ))}
         <span className="stock-expiry-detail">
           {variant ?? (prepared ? "Prepared" : "Raw")}
           {Number.isFinite(received) && (

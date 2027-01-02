@@ -4,6 +4,7 @@ import {
   analyzeUsageTrend,
   buildCurrentSituation,
   comparePeriods,
+  missingUsageReason,
   recentDailyOrderHistory,
   recentIngredientHistory,
 } from "../src/lib/demand-situation";
@@ -15,6 +16,48 @@ function dailyUsage(today: string, values: Record<number, number>) {
     quantity,
   }));
 }
+
+test("explains missing purchase history using recipe links and accepted order dates", () => {
+  const data = {
+    ingredients: [{ id: "cooked", name: "Cooked rice", kind: "prepared" }],
+    preparationRecipes: [
+      { componentId: "cooked", ingredientId: "rice", quantity: 1 },
+    ],
+    menu: [
+      {
+        id: "pancake",
+        name: "Lempeng",
+        recipes: [{ ingredientId: "flour", quantity: 0.25 }],
+      },
+      {
+        id: "juice",
+        name: "Juice",
+        recipes: [{ ingredientId: "orange", quantity: 1 }],
+      },
+    ],
+    orders: [
+      {
+        status: "CANCELLED",
+        createdAt: "2027-01-01T01:00:00Z",
+        lines: [{ itemId: "juice" }],
+      },
+      {
+        status: "COMPLETED",
+        createdAt: "2026-11-25T02:00:00Z",
+        lines: [{ itemId: "pancake" }],
+      },
+    ],
+  } as unknown as Workspace;
+  const reason = (id: string) => missingUsageReason(data, id, "2027-01-02", 28);
+  expect(reason("lime")).toContain("No menu recipe");
+  expect(reason("rice")).toContain("Cooked rice");
+  expect(reason("orange")).toContain("No accepted orders found for Juice");
+  expect(reason("flour")).toContain("25 Nov 2026");
+  expect(reason("flour")).toContain("28-day");
+  // Midnight in Malaysia at the start of the first included day.
+  data.orders[1].createdAt = "2026-12-05T16:00:00Z";
+  expect(reason("flour")).toContain("no matching usage record");
+});
 
 test("compares periods with a 10% threshold", () => {
   expect(comparePeriods(15, 10)).toEqual({
